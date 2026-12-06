@@ -1,0 +1,112 @@
+@import "tailwindcss";
+@import "@repo/ui/motion.css";
+
+:root {
+  --mc-topbar: #0a172d;
+  --mc-header: #222f4c;
+  --mc-nav: #19263f;
+  --mc-shop-band: #203156;
+  --mc-navy: #0f2140;
+  --mc-gold: #dcba83;
+  --mc-gold-hover: #c9a66b;
+  --mc-sale: #7a9c59;
+  --mc-hot: #dc7e32;
+  --mc-alert: #ab0000;
+  --mc-body: #5b5b5b;
+  --mc-link: #1e3872;
+  --mc-aficionado: #4e321b;
+  --mc-journal: #a61d4c;
+  --mc-surface: #ffffff;
+  --mc-canvas: #f8f7f4;
+  --mc-border: #e5e1d8;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    color: var(--mc-body);
+    background-color: var(--mc-surface);
+  }
+
+  body {
+    font-family: var(--font-sans), "Lato", "Noto Sans SC", system-ui, sans-serif;
+    color: var(--mc-body);
+    background-color: var(--mc-surface);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-serif), "EB Garamond", "Noto Serif SC", Georgia, serif;
+    color: var(--mc-navy);
+  }
+}
+
+.mc-container {
+  width: 100%;
+  max-width: 1290px;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 1rem;
+  padding-right: 1rem;
+}
+
+.mc-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--mc-nav);
+  color: #ffffff;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  border-radius: 3px;
+  transition:
+    background-color 180ms ease,
+    color 180ms ease,
+    transform 160ms ease;
+}
+
+.mc-btn-primary:hover {
+  background-color: var(--mc-gold);
+  color: var(--mc-navy);
+}
+
+.mc-btn-gold {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--mc-gold);
+  color: var(--mc-navy);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  border-radius: 3px;
+  transition:
+    background-color 180ms ease,
+    transform 160ms ease;
+}
+
+.mc-btn-gold:hover {
+  background-color: var(--mc-gold-hover);
+}
+
+:root {
+  --store-top: #0a172d;
+  --store-main: #222f4c;
+  --store-nav: #19263f;
+}
+
+[data-store-theme="midnight_obsidian"] {
+  --store-top: #111316;
+  --store-main: #292d32;
+  --store-nav: #1c2024;
+  --mc-navy: #1c2024;
+}
+
+[data-store-theme="bordeaux_reserve"] {
+  --store-top: #281419;
+  --store-main: #4d2832;
+  --store-nav: #3b1e28;
+  --mc-navy: #3b1e28;
+}

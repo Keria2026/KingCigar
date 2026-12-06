@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 680" role="img" aria-labelledby="hero-sangre-de-toro">
+  <title id="hero-sangre-de-toro">Don Carlos Sangre de Toro</title>
+  <defs>
+    <linearGradient id="hBg-sangre-de-toro" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#091326"/>
+      <stop offset="55%" stop-color="#19263f"/>
+      <stop offset="100%" stop-color="#0f2140"/>
+    </linearGradient>
+    <radialGradient id="hGlow-sangre-de-toro" cx="74%" cy="48%" r="42%">
+      <stop offset="0%" stop-color="#8c1616" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#8c1616" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="hWrap-sangre-de-toro" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#9e6233"/>
+      <stop offset="50%" stop-color="#693b1c"/>
+      <stop offset="100%" stop-color="#2e160a"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="680" fill="url(#hBg-sangre-de-toro)"/>
+  <rect width="1600" height="680" fill="url(#hGlow-sangre-de-toro)"/>
+  <g stroke="#dcba83" stroke-opacity="0.16" fill="none">
+    <rect x="44" y="38" width="1512" height="604" stroke-width="1"/>
+    <circle cx="1180" cy="340" r="245" stroke-width="1.2"/>
+    <circle cx="1180" cy="340" r="195" stroke-dasharray="6 8" stroke-width="1"/>
+  </g>
+  <!-- Decorative Swiss Cigar Trio on Right -->
+  <g transform="translate(1170,340) rotate(-28)">
+    
+      <g transform="translate(0, -76)">
+        <rect x="-250" y="-26" width="500" height="52" rx="26" fill="url(#hWrap-sangre-de-toro)" stroke="#dcba83" stroke-opacity="0.45" stroke-width="1"/>
+        <rect x="-65" y="-28" width="76" height="56" rx="3" fill="#8c1616" stroke="#e7ca88" stroke-width="2"/>
+        <circle cx="-27" cy="0" r="15" fill="#e7ca88"/>
+      </g>
+    
+      <g transform="translate(18, 0)">
+        <rect x="-250" y="-26" width="500" height="52" rx="26" fill="url(#hWrap-sangre-de-toro)" stroke="#dcba83" stroke-opacity="0.45" stroke-width="1"/>
+        <rect x="-65" y="-28" width="76" height="56" rx="3" fill="#8c1616" stroke="#e7ca88" stroke-width="2"/>
+        <circle cx="-27" cy="0" r="15" fill="#e7ca88"/>
+      </g>
+    
+      <g transform="translate(36, 76)">
+        <rect x="-250" y="-26" width="500" height="52" rx="26" fill="url(#hWrap-sangre-de-toro)" stroke="#dcba83" stroke-opacity="0.45" stroke-width="1"/>
+        <rect x="-65" y="-28" width="76" height="56" rx="3" fill="#8c1616" stroke="#e7ca88" stroke-width="2"/>
+        <circle cx="-27" cy="0" r="15" fill="#e7ca88"/>
+      </g>
+    
+  </g>
+  <text x="120" y="618" font-family="'Lato', sans-serif" font-size="13" font-weight="700" letter-spacing="4" fill="#dcba83" fill-opacity="0.5">ARTURO FUENTE · NEW ARRIVAL · SWISS BONDED</text>
+</svg>

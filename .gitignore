@@ -1,0 +1,50 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Dependencies & caches
+node_modules/
+.bun/
+.turbo/
+
+# Next.js (apps/storefront)
+apps/storefront/.next/
+apps/storefront/out/
+apps/storefront/next-env.d.ts
+
+# Vite (apps/admin)
+apps/admin/dist/
+apps/admin/dist-ssr/
+
+# TypeScript build info
+*.tsbuildinfo
+
+# Go build & coverage artifacts
+backend/bin/
+backend/tmp/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+coverage.txt
+
+# Playwright & test reports
+playwright-report/
+test-results/
+
+# Local Docker / data volumes
+.data/
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.swp
+*.swo

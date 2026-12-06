@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 96" role="img" aria-labelledby="kc-emblem-title">
+  <title id="kc-emblem-title">KingCigar Genève</title>
+  <defs>
+    <linearGradient id="kcGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f2ddb0"/>
+      <stop offset="45%" stop-color="#dcba83"/>
+      <stop offset="100%" stop-color="#a8844c"/>
+    </linearGradient>
+    <linearGradient id="kcTobacco" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#8b5a34"/>
+      <stop offset="100%" stop-color="#4e2f19"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(8,8)">
+    <circle cx="40" cy="40" r="37" fill="#0f2140" stroke="url(#kcGold)" stroke-width="2.2"/>
+    <circle cx="40" cy="40" r="32" fill="none" stroke="#dcba83" stroke-opacity="0.38" stroke-width="0.9"/>
+    <!-- Swiss Crown -->
+    <path d="M23 30 L27 18 L34 25 L40 15 L46 25 L53 18 L57 30 Z" fill="url(#kcGold)"/>
+    <rect x="23" y="31.5" width="34" height="3" rx="1.5" fill="url(#kcGold)"/>
+    <!-- Crossed Cigars -->
+    <g transform="translate(40 50) rotate(-26)">
+      <rect x="-24" y="-3.5" width="48" height="7" rx="3.5" fill="url(#kcTobacco)" stroke="#dcba83" stroke-width="0.6"/>
+      <rect x="-5" y="-3.8" width="9" height="7.6" rx="1" fill="url(#kcGold)"/>
+    </g>
+    <g transform="translate(40 50) rotate(26)">
+      <rect x="-24" y="-3.5" width="48" height="7" rx="3.5" fill="url(#kcTobacco)" stroke="#dcba83" stroke-width="0.6"/>
+      <rect x="-5" y="-3.8" width="9" height="7.6" rx="1" fill="url(#kcGold)"/>
+    </g>
+    <!-- Micro Swiss Cross -->
+    <rect x="38.5" y="45" width="3" height="10" fill="#ffffff" rx="0.6"/>
+    <rect x="35" y="48.5" width="10" height="3" fill="#ffffff" rx="0.6"/>
+  </g>
+  <text x="98" y="44" font-family="'EB Garamond', Georgia, serif" font-size="29" font-weight="600" letter-spacing="4.2" fill="#dcba83">KING CIGAR</text>
+  <line x1="98" y1="53" x2="296" y2="53" stroke="#dcba83" stroke-opacity="0.45" stroke-width="1"/>
+  <text x="99" y="70" font-family="'Lato', sans-serif" font-size="11.5" font-weight="700" letter-spacing="3.5" fill="#d9dfe8">GENÈVE · EST. 2005</text>
+</svg>

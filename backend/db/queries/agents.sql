@@ -1,0 +1,311 @@
+-- name: GetAgentByEmail :one
+SELECT
+    id,
+    agent_code,
+    email,
+    password_hash,
+    display_name,
+    phone,
+    wechat_id,
+    level,
+    parent_agent_id,
+    direct_commission_bps,
+    override_commission_bps,
+    status,
+    payout_account,
+    created_at,
+    updated_at
+FROM agents
+WHERE LOWER(email) = LOWER(@email::text);
+
+-- name: GetAgentByCode :one
+SELECT
+    id,
+    agent_code,
+    email,
+    display_name,
+    phone,
+    wechat_id,
+    level,
+    parent_agent_id,
+    direct_commission_bps,
+    override_commission_bps,
+    status,
+    payout_account,
+    created_at,
+    updated_at
+FROM agents
+WHERE agent_code = UPPER(TRIM(@agent_code::text));
+
+-- name: GetAgentByID :one
+SELECT
+    id,
+    agent_code,
+    email,
+    display_name,
+    phone,
+    wechat_id,
+    level,
+    parent_agent_id,
+    direct_commission_bps,
+    override_commission_bps,
+    status,
+    payout_account,
+    created_at,
+    updated_at
+FROM agents
+WHERE id = @id;
+
+-- name: ListAllAgents :many
+SELECT
+    a.id,
+    a.agent_code,
+    a.email,
+    a.display_name,
+    a.phone,
+    a.wechat_id,
+    a.level,
+    a.parent_agent_id,
+    COALESCE(p.agent_code, '')::text AS parent_agent_code,
+    COALESCE(p.display_name, '')::text AS parent_agent_name,
+    a.direct_commission_bps,
+    a.override_commission_bps,
+    a.status,
+    a.payout_account,
+    a.created_at,
+    a.updated_at,
+    (SELECT COUNT(*)::bigint FROM customers c WHERE c.assigned_agent_id = a.id) AS customer_count,
+    (SELECT COUNT(*)::bigint FROM orders o WHERE o.agent_id = a.id) AS direct_orders_count,
+    COALESCE((SELECT SUM(ac.commission_chf_cents)::bigint FROM agent_commissions ac WHERE ac.beneficiary_agent_id = a.id AND ac.status <> 'cancelled'), 0)::bigint AS total_commission_chf_cents,
+    COALESCE((SELECT SUM(ac.commission_cny_minor)::bigint FROM agent_commissions ac WHERE ac.beneficiary_agent_id = a.id AND ac.status <> 'cancelled'), 0)::bigint AS total_commission_cny_minor
+FROM agents a
+LEFT JOIN agents p ON p.id = a.parent_agent_id
+ORDER BY a.level ASC, a.id ASC;
+
+-- name: ListChildAgentsByParent :many
+SELECT
+    a.id,
+    a.agent_code,
+    a.email,
+    a.display_name,
+    a.phone,
+    a.wechat_id,
+    a.level,
+    a.parent_agent_id,
+    a.direct_commission_bps,
+    a.override_commission_bps,
+    a.status,
+    a.payout_account,
+    a.created_at,
+    (SELECT COUNT(*)::bigint FROM customers c WHERE c.assigned_agent_id = a.id) AS customer_count,
+    (SELECT COUNT(*)::bigint FROM orders o WHERE o.agent_id = a.id) AS orders_count,
+    COALESCE((SELECT SUM(ac.commission_chf_cents)::bigint FROM agent_commissions ac WHERE ac.source_agent_id = a.id AND ac.beneficiary_agent_id = @parent_agent_id AND ac.commission_type = 'tier2_override' AND ac.status <> 'cancelled'), 0)::bigint AS override_earned_chf_cents,
+    COALESCE((SELECT SUM(ac.commission_cny_minor)::bigint FROM agent_commissions ac WHERE ac.source_agent_id = a.id AND ac.beneficiary_agent_id = @parent_agent_id AND ac.commission_type = 'tier2_override' AND ac.status <> 'cancelled'), 0)::bigint AS override_earned_cny_minor
+FROM agents a
+WHERE a.parent_agent_id = @parent_agent_id
+ORDER BY a.id ASC;
+
+-- name: InsertAgent :one
+INSERT INTO agents (
+    agent_code,
+    email,
+    password_hash,
+    display_name,
+    phone,
+    wechat_id,
+    level,
+    parent_agent_id,
+    direct_commission_bps,
+    override_commission_bps,
+    status,
+    payout_account
+) VALUES (
+    UPPER(TRIM(@agent_code::text)),
+    LOWER(TRIM(@email::text)),
+    @password_hash,
+    @display_name,
+    @phone,
+    @wechat_id,
+    @level,
+    @parent_agent_id,
+    @direct_commission_bps,
+    @override_commission_bps,
+    @status,
+    @payout_account
+)
+RETURNING
+    id,
+    agent_code,
+    email,
+    display_name,
+    phone,
+    wechat_id,
+    level,
+    parent_agent_id,
+    direct_commission_bps,
+    override_commission_bps,
+    status,
+    payout_account,
+    created_at,
+    updated_at;
+
+-- name: UpdateAgent :one
+UPDATE agents
+SET display_name = @display_name::text,
+    phone = @phone::text,
+    wechat_id = @wechat_id::text,
+    direct_commission_bps = @direct_commission_bps::int,
+    override_commission_bps = @override_commission_bps::int,
+    status = @status::text,
+    payout_account = @payout_account::text,
+    password_hash = CASE WHEN @password_hash::text <> '' THEN @password_hash::text ELSE password_hash END,
+    updated_at = NOW()
+WHERE id = @id
+RETURNING
+    id,
+    agent_code,
+    email,
+    display_name,
+    phone,
+    wechat_id,
+    level,
+    parent_agent_id,
+    direct_commission_bps,
+    override_commission_bps,
+    status,
+    payout_account,
+    created_at,
+    updated_at;
+
+-- name: InsertAgentCommission :exec
+INSERT INTO agent_commissions (
+    order_id,
+    order_number,
+    beneficiary_agent_id,
+    source_agent_id,
+    commission_type,
+    rate_bps,
+    base_amount_chf_cents,
+    commission_chf_cents,
+    commission_cny_minor,
+    status
+) VALUES (
+    @order_id,
+    @order_number,
+    @beneficiary_agent_id,
+    @source_agent_id,
+    @commission_type,
+    @rate_bps,
+    @base_amount_chf_cents,
+    @commission_chf_cents,
+    @commission_cny_minor,
+    @status
+)
+ON CONFLICT (order_id, beneficiary_agent_id, commission_type) DO NOTHING;
+
+-- name: GetAgentOverviewStats :one
+SELECT
+    (SELECT COUNT(*)::bigint FROM customers WHERE assigned_agent_id = @agent_id) AS direct_customers_count,
+    (SELECT COUNT(*)::bigint FROM agents WHERE parent_agent_id = @agent_id) AS sub_agents_count,
+    (SELECT COUNT(*)::bigint FROM orders WHERE agent_id = @agent_id) AS direct_orders_count,
+    (SELECT COUNT(*)::bigint FROM orders o JOIN agents sa ON sa.id = o.agent_id WHERE sa.parent_agent_id = @agent_id) AS team_orders_count,
+    COALESCE((SELECT SUM(commission_chf_cents)::bigint FROM agent_commissions WHERE beneficiary_agent_id = @agent_id AND status = 'pending'), 0)::bigint AS pending_commission_chf_cents,
+    COALESCE((SELECT SUM(commission_cny_minor)::bigint FROM agent_commissions WHERE beneficiary_agent_id = @agent_id AND status = 'pending'), 0)::bigint AS pending_commission_cny_minor,
+    COALESCE((SELECT SUM(commission_chf_cents)::bigint FROM agent_commissions WHERE beneficiary_agent_id = @agent_id AND status = 'available'), 0)::bigint AS available_commission_chf_cents,
+    COALESCE((SELECT SUM(commission_cny_minor)::bigint FROM agent_commissions WHERE beneficiary_agent_id = @agent_id AND status = 'available'), 0)::bigint AS available_commission_cny_minor,
+    COALESCE((SELECT SUM(commission_chf_cents)::bigint FROM agent_commissions WHERE beneficiary_agent_id = @agent_id AND status = 'settled'), 0)::bigint AS settled_commission_chf_cents,
+    COALESCE((SELECT SUM(commission_cny_minor)::bigint FROM agent_commissions WHERE beneficiary_agent_id = @agent_id AND status = 'settled'), 0)::bigint AS settled_commission_cny_minor;
+
+-- name: ListCustomersByAgent :many
+SELECT
+    c.id,
+    c.email,
+    c.full_name,
+    c.phone,
+    c.default_country,
+    c.default_state,
+    c.default_city,
+    c.referred_by_code,
+    c.created_at,
+    COUNT(o.id)::bigint AS orders_count,
+    COALESCE(SUM(CASE WHEN o.status IN ('paid','processing','shipped','delivered') THEN (o.total_minor * 1000000 + (o.exchange_rate_ppm / 2)) / o.exchange_rate_ppm ELSE 0 END), 0)::bigint AS lifetime_chf_cents
+FROM customers c
+LEFT JOIN orders o ON o.customer_id = c.id
+WHERE c.assigned_agent_id = @agent_id
+GROUP BY c.id
+ORDER BY c.created_at DESC;
+
+-- name: ListOrdersByAgentTree :many
+SELECT
+    o.id,
+    o.order_number,
+    o.status,
+    o.customer_name,
+    o.customer_email,
+    o.shipping_country,
+    o.shipping_city,
+    o.display_currency,
+    o.total_minor,
+    o.settlement_cny_minor,
+    o.exchange_rate_ppm,
+    o.referral_code,
+    o.tracking_number,
+    o.created_at,
+    COALESCE(src.agent_code, '')::text AS source_agent_code,
+    COALESCE(src.display_name, '')::text AS source_agent_name,
+    (o.agent_id = @agent_id)::boolean AS is_direct_order,
+    COALESCE(ac.commission_chf_cents, 0)::bigint AS my_commission_chf_cents,
+    COALESCE(ac.commission_cny_minor, 0)::bigint AS my_commission_cny_minor,
+    COALESCE(ac.status, '')::text AS commission_status,
+    COALESCE(ac.commission_type, '')::text AS commission_type
+FROM orders o
+LEFT JOIN agents src ON src.id = o.agent_id
+LEFT JOIN agent_commissions ac
+    ON ac.order_id = o.id
+   AND ac.beneficiary_agent_id = @agent_id
+WHERE o.agent_id = @agent_id
+   OR src.parent_agent_id = @agent_id
+ORDER BY o.created_at DESC, o.id DESC
+LIMIT 100;
+
+-- name: ListAgentCommissions :many
+SELECT
+    ac.id,
+    ac.order_id,
+    ac.order_number,
+    ac.beneficiary_agent_id,
+    ben.agent_code AS beneficiary_agent_code,
+    ben.display_name AS beneficiary_agent_name,
+    ac.source_agent_id,
+    COALESCE(src.agent_code, '')::text AS source_agent_code,
+    ac.commission_type,
+    ac.rate_bps,
+    ac.base_amount_chf_cents,
+    ac.commission_chf_cents,
+    ac.commission_cny_minor,
+    ac.status,
+    ac.settled_at,
+    ac.created_at
+FROM agent_commissions ac
+INNER JOIN agents ben ON ben.id = ac.beneficiary_agent_id
+LEFT JOIN agents src ON src.id = ac.source_agent_id
+WHERE (@beneficiary_agent_id::bigint = 0 OR ac.beneficiary_agent_id = @beneficiary_agent_id::bigint)
+  AND (@status::text = '' OR ac.status = @status::text)
+ORDER BY ac.created_at DESC, ac.id DESC
+LIMIT 200;
+
+-- name: SettleCommission :one
+UPDATE agent_commissions
+SET status = 'settled',
+    settled_at = NOW(),
+    updated_at = NOW()
+WHERE id = @id
+  AND status = 'available'
+RETURNING
+    id,
+    order_number,
+    beneficiary_agent_id,
+    commission_chf_cents,
+    commission_cny_minor,
+    status,
+    settled_at;

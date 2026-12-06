@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" role="img" aria-labelledby="title-eb-humidor">
+  <title id="title-eb-humidor">Elie Bleu Medals Rosewood Humidor 60</title>
+  <defs>
+    <radialGradient id="humBg" cx="50%" cy="45%" r="65%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#eae6dd"/>
+    </radialGradient>
+    <linearGradient id="rosewood" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7c281f"/>
+      <stop offset="50%" stop-color="#531712"/>
+      <stop offset="100%" stop-color="#2e0b08"/>
+    </linearGradient>
+    <linearGradient id="cedarInner" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#e3be8f"/>
+      <stop offset="100%" stop-color="#b98a56"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="800" fill="url(#humBg)"/>
+  <ellipse cx="400" cy="655" rx="280" ry="34" fill="#0f2140" fill-opacity="0.14"/>
+  <!-- Upper Open Lacquered Lid -->
+  <polygon points="150,150 650,150 676,340 124,340" fill="url(#rosewood)" stroke="#dcba83" stroke-width="5"/>
+  <rect x="172" y="175" width="456" height="140" rx="6" fill="none" stroke="#e4c279" stroke-opacity="0.6" stroke-width="2"/>
+  <!-- Brass Hygrometer & Humidifier -->
+  <circle cx="315" cy="245" r="46" fill="#0f2140" stroke="#e5c785" stroke-width="6"/>
+  <circle cx="315" cy="245" r="34" fill="#fbf8ef"/>
+  <line x1="315" y1="245" x2="334" y2="225" stroke="#8c1616" stroke-width="3"/>
+  <text x="315" y="268" text-anchor="middle" font-family="'Lato', sans-serif" font-size="11" font-weight="700" fill="#0f2140">69% RH</text>
+  <rect x="420" y="210" width="136" height="72" rx="10" fill="#d9b46e" stroke="#8f6c2e" stroke-width="3"/>
+  <text x="488" y="251" text-anchor="middle" font-family="'EB Garamond', Georgia, serif" font-size="20" font-weight="700" fill="#231407">ELIE BLEU</text>
+  <!-- Lower Cedar Cabinet Body -->
+  <rect x="124" y="340" width="552" height="275" rx="8" fill="url(#rosewood)" stroke="#dcba83" stroke-width="5"/>
+  <rect x="150" y="358" width="500" height="205" rx="4" fill="url(#cedarInner)" stroke="#855a2e" stroke-width="2"/>
+  <!-- Brass Lock Plate -->
+  <rect x="370" y="575" width="60" height="26" rx="4" fill="#e5c785" stroke="#856327" stroke-width="2"/>
+  <circle cx="400" cy="588" r="5" fill="#2b1808"/>
+  <!-- Stacked Cigars Inside -->
+  <rect x="175" y="382" width="44" height="164" rx="20" fill="#6f3f21" stroke="#361c0c" stroke-width="1.2"/><rect x="174" y="425" width="46" height="22" fill="#9a191c" stroke="#e4c279" stroke-width="1.2"/><rect x="240" y="382" width="44" height="164" rx="20" fill="#6f3f21" stroke="#361c0c" stroke-width="1.2"/><rect x="239" y="425" width="46" height="22" fill="#9a191c" stroke="#e4c279" stroke-width="1.2"/><rect x="305" y="382" width="44" height="164" rx="20" fill="#6f3f21" stroke="#361c0c" stroke-width="1.2"/><rect x="304" y="425" width="46" height="22" fill="#9a191c" stroke="#e4c279" stroke-width="1.2"/><rect x="370" y="382" width="44" height="164" rx="20" fill="#6f3f21" stroke="#361c0c" stroke-width="1.2"/><rect x="369" y="425" width="46" height="22" fill="#9a191c" stroke="#e4c279" stroke-width="1.2"/><rect x="435" y="382" width="44" height="164" rx="20" fill="#6f3f21" stroke="#361c0c" stroke-width="1.2"/><rect x="434" y="425" width="46" height="22" fill="#9a191c" stroke="#e4c279" stroke-width="1.2"/><rect x="500" y="382" width="44" height="164" rx="20" fill="#6f3f21" stroke="#361c0c" stroke-width="1.2"/><rect x="499" y="425" width="46" height="22" fill="#9a191c" stroke="#e4c279" stroke-width="1.2"/><rect x="565" y="382" width="44" height="164" rx="20" fill="#6f3f21" stroke="#361c0c" stroke-width="1.2"/><rect x="564" y="425" width="46" height="22" fill="#9a191c" stroke="#e4c279" stroke-width="1.2"/>
+</svg>

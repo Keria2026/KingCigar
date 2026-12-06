@@ -1,0 +1,5 @@
+[tools]
+go = "1.26"
+golangci-lint = "2.15"
+sqlc = "1.31"
+act = "0.2.97"

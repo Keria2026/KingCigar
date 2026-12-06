@@ -1,0 +1,59 @@
+{$SHOP_SITE} {
+	encode zstd gzip
+
+	@catalog {
+		method GET HEAD
+		path /v1/health /v1/store/config /v1/products /v1/products/* /v1/collections /v1/collections/* /v1/reviews
+	}
+	handle @catalog {
+		reverse_proxy api:8082
+	}
+
+	@cartQuote {
+		method POST
+		path /v1/cart/quote
+	}
+	handle @cartQuote {
+		reverse_proxy api:8082
+	}
+
+	handle /v1/* {
+		respond 404
+	}
+
+	handle {
+		reverse_proxy storefront:3002
+	}
+}
+
+{$ADMIN_SITE} {
+	encode zstd gzip
+	header Cache-Control "private, no-store"
+
+	route {
+		basic_auth {
+			{$ADMIN_USERNAME} {$ADMIN_PASSWORD_HASH}
+		}
+
+		@crossOriginWrite {
+			method POST PUT PATCH DELETE
+			not header Origin {$ADMIN_ORIGIN}
+		}
+		respond @crossOriginWrite 403
+
+		@adminApi path /v1/admin/* /v1/store/config /v1/health
+		handle @adminApi {
+			reverse_proxy api:8082 {
+				header_up -Authorization
+			}
+		}
+		handle /v1/* {
+			respond 404
+		}
+		handle {
+			root * /srv/admin
+			try_files {path} /index.html
+			file_server
+		}
+	}
+}

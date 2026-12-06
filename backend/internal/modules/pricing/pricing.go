@@ -1,0 +1,351 @@
+// Package pricing provides deterministic integer minor-unit pricing, currency conversion, shipping, and Haitao discount rules.
+package pricing
+
+import "fmt"
+
+const (
+	// PPMScale represents 1.0 in parts per million for currency exchange rates (base currency = CHF).
+	PPMScale int64 = 1_000_000
+	// BPSScale represents 100% in basis points for percentage discounts.
+	BPSScale int64 = 10_000
+
+	// FreeShippingThresholdCHFCents is CHF 185.00 in CHF cents (~¥1,508) for complimentary Swiss Registered Air Mail.
+	FreeShippingThresholdCHFCents int64 = 18_500
+	// StandardShippingCHFCents is CHF 28.00 flat Swiss Post Priority / EMS insured shipping below the threshold.
+	StandardShippingCHFCents int64 = 2_800
+
+	// Tier1ThresholdCHFCents is CHF 300.00 in CHF cents (~¥2,445) for the 5% automatic Haitao order discount.
+	Tier1ThresholdCHFCents int64 = 30_000
+	// Tier1DiscountBPS is 5% (500 bps).
+	Tier1DiscountBPS = 500
+
+	// Tier2ThresholdCHFCents is CHF 600.00 in CHF cents (~¥4,890) for the 10% automatic Haitao order discount.
+	Tier2ThresholdCHFCents int64 = 60_000
+	// Tier2DiscountBPS is 10% (1000 bps).
+	Tier2DiscountBPS = 1_000
+
+	// FreeGiftMinUnits is the minimum total SKU units (boxes/packs) unlocking the complimentary humidor gift pack.
+	FreeGiftMinUnits = 2
+)
+
+// BundleTier represents a multi-unit purchase tier (1..5 boxes/packs) for a cigar SKU.
+type BundleTier struct {
+	BundleQty           int    `json:"bundle_qty" minimum:"1" maximum:"5" doc:"Number of units in this bundle tier"`
+	Label               string `json:"label" doc:"Human-readable tier label"`
+	UnitPriceMinor      int64  `json:"unit_price_minor" doc:"Effective per-unit price in minor units"`
+	TotalPriceMinor     int64  `json:"total_price_minor" doc:"Bundle total price in minor units"`
+	CompareAtTotalMinor int64  `json:"compare_at_total_minor" doc:"Original compare-at total before bundle & site savings"`
+	BundleSavingMinor   int64  `json:"bundle_saving_minor" doc:"Extra bundle discount saved vs buying single units"`
+	RebateBPS           int    `json:"rebate_bps" doc:"Bundle discount rate in basis points"`
+	Currency            string `json:"currency" minLength:"3" maxLength:"3" doc:"ISO-4217 uppercase currency code"`
+	IncludesFreeGift    bool   `json:"includes_free_gift" doc:"Whether this tier unlocks the complimentary Boveda & cedar spill gift"`
+	IsPopular           bool   `json:"is_popular" doc:"Whether this bundle tier is highlighted"`
+}
+
+// QuoteLineInput describes one cigar SKU line item to price.
+type QuoteLineInput struct {
+	SKUID             int64
+	ProductSlug       string
+	ProductTitle      string
+	PackagingLabel    string
+	PrimaryImageKey   string
+	SticksCount       int
+	BasePriceCHFCents int64
+	BundleQty         int
+	Quantity          int
+}
+
+// QuotedLine contains the exact integer pricing breakdown for a single line item.
+type QuotedLine struct {
+	SKUID             int64  `json:"sku_id" doc:"Selected SKU identifier"`
+	ProductSlug       string `json:"product_slug" doc:"Product URL slug"`
+	ProductTitle      string `json:"product_title" doc:"Localized product title"`
+	PackagingLabel    string `json:"packaging_label" doc:"Localized packaging option label"`
+	PrimaryImageKey   string `json:"primary_image_key" doc:"Relative media object key"`
+	SticksCount       int    `json:"sticks_count" doc:"Sticks per SKU packaging unit"`
+	BundleQty         int    `json:"bundle_qty" minimum:"1" maximum:"5" doc:"Units per selected bundle tier"`
+	Quantity          int    `json:"quantity" minimum:"1" doc:"Number of bundles ordered"`
+	TotalUnits        int    `json:"total_units" minimum:"1" doc:"Total SKU units (bundle_qty * quantity)"`
+	UnitPriceMinor    int64  `json:"unit_price_minor" doc:"Converted single-unit base price in minor units"`
+	BundleSavingMinor int64  `json:"bundle_saving_minor" doc:"Bundle savings applied to this line"`
+	LineTotalMinor    int64  `json:"line_total_minor" doc:"Line net total in minor units after bundle savings"`
+	Currency          string `json:"currency" minLength:"3" maxLength:"3" doc:"ISO-4217 uppercase currency code"`
+}
+
+// CartQuote aggregates priced lines, automatic tier discounts, shipping, and gift eligibility.
+type CartQuote struct {
+	Currency                   string       `json:"currency" minLength:"3" maxLength:"3" doc:"ISO-4217 display currency code"`
+	ExchangeRatePPM            int64        `json:"exchange_rate_ppm" minimum:"1" doc:"Exchange rate snapshot relative to CHF in ppm"`
+	Lines                      []QuotedLine `json:"lines" nullable:"false" doc:"Priced cart items"`
+	TotalUnits                 int          `json:"total_units" doc:"Total SKU units across all lines"`
+	TotalSticks                int          `json:"total_sticks" doc:"Total cigar sticks across all lines"`
+	SubtotalMinor              int64        `json:"subtotal_minor" doc:"Gross merchandise subtotal before bundle and tier savings"`
+	BundleDiscountMinor        int64        `json:"bundle_discount_minor" doc:"Total multi-unit bundle savings"`
+	TierDiscountBPS            int          `json:"tier_discount_bps" doc:"Applied automatic Haitao order tier discount in basis points (0, 500, or 1000)"`
+	TierDiscountMinor          int64        `json:"tier_discount_minor" doc:"Automatic order tier discount amount in minor units"`
+	AppliedDiscountCode        string       `json:"applied_discount_code" doc:"Applied promotional discount code if valid"`
+	PromoDiscountMinor         int64        `json:"promo_discount_minor" doc:"Promotional coupon discount amount in minor units"`
+	DiscountMessage            string       `json:"discount_message" doc:"Promotional code status message"`
+	ShippingMinor              int64        `json:"shipping_minor" doc:"International shipping charge in minor units (0 = Free Swiss Registered Air Mail)"`
+	FreeShippingThresholdMinor int64        `json:"free_shipping_threshold_minor" doc:"Threshold for free Swiss Registered Air Mail in minor units"`
+	AmountToFreeShippingMinor  int64        `json:"amount_to_free_shipping_minor" doc:"Remaining spend needed to unlock free shipping"`
+	TaxMinor                   int64        `json:"tax_minor" doc:"Estimated tax/duty charge in minor units"`
+	TotalMinor                 int64        `json:"total_minor" doc:"Final payable amount in minor units"`
+	FreeGiftIncluded           bool         `json:"free_gift_included" doc:"Whether complimentary Boveda 69% + cedar spill gift pack is included"`
+	NextTierThresholdMinor     int64        `json:"next_tier_threshold_minor" doc:"Next order tier threshold in minor units (0 when highest tier reached)"`
+	AmountToNextTierMinor      int64        `json:"amount_to_next_tier_minor" doc:"Remaining spend needed to unlock next tier discount"`
+	NextTierDiscountBPS        int          `json:"next_tier_discount_bps" doc:"Discount bps unlocked at next threshold (0 when max reached)"`
+}
+
+// PromoDiscount represents an optional validated discount rule normalized cleanly in CHF integers.
+type PromoDiscount struct {
+	Code             string
+	Type             string
+	ValueInt         int64
+	MinOrderCHFCents int64
+}
+
+// ConvertFromCHFCents converts an integer CHF-cents value using integer parts-per-million scaling with half-up rounding.
+func ConvertFromCHFCents(chfCents int64, ratePPM int64) int64 {
+	if chfCents <= 0 || ratePPM <= 0 {
+		return 0
+	}
+	return (chfCents*ratePPM + PPMScale/2) / PPMScale
+}
+
+// ConvertToCHFCents converts a display currency minor-unit integer back into CHF cents using half-up integer rounding.
+func ConvertToCHFCents(displayMinor int64, ratePPM int64) int64 {
+	if displayMinor <= 0 || ratePPM <= 0 {
+		return 0
+	}
+	return (displayMinor*PPMScale + ratePPM/2) / ratePPM
+}
+
+// BundleRebateBPS returns the integer basis-point bundle discount for purchasing 1..5 units of a SKU.
+func BundleRebateBPS(units int) (int, error) {
+	switch units {
+	case 1:
+		return 0, nil
+	case 2:
+		return 300, nil
+	case 3:
+		return 500, nil
+	case 4:
+		return 650, nil
+	case 5:
+		return 800, nil
+	default:
+		return 0, fmt.Errorf("invalid bundle_qty %d: must be between 1 and 5", units)
+	}
+}
+
+// DiscountPercent returns the integer discount percentage (0..100) relative to compare-at price.
+func DiscountPercent(saleMinor, compareAtMinor int64) int {
+	if compareAtMinor <= 0 || saleMinor >= compareAtMinor {
+		return 0
+	}
+	return int(((compareAtMinor - saleMinor) * 100) / compareAtMinor)
+}
+
+// BuildBundleTiers computes all 5 multi-unit bundle tiers in the target currency.
+func BuildBundleTiers(baseCHFCents, compareAtCHFCents, ratePPM int64, currency string, sticksCount int) []BundleTier {
+	unitMinor := ConvertFromCHFCents(baseCHFCents, ratePPM)
+	compareUnitMinor := ConvertFromCHFCents(compareAtCHFCents, ratePPM)
+
+	tiers := make([]BundleTier, 0, 5)
+	for qty := 1; qty <= 5; qty++ {
+		bps, _ := BundleRebateBPS(qty)
+		grossMinor := unitMinor * int64(qty)
+		savingMinor := (grossMinor*int64(bps) + BPSScale/2) / BPSScale
+		totalMinor := max(grossMinor-savingMinor, 0)
+		effUnitMinor := totalMinor / int64(qty)
+
+		label := fmt.Sprintf("%d 件装", qty)
+		if sticksCount > 1 {
+			label = fmt.Sprintf("%d 盒 (%d 支)", qty, qty*sticksCount)
+		} else if qty == 1 {
+			label = "单件体验装"
+		}
+
+		tiers = append(tiers, BundleTier{
+			BundleQty:           qty,
+			Label:               label,
+			UnitPriceMinor:      effUnitMinor,
+			TotalPriceMinor:     totalMinor,
+			CompareAtTotalMinor: compareUnitMinor * int64(qty),
+			BundleSavingMinor:   savingMinor,
+			RebateBPS:           bps,
+			Currency:            currency,
+			IncludesFreeGift:    qty >= FreeGiftMinUnits || totalMinor >= ConvertFromCHFCents(Tier1ThresholdCHFCents, ratePPM),
+			IsPopular:           qty == 2,
+		})
+	}
+	return tiers
+}
+
+// CalculateQuote computes the complete integer price, bundle savings, tiered Haitao discounts, and shipping breakdown.
+func CalculateQuote(lines []QuoteLineInput, ratePPM int64, currency string) (CartQuote, error) {
+	return CalculateQuoteWithPromo(lines, ratePPM, currency, nil, "")
+}
+
+// CalculateQuoteWithPromo computes integer cart pricing and optionally applies an active promotional discount code.
+func CalculateQuoteWithPromo(
+	lines []QuoteLineInput,
+	ratePPM int64,
+	currency string,
+	promo *PromoDiscount,
+	requestedCode string,
+) (CartQuote, error) {
+	if ratePPM <= 0 {
+		return CartQuote{}, fmt.Errorf("invalid exchange rate %d: must be positive", ratePPM)
+	}
+
+	quoted := make([]QuotedLine, 0, len(lines))
+	var subtotalMinor int64
+	var bundleDiscountMinor int64
+	var totalUnits int
+	var totalSticks int
+
+	for _, line := range lines {
+		if line.Quantity < 1 {
+			return CartQuote{}, fmt.Errorf("invalid quantity %d for sku %d", line.Quantity, line.SKUID)
+		}
+		bps, err := BundleRebateBPS(line.BundleQty)
+		if err != nil {
+			return CartQuote{}, err
+		}
+
+		unitMinor := ConvertFromCHFCents(line.BasePriceCHFCents, ratePPM)
+		lineUnits := line.BundleQty * line.Quantity
+		lineGross := unitMinor * int64(lineUnits)
+		perBundleGross := unitMinor * int64(line.BundleQty)
+		perBundleSaving := (perBundleGross*int64(bps) + BPSScale/2) / BPSScale
+		lineBundleSaving := perBundleSaving * int64(line.Quantity)
+		if lineBundleSaving > lineGross {
+			lineBundleSaving = lineGross
+		}
+		lineTotal := lineGross - lineBundleSaving
+
+		sticks := line.SticksCount
+		if sticks < 1 {
+			sticks = 1
+		}
+
+		subtotalMinor += lineGross
+		bundleDiscountMinor += lineBundleSaving
+		totalUnits += lineUnits
+		totalSticks += lineUnits * sticks
+
+		quoted = append(quoted, QuotedLine{
+			SKUID:             line.SKUID,
+			ProductSlug:       line.ProductSlug,
+			ProductTitle:      line.ProductTitle,
+			PackagingLabel:    line.PackagingLabel,
+			PrimaryImageKey:   line.PrimaryImageKey,
+			SticksCount:       sticks,
+			BundleQty:         line.BundleQty,
+			Quantity:          line.Quantity,
+			TotalUnits:        lineUnits,
+			UnitPriceMinor:    unitMinor,
+			BundleSavingMinor: lineBundleSaving,
+			LineTotalMinor:    lineTotal,
+			Currency:          currency,
+		})
+	}
+
+	afterBundleMinor := subtotalMinor - bundleDiscountMinor
+	tier1Minor := ConvertFromCHFCents(Tier1ThresholdCHFCents, ratePPM)
+	tier2Minor := ConvertFromCHFCents(Tier2ThresholdCHFCents, ratePPM)
+	freeShipThreshold := ConvertFromCHFCents(FreeShippingThresholdCHFCents, ratePPM)
+	stdShipMinor := ConvertFromCHFCents(StandardShippingCHFCents, ratePPM)
+
+	tierBPS := 0
+	var nextThreshold int64
+	var nextBPS int
+
+	switch {
+	case afterBundleMinor >= tier2Minor && tier2Minor > 0:
+		tierBPS = Tier2DiscountBPS
+	case afterBundleMinor >= tier1Minor && tier1Minor > 0:
+		tierBPS = Tier1DiscountBPS
+		nextThreshold = tier2Minor
+		nextBPS = Tier2DiscountBPS
+	default:
+		nextThreshold = tier1Minor
+		nextBPS = Tier1DiscountBPS
+	}
+
+	tierDiscountMinor := (afterBundleMinor*int64(tierBPS) + BPSScale/2) / BPSScale
+	afterTierMinor := max(afterBundleMinor-tierDiscountMinor, 0)
+
+	var appliedCode string
+	var promoDiscountMinor int64
+	var discountMsg string
+	freeShippingOverride := false
+
+	if requestedCode != "" {
+		if promo == nil {
+			discountMsg = "优惠码无效或已过期"
+		} else {
+			minOrderMinor := ConvertFromCHFCents(promo.MinOrderCHFCents, ratePPM)
+			if afterTierMinor < minOrderMinor {
+				discountMsg = "未满足该优惠码最低订单门槛"
+			} else {
+				appliedCode = promo.Code
+				switch promo.Type {
+				case "percentage_bps":
+					promoDiscountMinor = min(afterTierMinor, (afterTierMinor*promo.ValueInt+BPSScale/2)/BPSScale)
+					discountMsg = fmt.Sprintf("已应用优惠码 %s", promo.Code)
+				case "fixed_chf_cents":
+					promoDiscountMinor = min(afterTierMinor, ConvertFromCHFCents(promo.ValueInt, ratePPM))
+					discountMsg = fmt.Sprintf("已应用立减码 %s", promo.Code)
+				case "free_shipping":
+					freeShippingOverride = true
+					discountMsg = fmt.Sprintf("已应用免运费码 %s", promo.Code)
+				}
+			}
+		}
+	}
+
+	merchandiseNet := max(afterTierMinor-promoDiscountMinor, 0)
+
+	var shippingMinor int64
+	var amountToFreeShipping int64
+	if len(quoted) > 0 && merchandiseNet < freeShipThreshold && !freeShippingOverride {
+		shippingMinor = stdShipMinor
+		amountToFreeShipping = freeShipThreshold - merchandiseNet
+	}
+
+	totalMinor := merchandiseNet + shippingMinor
+
+	var amountToNext int64
+	if nextThreshold > afterBundleMinor {
+		amountToNext = nextThreshold - afterBundleMinor
+	}
+
+	freeGift := len(quoted) > 0 && (totalUnits >= FreeGiftMinUnits || afterBundleMinor >= tier1Minor)
+
+	return CartQuote{
+		Currency:                   currency,
+		ExchangeRatePPM:            ratePPM,
+		Lines:                      quoted,
+		TotalUnits:                 totalUnits,
+		TotalSticks:                totalSticks,
+		SubtotalMinor:              subtotalMinor,
+		BundleDiscountMinor:        bundleDiscountMinor,
+		TierDiscountBPS:            tierBPS,
+		TierDiscountMinor:          tierDiscountMinor,
+		AppliedDiscountCode:        appliedCode,
+		PromoDiscountMinor:         promoDiscountMinor,
+		DiscountMessage:            discountMsg,
+		ShippingMinor:              shippingMinor,
+		FreeShippingThresholdMinor: freeShipThreshold,
+		AmountToFreeShippingMinor:  amountToFreeShipping,
+		TaxMinor:                   0,
+		TotalMinor:                 totalMinor,
+		FreeGiftIncluded:           freeGift,
+		NextTierThresholdMinor:     nextThreshold,
+		AmountToNextTierMinor:      amountToNext,
+		NextTierDiscountBPS:        nextBPS,
+	}, nil
+}

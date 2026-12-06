@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" role="img" aria-labelledby="title-fuente-ffox-oro-oscuro-tin">
+  <title id="title-fuente-ffox-oro-oscuro-tin">FUENTE FUENTE OPUSX ORO OSCURO · TIN</title>
+  <defs>
+    <radialGradient id="studioBg-fuente-ffox-oro-oscuro-tin" cx="50%" cy="42%" r="65%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="72%" stop-color="#f7f5f0"/>
+      <stop offset="100%" stop-color="#ece8df"/>
+    </radialGradient>
+    <linearGradient id="wrap-fuente-ffox-oro-oscuro-tin" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#1f0e06"/>
+      <stop offset="32%" stop-color="#5c331c"/>
+      <stop offset="68%" stop-color="#3c1f10"/>
+      <stop offset="100%" stop-color="#1f0e06"/>
+    </linearGradient>
+    <linearGradient id="cedar-fuente-ffox-oro-oscuro-tin" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e5c79e"/>
+      <stop offset="100%" stop-color="#c39c6f"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="800" fill="url(#studioBg-fuente-ffox-oro-oscuro-tin)"/>
+  <!-- Pedestal ambient shadow -->
+  <ellipse cx="400" cy="645" rx="285" ry="38" fill="#0f2140" fill-opacity="0.1"/>
+  <!-- Swiss Authentic Wax / Box Container -->
+  <g>
+    <!-- Raised Open Lid -->
+    <rect x="92" y="128" width="295" height="445" rx="10" fill="#d3af5e" stroke="#5b4114" stroke-width="5"/>
+    <rect x="114" y="150" width="251" height="401" rx="6" fill="none" stroke="#dcba83" stroke-opacity="0.65" stroke-width="2"/>
+    <text x="239.5" y="255" text-anchor="middle" font-family="'EB Garamond', Georgia, serif" font-size="22" font-weight="700" letter-spacing="2.8" fill="#dcba83">FUENTE FUENTE OPUSX</text>
+    <line x1="158" y1="274" x2="321" y2="274" stroke="#dcba83" stroke-opacity="0.55" stroke-width="1.2"/>
+    <text x="239.5" y="305" text-anchor="middle" font-family="'Lato', sans-serif" font-size="13.5" font-weight="700" letter-spacing="1.6" fill="#f8f5ee">ORO OSCURO · TIN</text>
+    <circle cx="239.5" cy="390" r="46" fill="none" stroke="#dcba83" stroke-width="1.8" stroke-opacity="0.7"/>
+    <text x="239.5" y="395" text-anchor="middle" font-family="'EB Garamond', Georgia, serif" font-size="18" font-weight="700" fill="#dcba83">GENÈVE</text>
+    <text x="239.5" y="485" text-anchor="middle" font-family="'Lato', sans-serif" font-size="11.5" font-weight="700" letter-spacing="2" fill="#dcba83">CHATEAU DE LA FUENTE</text>
+    <!-- Lower Cedar Tray -->
+    <rect x="387" y="146" width="320" height="456" rx="10" fill="#d3af5e" stroke="#5b4114" stroke-width="4"/>
+    <rect x="405" y="164" width="284" height="420" rx="4" fill="url(#cedar-fuente-ffox-oro-oscuro-tin)" stroke="#8d653c" stroke-width="1.5"/>
+    <!-- Spanish Cedar Ribbon -->
+    <rect x="405" y="476" width="284" height="22" fill="#c99e44" fill-opacity="0.88"/>
+    <text x="547" y="491" text-anchor="middle" font-family="'Lato', sans-serif" font-size="10.5" font-weight="700" letter-spacing="3" fill="#f7eed7">ROBUSTO · 3 TIN</text>
+  </g>
+  <!-- Cigars inside cedar tray + Foreground showcase stick -->
+  
+      <g>
+        <rect x="442" y="186" width="34" height="290" rx="17" fill="#000000" fill-opacity="0.16"/>
+        <rect x="438" y="178" width="34" height="32" rx="17" fill="url(#wrap-fuente-ffox-oro-oscuro-tin)"/>
+        <rect x="438" y="190" width="34" height="278" rx="6" fill="url(#wrap-fuente-ffox-oro-oscuro-tin)" stroke="#1f0e06" stroke-width="0.9"/>
+        <!-- Subtle leaf veins -->
+        <line x1="449.9" y1="220" x2="454.32" y2="444" stroke="#5c331c" stroke-opacity="0.28" stroke-width="1"/>
+        <line x1="461.12" y1="230" x2="456.36" y2="436" stroke="#1f0e06" stroke-opacity="0.35" stroke-width="1"/>
+        <!-- Cigar Band -->
+        <rect x="437" y="260" width="36" height="38" rx="2" fill="#c99e44" stroke="#ffffff" stroke-width="1.6"/>
+        <line x1="437" y1="264" x2="473" y2="264" stroke="#ffffff" stroke-width="1.2"/>
+        <line x1="437" y1="294" x2="473" y2="294" stroke="#ffffff" stroke-width="1.2"/>
+        
+        <circle cx="455" cy="282" r="9.520000000000001" fill="#ffffff"/>
+        <circle cx="455" cy="282" r="5.44" fill="#7b1212"/>
+        <!-- Exposed filler foot -->
+        <ellipse cx="455" cy="468" rx="15.3" ry="4" fill="#6b4b31"/>
+      </g>
+    
+      <g>
+        <rect x="483" y="194" width="34" height="290" rx="17" fill="#000000" fill-opacity="0.16"/>
+        <rect x="479" y="186" width="34" height="32" rx="17" fill="url(#wrap-fuente-ffox-oro-oscuro-tin)"/>
+        <rect x="479" y="198" width="34" height="278" rx="6" fill="url(#wrap-fuente-ffox-oro-oscuro-tin)" stroke="#1f0e06" stroke-width="0.9"/>
+        <!-- Subtle leaf veins -->
+        <line x1="490.9" y1="228" x2="495.32" y2="452" stroke="#5c331c" stroke-opacity="0.28" stroke-width="1"/>
+        <line x1="502.12" y1="238" x2="497.36" y2="444" stroke="#1f0e06" stroke-opacity="0.35" stroke-width="1"/>
+        <!-- Cigar Band -->
+        <rect x="478" y="268" width="36" height="38" rx="2" fill="#c99e44" stroke="#ffffff" stroke-width="1.6"/>
+        <line x1="478" y1="272" x2="514" y2="272" stroke="#ffffff" stroke-width="1.2"/>
+        <line x1="478" y1="302" x2="514" y2="302" stroke="#ffffff" stroke-width="1.2"/>
+        
+        <circle cx="496" cy="290" r="9.520000000000001" fill="#ffffff"/>
+        <circle cx="496" cy="290" r="5.44" fill="#7b1212"/>
+        <!-- Exposed filler foot -->
+        <ellipse cx="496" cy="476" rx="15.3" ry="4" fill="#6b4b31"/>
+      </g>
+    
+      <g>
+        <rect x="524" y="186" width="34" height="290" rx="17" fill="#000000" fill-opacity="0.16"/>
+        <rect x="520" y="178" width="34" height="32" rx="17" fill="url(#wrap-fuente-ffox-oro-oscuro-tin)"/>
+        <rect x="520" y="190" width="34" height="278" rx="6" fill="url(#wrap-fuente-ffox-oro-oscuro-tin)" stroke="#1f0e06" stroke-width="0.9"/>
+        <!-- Subtle leaf veins -->
+        <line x1="531.9" y1="220" x2="536.32" y2="444" stroke="#5c331c" stroke-opacity="0.28" stroke-width="1"/>
+        <line x1="543.12" y1="230" x2="538.36" y2="436" stroke="#1f0e06" stroke-opacity="0.35" stroke-width="1"/>
+        <!-- Cigar Band -->
+        <rect x="519" y="260" width="36" height="38" rx="2" fill="#c99e44" stroke="#ffffff" stroke-width="1.6"/>
+        <line x1="519" y1="264" x2="555" y2="264" stroke="#ffffff" stroke-width="1.2"/>
+        <line x1="519" y1="294" x2="555" y2="294" stroke="#ffffff" stroke-width="1.2"/>
+        
+        <circle cx="537" cy="282" r="9.520000000000001" fill="#ffffff"/>
+        <circle cx="537" cy="282" r="5.44" fill="#7b1212"/>
+        <!-- Exposed filler foot -->
+        <ellipse cx="537" cy="468" rx="15.3" ry="4" fill="#6b4b31"/>
+      </g>
+    
+  <!-- Foreground Showcase Tilted Single Cigar -->
+  <g transform="translate(270 595) rotate(-6)">
+    <rect x="-150" y="6" width="320" height="31" rx="15" fill="#000000" fill-opacity="0.18"/>
+    <rect x="-150" y="0" width="320" height="31" rx="15" fill="url(#wrap-fuente-ffox-oro-oscuro-tin)" stroke="#1f0e06" stroke-width="1.2"/>
+    <rect x="-48" y="-1" width="44" height="33" rx="2" fill="#c99e44" stroke="#ffffff" stroke-width="1.8"/>
+    <circle cx="-26" cy="16" r="10" fill="#ffffff"/>
+  </g>
+  <!-- Corner Heritage Seal -->
+  <g transform="translate(658 640)">
+    <circle cx="38" cy="38" r="34" fill="#0f2140" stroke="#dcba83" stroke-width="1.8"/>
+    <text x="38" y="34" text-anchor="middle" font-family="'Lato', sans-serif" font-size="9" font-weight="700" letter-spacing="1.2" fill="#dcba83">SWISS</text>
+    <text x="38" y="47" text-anchor="middle" font-family="'Lato', sans-serif" font-size="9" font-weight="700" letter-spacing="1.2" fill="#ffffff">BONDED</text>
+  </g>
+</svg>

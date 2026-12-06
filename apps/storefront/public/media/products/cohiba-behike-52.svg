@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" role="img" aria-labelledby="title-cohiba-behike-52">
+  <title id="title-cohiba-behike-52">COHIBA · BEHIKE BHK 52 · MEDIO TIEMPO</title>
+  <defs>
+    <radialGradient id="studioBg-cohiba-behike-52" cx="50%" cy="42%" r="65%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="72%" stop-color="#f7f5f0"/>
+      <stop offset="100%" stop-color="#ece8df"/>
+    </radialGradient>
+    <linearGradient id="wrap-cohiba-behike-52" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#542f13"/>
+      <stop offset="32%" stop-color="#a7703c"/>
+      <stop offset="68%" stop-color="#814f26"/>
+      <stop offset="100%" stop-color="#542f13"/>
+    </linearGradient>
+    <linearGradient id="cedar-cohiba-behike-52" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e5c79e"/>
+      <stop offset="100%" stop-color="#c39c6f"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="800" fill="url(#studioBg-cohiba-behike-52)"/>
+  <!-- Pedestal ambient shadow -->
+  <ellipse cx="400" cy="645" rx="285" ry="38" fill="#0f2140" fill-opacity="0.1"/>
+  <!-- Swiss Authentic Wax / Box Container -->
+  <g>
+    <!-- Raised Open Lid -->
+    <rect x="92" y="128" width="295" height="445" rx="10" fill="#141414" stroke="#e0bd6c" stroke-width="5"/>
+    <rect x="114" y="150" width="251" height="401" rx="6" fill="none" stroke="#dcba83" stroke-opacity="0.65" stroke-width="2"/>
+    <text x="239.5" y="255" text-anchor="middle" font-family="'EB Garamond', Georgia, serif" font-size="22" font-weight="700" letter-spacing="2.8" fill="#dcba83">COHIBA · BEHIKE</text>
+    <line x1="158" y1="274" x2="321" y2="274" stroke="#dcba83" stroke-opacity="0.55" stroke-width="1.2"/>
+    <text x="239.5" y="305" text-anchor="middle" font-family="'Lato', sans-serif" font-size="13.5" font-weight="700" letter-spacing="1.6" fill="#f8f5ee">BHK 52 · MEDIO TIEMPO</text>
+    <circle cx="239.5" cy="390" r="46" fill="none" stroke="#dcba83" stroke-width="1.8" stroke-opacity="0.7"/>
+    <text x="239.5" y="395" text-anchor="middle" font-family="'EB Garamond', Georgia, serif" font-size="18" font-weight="700" fill="#dcba83">GENÈVE</text>
+    <text x="239.5" y="485" text-anchor="middle" font-family="'Lato', sans-serif" font-size="11.5" font-weight="700" letter-spacing="2" fill="#dcba83">EL LAGUITO · CUBA</text>
+    <!-- Lower Cedar Tray -->
+    <rect x="387" y="146" width="320" height="456" rx="10" fill="#141414" stroke="#e0bd6c" stroke-width="4"/>
+    <rect x="405" y="164" width="284" height="420" rx="4" fill="url(#cedar-cohiba-behike-52)" stroke="#8d653c" stroke-width="1.5"/>
+    <!-- Spanish Cedar Ribbon -->
+    <rect x="405" y="476" width="284" height="22" fill="#141414" fill-opacity="0.88"/>
+    <text x="547" y="491" text-anchor="middle" font-family="'Lato', sans-serif" font-size="10.5" font-weight="700" letter-spacing="3" fill="#f7eed7">LAGUITOS NO. 4 · RG 52</text>
+  </g>
+  <!-- Cigars inside cedar tray + Foreground showcase stick -->
+  
+      <g>
+        <rect x="442" y="186" width="37" height="340" rx="19" fill="#000000" fill-opacity="0.16"/>
+        <rect x="438" y="178" width="37" height="32" rx="19" fill="url(#wrap-cohiba-behike-52)"/>
+        <rect x="438" y="190" width="37" height="328" rx="6" fill="url(#wrap-cohiba-behike-52)" stroke="#542f13" stroke-width="0.9"/>
+        <!-- Subtle leaf veins -->
+        <line x1="450.95" y1="220" x2="455.76" y2="494" stroke="#a7703c" stroke-opacity="0.28" stroke-width="1"/>
+        <line x1="463.16" y1="230" x2="457.98" y2="486" stroke="#542f13" stroke-opacity="0.35" stroke-width="1"/>
+        <!-- Cigar Band -->
+        <rect x="437" y="260" width="39" height="38" rx="2" fill="#141414" stroke="#e4bf56" stroke-width="1.6"/>
+        <line x1="437" y1="264" x2="476" y2="264" stroke="#e4bf56" stroke-width="1.2"/>
+        <line x1="437" y1="294" x2="476" y2="294" stroke="#e4bf56" stroke-width="1.2"/>
+        <g fill="#dcdcdc">
+          <rect x="441" y="266" width="3.5" height="3.5"/><rect x="443.5" y="271" width="3.5" height="3.5"/><rect x="447.1666666666667" y="266" width="3.5" height="3.5"/><rect x="449.6666666666667" y="271" width="3.5" height="3.5"/><rect x="453.3333333333333" y="266" width="3.5" height="3.5"/><rect x="455.8333333333333" y="271" width="3.5" height="3.5"/><rect x="459.5" y="266" width="3.5" height="3.5"/><rect x="462" y="271" width="3.5" height="3.5"/><rect x="465.6666666666667" y="266" width="3.5" height="3.5"/><rect x="468.1666666666667" y="271" width="3.5" height="3.5"/>
+         </g>
+        <circle cx="456.5" cy="282" r="10" fill="#e4bf56"/>
+        <circle cx="456.5" cy="282" r="5.5" fill="#dcdcdc"/>
+        <!-- Exposed filler foot -->
+        <ellipse cx="456.5" cy="518" rx="16.650000000000002" ry="4" fill="#6b4b31"/>
+      </g>
+    
+      <g>
+        <rect x="486" y="194" width="37" height="340" rx="19" fill="#000000" fill-opacity="0.16"/>
+        <rect x="482" y="186" width="37" height="32" rx="19" fill="url(#wrap-cohiba-behike-52)"/>
+        <rect x="482" y="198" width="37" height="328" rx="6" fill="url(#wrap-cohiba-behike-52)" stroke="#542f13" stroke-width="0.9"/>
+        <!-- Subtle leaf veins -->
+        <line x1="494.95" y1="228" x2="499.76" y2="502" stroke="#a7703c" stroke-opacity="0.28" stroke-width="1"/>
+        <line x1="507.16" y1="238" x2="501.98" y2="494" stroke="#542f13" stroke-opacity="0.35" stroke-width="1"/>
+        <!-- Cigar Band -->
+        <rect x="481" y="268" width="39" height="38" rx="2" fill="#141414" stroke="#e4bf56" stroke-width="1.6"/>
+        <line x1="481" y1="272" x2="520" y2="272" stroke="#e4bf56" stroke-width="1.2"/>
+        <line x1="481" y1="302" x2="520" y2="302" stroke="#e4bf56" stroke-width="1.2"/>
+        <g fill="#dcdcdc">
+          <rect x="485" y="274" width="3.5" height="3.5"/><rect x="487.5" y="279" width="3.5" height="3.5"/><rect x="491.1666666666667" y="274" width="3.5" height="3.5"/><rect x="493.6666666666667" y="279" width="3.5" height="3.5"/><rect x="497.3333333333333" y="274" width="3.5" height="3.5"/><rect x="499.8333333333333" y="279" width="3.5" height="3.5"/><rect x="503.5" y="274" width="3.5" height="3.5"/><rect x="506" y="279" width="3.5" height="3.5"/><rect x="509.6666666666667" y="274" width="3.5" height="3.5"/><rect x="512.1666666666666" y="279" width="3.5" height="3.5"/>
+         </g>
+        <circle cx="500.5" cy="290" r="10" fill="#e4bf56"/>
+        <circle cx="500.5" cy="290" r="5.5" fill="#dcdcdc"/>
+        <!-- Exposed filler foot -->
+        <ellipse cx="500.5" cy="526" rx="16.650000000000002" ry="4" fill="#6b4b31"/>
+      </g>
+    
+      <g>
+        <rect x="530" y="186" width="37" height="340" rx="19" fill="#000000" fill-opacity="0.16"/>
+        <rect x="526" y="178" width="37" height="32" rx="19" fill="url(#wrap-cohiba-behike-52)"/>
+        <rect x="526" y="190" width="37" height="328" rx="6" fill="url(#wrap-cohiba-behike-52)" stroke="#542f13" stroke-width="0.9"/>
+        <!-- Subtle leaf veins -->
+        <line x1="538.95" y1="220" x2="543.76" y2="494" stroke="#a7703c" stroke-opacity="0.28" stroke-width="1"/>
+        <line x1="551.16" y1="230" x2="545.98" y2="486" stroke="#542f13" stroke-opacity="0.35" stroke-width="1"/>
+        <!-- Cigar Band -->
+        <rect x="525" y="260" width="39" height="38" rx="2" fill="#141414" stroke="#e4bf56" stroke-width="1.6"/>
+        <line x1="525" y1="264" x2="564" y2="264" stroke="#e4bf56" stroke-width="1.2"/>
+        <line x1="525" y1="294" x2="564" y2="294" stroke="#e4bf56" stroke-width="1.2"/>
+        <g fill="#dcdcdc">
+          <rect x="529" y="266" width="3.5" height="3.5"/><rect x="531.5" y="271" width="3.5" height="3.5"/><rect x="535.1666666666666" y="266" width="3.5" height="3.5"/><rect x="537.6666666666666" y="271" width="3.5" height="3.5"/><rect x="541.3333333333334" y="266" width="3.5" height="3.5"/><rect x="543.8333333333334" y="271" width="3.5" height="3.5"/><rect x="547.5" y="266" width="3.5" height="3.5"/><rect x="550" y="271" width="3.5" height="3.5"/><rect x="553.6666666666666" y="266" width="3.5" height="3.5"/><rect x="556.1666666666666" y="271" width="3.5" height="3.5"/>
+         </g>
+        <circle cx="544.5" cy="282" r="10" fill="#e4bf56"/>
+        <circle cx="544.5" cy="282" r="5.5" fill="#dcdcdc"/>
+        <!-- Exposed filler foot -->
+        <ellipse cx="544.5" cy="518" rx="16.650000000000002" ry="4" fill="#6b4b31"/>
+      </g>
+    
+      <g>
+        <rect x="574" y="194" width="37" height="340" rx="19" fill="#000000" fill-opacity="0.16"/>
+        <rect x="570" y="186" width="37" height="32" rx="19" fill="url(#wrap-cohiba-behike-52)"/>
+        <rect x="570" y="198" width="37" height="328" rx="6" fill="url(#wrap-cohiba-behike-52)" stroke="#542f13" stroke-width="0.9"/>
+        <!-- Subtle leaf veins -->
+        <line x1="582.95" y1="228" x2="587.76" y2="502" stroke="#a7703c" stroke-opacity="0.28" stroke-width="1"/>
+        <line x1="595.16" y1="238" x2="589.98" y2="494" stroke="#542f13" stroke-opacity="0.35" stroke-width="1"/>
+        <!-- Cigar Band -->
+        <rect x="569" y="268" width="39" height="38" rx="2" fill="#141414" stroke="#e4bf56" stroke-width="1.6"/>
+        <line x1="569" y1="272" x2="608" y2="272" stroke="#e4bf56" stroke-width="1.2"/>
+        <line x1="569" y1="302" x2="608" y2="302" stroke="#e4bf56" stroke-width="1.2"/>
+        <g fill="#dcdcdc">
+          <rect x="573" y="274" width="3.5" height="3.5"/><rect x="575.5" y="279" width="3.5" height="3.5"/><rect x="579.1666666666666" y="274" width="3.5" height="3.5"/><rect x="581.6666666666666" y="279" width="3.5" height="3.5"/><rect x="585.3333333333334" y="274" width="3.5" height="3.5"/><rect x="587.8333333333334" y="279" width="3.5" height="3.5"/><rect x="591.5" y="274" width="3.5" height="3.5"/><rect x="594" y="279" width="3.5" height="3.5"/><rect x="597.6666666666666" y="274" width="3.5" height="3.5"/><rect x="600.1666666666666" y="279" width="3.5" height="3.5"/>
+         </g>
+        <circle cx="588.5" cy="290" r="10" fill="#e4bf56"/>
+        <circle cx="588.5" cy="290" r="5.5" fill="#dcdcdc"/>
+        <!-- Exposed filler foot -->
+        <ellipse cx="588.5" cy="526" rx="16.650000000000002" ry="4" fill="#6b4b31"/>
+      </g>
+    
+  <!-- Foreground Showcase Tilted Single Cigar -->
+  <g transform="translate(270 595) rotate(-6)">
+    <rect x="-150" y="6" width="320" height="34" rx="17" fill="#000000" fill-opacity="0.18"/>
+    <rect x="-150" y="0" width="320" height="34" rx="17" fill="url(#wrap-cohiba-behike-52)" stroke="#542f13" stroke-width="1.2"/>
+    <rect x="-48" y="-1" width="44" height="36" rx="2" fill="#141414" stroke="#e4bf56" stroke-width="1.8"/>
+    <circle cx="-26" cy="17" r="10" fill="#e4bf56"/>
+  </g>
+  <!-- Corner Heritage Seal -->
+  <g transform="translate(658 640)">
+    <circle cx="38" cy="38" r="34" fill="#0f2140" stroke="#dcba83" stroke-width="1.8"/>
+    <text x="38" y="34" text-anchor="middle" font-family="'Lato', sans-serif" font-size="9" font-weight="700" letter-spacing="1.2" fill="#dcba83">SWISS</text>
+    <text x="38" y="47" text-anchor="middle" font-family="'Lato', sans-serif" font-size="9" font-weight="700" letter-spacing="1.2" fill="#ffffff">BONDED</text>
+  </g>
+</svg>

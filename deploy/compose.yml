@@ -1,0 +1,132 @@
+name: king-cigar
+
+x-backend: &backend
+  image: king-cigar-backend:${RELEASE_TAG:-local}
+  environment:
+    APP_ENV: production
+    API_HOST: 0.0.0.0
+    API_PORT: 8082
+    DEFAULT_LOCALE: zh
+    DEFAULT_CURRENCY: CNY
+    DATABASE_URL: postgres://king_cigar:${POSTGRES_PASSWORD:?required}@postgres:5432/king_cigar?sslmode=disable
+    REDIS_URL: redis://redis:6379/0
+    CORS_ALLOWED_ORIGINS: ${ADMIN_ORIGIN:?required},${SHOP_ORIGIN:?required}
+    WEBHOOK_SECRET: ${WEBHOOK_SECRET:?required}
+    MEDIA_UPLOADS_ENABLED: ${MEDIA_UPLOADS_ENABLED:-true}
+    S3_ENDPOINT: ${S3_ENDPOINT:-}
+    S3_REGION: ${S3_REGION:-auto}
+    S3_BUCKET: ${S3_BUCKET:-}
+    S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+    S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+    MEDIA_CDN_BASE_URL: ${MEDIA_CDN_BASE_URL:-}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: king_cigar
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
+      POSTGRES_DB: king_cigar
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "king_cigar", "-d", "king_cigar"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "64mb"]
+    volumes:
+      - redis:/data
+
+  migrate:
+    <<: *backend
+    command: ["/bin/sh", "-ec", 'exec goose -dir /app/migrations postgres "$$DATABASE_URL" up']
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *backend
+    build:
+      context: ..
+      dockerfile: deploy/backend.Dockerfile
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - /bin/bash
+        - -ec
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/8082;
+          printf 'GET /v1/health HTTP/1.0\r\n\r\n' >&3;
+          read -r -t 2 response <&3;
+          [[ "$$response" == "HTTP/1.0 200 OK"* ]]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
+
+  worker:
+    <<: *backend
+    command: ["worker"]
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+
+  storefront:
+    image: king-cigar-storefront:${RELEASE_TAG:-local}
+    build:
+      context: ..
+      dockerfile: deploy/frontend.Dockerfile
+      target: storefront
+      args:
+        SHOP_ORIGIN: ${SHOP_ORIGIN:?required}
+        MEDIA_CDN_BASE_URL: ${MEDIA_CDN_BASE_URL:-}
+    environment:
+      API_INTERNAL_BASE_URL: http://api:8082
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+
+  edge:
+    image: king-cigar-edge:${RELEASE_TAG:-local}
+    build:
+      context: ..
+      dockerfile: deploy/frontend.Dockerfile
+      target: edge
+      args:
+        SHOP_ORIGIN: ${SHOP_ORIGIN:?required}
+        ADMIN_ORIGIN: ${ADMIN_ORIGIN:?required}
+        MEDIA_CDN_BASE_URL: ${MEDIA_CDN_BASE_URL:-}
+    environment:
+      SHOP_SITE: ${SHOP_SITE:?required}
+      ADMIN_SITE: ${ADMIN_SITE:?required}
+      ADMIN_ORIGIN: ${ADMIN_ORIGIN:?required}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:?required}
+      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:?required}
+    ports:
+      - "${EDGE_BIND:-127.0.0.1}:${SHOP_HTTP_PORT:-28080}:80"
+      - "${EDGE_BIND:-127.0.0.1}:${SHOP_HTTPS_PORT:-28443}:443"
+      - "127.0.0.1:28081:8081"
+    restart: unless-stopped
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [storefront]
+
+volumes:
+  postgres:
+  redis:
+  caddy_data:
+  caddy_config:

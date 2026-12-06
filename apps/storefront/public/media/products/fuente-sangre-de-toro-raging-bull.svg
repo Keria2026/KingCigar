@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" role="img" aria-labelledby="title-fuente-sangre-de-toro-raging-bull">
+  <title id="title-fuente-sangre-de-toro-raging-bull">ARTURO FUENTE SANGRE DE TORO · RAGING BULL</title>
+  <defs>
+    <radialGradient id="studioBg-fuente-sangre-de-toro-raging-bull" cx="50%" cy="42%" r="65%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="72%" stop-color="#f7f5f0"/>
+      <stop offset="100%" stop-color="#ece8df"/>
+    </radialGradient>
+    <linearGradient id="wrap-fuente-sangre-de-toro-raging-bull" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#261209"/>
+      <stop offset="32%" stop-color="#653922"/>
+      <stop offset="68%" stop-color="#462514"/>
+      <stop offset="100%" stop-color="#261209"/>
+    </linearGradient>
+    <linearGradient id="cedar-fuente-sangre-de-toro-raging-bull" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e5c79e"/>
+      <stop offset="100%" stop-color="#c39c6f"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="800" fill="url(#studioBg-fuente-sangre-de-toro-raging-bull)"/>
+  <!-- Pedestal ambient shadow -->
+  <ellipse cx="400" cy="645" rx="285" ry="38" fill="#0f2140" fill-opacity="0.1"/>
+  <!-- Swiss Authentic Wax / Box Container -->
+  <g>
+    <!-- Raised Open Lid -->
+    <rect x="92" y="128" width="295" height="445" rx="10" fill="#401010" stroke="#dcba83" stroke-width="5"/>
+    <rect x="114" y="150" width="251" height="401" rx="6" fill="none" stroke="#dcba83" stroke-opacity="0.65" stroke-width="2"/>
+    <text x="239.5" y="255" text-anchor="middle" font-family="'EB Garamond', Georgia, serif" font-size="22" font-weight="700" letter-spacing="2.8" fill="#dcba83">ARTURO FUENTE</text>
+    <line x1="158" y1="274" x2="321" y2="274" stroke="#dcba83" stroke-opacity="0.55" stroke-width="1.2"/>
+    <text x="239.5" y="305" text-anchor="middle" font-family="'Lato', sans-serif" font-size="13.5" font-weight="700" letter-spacing="1.6" fill="#f8f5ee">SANGRE DE TORO · RAGING BULL</text>
+    <circle cx="239.5" cy="390" r="46" fill="none" stroke="#dcba83" stroke-width="1.8" stroke-opacity="0.7"/>
+    <text x="239.5" y="395" text-anchor="middle" font-family="'EB Garamond', Georgia, serif" font-size="18" font-weight="700" fill="#dcba83">GENÈVE</text>
+    <text x="239.5" y="485" text-anchor="middle" font-family="'Lato', sans-serif" font-size="11.5" font-weight="700" letter-spacing="2" fill="#dcba83">DOMINICAN REPUBLIC</text>
+    <!-- Lower Cedar Tray -->
+    <rect x="387" y="146" width="320" height="456" rx="10" fill="#401010" stroke="#dcba83" stroke-width="4"/>
+    <rect x="405" y="164" width="284" height="420" rx="4" fill="url(#cedar-fuente-sangre-de-toro-raging-bull)" stroke="#8d653c" stroke-width="1.5"/>
+    <!-- Spanish Cedar Ribbon -->
+    <rect x="405" y="476" width="284" height="22" fill="#8a1212" fill-opacity="0.88"/>
+    <text x="547" y="491" text-anchor="middle" font-family="'Lato', sans-serif" font-size="10.5" font-weight="700" letter-spacing="3" fill="#f7eed7">GORDO · RG 60</text>
+  </g>
+  <!-- Cigars inside cedar tray + Foreground showcase stick -->
+  
+      <g>
+        <rect x="442" y="186" width="41" height="340" rx="21" fill="#000000" fill-opacity="0.16"/>
+        <rect x="438" y="178" width="41" height="32" rx="21" fill="url(#wrap-fuente-sangre-de-toro-raging-bull)"/>
+        <rect x="438" y="190" width="41" height="328" rx="6" fill="url(#wrap-fuente-sangre-de-toro-raging-bull)" stroke="#261209" stroke-width="0.9"/>
+        <!-- Subtle leaf veins -->
+        <line x1="452.35" y1="220" x2="457.68" y2="494" stroke="#653922" stroke-opacity="0.28" stroke-width="1"/>
+        <line x1="465.88" y1="230" x2="460.14" y2="486" stroke="#261209" stroke-opacity="0.35" stroke-width="1"/>
+        <!-- Cigar Band -->
+        <rect x="437" y="260" width="43" height="38" rx="2" fill="#8a1212" stroke="#e7c986" stroke-width="1.6"/>
+        <line x1="437" y1="264" x2="480" y2="264" stroke="#e7c986" stroke-width="1.2"/>
+        <line x1="437" y1="294" x2="480" y2="294" stroke="#e7c986" stroke-width="1.2"/>
+        
+        <circle cx="458.5" cy="282" r="10" fill="#e7c986"/>
+        <circle cx="458.5" cy="282" r="5.5" fill="#181818"/>
+        <!-- Exposed filler foot -->
+        <ellipse cx="458.5" cy="518" rx="18.45" ry="4" fill="#6b4b31"/>
+      </g>
+    
+      <g>
+        <rect x="490" y="194" width="41" height="340" rx="21" fill="#000000" fill-opacity="0.16"/>
+        <rect x="486" y="186" width="41" height="32" rx="21" fill="url(#wrap-fuente-sangre-de-toro-raging-bull)"/>
+        <rect x="486" y="198" width="41" height="328" rx="6" fill="url(#wrap-fuente-sangre-de-toro-raging-bull)" stroke="#261209" stroke-width="0.9"/>
+        <!-- Subtle leaf veins -->
+        <line x1="500.35" y1="228" x2="505.68" y2="502" stroke="#653922" stroke-opacity="0.28" stroke-width="1"/>
+        <line x1="513.88" y1="238" x2="508.14" y2="494" stroke="#261209" stroke-opacity="0.35" stroke-width="1"/>
+        <!-- Cigar Band -->
+        <rect x="485" y="268" width="43" height="38" rx="2" fill="#8a1212" stroke="#e7c986" stroke-width="1.6"/>
+        <line x1="485" y1="272" x2="528" y2="272" stroke="#e7c986" stroke-width="1.2"/>
+        <line x1="485" y1="302" x2="528" y2="302" stroke="#e7c986" stroke-width="1.2"/>
+        
+        <circle cx="506.5" cy="290" r="10" fill="#e7c986"/>
+        <circle cx="506.5" cy="290" r="5.5" fill="#181818"/>
+        <!-- Exposed filler foot -->
+        <ellipse cx="506.5" cy="526" rx="18.45" ry="4" fill="#6b4b31"/>
+      </g>
+    
+      <g>
+        <rect x="538" y="186" width="41" height="340" rx="21" fill="#000000" fill-opacity="0.16"/>
+        <rect x="534" y="178" width="41" height="32" rx="21" fill="url(#wrap-fuente-sangre-de-toro-raging-bull)"/>
+        <rect x="534" y="190" width="41" height="328" rx="6" fill="url(#wrap-fuente-sangre-de-toro-raging-bull)" stroke="#261209" stroke-width="0.9"/>
+        <!-- Subtle leaf veins -->
+        <line x1="548.35" y1="220" x2="553.68" y2="494" stroke="#653922" stroke-opacity="0.28" stroke-width="1"/>
+        <line x1="561.88" y1="230" x2="556.14" y2="486" stroke="#261209" stroke-opacity="0.35" stroke-width="1"/>
+        <!-- Cigar Band -->
+        <rect x="533" y="260" width="43" height="38" rx="2" fill="#8a1212" stroke="#e7c986" stroke-width="1.6"/>
+        <line x1="533" y1="264" x2="576" y2="264" stroke="#e7c986" stroke-width="1.2"/>
+        <line x1="533" y1="294" x2="576" y2="294" stroke="#e7c986" stroke-width="1.2"/>
+        
+        <circle cx="554.5" cy="282" r="10" fill="#e7c986"/>
+        <circle cx="554.5" cy="282" r="5.5" fill="#181818"/>
+        <!-- Exposed filler foot -->
+        <ellipse cx="554.5" cy="518" rx="18.45" ry="4" fill="#6b4b31"/>
+      </g>
+    
+      <g>
+        <rect x="586" y="194" width="41" height="340" rx="21" fill="#000000" fill-opacity="0.16"/>
+        <rect x="582" y="186" width="41" height="32" rx="21" fill="url(#wrap-fuente-sangre-de-toro-raging-bull)"/>
+        <rect x="582" y="198" width="41" height="328" rx="6" fill="url(#wrap-fuente-sangre-de-toro-raging-bull)" stroke="#261209" stroke-width="0.9"/>
+        <!-- Subtle leaf veins -->
+        <line x1="596.35" y1="228" x2="601.68" y2="502" stroke="#653922" stroke-opacity="0.28" stroke-width="1"/>
+        <line x1="609.88" y1="238" x2="604.14" y2="494" stroke="#261209" stroke-opacity="0.35" stroke-width="1"/>
+        <!-- Cigar Band -->
+        <rect x="581" y="268" width="43" height="38" rx="2" fill="#8a1212" stroke="#e7c986" stroke-width="1.6"/>
+        <line x1="581" y1="272" x2="624" y2="272" stroke="#e7c986" stroke-width="1.2"/>
+        <line x1="581" y1="302" x2="624" y2="302" stroke="#e7c986" stroke-width="1.2"/>
+        
+        <circle cx="602.5" cy="290" r="10" fill="#e7c986"/>
+        <circle cx="602.5" cy="290" r="5.5" fill="#181818"/>
+        <!-- Exposed filler foot -->
+        <ellipse cx="602.5" cy="526" rx="18.45" ry="4" fill="#6b4b31"/>
+      </g>
+    
+  <!-- Foreground Showcase Tilted Single Cigar -->
+  <g transform="translate(270 595) rotate(-6)">
+    <rect x="-150" y="6" width="320" height="38" rx="18" fill="#000000" fill-opacity="0.18"/>
+    <rect x="-150" y="0" width="320" height="38" rx="18" fill="url(#wrap-fuente-sangre-de-toro-raging-bull)" stroke="#261209" stroke-width="1.2"/>
+    <rect x="-48" y="-1" width="44" height="40" rx="2" fill="#8a1212" stroke="#e7c986" stroke-width="1.8"/>
+    <circle cx="-26" cy="19" r="10" fill="#e7c986"/>
+  </g>
+  <!-- Corner Heritage Seal -->
+  <g transform="translate(658 640)">
+    <circle cx="38" cy="38" r="34" fill="#0f2140" stroke="#dcba83" stroke-width="1.8"/>
+    <text x="38" y="34" text-anchor="middle" font-family="'Lato', sans-serif" font-size="9" font-weight="700" letter-spacing="1.2" fill="#dcba83">SWISS</text>
+    <text x="38" y="47" text-anchor="middle" font-family="'Lato', sans-serif" font-size="9" font-weight="700" letter-spacing="1.2" fill="#ffffff">BONDED</text>
+  </g>
+</svg>

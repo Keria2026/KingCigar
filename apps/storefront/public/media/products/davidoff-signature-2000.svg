@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" role="img" aria-labelledby="title-davidoff-signature-2000">
+  <title id="title-davidoff-signature-2000">DAVIDOFF · GENÈVE SIGNATURE 2000</title>
+  <defs>
+    <radialGradient id="studioBg-davidoff-signature-2000" cx="50%" cy="42%" r="65%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="72%" stop-color="#f7f5f0"/>
+      <stop offset="100%" stop-color="#ece8df"/>
+    </radialGradient>
+    <linearGradient id="wrap-davidoff-signature-2000" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#795026"/>
+      <stop offset="32%" stop-color="#cfa068"/>
+      <stop offset="68%" stop-color="#ac7a44"/>
+      <stop offset="100%" stop-color="#795026"/>
+    </linearGradient>
+    <linearGradient id="cedar-davidoff-signature-2000" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e5c79e"/>
+      <stop offset="100%" stop-color="#c39c6f"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="800" fill="url(#studioBg-davidoff-signature-2000)"/>
+  <!-- Pedestal ambient shadow -->
+  <ellipse cx="400" cy="645" rx="285" ry="38" fill="#0f2140" fill-opacity="0.1"/>
+  <!-- Swiss Authentic Wax / Box Container -->
+  <g>
+    <!-- Raised Open Lid -->
+    <rect x="92" y="128" width="295" height="445" rx="10" fill="#f3ede2" stroke="#c8a96e" stroke-width="5"/>
+    <rect x="114" y="150" width="251" height="401" rx="6" fill="none" stroke="#dcba83" stroke-opacity="0.65" stroke-width="2"/>
+    <text x="239.5" y="255" text-anchor="middle" font-family="'EB Garamond', Georgia, serif" font-size="22" font-weight="700" letter-spacing="2.8" fill="#dcba83">DAVIDOFF · GENÈVE</text>
+    <line x1="158" y1="274" x2="321" y2="274" stroke="#dcba83" stroke-opacity="0.55" stroke-width="1.2"/>
+    <text x="239.5" y="305" text-anchor="middle" font-family="'Lato', sans-serif" font-size="13.5" font-weight="700" letter-spacing="1.6" fill="#f8f5ee">SIGNATURE 2000</text>
+    <circle cx="239.5" cy="390" r="46" fill="none" stroke="#dcba83" stroke-width="1.8" stroke-opacity="0.7"/>
+    <text x="239.5" y="395" text-anchor="middle" font-family="'EB Garamond', Georgia, serif" font-size="18" font-weight="700" fill="#dcba83">GENÈVE</text>
+    <text x="239.5" y="485" text-anchor="middle" font-family="'Lato', sans-serif" font-size="11.5" font-weight="700" letter-spacing="2" fill="#dcba83">DOMINICAN REPUBLIC</text>
+    <!-- Lower Cedar Tray -->
+    <rect x="387" y="146" width="320" height="456" rx="10" fill="#f3ede2" stroke="#c8a96e" stroke-width="4"/>
+    <rect x="405" y="164" width="284" height="420" rx="4" fill="url(#cedar-davidoff-signature-2000)" stroke="#8d653c" stroke-width="1.5"/>
+    <!-- Spanish Cedar Ribbon -->
+    <rect x="405" y="476" width="284" height="22" fill="#faf7f0" fill-opacity="0.88"/>
+    <text x="547" y="491" text-anchor="middle" font-family="'Lato', sans-serif" font-size="10.5" font-weight="700" letter-spacing="3" fill="#f7eed7">CORONA · RG 43</text>
+  </g>
+  <!-- Cigars inside cedar tray + Foreground showcase stick -->
+  
+      <g>
+        <rect x="442" y="186" width="32" height="340" rx="16" fill="#000000" fill-opacity="0.16"/>
+        <rect x="438" y="178" width="32" height="32" rx="16" fill="url(#wrap-davidoff-signature-2000)"/>
+        <rect x="438" y="190" width="32" height="328" rx="6" fill="url(#wrap-davidoff-signature-2000)" stroke="#795026" stroke-width="0.9"/>
+        <!-- Subtle leaf veins -->
+        <line x1="449.2" y1="220" x2="453.36" y2="494" stroke="#cfa068" stroke-opacity="0.28" stroke-width="1"/>
+        <line x1="459.76" y1="230" x2="455.28" y2="486" stroke="#795026" stroke-opacity="0.35" stroke-width="1"/>
+        <!-- Cigar Band -->
+        <rect x="437" y="260" width="34" height="38" rx="2" fill="#faf7f0" stroke="#bfa065" stroke-width="1.6"/>
+        <line x1="437" y1="264" x2="471" y2="264" stroke="#bfa065" stroke-width="1.2"/>
+        <line x1="437" y1="294" x2="471" y2="294" stroke="#bfa065" stroke-width="1.2"/>
+        
+        <circle cx="454" cy="282" r="8.96" fill="#bfa065"/>
+        <circle cx="454" cy="282" r="5.12" fill="#faf7f0"/>
+        <!-- Exposed filler foot -->
+        <ellipse cx="454" cy="518" rx="14.4" ry="4" fill="#6b4b31"/>
+      </g>
+    
+      <g>
+        <rect x="481" y="194" width="32" height="340" rx="16" fill="#000000" fill-opacity="0.16"/>
+        <rect x="477" y="186" width="32" height="32" rx="16" fill="url(#wrap-davidoff-signature-2000)"/>
+        <rect x="477" y="198" width="32" height="328" rx="6" fill="url(#wrap-davidoff-signature-2000)" stroke="#795026" stroke-width="0.9"/>
+        <!-- Subtle leaf veins -->
+        <line x1="488.2" y1="228" x2="492.36" y2="502" stroke="#cfa068" stroke-opacity="0.28" stroke-width="1"/>
+        <line x1="498.76" y1="238" x2="494.28" y2="494" stroke="#795026" stroke-opacity="0.35" stroke-width="1"/>
+        <!-- Cigar Band -->
+        <rect x="476" y="268" width="34" height="38" rx="2" fill="#faf7f0" stroke="#bfa065" stroke-width="1.6"/>
+        <line x1="476" y1="272" x2="510" y2="272" stroke="#bfa065" stroke-width="1.2"/>
+        <line x1="476" y1="302" x2="510" y2="302" stroke="#bfa065" stroke-width="1.2"/>
+        
+        <circle cx="493" cy="290" r="8.96" fill="#bfa065"/>
+        <circle cx="493" cy="290" r="5.12" fill="#faf7f0"/>
+        <!-- Exposed filler foot -->
+        <ellipse cx="493" cy="526" rx="14.4" ry="4" fill="#6b4b31"/>
+      </g>
+    
+      <g>
+        <rect x="520" y="186" width="32" height="340" rx="16" fill="#000000" fill-opacity="0.16"/>
+        <rect x="516" y="178" width="32" height="32" rx="16" fill="url(#wrap-davidoff-signature-2000)"/>
+        <rect x="516" y="190" width="32" height="328" rx="6" fill="url(#wrap-davidoff-signature-2000)" stroke="#795026" stroke-width="0.9"/>
+        <!-- Subtle leaf veins -->
+        <line x1="527.2" y1="220" x2="531.36" y2="494" stroke="#cfa068" stroke-opacity="0.28" stroke-width="1"/>
+        <line x1="537.76" y1="230" x2="533.28" y2="486" stroke="#795026" stroke-opacity="0.35" stroke-width="1"/>
+        <!-- Cigar Band -->
+        <rect x="515" y="260" width="34" height="38" rx="2" fill="#faf7f0" stroke="#bfa065" stroke-width="1.6"/>
+        <line x1="515" y1="264" x2="549" y2="264" stroke="#bfa065" stroke-width="1.2"/>
+        <line x1="515" y1="294" x2="549" y2="294" stroke="#bfa065" stroke-width="1.2"/>
+        
+        <circle cx="532" cy="282" r="8.96" fill="#bfa065"/>
+        <circle cx="532" cy="282" r="5.12" fill="#faf7f0"/>
+        <!-- Exposed filler foot -->
+        <ellipse cx="532" cy="518" rx="14.4" ry="4" fill="#6b4b31"/>
+      </g>
+    
+      <g>
+        <rect x="559" y="194" width="32" height="340" rx="16" fill="#000000" fill-opacity="0.16"/>
+        <rect x="555" y="186" width="32" height="32" rx="16" fill="url(#wrap-davidoff-signature-2000)"/>
+        <rect x="555" y="198" width="32" height="328" rx="6" fill="url(#wrap-davidoff-signature-2000)" stroke="#795026" stroke-width="0.9"/>
+        <!-- Subtle leaf veins -->
+        <line x1="566.2" y1="228" x2="570.36" y2="502" stroke="#cfa068" stroke-opacity="0.28" stroke-width="1"/>
+        <line x1="576.76" y1="238" x2="572.28" y2="494" stroke="#795026" stroke-opacity="0.35" stroke-width="1"/>
+        <!-- Cigar Band -->
+        <rect x="554" y="268" width="34" height="38" rx="2" fill="#faf7f0" stroke="#bfa065" stroke-width="1.6"/>
+        <line x1="554" y1="272" x2="588" y2="272" stroke="#bfa065" stroke-width="1.2"/>
+        <line x1="554" y1="302" x2="588" y2="302" stroke="#bfa065" stroke-width="1.2"/>
+        
+        <circle cx="571" cy="290" r="8.96" fill="#bfa065"/>
+        <circle cx="571" cy="290" r="5.12" fill="#faf7f0"/>
+        <!-- Exposed filler foot -->
+        <ellipse cx="571" cy="526" rx="14.4" ry="4" fill="#6b4b31"/>
+      </g>
+    
+      <g>
+        <rect x="598" y="186" width="32" height="340" rx="16" fill="#000000" fill-opacity="0.16"/>
+        <rect x="594" y="178" width="32" height="32" rx="16" fill="url(#wrap-davidoff-signature-2000)"/>
+        <rect x="594" y="190" width="32" height="328" rx="6" fill="url(#wrap-davidoff-signature-2000)" stroke="#795026" stroke-width="0.9"/>
+        <!-- Subtle leaf veins -->
+        <line x1="605.2" y1="220" x2="609.36" y2="494" stroke="#cfa068" stroke-opacity="0.28" stroke-width="1"/>
+        <line x1="615.76" y1="230" x2="611.28" y2="486" stroke="#795026" stroke-opacity="0.35" stroke-width="1"/>
+        <!-- Cigar Band -->
+        <rect x="593" y="260" width="34" height="38" rx="2" fill="#faf7f0" stroke="#bfa065" stroke-width="1.6"/>
+        <line x1="593" y1="264" x2="627" y2="264" stroke="#bfa065" stroke-width="1.2"/>
+        <line x1="593" y1="294" x2="627" y2="294" stroke="#bfa065" stroke-width="1.2"/>
+        
+        <circle cx="610" cy="282" r="8.96" fill="#bfa065"/>
+        <circle cx="610" cy="282" r="5.12" fill="#faf7f0"/>
+        <!-- Exposed filler foot -->
+        <ellipse cx="610" cy="518" rx="14.4" ry="4" fill="#6b4b31"/>
+      </g>
+    
+  <!-- Foreground Showcase Tilted Single Cigar -->
+  <g transform="translate(270 595) rotate(-6)">
+    <rect x="-150" y="6" width="320" height="29" rx="14" fill="#000000" fill-opacity="0.18"/>
+    <rect x="-150" y="0" width="320" height="29" rx="14" fill="url(#wrap-davidoff-signature-2000)" stroke="#795026" stroke-width="1.2"/>
+    <rect x="-48" y="-1" width="44" height="31" rx="2" fill="#faf7f0" stroke="#bfa065" stroke-width="1.8"/>
+    <circle cx="-26" cy="15" r="10" fill="#bfa065"/>
+  </g>
+  <!-- Corner Heritage Seal -->
+  <g transform="translate(658 640)">
+    <circle cx="38" cy="38" r="34" fill="#0f2140" stroke="#dcba83" stroke-width="1.8"/>
+    <text x="38" y="34" text-anchor="middle" font-family="'Lato', sans-serif" font-size="9" font-weight="700" letter-spacing="1.2" fill="#dcba83">SWISS</text>
+    <text x="38" y="47" text-anchor="middle" font-family="'Lato', sans-serif" font-size="9" font-weight="700" letter-spacing="1.2" fill="#ffffff">BONDED</text>
+  </g>
+</svg>
