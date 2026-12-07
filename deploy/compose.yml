@@ -2,7 +2,7 @@ name: king-cigar
 
 x-backend: &backend
   image: king-cigar-backend:${RELEASE_TAG:-local}
-  environment:
+  environment: &backend-env
     APP_ENV: production
     API_HOST: 0.0.0.0
     API_PORT: 8082
@@ -11,7 +11,11 @@ x-backend: &backend
     DATABASE_URL: postgres://king_cigar:${POSTGRES_PASSWORD:?required}@postgres:5432/king_cigar?sslmode=disable
     REDIS_URL: redis://redis:6379/0
     CORS_ALLOWED_ORIGINS: ${ADMIN_ORIGIN:?required},${SHOP_ORIGIN:?required}
+    AUTH_SECRET: ${AUTH_SECRET:?required}
     WEBHOOK_SECRET: ${WEBHOOK_SECRET:?required}
+    SMTP_HOST: ${SMTP_HOST:-localhost}
+    SMTP_PORT: ${SMTP_PORT:-25}
+    SMTP_FROM: ${SMTP_FROM:-concierge@kingcigar.example}
     MEDIA_UPLOADS_ENABLED: ${MEDIA_UPLOADS_ENABLED:-true}
     S3_ENDPOINT: ${S3_ENDPOINT:-}
     S3_REGION: ${S3_REGION:-auto}
@@ -52,6 +56,9 @@ services:
 
   api:
     <<: *backend
+    environment:
+      <<: *backend-env
+      PRIMARY_ADMIN_PASSWORD: ${PRIMARY_ADMIN_PASSWORD:?required}
     build:
       context: ..
       dockerfile: deploy/backend.Dockerfile
@@ -93,7 +100,7 @@ services:
         SHOP_ORIGIN: ${SHOP_ORIGIN:?required}
         MEDIA_CDN_BASE_URL: ${MEDIA_CDN_BASE_URL:-}
     environment:
-      API_INTERNAL_BASE_URL: http://api:8082
+      INTERNAL_API_BASE_URL: http://api:8082
     restart: unless-stopped
     depends_on:
       api:
@@ -118,7 +125,7 @@ services:
     ports:
       - "${EDGE_BIND:-127.0.0.1}:${SHOP_HTTP_PORT:-28080}:80"
       - "${EDGE_BIND:-127.0.0.1}:${SHOP_HTTPS_PORT:-28443}:443"
-      - "127.0.0.1:28081:8081"
+      - "127.0.0.1:${ADMIN_HTTP_PORT:-28081}:8081"
     restart: unless-stopped
     volumes:
       - caddy_data:/data

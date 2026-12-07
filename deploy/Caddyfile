@@ -3,7 +3,7 @@
 
 	@catalog {
 		method GET HEAD
-		path /v1/health /v1/store/config /v1/products /v1/products/* /v1/collections /v1/collections/* /v1/reviews
+		path /v1/health /v1/store/config /v1/store/pages/* /v1/products /v1/products/* /v1/collections /v1/collections/* /v1/reviews /v1/orders/*
 	}
 	handle @catalog {
 		reverse_proxy api:8082
@@ -14,6 +14,11 @@
 		path /v1/cart/quote
 	}
 	handle @cartQuote {
+		reverse_proxy api:8082
+	}
+
+	@customerApi path /v1/auth/customer/* /v1/customer/*
+	handle @customerApi {
 		reverse_proxy api:8082
 	}
 
@@ -31,26 +36,24 @@
 	header Cache-Control "private, no-store"
 
 	route {
-		basic_auth {
-			{$ADMIN_USERNAME} {$ADMIN_PASSWORD_HASH}
-		}
-
 		@crossOriginWrite {
 			method POST PUT PATCH DELETE
 			not header Origin {$ADMIN_ORIGIN}
 		}
 		respond @crossOriginWrite 403
 
-		@adminApi path /v1/admin/* /v1/store/config /v1/health
+		@adminApi path /v1/admin/* /v1/agent/* /v1/auth/admin/login /v1/auth/agent/login /v1/store/config /v1/store/pages/* /v1/health
 		handle @adminApi {
-			reverse_proxy api:8082 {
-				header_up -Authorization
-			}
+			reverse_proxy api:8082
 		}
 		handle /v1/* {
 			respond 404
 		}
 		handle {
+			@adminPage not path /partner /assets/* /brand/* /favicon.ico
+			basic_auth @adminPage {
+				{$ADMIN_USERNAME} {$ADMIN_PASSWORD_HASH}
+			}
 			root * /srv/admin
 			try_files {path} /index.html
 			file_server

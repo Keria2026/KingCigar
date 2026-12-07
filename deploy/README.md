@@ -2,8 +2,14 @@
 
 使用与 `Indep-Ciga` 同源的多容器架构部署：Go API (`:8082`)、River Worker、Next.js Storefront (`:3002`)、Vite Admin SPA + Caddy 边缘反代。
 
+将 [环境变量示例](.env.example) 复制到服务器上的 `/etc/king-cigar/production.env`，文件权限设为 `0600`。为 PostgreSQL、会话签名和支付 Webhook 各生成独立的密钥。设置 `PRIMARY_ADMIN_PASSWORD` 以初始化 `admin@kingcigar.ch`，并单独设置 Caddy 入口的管理员账号和 bcrypt 密码哈希。
+
 ```sh
 docker compose --env-file /etc/king-cigar/production.env -f deploy/compose.yml config --quiet
 COMPOSE_PARALLEL_LIMIT=1 docker compose --env-file /etc/king-cigar/production.env -f deploy/compose.yml build api storefront edge
 docker compose --env-file /etc/king-cigar/production.env -f deploy/compose.yml up -d --no-build
 ```
+
+通过同机 Cloudflare Tunnel 部署时，保持 `EDGE_BIND=127.0.0.1`，将商城和后台的 HTTPS 地址分别写入 `SHOP_ORIGIN` 和 `ADMIN_ORIGIN`。两个 Tunnel 路由分别转发到 `http://127.0.0.1:28080` 和 `http://127.0.0.1:28081`。更换域名后需要重建前端镜像。
+
+邮箱验证码需要配置 SMTP，媒体上传需要配置 R2。商城公开代理允许查询订单和管理客户账户，订单创建及支付 Webhook 需在接入正式支付渠道后配置。

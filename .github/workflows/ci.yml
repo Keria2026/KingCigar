@@ -43,10 +43,9 @@ jobs:
         run: |
           bun install --frozen-lockfile
           mkdir -p "$GOBIN"
-          curl -fsSL https://github.com/sqlc-dev/sqlc/releases/download/v1.31.1/sqlc_1.31.1_linux_amd64.tar.gz | tar -xz -C "$GOBIN" sqlc
-          curl -fsSL https://github.com/golangci/golangci-lint/releases/download/v2.15.0/golangci-lint-2.15.0-linux_amd64.tar.gz | tar -xz -C "$GOBIN" --strip-components=1 golangci-lint-2.15.0-linux_amd64/golangci-lint
-          curl -fsSL https://github.com/pressly/goose/releases/download/v3.30.2/goose_linux_x86_64 -o "$GOBIN/goose"
-          chmod 0755 "$GOBIN/goose"
+          go install github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1
+          go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
+          go install github.com/pressly/goose/v3/cmd/goose@v3.30.2
           echo "$GOBIN" >> "$GITHUB_PATH"
       - name: Generate and check the contract
         run: |
