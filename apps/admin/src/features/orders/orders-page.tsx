@@ -1,14 +1,18 @@
 import { GlassTabs } from "@repo/liquid-glass";
-import { formatMinorAmount } from "@repo/ui";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { Button, formatMinorAmount } from "@repo/ui";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Trash2 } from "lucide-react";
 import { type ReactElement, useEffect, useState } from "react";
+import { ActionDialog } from "../../components/ui/admin-dialog";
 import { Badge } from "../../components/ui/badge";
 import { Card } from "../../components/ui/card";
 import { Input } from "../../components/ui/input";
+import { PageGuideButton } from "../../components/ui/page-guide";
 import { adminApiClient } from "../../lib/api";
 import { ORDER_STATUS_BADGES, packingPrefLabel, statusLabel } from "../../lib/badges";
 import { ADMIN_LABELS } from "../../lib/i18n";
 import { useAdminLang, useAdminSearchTarget } from "../layout/admin-shell";
+import { ActionForm, requireSuccess } from "../operations/action-form";
 import { QueryResult } from "../operations/query-result";
 import { ReturnsSection } from "../operations/returns";
 import { WorkspaceTable } from "../operations/table";
@@ -28,6 +32,7 @@ const QUICK_STATUS_ORDER = [
 export function OrdersPage(): ReactElement {
   const { lang } = useAdminLang();
   const { target, clearTarget } = useAdminSearchTarget();
+  const queryClient = useQueryClient();
   const copy = ADMIN_LABELS[lang].orders;
   const zh = lang === "zh";
   const [statusFilter, setStatusFilter] = useState("");
@@ -81,7 +86,10 @@ export function OrdersPage(): ReactElement {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-[#0f2140]">{copy.title}</h1>
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-2xl font-bold text-[#0f2140]">{copy.title}</h1>
+          <PageGuideButton page="orders" />
+        </div>
         <Input
           type="search"
           aria-label={zh ? "搜索订单" : "Search orders"}
@@ -106,12 +114,7 @@ export function OrdersPage(): ReactElement {
         </div>
 
         <div className={ordersQuery.isPlaceholderData ? "opacity-60 transition-opacity" : ""}>
-          <QueryResult
-            query={ordersQuery}
-            transitionKey={JSON.stringify([statusFilter, queryText])}
-            skeletonRows={6}
-            skeletonColumns={6}
-          >
+          <QueryResult query={ordersQuery} skeletonRows={6} skeletonColumns={6}>
             {({ orders }) => (
               <WorkspaceTable
                 rows={orders}
@@ -191,6 +194,64 @@ export function OrdersPage(): ReactElement {
                       <span className="font-semibold text-[#0f2140]">
                         {formatMinorAmount(ord.settlement_cny_minor, "CNY", lang)}
                       </span>
+                    ),
+                  },
+                  {
+                    label: zh ? "操作" : "Actions",
+                    align: "right",
+                    cell: (ord) => (
+                      <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          aria-haspopup="dialog"
+                          onClick={() => setSelectedOrderNumber(ord.order_number)}
+                        >
+                          {zh ? "处理" : "Manage"}
+                        </Button>
+                        {ord.status === "cancelled" ? (
+                          <ActionDialog
+                            title={`${zh ? "删除已取消订单" : "Delete cancelled order"} · ${ord.order_number}`}
+                            label={
+                              <>
+                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>{zh ? "删除" : "Delete"}</span>
+                              </>
+                            }
+                            variant="danger"
+                          >
+                            {(close) => (
+                              <ActionForm
+                                onSuccess={close}
+                                label={zh ? "确认删除作废单" : "Confirm delete"}
+                                submitVariant="danger"
+                                successMessage={
+                                  zh ? "已取消作废订单已删除" : "Cancelled order deleted"
+                                }
+                                refresh={() =>
+                                  Promise.all([
+                                    queryClient.invalidateQueries({ queryKey: ["admin-orders"] }),
+                                    queryClient.invalidateQueries({ queryKey: ["admin-overview"] }),
+                                  ])
+                                }
+                                action={async () => {
+                                  requireSuccess(
+                                    await adminApiClient.DELETE("/v1/admin/orders/{order_number}", {
+                                      params: { path: { order_number: ord.order_number } },
+                                    }),
+                                  );
+                                }}
+                              >
+                                <p className="col-span-full text-sm text-slate-700">
+                                  {zh
+                                    ? `确定永久删除已取消订单「${ord.order_number}」（${ord.customer_name}）吗？仅支持清理未付作废单，此操作不可撤销。`
+                                    : `Permanently delete cancelled order "${ord.order_number}" (${ord.customer_name})? This cannot be undone.`}
+                                </p>
+                              </ActionForm>
+                            )}
+                          </ActionDialog>
+                        ) : null}
+                      </div>
                     ),
                   },
                 ]}

@@ -167,85 +167,6 @@ ON CONFLICT (collection_id, product_id) DO UPDATE SET position = EXCLUDED.positi
 -- name: ListCollectionProductIDs :many
 SELECT product_id FROM collection_membership WHERE collection_id = @collection_id ORDER BY position ASC, product_id ASC;
 
--- name: ListInventoryLocations :many
-SELECT id, code, name, country, is_primary, channel_sync_enabled, is_active
-FROM inventory_locations
-ORDER BY is_primary DESC, id ASC;
-
--- name: ListInventoryMovements :many
-SELECT
-    m.id,
-    m.sku_id,
-    s.sku_code,
-    m.location_code,
-    m.movement_type,
-    m.delta_qty,
-    m.stock_after,
-    m.reference_code,
-    m.actor,
-    m.reason,
-    m.created_at
-FROM inventory_movements m
-INNER JOIN product_skus s ON s.id = m.sku_id
-ORDER BY m.created_at DESC, m.id DESC
-LIMIT @row_limit::int;
-
--- name: ListPurchaseOrders :many
-SELECT
-    id, po_number, supplier_name, location_code, status, total_cost_chf_cents,
-    expected_at, received_at, notes, created_at, updated_at
-FROM purchase_orders
-ORDER BY created_at DESC, id DESC;
-
--- name: ListPurchaseOrderItems :many
-SELECT id, po_id, sku_id, sku_code, product_title, ordered_qty, received_qty, unit_cost_chf_cents
-FROM purchase_order_items
-WHERE po_id = @po_id
-ORDER BY id ASC;
-
--- name: InsertPurchaseOrder :one
-INSERT INTO purchase_orders (po_number, supplier_name, location_code, status, total_cost_chf_cents, expected_at, notes)
-VALUES (@po_number, @supplier_name, @location_code, 'ordered', @total_cost_chf_cents, @expected_at, @notes)
-RETURNING id, po_number, supplier_name, location_code, status, total_cost_chf_cents, expected_at, received_at, notes, created_at, updated_at;
-
--- name: InsertPurchaseOrderItem :one
-INSERT INTO purchase_order_items (po_id, sku_id, sku_code, product_title, ordered_qty, received_qty, unit_cost_chf_cents)
-VALUES (@po_id, @sku_id, @sku_code, @product_title, @ordered_qty, 0, @unit_cost_chf_cents)
-RETURNING id, po_id, sku_id, sku_code, product_title, ordered_qty, received_qty, unit_cost_chf_cents;
-
--- name: GetPurchaseOrderForUpdate :one
-SELECT id, po_number, location_code, status
-FROM purchase_orders
-WHERE id = @id
-FOR UPDATE;
-
--- name: MarkPurchaseOrderReceived :one
-UPDATE purchase_orders
-SET status = 'received',
-    received_at = NOW(),
-    updated_at = NOW()
-WHERE id = @id
-RETURNING id, po_number, supplier_name, location_code, status, total_cost_chf_cents, expected_at, received_at, notes, created_at, updated_at;
-
--- name: MarkPurchaseOrderItemReceived :exec
-UPDATE purchase_order_items
-SET received_qty = ordered_qty
-WHERE id = @id;
-
--- name: ListInventoryTransfers :many
-SELECT
-    t.id, t.transfer_number, t.sku_id, s.sku_code,
-    t.from_location_code, t.to_location_code, t.quantity, t.status, t.notes, t.created_at
-FROM inventory_transfers t
-INNER JOIN product_skus s ON s.id = t.sku_id
-ORDER BY t.created_at DESC, t.id DESC
-LIMIT 50;
-
--- name: InsertInventoryTransfer :one
-INSERT INTO inventory_transfers (transfer_number, sku_id, from_location_code, to_location_code, quantity, status, notes)
-VALUES (@transfer_number, @sku_id, @from_location_code, @to_location_code, @quantity, 'completed', @notes)
-RETURNING id, transfer_number, sku_id, from_location_code, to_location_code, quantity, status, notes, created_at;
-
 -- name: ListAdminOrderReturns :many
 SELECT
     r.id, r.return_number, r.order_id, r.order_number, r.customer_email,
@@ -427,36 +348,6 @@ WHERE customer_id = @customer_id
 ORDER BY created_at DESC, id DESC
 LIMIT 50;
 
--- name: AdjustSKUStockReturning :one
-UPDATE product_skus
-SET available_stock = available_stock + @delta::int,
-    updated_at = NOW()
-WHERE id = @id
-  AND available_stock + @delta::int >= 0
-RETURNING available_stock;
-
--- name: GetActiveInventoryLocation :one
-SELECT code FROM inventory_locations WHERE code = @code AND is_active;
-
--- name: GetWarehouseSKUQuantity :one
-SELECT COALESCE((
-    SELECT quantity FROM warehouse_sku_stock WHERE sku_id = @sku_id AND location_code = @location_code
-), 0)::int;
-
--- name: SetWarehouseSKUQuantity :exec
-INSERT INTO warehouse_sku_stock (sku_id, location_code, quantity)
-VALUES (@sku_id, @location_code, @quantity)
-ON CONFLICT (sku_id, location_code) DO UPDATE SET quantity = EXCLUDED.quantity;
-
--- name: ListWarehouseSKUQuantity :many
-SELECT sku.id AS sku_id, sku.sku_code, loc.code AS location_code,
-       CASE WHEN loc.code = 'GENEVA_BONDED' THEN sku.available_stock ELSE COALESCE(stock.quantity, 0) END::int AS quantity
-FROM product_skus sku
-CROSS JOIN inventory_locations loc
-LEFT JOIN warehouse_sku_stock stock ON stock.sku_id = sku.id AND stock.location_code = loc.code
-WHERE loc.is_active AND (loc.code = 'GENEVA_BONDED' OR stock.sku_id IS NOT NULL)
-ORDER BY sku.sku_code, loc.code;
-
 -- name: BulkUpdateProductMetadata :exec
 UPDATE products
 SET brand = COALESCE(NULLIF(@brand::text, ''), brand),
@@ -470,3 +361,99 @@ INSERT INTO product_translations (product_id, locale, title, short_description, 
 VALUES (@product_id, 'zh', @title, @short_description, '', '', '')
 ON CONFLICT (product_id, locale) DO UPDATE
 SET title = EXCLUDED.title, short_description = EXCLUDED.short_description;
+
+-- name: GetAdminProductForUpdate :one
+SELECT
+    p.id,
+    p.slug,
+    p.brand,
+    p.status,
+    COALESCE(
+        (SELECT pt.title FROM product_translations pt WHERE pt.product_id = p.id AND pt.locale = 'zh' LIMIT 1),
+        p.slug
+    )::text AS title
+FROM products p
+WHERE p.id = @id
+FOR UPDATE;
+
+-- name: CountProductOrderItems :one
+SELECT COUNT(*)::bigint
+FROM order_items oi
+INNER JOIN product_skus ps ON ps.id = oi.sku_id
+WHERE ps.product_id = @product_id;
+
+-- name: DeleteAdminProduct :execrows
+DELETE FROM products
+WHERE id = @id;
+
+-- name: GetAdminCollectionForUpdate :one
+SELECT
+    c.id,
+    c.slug,
+    c.collection_type,
+    COALESCE(
+        (SELECT ct.title FROM collection_translations ct WHERE ct.collection_id = c.id AND ct.locale = 'zh' LIMIT 1),
+        c.slug
+    )::text AS title
+FROM collections c
+WHERE c.id = @id
+FOR UPDATE;
+
+-- name: DeleteAdminCollection :execrows
+DELETE FROM collections
+WHERE id = @id;
+
+-- name: GetAdminCustomerForUpdate :one
+SELECT
+    id,
+    email,
+    full_name,
+    is_active
+FROM customers
+WHERE id = @id
+FOR UPDATE;
+
+-- name: CountCustomerOrdersForDelete :one
+SELECT COUNT(*)::bigint
+FROM orders
+WHERE customer_id = @customer_id::bigint
+   OR LOWER(customer_email) = LOWER(@email::text);
+
+-- name: DeleteCustomerVerificationThrottleByEmail :exec
+DELETE FROM customer_verification_throttle
+WHERE LOWER(email) = LOWER(@email::text);
+
+-- name: DeleteAdminCustomer :execrows
+DELETE FROM customers
+WHERE id = @id;
+
+-- name: GetAdminDiscountForUpdate :one
+SELECT
+    id,
+    code,
+    title,
+    status,
+    used_count
+FROM discounts
+WHERE id = @id
+FOR UPDATE;
+
+-- name: GetAdminCampaignForUpdate :one
+SELECT
+    id,
+    name,
+    channel_code,
+    utm_campaign,
+    status
+FROM marketing_campaigns
+WHERE id = @id
+FOR UPDATE;
+
+-- name: CountCampaignAttributedOrders :one
+SELECT COUNT(*)::bigint
+FROM order_campaigns
+WHERE campaign_id = @campaign_id;
+
+-- name: DeleteAdminCampaign :execrows
+DELETE FROM marketing_campaigns
+WHERE id = @id;

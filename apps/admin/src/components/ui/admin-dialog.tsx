@@ -2,7 +2,7 @@ import { Button, type ButtonProps, Modal } from "@repo/ui";
 import { X } from "lucide-react";
 import { createContext, type ReactNode, useContext, useState } from "react";
 
-export type AdminDialogSize = "md" | "lg" | "xl";
+type AdminDialogSize = "md" | "lg" | "xl";
 
 const AdminDialogCloseContext = createContext<(() => void) | null>(null);
 
@@ -54,6 +54,8 @@ export function ActionDialog({
   variant = "secondary",
   buttonSize = "sm",
   size = "md",
+  disabled = false,
+  buttonTitle,
   children,
 }: {
   title: string;
@@ -61,6 +63,8 @@ export function ActionDialog({
   variant?: ButtonProps["variant"];
   buttonSize?: ButtonProps["size"];
   size?: AdminDialogSize;
+  disabled?: boolean;
+  buttonTitle?: string;
   children: (close: () => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -72,6 +76,8 @@ export function ActionDialog({
       <Button
         variant={variant}
         size={buttonSize}
+        disabled={disabled}
+        title={buttonTitle}
         aria-haspopup="dialog"
         onClick={() => {
           setRevision((current) => current + 1);

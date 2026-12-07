@@ -1,9 +1,10 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { type ReactElement, useState } from "react";
 import { AdminSelect } from "../../components/ui/admin-select";
 import { Badge } from "../../components/ui/badge";
 import { Card } from "../../components/ui/card";
 import { Input } from "../../components/ui/input";
+import { PageGuideButton } from "../../components/ui/page-guide";
 import { adminApiClient } from "../../lib/api";
 import { ADMIN_LABELS } from "../../lib/i18n";
 import { useAdminLang } from "../layout/admin-shell";
@@ -16,8 +17,12 @@ const ENTITY_LABELS: Record<string, { zh: string; en: string }> = {
   payment_provider: { zh: "支付渠道", en: "Payment" },
   media_asset: { zh: "媒体素材", en: "Media" },
   role: { zh: "角色权限", en: "Role" },
-  staff: { zh: "管理员", en: "Staff" },
+  admin_user: { zh: "管理员账号", en: "Admin staff" },
   product: { zh: "商品", en: "Product" },
+  collection: { zh: "商品系列", en: "Collection" },
+  customer: { zh: "客户", en: "Customer" },
+  discount: { zh: "优惠码", en: "Discount" },
+  campaign: { zh: "营销活动", en: "Campaign" },
   agent: { zh: "代理", en: "Partner" },
 };
 
@@ -36,6 +41,7 @@ export function AuditPage(): ReactElement {
 
   const logsQuery = useQuery({
     queryKey: ["admin-audit-logs", entityType],
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const res = await adminApiClient.GET("/v1/admin/audit-logs", {
         params: {
@@ -57,7 +63,10 @@ export function AuditPage(): ReactElement {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold text-[#0f2140]">{copy.title}</h1>
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-2xl font-bold text-[#0f2140]">{copy.title}</h1>
+          <PageGuideButton page="audit" />
+        </div>
       </div>
 
       <Card className="space-y-4">
@@ -70,9 +79,17 @@ export function AuditPage(): ReactElement {
             onValueChange={setEntityType}
             options={[
               { value: "", label: zh ? "全部操作对象" : "All entities" },
-              { value: "sku", label: zh ? "SKU 规格" : "SKU" },
               { value: "order", label: zh ? "订单" : "Orders" },
+              { value: "product", label: zh ? "商品" : "Products" },
+              { value: "collection", label: zh ? "商品系列" : "Collections" },
+              { value: "sku", label: zh ? "SKU 规格" : "SKU" },
+              { value: "customer", label: zh ? "客户" : "Customers" },
+              { value: "discount", label: zh ? "优惠码" : "Discounts" },
+              { value: "campaign", label: zh ? "营销活动" : "Campaigns" },
+              { value: "agent", label: zh ? "代理" : "Partners" },
               { value: "payment_provider", label: zh ? "支付渠道" : "Payment channels" },
+              { value: "admin_user", label: zh ? "管理员账号" : "Admin staff" },
+              { value: "role", label: zh ? "角色权限" : "Roles" },
               { value: "media_asset", label: zh ? "媒体素材" : "Media" },
             ]}
           />
@@ -86,7 +103,7 @@ export function AuditPage(): ReactElement {
           />
         </div>
 
-        <QueryResult query={logsQuery} transitionKey={`${entityType}-${keyword}`}>
+        <QueryResult query={logsQuery}>
           {(logs) => {
             const q = keyword.trim().toLowerCase();
             const filtered = q

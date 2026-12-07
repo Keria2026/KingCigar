@@ -8,7 +8,7 @@ export const ORDER_STATUS_BADGES: Record<string, string> = {
   refunded: "bg-rose-100 text-rose-900 border-rose-300",
 };
 
-export const PACKING_PREF_LABELS: Record<string, string> = {
+const PACKING_PREF_LABELS: Record<string, string> = {
   standard_sealed: "原盒不拆封恒湿直邮",
   split_parcel: "智能分箱阳光清关",
   gift_humidified: "雪松木礼盒恒湿装",
@@ -44,8 +44,6 @@ const statusLabels = {
     approved: "已批准",
     completed: "已完成",
     rejected: "已拒绝",
-    ordered: "待入库",
-    received: "已入库",
     disabled: "停用",
     paused: "暂停",
   },
@@ -68,8 +66,6 @@ const statusLabels = {
     approved: "Approved",
     completed: "Completed",
     rejected: "Rejected",
-    ordered: "Awaiting receipt",
-    received: "Received",
     disabled: "Disabled",
     paused: "Paused",
   },

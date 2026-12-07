@@ -384,3 +384,25 @@ SELECT
 FROM agents a
 WHERE a.parent_agent_id = @parent_agent_id::bigint
 ORDER BY paid_sales_cny_minor DESC, a.id ASC;
+
+-- name: GetAdminAgentForUpdate :one
+SELECT
+    id,
+    agent_code,
+    email,
+    display_name,
+    level,
+    status
+FROM agents
+WHERE id = @id
+FOR UPDATE;
+
+-- name: CountAgentDeleteDependencies :one
+SELECT
+    (SELECT COUNT(*)::bigint FROM agents sa WHERE sa.parent_agent_id = @agent_id::bigint) AS sub_agent_count,
+    (SELECT COUNT(*)::bigint FROM orders o WHERE o.agent_id = @agent_id::bigint) AS order_count,
+    (SELECT COUNT(*)::bigint FROM agent_commissions ac WHERE ac.beneficiary_agent_id = @agent_id::bigint OR ac.source_agent_id = @agent_id::bigint) AS commission_count;
+
+-- name: DeleteAdminAgent :execrows
+DELETE FROM agents
+WHERE id = @id;

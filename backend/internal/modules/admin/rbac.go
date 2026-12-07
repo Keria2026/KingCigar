@@ -566,6 +566,70 @@ func (s *Service) UpdateStaff(ctx context.Context, staffID int64, in UpdateStaff
 	return staffItemFromProfile(profile), nil
 }
 
+// DeleteStaff permanently deletes an admin staff account while protecting the current operator and the last active super admin.
+func (s *Service) DeleteStaff(ctx context.Context, staffID int64) error {
+	if s.pool == nil {
+		return ErrNotFound
+	}
+	if staffID <= 0 {
+		return fmt.Errorf("%w: invalid staff id", ErrInvalidInput)
+	}
+	if claims, ok := auth.ClaimsFromContext(ctx); ok && claims.Subject == staffID {
+		return fmt.Errorf("%w: 不能删除当前正在登录的管理员账号", ErrConflict)
+	}
+
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin delete staff tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	qtx := sqlcgen.New(tx)
+	existing, err := qtx.GetAdminUserByID(ctx, staffID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		return fmt.Errorf("lookup admin staff %d: %w", staffID, err)
+	}
+
+	wasSuper := existing.IsSuperAdmin || isSuperAdminRole(existing.RoleCode, existing.RolePermissions)
+	if wasSuper {
+		remaining, countErr := qtx.CountActiveSuperAdminsExcluding(ctx, staffID)
+		if countErr != nil {
+			return fmt.Errorf("check remaining super admins: %w", countErr)
+		}
+		if remaining == 0 {
+			return fmt.Errorf("%w: 系统至少需要保留一名启用中的超级管理员，不可删除最后一个超管账号", ErrConflict)
+		}
+	}
+
+	affected, err := qtx.DeleteAdminStaff(ctx, staffID)
+	if err != nil {
+		return fmt.Errorf("delete admin staff %d: %w", staffID, err)
+	}
+	if affected == 0 {
+		return ErrNotFound
+	}
+
+	if err := recordAudit(
+		ctx,
+		qtx,
+		"admin_staff.deleted",
+		"admin_user",
+		existing.Email,
+		fmt.Sprintf("删除管理员账号 %s (%s)", existing.DisplayName, existing.Email),
+		map[string]string{"email": existing.Email, "role_code": existing.RoleCode},
+	); err != nil {
+		return err
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit delete staff tx: %w", err)
+	}
+	return nil
+}
+
 // RegisterRBAC mounts /v1/admin/roles and /v1/admin/staff endpoints onto api.
 func (h *Handler) RegisterRBAC(api huma.API) {
 	huma.Register(api, huma.Operation{
@@ -626,6 +690,15 @@ func (h *Handler) RegisterRBAC(api huma.API) {
 		Summary:     "Update admin operator role, status, or password",
 		Tags:        []string{"Admin RBAC"},
 	}, h.updateStaff)
+
+	huma.Register(api, huma.Operation{
+		OperationID:   "delete-admin-staff",
+		Method:        http.MethodDelete,
+		Path:          "/v1/admin/staff/{id}",
+		DefaultStatus: http.StatusNoContent,
+		Summary:       "Delete admin operator account",
+		Tags:          []string{"Admin RBAC"},
+	}, h.deleteStaff)
 }
 
 func (h *Handler) listRoles(ctx context.Context, _ *struct{}) (*RolesOverviewResponse, error) {
@@ -686,6 +759,13 @@ func (h *Handler) updateStaff(ctx context.Context, in *UpdateStaffHTTPInput) (*S
 		return nil, h.mapMutationError(ctx, "update admin staff failed", err)
 	}
 	return &StaffResponse{Body: item}, nil
+}
+
+func (h *Handler) deleteStaff(ctx context.Context, in *IDPathInput) (*struct{}, error) {
+	if err := h.svc.DeleteStaff(ctx, in.ID); err != nil {
+		return nil, h.mapMutationError(ctx, "delete admin staff failed", err)
+	}
+	return nil, nil
 }
 
 func sanitizeAssignablePermissions(raw []string) ([]string, error) {

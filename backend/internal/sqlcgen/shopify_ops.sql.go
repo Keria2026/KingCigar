@@ -29,27 +29,6 @@ func (q *Queries) AddCollectionProduct(ctx context.Context, arg AddCollectionPro
 	return err
 }
 
-const adjustSKUStockReturning = `-- name: AdjustSKUStockReturning :one
-UPDATE product_skus
-SET available_stock = available_stock + $1::int,
-    updated_at = NOW()
-WHERE id = $2
-  AND available_stock + $1::int >= 0
-RETURNING available_stock
-`
-
-type AdjustSKUStockReturningParams struct {
-	Delta int32
-	ID    int64
-}
-
-func (q *Queries) AdjustSKUStockReturning(ctx context.Context, arg AdjustSKUStockReturningParams) (int32, error) {
-	row := q.db.QueryRow(ctx, adjustSKUStockReturning, arg.Delta, arg.ID)
-	var available_stock int32
-	err := row.Scan(&available_stock)
-	return available_stock, err
-}
-
 const bulkAddProductTag = `-- name: BulkAddProductTag :exec
 UPDATE products
 SET tags = CASE
@@ -140,6 +119,91 @@ func (q *Queries) ClearCollectionProducts(ctx context.Context, collectionID int6
 	return err
 }
 
+const countCampaignAttributedOrders = `-- name: CountCampaignAttributedOrders :one
+SELECT COUNT(*)::bigint
+FROM order_campaigns
+WHERE campaign_id = $1
+`
+
+func (q *Queries) CountCampaignAttributedOrders(ctx context.Context, campaignID int64) (int64, error) {
+	row := q.db.QueryRow(ctx, countCampaignAttributedOrders, campaignID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const countCustomerOrdersForDelete = `-- name: CountCustomerOrdersForDelete :one
+SELECT COUNT(*)::bigint
+FROM orders
+WHERE customer_id = $1::bigint
+   OR LOWER(customer_email) = LOWER($2::text)
+`
+
+type CountCustomerOrdersForDeleteParams struct {
+	CustomerID int64
+	Email      string
+}
+
+func (q *Queries) CountCustomerOrdersForDelete(ctx context.Context, arg CountCustomerOrdersForDeleteParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countCustomerOrdersForDelete, arg.CustomerID, arg.Email)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const countProductOrderItems = `-- name: CountProductOrderItems :one
+SELECT COUNT(*)::bigint
+FROM order_items oi
+INNER JOIN product_skus ps ON ps.id = oi.sku_id
+WHERE ps.product_id = $1
+`
+
+func (q *Queries) CountProductOrderItems(ctx context.Context, productID int64) (int64, error) {
+	row := q.db.QueryRow(ctx, countProductOrderItems, productID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const deleteAdminCampaign = `-- name: DeleteAdminCampaign :execrows
+DELETE FROM marketing_campaigns
+WHERE id = $1
+`
+
+func (q *Queries) DeleteAdminCampaign(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteAdminCampaign, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteAdminCollection = `-- name: DeleteAdminCollection :execrows
+DELETE FROM collections
+WHERE id = $1
+`
+
+func (q *Queries) DeleteAdminCollection(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteAdminCollection, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteAdminCustomer = `-- name: DeleteAdminCustomer :execrows
+DELETE FROM customers
+WHERE id = $1
+`
+
+func (q *Queries) DeleteAdminCustomer(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteAdminCustomer, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteAdminDiscount = `-- name: DeleteAdminDiscount :exec
 DELETE FROM discounts WHERE id = $1
 `
@@ -149,15 +213,93 @@ func (q *Queries) DeleteAdminDiscount(ctx context.Context, id int64) error {
 	return err
 }
 
-const getActiveInventoryLocation = `-- name: GetActiveInventoryLocation :one
-SELECT code FROM inventory_locations WHERE code = $1 AND is_active
+const deleteAdminProduct = `-- name: DeleteAdminProduct :execrows
+DELETE FROM products
+WHERE id = $1
 `
 
-func (q *Queries) GetActiveInventoryLocation(ctx context.Context, code string) (string, error) {
-	row := q.db.QueryRow(ctx, getActiveInventoryLocation, code)
-	var code_2 string
-	err := row.Scan(&code_2)
-	return code_2, err
+func (q *Queries) DeleteAdminProduct(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteAdminProduct, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteCustomerVerificationThrottleByEmail = `-- name: DeleteCustomerVerificationThrottleByEmail :exec
+DELETE FROM customer_verification_throttle
+WHERE LOWER(email) = LOWER($1::text)
+`
+
+func (q *Queries) DeleteCustomerVerificationThrottleByEmail(ctx context.Context, email string) error {
+	_, err := q.db.Exec(ctx, deleteCustomerVerificationThrottleByEmail, email)
+	return err
+}
+
+const getAdminCampaignForUpdate = `-- name: GetAdminCampaignForUpdate :one
+SELECT
+    id,
+    name,
+    channel_code,
+    utm_campaign,
+    status
+FROM marketing_campaigns
+WHERE id = $1
+FOR UPDATE
+`
+
+type GetAdminCampaignForUpdateRow struct {
+	ID          int64
+	Name        string
+	ChannelCode string
+	UtmCampaign string
+	Status      string
+}
+
+func (q *Queries) GetAdminCampaignForUpdate(ctx context.Context, id int64) (GetAdminCampaignForUpdateRow, error) {
+	row := q.db.QueryRow(ctx, getAdminCampaignForUpdate, id)
+	var i GetAdminCampaignForUpdateRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.ChannelCode,
+		&i.UtmCampaign,
+		&i.Status,
+	)
+	return i, err
+}
+
+const getAdminCollectionForUpdate = `-- name: GetAdminCollectionForUpdate :one
+SELECT
+    c.id,
+    c.slug,
+    c.collection_type,
+    COALESCE(
+        (SELECT ct.title FROM collection_translations ct WHERE ct.collection_id = c.id AND ct.locale = 'zh' LIMIT 1),
+        c.slug
+    )::text AS title
+FROM collections c
+WHERE c.id = $1
+FOR UPDATE
+`
+
+type GetAdminCollectionForUpdateRow struct {
+	ID             int64
+	Slug           string
+	CollectionType string
+	Title          string
+}
+
+func (q *Queries) GetAdminCollectionForUpdate(ctx context.Context, id int64) (GetAdminCollectionForUpdateRow, error) {
+	row := q.db.QueryRow(ctx, getAdminCollectionForUpdate, id)
+	var i GetAdminCollectionForUpdateRow
+	err := row.Scan(
+		&i.ID,
+		&i.Slug,
+		&i.CollectionType,
+		&i.Title,
+	)
+	return i, err
 }
 
 const getAdminCustomerByID = `-- name: GetAdminCustomerByID :one
@@ -219,6 +361,69 @@ func (q *Queries) GetAdminCustomerByID(ctx context.Context, id int64) (GetAdminC
 	return i, err
 }
 
+const getAdminCustomerForUpdate = `-- name: GetAdminCustomerForUpdate :one
+SELECT
+    id,
+    email,
+    full_name,
+    is_active
+FROM customers
+WHERE id = $1
+FOR UPDATE
+`
+
+type GetAdminCustomerForUpdateRow struct {
+	ID       int64
+	Email    string
+	FullName string
+	IsActive bool
+}
+
+func (q *Queries) GetAdminCustomerForUpdate(ctx context.Context, id int64) (GetAdminCustomerForUpdateRow, error) {
+	row := q.db.QueryRow(ctx, getAdminCustomerForUpdate, id)
+	var i GetAdminCustomerForUpdateRow
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.FullName,
+		&i.IsActive,
+	)
+	return i, err
+}
+
+const getAdminDiscountForUpdate = `-- name: GetAdminDiscountForUpdate :one
+SELECT
+    id,
+    code,
+    title,
+    status,
+    used_count
+FROM discounts
+WHERE id = $1
+FOR UPDATE
+`
+
+type GetAdminDiscountForUpdateRow struct {
+	ID        int64
+	Code      string
+	Title     string
+	Status    string
+	UsedCount int32
+}
+
+func (q *Queries) GetAdminDiscountForUpdate(ctx context.Context, id int64) (GetAdminDiscountForUpdateRow, error) {
+	row := q.db.QueryRow(ctx, getAdminDiscountForUpdate, id)
+	var i GetAdminDiscountForUpdateRow
+	err := row.Scan(
+		&i.ID,
+		&i.Code,
+		&i.Title,
+		&i.Status,
+		&i.UsedCount,
+	)
+	return i, err
+}
+
 const getAdminOrderReturnForUpdate = `-- name: GetAdminOrderReturnForUpdate :one
 SELECT
     id, return_number, order_id, order_number, customer_email,
@@ -263,48 +468,40 @@ func (q *Queries) GetAdminOrderReturnForUpdate(ctx context.Context, id int64) (G
 	return i, err
 }
 
-const getPurchaseOrderForUpdate = `-- name: GetPurchaseOrderForUpdate :one
-SELECT id, po_number, location_code, status
-FROM purchase_orders
-WHERE id = $1
+const getAdminProductForUpdate = `-- name: GetAdminProductForUpdate :one
+SELECT
+    p.id,
+    p.slug,
+    p.brand,
+    p.status,
+    COALESCE(
+        (SELECT pt.title FROM product_translations pt WHERE pt.product_id = p.id AND pt.locale = 'zh' LIMIT 1),
+        p.slug
+    )::text AS title
+FROM products p
+WHERE p.id = $1
 FOR UPDATE
 `
 
-type GetPurchaseOrderForUpdateRow struct {
-	ID           int64
-	PoNumber     string
-	LocationCode string
-	Status       string
+type GetAdminProductForUpdateRow struct {
+	ID     int64
+	Slug   string
+	Brand  string
+	Status string
+	Title  string
 }
 
-func (q *Queries) GetPurchaseOrderForUpdate(ctx context.Context, id int64) (GetPurchaseOrderForUpdateRow, error) {
-	row := q.db.QueryRow(ctx, getPurchaseOrderForUpdate, id)
-	var i GetPurchaseOrderForUpdateRow
+func (q *Queries) GetAdminProductForUpdate(ctx context.Context, id int64) (GetAdminProductForUpdateRow, error) {
+	row := q.db.QueryRow(ctx, getAdminProductForUpdate, id)
+	var i GetAdminProductForUpdateRow
 	err := row.Scan(
 		&i.ID,
-		&i.PoNumber,
-		&i.LocationCode,
+		&i.Slug,
+		&i.Brand,
 		&i.Status,
+		&i.Title,
 	)
 	return i, err
-}
-
-const getWarehouseSKUQuantity = `-- name: GetWarehouseSKUQuantity :one
-SELECT COALESCE((
-    SELECT quantity FROM warehouse_sku_stock WHERE sku_id = $1 AND location_code = $2
-), 0)::int
-`
-
-type GetWarehouseSKUQuantityParams struct {
-	SkuID        int64
-	LocationCode string
-}
-
-func (q *Queries) GetWarehouseSKUQuantity(ctx context.Context, arg GetWarehouseSKUQuantityParams) (int32, error) {
-	row := q.db.QueryRow(ctx, getWarehouseSKUQuantity, arg.SkuID, arg.LocationCode)
-	var column_1 int32
-	err := row.Scan(&column_1)
-	return column_1, err
 }
 
 const incrementSalesChannelOrders = `-- name: IncrementSalesChannelOrders :exec
@@ -481,45 +678,6 @@ func (q *Queries) InsertAdminProduct(ctx context.Context, arg InsertAdminProduct
 	return id, err
 }
 
-const insertInventoryTransfer = `-- name: InsertInventoryTransfer :one
-INSERT INTO inventory_transfers (transfer_number, sku_id, from_location_code, to_location_code, quantity, status, notes)
-VALUES ($1, $2, $3, $4, $5, 'completed', $6)
-RETURNING id, transfer_number, sku_id, from_location_code, to_location_code, quantity, status, notes, created_at
-`
-
-type InsertInventoryTransferParams struct {
-	TransferNumber   string
-	SkuID            int64
-	FromLocationCode string
-	ToLocationCode   string
-	Quantity         int32
-	Notes            string
-}
-
-func (q *Queries) InsertInventoryTransfer(ctx context.Context, arg InsertInventoryTransferParams) (InventoryTransfer, error) {
-	row := q.db.QueryRow(ctx, insertInventoryTransfer,
-		arg.TransferNumber,
-		arg.SkuID,
-		arg.FromLocationCode,
-		arg.ToLocationCode,
-		arg.Quantity,
-		arg.Notes,
-	)
-	var i InventoryTransfer
-	err := row.Scan(
-		&i.ID,
-		&i.TransferNumber,
-		&i.SkuID,
-		&i.FromLocationCode,
-		&i.ToLocationCode,
-		&i.Quantity,
-		&i.Status,
-		&i.Notes,
-		&i.CreatedAt,
-	)
-	return i, err
-}
-
 const insertMarketingCampaign = `-- name: InsertMarketingCampaign :one
 INSERT INTO marketing_campaigns (name, channel_code, discount_code, utm_campaign, status, budget_chf_cents, banner_title)
 VALUES ($1, $2, UPPER($3::text), $4, $5, $6, $7)
@@ -575,85 +733,6 @@ func (q *Queries) InsertMarketingCampaign(ctx context.Context, arg InsertMarketi
 		&i.AttributedRevenueCnyMinor,
 		&i.BannerTitle,
 		&i.CreatedAt,
-	)
-	return i, err
-}
-
-const insertPurchaseOrder = `-- name: InsertPurchaseOrder :one
-INSERT INTO purchase_orders (po_number, supplier_name, location_code, status, total_cost_chf_cents, expected_at, notes)
-VALUES ($1, $2, $3, 'ordered', $4, $5, $6)
-RETURNING id, po_number, supplier_name, location_code, status, total_cost_chf_cents, expected_at, received_at, notes, created_at, updated_at
-`
-
-type InsertPurchaseOrderParams struct {
-	PoNumber          string
-	SupplierName      string
-	LocationCode      string
-	TotalCostChfCents int64
-	ExpectedAt        pgtype.Timestamptz
-	Notes             string
-}
-
-func (q *Queries) InsertPurchaseOrder(ctx context.Context, arg InsertPurchaseOrderParams) (PurchaseOrder, error) {
-	row := q.db.QueryRow(ctx, insertPurchaseOrder,
-		arg.PoNumber,
-		arg.SupplierName,
-		arg.LocationCode,
-		arg.TotalCostChfCents,
-		arg.ExpectedAt,
-		arg.Notes,
-	)
-	var i PurchaseOrder
-	err := row.Scan(
-		&i.ID,
-		&i.PoNumber,
-		&i.SupplierName,
-		&i.LocationCode,
-		&i.Status,
-		&i.TotalCostChfCents,
-		&i.ExpectedAt,
-		&i.ReceivedAt,
-		&i.Notes,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-	)
-	return i, err
-}
-
-const insertPurchaseOrderItem = `-- name: InsertPurchaseOrderItem :one
-INSERT INTO purchase_order_items (po_id, sku_id, sku_code, product_title, ordered_qty, received_qty, unit_cost_chf_cents)
-VALUES ($1, $2, $3, $4, $5, 0, $6)
-RETURNING id, po_id, sku_id, sku_code, product_title, ordered_qty, received_qty, unit_cost_chf_cents
-`
-
-type InsertPurchaseOrderItemParams struct {
-	PoID             int64
-	SkuID            int64
-	SkuCode          string
-	ProductTitle     string
-	OrderedQty       int32
-	UnitCostChfCents int64
-}
-
-func (q *Queries) InsertPurchaseOrderItem(ctx context.Context, arg InsertPurchaseOrderItemParams) (PurchaseOrderItem, error) {
-	row := q.db.QueryRow(ctx, insertPurchaseOrderItem,
-		arg.PoID,
-		arg.SkuID,
-		arg.SkuCode,
-		arg.ProductTitle,
-		arg.OrderedQty,
-		arg.UnitCostChfCents,
-	)
-	var i PurchaseOrderItem
-	err := row.Scan(
-		&i.ID,
-		&i.PoID,
-		&i.SkuID,
-		&i.SkuCode,
-		&i.ProductTitle,
-		&i.OrderedQty,
-		&i.ReceivedQty,
-		&i.UnitCostChfCents,
 	)
 	return i, err
 }
@@ -1133,169 +1212,6 @@ func (q *Queries) ListCollectionProductIDs(ctx context.Context, collectionID int
 	return items, nil
 }
 
-const listInventoryLocations = `-- name: ListInventoryLocations :many
-SELECT id, code, name, country, is_primary, channel_sync_enabled, is_active
-FROM inventory_locations
-ORDER BY is_primary DESC, id ASC
-`
-
-type ListInventoryLocationsRow struct {
-	ID                 int64
-	Code               string
-	Name               string
-	Country            string
-	IsPrimary          bool
-	ChannelSyncEnabled bool
-	IsActive           bool
-}
-
-func (q *Queries) ListInventoryLocations(ctx context.Context) ([]ListInventoryLocationsRow, error) {
-	rows, err := q.db.Query(ctx, listInventoryLocations)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListInventoryLocationsRow{}
-	for rows.Next() {
-		var i ListInventoryLocationsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Code,
-			&i.Name,
-			&i.Country,
-			&i.IsPrimary,
-			&i.ChannelSyncEnabled,
-			&i.IsActive,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listInventoryMovements = `-- name: ListInventoryMovements :many
-SELECT
-    m.id,
-    m.sku_id,
-    s.sku_code,
-    m.location_code,
-    m.movement_type,
-    m.delta_qty,
-    m.stock_after,
-    m.reference_code,
-    m.actor,
-    m.reason,
-    m.created_at
-FROM inventory_movements m
-INNER JOIN product_skus s ON s.id = m.sku_id
-ORDER BY m.created_at DESC, m.id DESC
-LIMIT $1::int
-`
-
-type ListInventoryMovementsRow struct {
-	ID            int64
-	SkuID         int64
-	SkuCode       string
-	LocationCode  string
-	MovementType  string
-	DeltaQty      int32
-	StockAfter    int32
-	ReferenceCode string
-	Actor         string
-	Reason        string
-	CreatedAt     time.Time
-}
-
-func (q *Queries) ListInventoryMovements(ctx context.Context, rowLimit int32) ([]ListInventoryMovementsRow, error) {
-	rows, err := q.db.Query(ctx, listInventoryMovements, rowLimit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListInventoryMovementsRow{}
-	for rows.Next() {
-		var i ListInventoryMovementsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.SkuID,
-			&i.SkuCode,
-			&i.LocationCode,
-			&i.MovementType,
-			&i.DeltaQty,
-			&i.StockAfter,
-			&i.ReferenceCode,
-			&i.Actor,
-			&i.Reason,
-			&i.CreatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listInventoryTransfers = `-- name: ListInventoryTransfers :many
-SELECT
-    t.id, t.transfer_number, t.sku_id, s.sku_code,
-    t.from_location_code, t.to_location_code, t.quantity, t.status, t.notes, t.created_at
-FROM inventory_transfers t
-INNER JOIN product_skus s ON s.id = t.sku_id
-ORDER BY t.created_at DESC, t.id DESC
-LIMIT 50
-`
-
-type ListInventoryTransfersRow struct {
-	ID               int64
-	TransferNumber   string
-	SkuID            int64
-	SkuCode          string
-	FromLocationCode string
-	ToLocationCode   string
-	Quantity         int32
-	Status           string
-	Notes            string
-	CreatedAt        time.Time
-}
-
-func (q *Queries) ListInventoryTransfers(ctx context.Context) ([]ListInventoryTransfersRow, error) {
-	rows, err := q.db.Query(ctx, listInventoryTransfers)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListInventoryTransfersRow{}
-	for rows.Next() {
-		var i ListInventoryTransfersRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.TransferNumber,
-			&i.SkuID,
-			&i.SkuCode,
-			&i.FromLocationCode,
-			&i.ToLocationCode,
-			&i.Quantity,
-			&i.Status,
-			&i.Notes,
-			&i.CreatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listMarketingCampaigns = `-- name: ListMarketingCampaigns :many
 SELECT c.id, c.name, c.channel_code, c.discount_code, c.utm_campaign, c.status, c.budget_chf_cents,
        (c.attributed_orders + COALESCE(stats.orders_count, 0))::int AS attributed_orders,
@@ -1362,82 +1278,6 @@ func (q *Queries) ListMarketingCampaigns(ctx context.Context) ([]ListMarketingCa
 	return items, nil
 }
 
-const listPurchaseOrderItems = `-- name: ListPurchaseOrderItems :many
-SELECT id, po_id, sku_id, sku_code, product_title, ordered_qty, received_qty, unit_cost_chf_cents
-FROM purchase_order_items
-WHERE po_id = $1
-ORDER BY id ASC
-`
-
-func (q *Queries) ListPurchaseOrderItems(ctx context.Context, poID int64) ([]PurchaseOrderItem, error) {
-	rows, err := q.db.Query(ctx, listPurchaseOrderItems, poID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []PurchaseOrderItem{}
-	for rows.Next() {
-		var i PurchaseOrderItem
-		if err := rows.Scan(
-			&i.ID,
-			&i.PoID,
-			&i.SkuID,
-			&i.SkuCode,
-			&i.ProductTitle,
-			&i.OrderedQty,
-			&i.ReceivedQty,
-			&i.UnitCostChfCents,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listPurchaseOrders = `-- name: ListPurchaseOrders :many
-SELECT
-    id, po_number, supplier_name, location_code, status, total_cost_chf_cents,
-    expected_at, received_at, notes, created_at, updated_at
-FROM purchase_orders
-ORDER BY created_at DESC, id DESC
-`
-
-func (q *Queries) ListPurchaseOrders(ctx context.Context) ([]PurchaseOrder, error) {
-	rows, err := q.db.Query(ctx, listPurchaseOrders)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []PurchaseOrder{}
-	for rows.Next() {
-		var i PurchaseOrder
-		if err := rows.Scan(
-			&i.ID,
-			&i.PoNumber,
-			&i.SupplierName,
-			&i.LocationCode,
-			&i.Status,
-			&i.TotalCostChfCents,
-			&i.ExpectedAt,
-			&i.ReceivedAt,
-			&i.Notes,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listSalesChannels = `-- name: ListSalesChannels :many
 SELECT id, code, name, channel_type, is_enabled, auto_sync_stock, custom_utm_param, orders_count, updated_at
 FROM sales_channels
@@ -1472,104 +1312,6 @@ func (q *Queries) ListSalesChannels(ctx context.Context) ([]SalesChannel, error)
 		return nil, err
 	}
 	return items, nil
-}
-
-const listWarehouseSKUQuantity = `-- name: ListWarehouseSKUQuantity :many
-SELECT sku.id AS sku_id, sku.sku_code, loc.code AS location_code,
-       CASE WHEN loc.code = 'GENEVA_BONDED' THEN sku.available_stock ELSE COALESCE(stock.quantity, 0) END::int AS quantity
-FROM product_skus sku
-CROSS JOIN inventory_locations loc
-LEFT JOIN warehouse_sku_stock stock ON stock.sku_id = sku.id AND stock.location_code = loc.code
-WHERE loc.is_active AND (loc.code = 'GENEVA_BONDED' OR stock.sku_id IS NOT NULL)
-ORDER BY sku.sku_code, loc.code
-`
-
-type ListWarehouseSKUQuantityRow struct {
-	SkuID        int64
-	SkuCode      string
-	LocationCode string
-	Quantity     int32
-}
-
-func (q *Queries) ListWarehouseSKUQuantity(ctx context.Context) ([]ListWarehouseSKUQuantityRow, error) {
-	rows, err := q.db.Query(ctx, listWarehouseSKUQuantity)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListWarehouseSKUQuantityRow{}
-	for rows.Next() {
-		var i ListWarehouseSKUQuantityRow
-		if err := rows.Scan(
-			&i.SkuID,
-			&i.SkuCode,
-			&i.LocationCode,
-			&i.Quantity,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const markPurchaseOrderItemReceived = `-- name: MarkPurchaseOrderItemReceived :exec
-UPDATE purchase_order_items
-SET received_qty = ordered_qty
-WHERE id = $1
-`
-
-func (q *Queries) MarkPurchaseOrderItemReceived(ctx context.Context, id int64) error {
-	_, err := q.db.Exec(ctx, markPurchaseOrderItemReceived, id)
-	return err
-}
-
-const markPurchaseOrderReceived = `-- name: MarkPurchaseOrderReceived :one
-UPDATE purchase_orders
-SET status = 'received',
-    received_at = NOW(),
-    updated_at = NOW()
-WHERE id = $1
-RETURNING id, po_number, supplier_name, location_code, status, total_cost_chf_cents, expected_at, received_at, notes, created_at, updated_at
-`
-
-func (q *Queries) MarkPurchaseOrderReceived(ctx context.Context, id int64) (PurchaseOrder, error) {
-	row := q.db.QueryRow(ctx, markPurchaseOrderReceived, id)
-	var i PurchaseOrder
-	err := row.Scan(
-		&i.ID,
-		&i.PoNumber,
-		&i.SupplierName,
-		&i.LocationCode,
-		&i.Status,
-		&i.TotalCostChfCents,
-		&i.ExpectedAt,
-		&i.ReceivedAt,
-		&i.Notes,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-	)
-	return i, err
-}
-
-const setWarehouseSKUQuantity = `-- name: SetWarehouseSKUQuantity :exec
-INSERT INTO warehouse_sku_stock (sku_id, location_code, quantity)
-VALUES ($1, $2, $3)
-ON CONFLICT (sku_id, location_code) DO UPDATE SET quantity = EXCLUDED.quantity
-`
-
-type SetWarehouseSKUQuantityParams struct {
-	SkuID        int64
-	LocationCode string
-	Quantity     int32
-}
-
-func (q *Queries) SetWarehouseSKUQuantity(ctx context.Context, arg SetWarehouseSKUQuantityParams) error {
-	_, err := q.db.Exec(ctx, setWarehouseSKUQuantity, arg.SkuID, arg.LocationCode, arg.Quantity)
-	return err
 }
 
 const updateAdminCollection = `-- name: UpdateAdminCollection :exec

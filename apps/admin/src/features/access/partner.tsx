@@ -6,6 +6,7 @@ import { Check, Copy, LayoutDashboard, LogOut, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { ActionDialog } from "../../components/ui/admin-dialog";
 import { Badge } from "../../components/ui/badge";
+import { PageGuideButton } from "../../components/ui/page-guide";
 import { adminApiClient, STOREFRONT_BASE_URL } from "../../lib/api";
 import { ORDER_STATUS_BADGES, statusLabel } from "../../lib/badges";
 import { ActionForm, requireSuccess } from "../operations/action-form";
@@ -96,7 +97,10 @@ function PartnerWorkspace({ token, signOut }: { token: string; signOut: () => vo
               <img src="/brand/king-cigar-emblem.svg" alt="KingCigar" className="h-6 w-auto" />
             </span>
             <div>
-              <h1 className="text-lg font-bold text-[#0f2140]">代理分销工作台</h1>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="text-lg font-bold text-[#0f2140]">代理分销工作台</h1>
+                <PageGuideButton page="partner" />
+              </div>
               <p className="text-xs text-slate-600">推广链接、成交归因与人民币佣金结算</p>
             </div>
           </div>

@@ -1,18 +1,13 @@
 import { adminApiClient, STOREFRONT_BASE_URL } from "./api";
 
-export const MAX_MEDIA_UPLOAD_BYTES = 5 * 1024 * 1024;
-export const ALLOWED_MEDIA_MIME_TYPES = [
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/avif",
-] as const;
+const MAX_MEDIA_UPLOAD_BYTES = 5 * 1024 * 1024;
+const ALLOWED_MEDIA_MIME_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif"] as const;
 
 const RAW_CDN_BASE =
   import.meta.env.VITE_MEDIA_CDN_BASE_URL ?? "http://localhost:19000/king-cigar-media";
 
 /** Base CDN/MinIO URL used to preview uploaded catalog object keys. */
-export const ADMIN_MEDIA_CDN_BASE_URL = RAW_CDN_BASE.replace(/\/+$/, "");
+const ADMIN_MEDIA_CDN_BASE_URL = RAW_CDN_BASE.replace(/\/+$/, "");
 
 /** Resolves either an uploaded R2/MinIO object_key or a static storefront /media SVG asset. */
 export function resolveAdminMediaUrl(objectKey: string): string {
@@ -41,7 +36,7 @@ export function validateMediaFile(file: File): "type" | "size" | null {
 }
 
 /** Reads natural pixel dimensions of a local browser File without persisting blob URLs. */
-export async function readImageDimensions(file: File): Promise<{ width: number; height: number }> {
+async function readImageDimensions(file: File): Promise<{ width: number; height: number }> {
   const objectUrl = URL.createObjectURL(file);
   try {
     return await new Promise<{ width: number; height: number }>((resolve) => {
@@ -62,7 +57,7 @@ export async function readImageDimensions(file: File): Promise<{ width: number; 
   }
 }
 
-export interface UploadedMediaResult {
+interface UploadedMediaResult {
   objectKey: string;
   publicUrl: string;
   width: number;

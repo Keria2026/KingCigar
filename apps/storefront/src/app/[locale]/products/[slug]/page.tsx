@@ -1,6 +1,5 @@
 import { Star } from "lucide-react";
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactElement } from "react";
@@ -12,7 +11,6 @@ import { StrengthDots } from "../../../../features/catalog/strength-dots";
 import { getDictionary, isSupportedLocale } from "../../../../i18n/config";
 import { fetchProductDetail } from "../../../../lib/api";
 import { BRAND_CONFIG } from "../../../../lib/brand";
-import { CURRENCY_COOKIE_NAME, resolvePreferredCurrency } from "../../../../lib/currency";
 import { formatTenths, resolveAbsoluteMediaUrl } from "../../../../lib/media";
 import {
   buildCanonicalUrl,
@@ -53,11 +51,9 @@ export default async function ProductDetailPage({
     notFound();
   }
 
-  const cookieStore = await cookies();
-  const currency = resolvePreferredCurrency(cookieStore.get(CURRENCY_COOKIE_NAME)?.value, locale);
   const copy = getDictionary(locale);
 
-  const product = await fetchProductDetail(slug, locale, currency);
+  const product = await fetchProductDetail(slug, locale, "CNY");
   if (!product) {
     notFound();
   }

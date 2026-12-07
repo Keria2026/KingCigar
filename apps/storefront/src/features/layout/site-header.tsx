@@ -1,7 +1,7 @@
 "use client";
 
 import { GlassSearch, type GlassSearchLayer } from "@repo/liquid-glass";
-import { formatMinorAmount, LanguageMenu, Select } from "@repo/ui";
+import { formatMinorAmount, LanguageMenu } from "@repo/ui";
 import {
   ChevronDown,
   Flame,
@@ -63,16 +63,7 @@ export function SiteHeader({
 }): ReactElement {
   const router = useRouter();
   const pathname = usePathname();
-  const {
-    locale,
-    currency,
-    currencies,
-    setCurrency,
-    totalUnits,
-    quote,
-    wishlistSlugs,
-    openDrawer,
-  } = useCart();
+  const { locale, currency, totalUnits, quote, wishlistSlugs, openDrawer } = useCart();
   const copy = getDictionary(locale);
 
   const [searchTerm, setSearchTerm] = useState("");
@@ -127,8 +118,6 @@ export function SiteHeader({
     setMobileMenuOpen(false);
     router.push(target);
   };
-
-  const currencyCodes = currencies.length > 0 ? currencies.map((c) => c.code) : ["CNY"];
 
   const searchLayers = useMemo<GlassSearchLayer[]>(
     () => [
@@ -216,21 +205,9 @@ export function SiteHeader({
               {copy.haitaoGuide}
             </Link>
 
-            {currencyCodes.length > 1 ? (
-              <Select
-                ariaLabel="Currency selector"
-                tone="dark"
-                size="sm"
-                value={currency}
-                onValueChange={setCurrency}
-                options={currencyCodes.map((code) => ({ value: code, label: code }))}
-                className="w-[82px] font-semibold text-[#dcba83]"
-              />
-            ) : (
-              <span className="inline-flex h-7 items-center rounded-md border border-white/15 bg-white/5 px-2 text-xs font-semibold text-[#dcba83]">
-                ¥ CNY
-              </span>
-            )}
+            <span className="inline-flex h-7 items-center rounded-md border border-white/15 bg-white/5 px-2 text-xs font-semibold text-[#dcba83]">
+              ¥ CNY
+            </span>
 
             <LanguageMenu
               label="Language"

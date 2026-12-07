@@ -1,9 +1,9 @@
 import { EmptyState } from "@repo/ui";
 import { ArrowDown, ArrowUp, ArrowUpDown, Inbox } from "lucide-react";
-import { type ReactNode, useMemo, useState } from "react";
+import { Fragment, type ReactNode, useMemo, useState } from "react";
 import { useAdminLang } from "../layout/admin-shell";
 
-export interface WorkspaceColumn<T> {
+interface WorkspaceColumn<T> {
   label: string;
   header?: ReactNode;
   cell: (row: T) => ReactNode;
@@ -16,12 +16,16 @@ export function WorkspaceTable<T>({
   rows,
   columns,
   rowKey,
+  expandedRowKeys,
+  renderExpandedRow,
   emptyTitle,
   emptyDescription,
 }: {
   rows: readonly T[];
   columns: readonly WorkspaceColumn<T>[];
   rowKey: (row: T) => string | number;
+  expandedRowKeys?: ReadonlySet<string | number>;
+  renderExpandedRow?: (row: T) => ReactNode;
   emptyTitle?: string;
   emptyDescription?: string;
 }) {
@@ -123,29 +127,39 @@ export function WorkspaceTable<T>({
           </tr>
         </thead>
         <tbody className="divide-y divide-[#f0ece3]">
-          {sortedRows.map((row) => (
-            <tr
-              key={rowKey(row)}
-              className="transition-colors duration-150 hover:bg-[#faf8f4]/80 motion-reduce:transition-none"
-            >
-              {columns.map((col) => {
-                const alignClass =
-                  col.align === "right"
-                    ? "text-right tabular-nums"
-                    : col.align === "center"
-                      ? "text-center"
-                      : "text-left";
-                return (
-                  <td
-                    key={col.label}
-                    className={`px-4 py-3 align-middle ${alignClass} ${col.className ?? ""}`}
-                  >
-                    {col.cell(row)}
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
+          {sortedRows.map((row) => {
+            const key = rowKey(row);
+            const isExpanded = Boolean(renderExpandedRow && expandedRowKeys?.has(key));
+            return (
+              <Fragment key={key}>
+                <tr className="transition-colors duration-150 hover:bg-[#faf8f4]/80 motion-reduce:transition-none">
+                  {columns.map((col) => {
+                    const alignClass =
+                      col.align === "right"
+                        ? "text-right tabular-nums"
+                        : col.align === "center"
+                          ? "text-center"
+                          : "text-left";
+                    return (
+                      <td
+                        key={col.label}
+                        className={`px-4 py-3 align-middle ${alignClass} ${col.className ?? ""}`}
+                      >
+                        {col.cell(row)}
+                      </td>
+                    );
+                  })}
+                </tr>
+                {isExpanded && renderExpandedRow ? (
+                  <tr className="bg-[#faf8f4]">
+                    <td colSpan={columns.length} className="p-0">
+                      {renderExpandedRow(row)}
+                    </td>
+                  </tr>
+                ) : null}
+              </Fragment>
+            );
+          })}
         </tbody>
       </table>
       <div className="flex items-center justify-between border-t border-[#f0ece3] bg-[#fcfbf8] px-4 py-2 text-xs text-slate-600 tabular-nums">

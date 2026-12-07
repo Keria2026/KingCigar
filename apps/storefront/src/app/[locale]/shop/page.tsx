@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import type { ReactElement } from "react";
 import { ShopBrowser } from "../../../features/catalog/shop-browser";
 import { getDictionary, isSupportedLocale } from "../../../i18n/config";
 import { fetchCollections, fetchProducts } from "../../../lib/api";
-import { CURRENCY_COOKIE_NAME, resolvePreferredCurrency } from "../../../lib/currency";
 import { buildCanonicalUrl, buildHreflangAlternates } from "../../../lib/seo";
 
 export const dynamic = "force-dynamic";
@@ -51,8 +49,7 @@ export default async function ShopPage({
     notFound();
   }
 
-  const [cookieStore, query] = await Promise.all([cookies(), searchParams]);
-  const currency = resolvePreferredCurrency(cookieStore.get(CURRENCY_COOKIE_NAME)?.value, locale);
+  const query = await searchParams;
   const copy = getDictionary(locale);
 
   const strengthNum = query.strength ? Number.parseInt(query.strength, 10) : 0;
@@ -64,7 +61,7 @@ export default async function ShopPage({
   const [catalog, collections] = await Promise.all([
     fetchProducts({
       locale,
-      currency,
+      currency: "CNY",
       q: query.q,
       brand: query.brand,
       origin: query.origin,

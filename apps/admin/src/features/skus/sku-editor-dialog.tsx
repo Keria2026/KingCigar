@@ -8,18 +8,20 @@ import { ADMIN_INPUT_CLASS } from "../../components/ui/input";
 import { adminApiClient, type ProductSummary, type SKUItem } from "../../lib/api";
 import { formatMinorToMajorInput, parseMajorToMinor } from "../../lib/money-input";
 import { useAdminLang } from "../layout/admin-shell";
-import { SkuMediaManager } from "./sku-media-manager";
+import { buildOrderedSkuImages, SkuMediaManager } from "./sku-media-manager";
 
 /** Centered dialog form for creating or editing a cigar SKU variant with strict integer CNY math and live margin preview. */
 export function SkuEditorDialog({
   open,
   sku,
   products,
+  defaultProductId,
   onClose,
 }: {
   open: boolean;
   sku: SKUItem | null;
   products: ProductSummary[];
+  defaultProductId?: number;
   onClose: () => void;
 }): ReactElement {
   const { lang } = useAdminLang();
@@ -67,15 +69,18 @@ export function SkuEditorDialog({
       setAvailableStock(String(sku.available_stock));
       setLowStockThreshold(String(sku.low_stock_threshold));
       setWeightGrams(String(sku.weight_grams));
-      setImageKey(sku.image_key || sku.product_image_key);
-      setGalleryKeys(sku.gallery_image_keys);
+      const initialPrimary = sku.image_key || sku.product_image_key;
+      setImageKey(initialPrimary);
+      setGalleryKeys(buildOrderedSkuImages(initialPrimary, sku.gallery_image_keys));
       setImageWidth(sku.image_width || 800);
       setImageHeight(sku.image_height || 800);
       setIsDefault(sku.is_default);
       setIsActive(sku.is_active);
     } else {
-      const firstProd = products[0];
-      setProductId(firstProd?.id ?? 1);
+      const targetProd =
+        (defaultProductId ? products.find((p) => p.id === defaultProductId) : undefined) ??
+        products[0];
+      setProductId(targetProd?.id ?? defaultProductId ?? 1);
       setSkuCode("");
       setBarcode("");
       setPackagingCode("box_25");
@@ -88,15 +93,15 @@ export function SkuEditorDialog({
       setAvailableStock("15");
       setLowStockThreshold("5");
       setWeightGrams("680");
-      setImageKey(firstProd?.primary_image_key ?? "");
-      setGalleryKeys([]);
+      setImageKey(targetProd?.primary_image_key ?? "");
+      setGalleryKeys(targetProd?.primary_image_key ? [targetProd.primary_image_key] : []);
       setImageWidth(800);
       setImageHeight(800);
       setIsDefault(false);
       setIsActive(true);
     }
     setErrorMsg(null);
-  }, [sku, products, open]);
+  }, [sku, products, defaultProductId, open]);
 
   // Strict integer-minor margin preview (no floating point currency math).
   const parsedSale = parseMajorToMinor(saleMajor);
@@ -149,7 +154,7 @@ export function SkuEditorDialog({
             low_stock_threshold: threshold,
             weight_grams: weight,
             image_key: imageKey.trim(),
-            gallery_image_keys: galleryKeys,
+            gallery_image_keys: buildOrderedSkuImages(imageKey, galleryKeys),
             image_width: imageWidth,
             image_height: imageHeight,
             is_default: isDefault,
@@ -180,7 +185,7 @@ export function SkuEditorDialog({
             low_stock_threshold: threshold,
             weight_grams: weight,
             image_key: imageKey.trim(),
-            gallery_image_keys: galleryKeys,
+            gallery_image_keys: buildOrderedSkuImages(imageKey, galleryKeys),
             image_width: imageWidth,
             image_height: imageHeight,
             is_default: isDefault,
@@ -195,6 +200,7 @@ export function SkuEditorDialog({
       }
       await queryClient.invalidateQueries({ queryKey: ["admin-skus"] });
       await queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
+      await queryClient.invalidateQueries({ queryKey: ["operations", "catalog"] });
       toast.success(
         isEditing ? (zh ? "SKU 规格已更新" : "SKU updated") : zh ? "SKU 规格已创建" : "SKU created",
         { description: skuCode.trim().toUpperCase() },

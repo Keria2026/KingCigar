@@ -5,7 +5,6 @@ export const ADMIN_LABELS = {
     viewStorefront: "查看商城",
     nav: {
       overview: "总览",
-      skus: "SKU 与库存",
       orders: "订单",
       payments: "支付渠道",
       audit: "操作记录",
@@ -23,8 +22,6 @@ export const ADMIN_LABELS = {
       recentOrdersHeading: "最近订单",
     },
     skus: {
-      title: "SKU 与库存",
-      newButton: "新增 SKU",
       searchPlaceholder: "搜索 SKU、商品或规格",
       allProducts: "全部商品",
       allStatus: "全部状态",
@@ -38,7 +35,7 @@ export const ADMIN_LABELS = {
       deleteButton: "删除",
       packagingCol: "包装 / 支数",
       priceCol: "人民币现价 / 原价",
-      stockCol: "保税库存",
+      stockCol: "可售库存",
       statusCol: "状态",
     },
     orders: {
@@ -62,7 +59,6 @@ export const ADMIN_LABELS = {
     viewStorefront: "Open Storefront",
     nav: {
       overview: "Overview",
-      skus: "Cigar SKUs & Stock",
       orders: "Haitao Orders",
       payments: "Payment Gateways",
       audit: "Audit Logs",
@@ -80,8 +76,6 @@ export const ADMIN_LABELS = {
       recentOrdersHeading: "Recent orders",
     },
     skus: {
-      title: "SKUs & stock",
-      newButton: "New Cigar SKU",
       searchPlaceholder: "Search SKU code, cigar name, or packaging...",
       allProducts: "All Cigar Products",
       allStatus: "All Statuses",

@@ -12,6 +12,75 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countAgentDeleteDependencies = `-- name: CountAgentDeleteDependencies :one
+SELECT
+    (SELECT COUNT(*)::bigint FROM agents sa WHERE sa.parent_agent_id = $1::bigint) AS sub_agent_count,
+    (SELECT COUNT(*)::bigint FROM orders o WHERE o.agent_id = $1::bigint) AS order_count,
+    (SELECT COUNT(*)::bigint FROM agent_commissions ac WHERE ac.beneficiary_agent_id = $1::bigint OR ac.source_agent_id = $1::bigint) AS commission_count
+`
+
+type CountAgentDeleteDependenciesRow struct {
+	SubAgentCount   int64
+	OrderCount      int64
+	CommissionCount int64
+}
+
+func (q *Queries) CountAgentDeleteDependencies(ctx context.Context, agentID int64) (CountAgentDeleteDependenciesRow, error) {
+	row := q.db.QueryRow(ctx, countAgentDeleteDependencies, agentID)
+	var i CountAgentDeleteDependenciesRow
+	err := row.Scan(&i.SubAgentCount, &i.OrderCount, &i.CommissionCount)
+	return i, err
+}
+
+const deleteAdminAgent = `-- name: DeleteAdminAgent :execrows
+DELETE FROM agents
+WHERE id = $1
+`
+
+func (q *Queries) DeleteAdminAgent(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteAdminAgent, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const getAdminAgentForUpdate = `-- name: GetAdminAgentForUpdate :one
+SELECT
+    id,
+    agent_code,
+    email,
+    display_name,
+    level,
+    status
+FROM agents
+WHERE id = $1
+FOR UPDATE
+`
+
+type GetAdminAgentForUpdateRow struct {
+	ID          int64
+	AgentCode   string
+	Email       string
+	DisplayName string
+	Level       int16
+	Status      string
+}
+
+func (q *Queries) GetAdminAgentForUpdate(ctx context.Context, id int64) (GetAdminAgentForUpdateRow, error) {
+	row := q.db.QueryRow(ctx, getAdminAgentForUpdate, id)
+	var i GetAdminAgentForUpdateRow
+	err := row.Scan(
+		&i.ID,
+		&i.AgentCode,
+		&i.Email,
+		&i.DisplayName,
+		&i.Level,
+		&i.Status,
+	)
+	return i, err
+}
+
 const getAgentByCode = `-- name: GetAgentByCode :one
 SELECT
     id,

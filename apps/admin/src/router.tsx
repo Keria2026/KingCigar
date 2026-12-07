@@ -13,24 +13,20 @@ import { AdminShell } from "./features/layout/admin-shell";
 import { AgentsPage } from "./features/operations/agents";
 import { CatalogPage, CollectionsPage } from "./features/operations/catalog";
 import { CustomersPage } from "./features/operations/customers";
-import { InventoryPage } from "./features/operations/inventory";
 import { MarketingPage } from "./features/operations/marketing";
 import { StorefrontSettingsPage } from "./features/operations/storefront";
 import { OrdersPage } from "./features/orders/orders-page";
 import { OverviewPage } from "./features/overview/overview-page";
 import { PaymentsPage } from "./features/payments/payments-page";
-import { SkusPage } from "./features/skus/skus-page";
 
 export const ADMIN_ROUTE_PATHS = [
   "/",
-  "/skus",
   "/orders",
   "/payments",
   "/audit",
   "/partner",
   "/catalog",
   "/collections",
-  "/inventory",
   "/customers",
   "/marketing",
   "/storefront",
@@ -55,12 +51,6 @@ const overviewRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
   component: OverviewPage,
-});
-
-const skusRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/skus",
-  component: SkusPage,
 });
 
 const ordersRoute = createRoute({
@@ -89,17 +79,18 @@ const partnerRoute = createRoute({
 const catalogRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/catalog",
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { view?: "products" | "skus"; stock?: "all" | "low" | "out" } => ({
+    view: search.view === "skus" ? "skus" : undefined,
+    stock: search.stock === "low" || search.stock === "out" ? search.stock : undefined,
+  }),
   component: CatalogPage,
 });
 const collectionsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/collections",
   component: CollectionsPage,
-});
-const inventoryRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/inventory",
-  component: InventoryPage,
 });
 const customersRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -129,14 +120,12 @@ const rolesRoute = createRoute({
 
 const routeTree = rootRoute.addChildren([
   overviewRoute,
-  skusRoute,
   ordersRoute,
   paymentsRoute,
   auditRoute,
   partnerRoute,
   catalogRoute,
   collectionsRoute,
-  inventoryRoute,
   customersRoute,
   marketingRoute,
   storefrontRoute,

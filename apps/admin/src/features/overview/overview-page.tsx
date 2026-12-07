@@ -1,8 +1,10 @@
 import { formatMinorAmount, VernierGauge } from "@repo/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { ArrowRight } from "lucide-react";
 import { type ReactElement, useEffect } from "react";
 import { Badge } from "../../components/ui/badge";
+import { PageGuideButton } from "../../components/ui/page-guide";
 import { adminApiClient } from "../../lib/api";
 import { ORDER_STATUS_BADGES, statusLabel } from "../../lib/badges";
 import { ADMIN_LABELS } from "../../lib/i18n";
@@ -35,7 +37,7 @@ export function OverviewPage(): ReactElement {
     function refreshOrders() {
       void queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
       void queryClient.invalidateQueries({ queryKey: ["admin-orders"] });
-      void queryClient.invalidateQueries({ queryKey: ["operations", "inventory"] });
+      void queryClient.invalidateQueries({ queryKey: ["admin-skus"] });
     }
     function connect() {
       function reconnect() {
@@ -54,11 +56,14 @@ export function OverviewPage(): ReactElement {
   }, [queryClient]);
 
   return (
-    <section className="space-y-6">
-      <h1 className="text-2xl font-semibold">{copy.title}</h1>
+    <section className="space-y-8">
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="text-2xl font-bold text-[#0f2140]">{copy.title}</h1>
+        <PageGuideButton page="overview" />
+      </div>
       <QueryResult query={overviewQuery}>
         {({ stats, inventory, recent_orders }) => (
-          <>
+          <div className="space-y-6">
             <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-stone-200 bg-stone-200 sm:grid-cols-3">
               {[
                 {
@@ -108,17 +113,23 @@ export function OverviewPage(): ReactElement {
                 </div>
               );
             })()}
-            <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-              <section className="min-w-0 space-y-3">
-                <header className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-lg font-semibold text-[#0f2140]">
-                    {copy.recentOrdersHeading}
-                  </h2>
+            <div className="space-y-8">
+              <section className="min-w-0 space-y-3.5">
+                <header className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex h-8 items-center gap-2.5">
+                    <h2 className="text-lg leading-none font-semibold text-[#0f2140]">
+                      {copy.recentOrdersHeading}
+                    </h2>
+                    <span className="inline-flex h-5 items-center rounded-full bg-[#efeae0] px-2.5 text-xs leading-none font-semibold text-[#6a4c28] tabular-nums">
+                      {recent_orders.slice(0, 8).length}
+                    </span>
+                  </div>
                   <Link
                     to="/orders"
-                    className="text-sm font-semibold text-[#1e3872] hover:text-[#7c6131] hover:underline"
+                    className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#dfd8ca] bg-white px-3 text-xs leading-none font-semibold text-[#1e3872] shadow-2xs transition hover:border-[#0f2140]/35 hover:bg-[#faf8f4] hover:text-[#0f2140]"
                   >
-                    {zh ? "查看全部订单" : "View all orders"}
+                    <span>{zh ? "查看全部订单" : "View all orders"}</span>
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </Link>
                 </header>
                 <WorkspaceTable
@@ -129,12 +140,24 @@ export function OverviewPage(): ReactElement {
                       label: zh ? "订单号" : "Order",
                       sortValue: (row) => row.order_number,
                       cell: (row) => (
-                        <span className="font-mono font-semibold text-[#0f2140]">
+                        <span className="whitespace-nowrap font-mono font-semibold text-[#0f2140]">
                           {row.order_number}
                         </span>
                       ),
                     },
-                    { label: zh ? "收件人" : "Recipient", cell: (row) => row.customer_name },
+                    {
+                      label: zh ? "收件人" : "Recipient",
+                      cell: (row) => (
+                        <div className="min-w-0">
+                          <span className="font-medium text-[#0f2140]">{row.customer_name}</span>
+                          {row.customer_email ? (
+                            <span className="ml-2 text-xs text-slate-500">
+                              {row.customer_email}
+                            </span>
+                          ) : null}
+                        </div>
+                      ),
+                    },
                     {
                       label: zh ? "状态" : "Status",
                       cell: (row) => (
@@ -149,11 +172,20 @@ export function OverviewPage(): ReactElement {
                       ),
                     },
                     {
+                      label: zh ? "下单时间" : "Created",
+                      sortValue: (row) => row.created_at,
+                      cell: (row) => (
+                        <span className="whitespace-nowrap font-mono text-xs text-slate-600 tabular-nums">
+                          {new Date(row.created_at).toLocaleString(zh ? "zh-CN" : "en-US")}
+                        </span>
+                      ),
+                    },
+                    {
                       label: zh ? "结算金额" : "Settlement",
                       align: "right",
                       sortValue: (row) => row.settlement_cny_minor,
                       cell: (row) => (
-                        <span className="whitespace-nowrap font-semibold text-[#0f2140]">
+                        <span className="whitespace-nowrap font-mono font-semibold text-[#0f2140] tabular-nums">
                           {formatMinorAmount(row.settlement_cny_minor, "CNY", lang)}
                         </span>
                       ),
@@ -161,45 +193,104 @@ export function OverviewPage(): ReactElement {
                   ]}
                 />
               </section>
-              <section className="min-w-0 space-y-3">
-                <header className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-lg font-semibold text-[#0f2140]">{copy.lowStockHeading}</h2>
-                  <Link
-                    to="/skus"
-                    className="text-sm font-semibold text-[#1e3872] hover:text-[#7c6131] hover:underline"
-                  >
-                    {zh ? "管理库存" : "Manage stock"}
-                  </Link>
-                </header>
-                <WorkspaceTable
-                  rows={inventory
+
+              <section className="min-w-0 space-y-3.5">
+                {(() => {
+                  const lowStockRows = inventory
                     .filter(
                       (row) => row.is_active && row.available_stock <= row.low_stock_threshold,
                     )
-                    .slice(0, 8)}
-                  rowKey={(row) => row.sku_id}
-                  columns={[
-                    {
-                      label: "SKU",
-                      sortValue: (row) => row.sku_code,
-                      cell: (row) => (
-                        <span className="font-mono font-semibold">{row.sku_code}</span>
-                      ),
-                    },
-                    { label: zh ? "商品" : "Product", cell: (row) => row.product_title },
-                    {
-                      label: zh ? "可售" : "Stock",
-                      align: "right",
-                      sortValue: (row) => row.available_stock,
-                      cell: (row) => (
-                        <span className="font-bold text-[#ab0000]">{row.available_stock}</span>
-                      ),
-                    },
-                  ]}
-                />
+                    .slice(0, 8);
+                  return (
+                    <>
+                      <header className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex h-8 items-center gap-2.5">
+                          <h2 className="text-lg leading-none font-semibold text-[#0f2140]">
+                            {copy.lowStockHeading}
+                          </h2>
+                          <span
+                            className={`inline-flex h-5 items-center rounded-full px-2.5 text-xs leading-none font-semibold tabular-nums ${
+                              lowStockRows.length > 0
+                                ? "bg-rose-50 text-[#ab0000]"
+                                : "bg-emerald-50 text-emerald-800"
+                            }`}
+                          >
+                            {lowStockRows.length}
+                          </span>
+                        </div>
+                        <Link
+                          to="/catalog"
+                          search={{ view: "skus", stock: "low" }}
+                          className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#dfd8ca] bg-white px-3 text-xs leading-none font-semibold text-[#1e3872] shadow-2xs transition hover:border-[#0f2140]/35 hover:bg-[#faf8f4] hover:text-[#0f2140]"
+                        >
+                          <span>{zh ? "管理库存" : "Manage stock"}</span>
+                          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Link>
+                      </header>
+                      <WorkspaceTable
+                        rows={lowStockRows}
+                        rowKey={(row) => row.sku_id}
+                        emptyTitle={zh ? "当前无低库存预警" : "No low-stock alerts"}
+                        emptyDescription={
+                          zh
+                            ? "所有在售 SKU 均高于安全库存阈值。"
+                            : "All active SKUs are above their safety thresholds."
+                        }
+                        columns={[
+                          {
+                            label: "SKU",
+                            sortValue: (row) => row.sku_code,
+                            cell: (row) => (
+                              <span className="whitespace-nowrap font-mono font-semibold text-[#0f2140]">
+                                {row.sku_code}
+                              </span>
+                            ),
+                          },
+                          {
+                            label: zh ? "商品" : "Product",
+                            sortValue: (row) => row.product_title,
+                            cell: (row) => (
+                              <span className="font-medium text-[#0f2140]">
+                                {row.product_title}
+                              </span>
+                            ),
+                          },
+                          {
+                            label: zh ? "包装规格" : "Packaging",
+                            cell: (row) => (
+                              <span className="whitespace-nowrap text-slate-600">
+                                {row.packaging_label}
+                              </span>
+                            ),
+                          },
+                          {
+                            label: zh ? "预警阈值" : "Alert threshold",
+                            align: "right",
+                            sortValue: (row) => row.low_stock_threshold,
+                            cell: (row) => (
+                              <span className="font-mono text-slate-500 tabular-nums">
+                                {row.low_stock_threshold}
+                              </span>
+                            ),
+                          },
+                          {
+                            label: zh ? "可售" : "Stock",
+                            align: "right",
+                            sortValue: (row) => row.available_stock,
+                            cell: (row) => (
+                              <span className="font-mono font-bold text-[#ab0000] tabular-nums">
+                                {row.available_stock}
+                              </span>
+                            ),
+                          },
+                        ]}
+                      />
+                    </>
+                  );
+                })()}
               </section>
             </div>
-          </>
+          </div>
         )}
       </QueryResult>
     </section>

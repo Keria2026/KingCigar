@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { EB_Garamond, Lato, Noto_Sans_SC, Noto_Serif_SC } from "next/font/google";
-import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import type { ReactElement, ReactNode } from "react";
 import { StoreNavigation } from "../../features/account/store-navigation";
@@ -11,7 +10,6 @@ import { AppProviders } from "../../features/providers/app-providers";
 import { getDictionary, isSupportedLocale, LOCALES } from "../../i18n/config";
 import { fetchCollections, fetchStoreConfig } from "../../lib/api";
 import { BRAND_CONFIG } from "../../lib/brand";
-import { CURRENCY_COOKIE_NAME, resolvePreferredCurrency } from "../../lib/currency";
 import { buildCanonicalUrl, buildHreflangAlternates } from "../../lib/seo";
 import "../globals.css";
 
@@ -84,19 +82,12 @@ export default async function LocaleLayout({
     notFound();
   }
 
-  const [cookieStore, storeConfig, collections] = await Promise.all([
-    cookies(),
+  const [storeConfig, collections] = await Promise.all([
     fetchStoreConfig(),
     fetchCollections(locale),
   ]);
   const theme = storeConfig?.theme;
   const accent = theme?.accent_gold_hex ?? "";
-  const allowedCurrencyCodes = storeConfig?.currencies.map((item) => item.code);
-  const initialCurrency = resolvePreferredCurrency(
-    cookieStore.get(CURRENCY_COOKIE_NAME)?.value,
-    locale,
-    allowedCurrencyCodes,
-  );
 
   return (
     <html
@@ -114,11 +105,7 @@ export default async function LocaleLayout({
           } as Record<string, string>
         }
       >
-        <AppProviders
-          locale={locale}
-          initialCurrency={initialCurrency}
-          currencies={storeConfig?.currencies ?? []}
-        >
+        <AppProviders locale={locale}>
           <SiteHeader
             collections={collections}
             announcement={

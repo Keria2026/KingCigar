@@ -31,6 +31,24 @@ func (q *Queries) AdjustAdminSKUStockDelta(ctx context.Context, arg AdjustAdminS
 	return available_stock, err
 }
 
+const countOrderDeleteDependencies = `-- name: CountOrderDeleteDependencies :one
+SELECT
+    (SELECT COUNT(*)::bigint FROM order_returns r WHERE r.order_id = $1) AS return_count,
+    (SELECT COUNT(*)::bigint FROM agent_commissions ac WHERE ac.order_id = $1) AS commission_count
+`
+
+type CountOrderDeleteDependenciesRow struct {
+	ReturnCount     int64
+	CommissionCount int64
+}
+
+func (q *Queries) CountOrderDeleteDependencies(ctx context.Context, orderID int64) (CountOrderDeleteDependenciesRow, error) {
+	row := q.db.QueryRow(ctx, countOrderDeleteDependencies, orderID)
+	var i CountOrderDeleteDependenciesRow
+	err := row.Scan(&i.ReturnCount, &i.CommissionCount)
+	return i, err
+}
+
 const countOrderItemsBySKUID = `-- name: CountOrderItemsBySKUID :one
 SELECT COUNT(*)::bigint
 FROM order_items
@@ -42,6 +60,20 @@ func (q *Queries) CountOrderItemsBySKUID(ctx context.Context, skuID int64) (int6
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const deleteAdminCancelledOrder = `-- name: DeleteAdminCancelledOrder :execrows
+DELETE FROM orders
+WHERE id = $1
+  AND status = 'cancelled'
+`
+
+func (q *Queries) DeleteAdminCancelledOrder(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteAdminCancelledOrder, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const deleteAdminSKU = `-- name: DeleteAdminSKU :exec

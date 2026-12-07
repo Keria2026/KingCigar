@@ -2,7 +2,6 @@
 
 import { toast } from "@repo/liquid-glass";
 import { useQuery } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import {
   createContext,
   type ReactElement,
@@ -14,8 +13,7 @@ import {
   useState,
 } from "react";
 import type { StoreLocale } from "../../i18n/config";
-import { type CartQuoteDTO, type CurrencyDTO, getStoreApiClient } from "../../lib/api";
-import { CURRENCY_COOKIE_NAME } from "../../lib/currency";
+import { type CartQuoteDTO, getStoreApiClient } from "../../lib/api";
 
 export interface LocalCartItem {
   skuId: number;
@@ -30,9 +28,7 @@ export interface LocalCartItem {
 
 interface CartContextValue {
   locale: StoreLocale;
-  currency: string;
-  currencies: CurrencyDTO[];
-  setCurrency: (nextCode: string) => void;
+  currency: "CNY";
   items: LocalCartItem[];
   totalUnits: number;
   isDrawerOpen: boolean;
@@ -48,6 +44,8 @@ interface CartContextValue {
   isWishlisted: (slug: string) => boolean;
   toggleWishlist: (slug: string) => void;
 }
+
+const currency = "CNY" as const;
 
 const CART_STORAGE_KEY = "king_cigar_cart_v1";
 const WISHLIST_STORAGE_KEY = "king_cigar_wishlist_v1";
@@ -69,20 +67,14 @@ function readStoredJson<T>(key: string, fallback: T): T {
   }
 }
 
-/** Provides cart items, live backend quote synchronization, wishlist, and multi-currency persistence. */
+/** Provides cart items, live backend quote synchronization, and wishlist persistence. */
 export function CartProvider({
   locale,
-  initialCurrency,
-  currencies,
   children,
 }: {
   locale: StoreLocale;
-  initialCurrency: string;
-  currencies: CurrencyDTO[];
   children: ReactNode;
 }): ReactElement {
-  const router = useRouter();
-  const [currency, setCurrencyState] = useState(initialCurrency);
   const [items, setItems] = useState<LocalCartItem[]>([]);
   const [wishlistSlugs, setWishlistSlugs] = useState<string[]>([]);
   const [hydrated, setHydrated] = useState(false);
@@ -93,10 +85,6 @@ export function CartProvider({
     setWishlistSlugs(readStoredJson<string[]>(WISHLIST_STORAGE_KEY, []));
     setHydrated(true);
   }, []);
-
-  useEffect(() => {
-    setCurrencyState(initialCurrency);
-  }, [initialCurrency]);
 
   useEffect(() => {
     if (!hydrated || typeof window === "undefined") {
@@ -119,19 +107,6 @@ export function CartProvider({
       // Ignore storage quota errors.
     }
   }, [wishlistSlugs, hydrated]);
-
-  const setCurrency = useCallback(
-    (nextCode: string) => {
-      const normalized = nextCode.trim().toUpperCase();
-      setCurrencyState(normalized);
-      if (typeof document !== "undefined") {
-        // biome-ignore lint/suspicious/noDocumentCookie: Stores display currency preference matching SSR cookie.
-        document.cookie = `${CURRENCY_COOKIE_NAME}=${encodeURIComponent(normalized)}; Path=/; Max-Age=31536000; SameSite=Lax`;
-      }
-      router.refresh();
-    },
-    [router],
-  );
 
   const addItem = useCallback(
     (incoming: LocalCartItem) => {
@@ -229,8 +204,6 @@ export function CartProvider({
     () => ({
       locale,
       currency,
-      currencies,
-      setCurrency,
       items,
       totalUnits,
       isDrawerOpen,
@@ -248,9 +221,6 @@ export function CartProvider({
     }),
     [
       locale,
-      currency,
-      currencies,
-      setCurrency,
       items,
       totalUnits,
       isDrawerOpen,

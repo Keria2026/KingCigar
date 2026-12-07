@@ -1,15 +1,16 @@
 import { GlassSlideToConfirm, toast } from "@repo/liquid-glass";
 import { Button } from "@repo/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Wrench } from "lucide-react";
+import { Plus, Trash2, Wrench } from "lucide-react";
 import { type ReactElement, useState } from "react";
 import { ActionDialog, AdminDialog } from "../../components/ui/admin-dialog";
 import { Badge } from "../../components/ui/badge";
 import { Card } from "../../components/ui/card";
+import { PageGuideButton } from "../../components/ui/page-guide";
 import { adminApiClient, type PaymentChannel } from "../../lib/api";
 import { ADMIN_LABELS } from "../../lib/i18n";
 import { useAdminLang } from "../layout/admin-shell";
-import { requireSuccess } from "../operations/action-form";
+import { ActionForm, requireSuccess } from "../operations/action-form";
 import { PaymentEditorDialog } from "./payment-editor-dialog";
 
 /** Payment gateway management page supporting live/sandbox driver diagnostics and activation. */
@@ -50,8 +51,9 @@ export function PaymentsPage(): ReactElement {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
+        <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-bold text-[#0f2140]">{copy.title}</h1>
+          <PageGuideButton page="payments" />
         </div>
         <Button
           type="button"
@@ -179,6 +181,41 @@ export function PaymentsPage(): ReactElement {
                 >
                   {copy.editButton}
                 </Button>
+                {!ch.is_active && ch.code !== "hosted_demo" ? (
+                  <ActionDialog
+                    title={`${zh ? "删除支付渠道" : "Delete gateway"} · ${ch.display_name}`}
+                    label={
+                      <>
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{zh ? "删除" : "Delete"}</span>
+                      </>
+                    }
+                    variant="danger"
+                  >
+                    {(close) => (
+                      <ActionForm
+                        onSuccess={close}
+                        label={zh ? "确认删除渠道" : "Confirm delete"}
+                        submitVariant="danger"
+                        successMessage={zh ? "自定义支付渠道已删除" : "Payment gateway deleted"}
+                        refresh={refreshChannels}
+                        action={async () => {
+                          requireSuccess(
+                            await adminApiClient.DELETE("/v1/admin/payment-providers/{code}", {
+                              params: { path: { code: ch.code } },
+                            }),
+                          );
+                        }}
+                      >
+                        <p className="col-span-full text-sm text-slate-700">
+                          {zh
+                            ? `确定删除未激活的自定义支付渠道「${ch.display_name}（${ch.code}）」吗？已成交历史订单记录不受影响。`
+                            : `Delete inactive custom payment gateway "${ch.display_name} (${ch.code})"? Historical orders remain unaffected.`}
+                        </p>
+                      </ActionForm>
+                    )}
+                  </ActionDialog>
+                ) : null}
               </div>
             </Card>
           );

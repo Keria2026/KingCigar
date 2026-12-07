@@ -383,9 +383,10 @@ test.describe
       await expect(adminBanner).not.toContainText("Super Admin");
       const sidebarNav = page.locator("#admin-nav");
       await expect(sidebarNav).toContainText("经营与履约");
-      await expect(sidebarNav).toContainText("商品与库存");
+      await expect(sidebarNav).toContainText("商品与分类");
       await expect(sidebarNav).toContainText("客户与分销");
       await expect(sidebarNav).toContainText("系统治理");
+      await expect(sidebarNav).not.toContainText("库存作业");
 
       // C. Use Ctrl+K shortcut to focus topbar GlassSearch, search for our E2E order, and deep-link open OrderDetailDialog!
       expect(createdOrderNumber).toMatch(/^KC-/);
@@ -427,7 +428,7 @@ test.describe
 
       // E. Switch ZH -> EN via topbar GlassTabs and verify full workspace bilingual consistency.
       await page.locator('[aria-label="界面语言"] button', { hasText: "EN" }).click();
-      await expect(page.locator("#admin-nav")).toContainText("Catalog & Stock");
+      await expect(page.locator("#admin-nav")).toContainText("Catalog");
       await expect(page.locator("main h1")).toContainText("Orders");
 
       await page.locator("#admin-nav a", { hasText: "Audit Logs" }).click();
@@ -455,9 +456,13 @@ test.describe
       await page.getByRole("button", { name: "安全登录" }).click();
       await expect(page.locator("#admin-nav")).toBeVisible();
 
-      // A. SKUs: live CNY margin preview + Radix Switch + create & delete test SKU cleanly.
-      await page.locator("#admin-nav a", { hasText: "SKU 与库存" }).click();
-      await expect(page.locator("main h1")).toContainText("SKU");
+      // A. Unified Products & SKUs: switch to All SKUs tab -> CNY margin preview + create & delete test SKU cleanly.
+      await page.locator("#admin-nav a", { hasText: "商品与规格" }).click();
+      await expect(page.locator("main h1")).toContainText("商品与规格");
+      await page
+        .locator('[aria-label="商品与规格视图切换"] button', { hasText: "全部规格" })
+        .click();
+      await expect(page).toHaveURL(/\/catalog\?.*view=skus/);
       await expect(page.locator("main")).not.toContainText("CHF");
       await page.getByRole("button", { name: "新增 SKU" }).click();
       const skuDialog = page.locator("dialog[open]").first();
@@ -487,9 +492,9 @@ test.describe
       await expect(delDialog).toBeHidden();
       await expect(createdSkuRow).toHaveCount(0);
 
-      // A2. Catalog: verify multi-select fixed right-side batch toolbar (zero table shift) & row grouped 上架/下架 actions.
-      await page.locator("#admin-nav a", { hasText: "商品管理" }).click();
-      await expect(page.locator("main h1")).toContainText("商品管理");
+      // A2. Catalog: verify multi-select fixed right-side batch toolbar (zero table shift), inline SKU expansion, & grouped 上架/下架 actions.
+      await page.locator("#admin-nav a", { hasText: "商品与规格" }).click();
+      await expect(page.locator("main h1")).toContainText("商品与规格");
       const catalogTable = page.locator("main table").first();
       await expect(catalogTable).toBeVisible();
       const beforeTableY = (await catalogTable.boundingBox())?.y ?? 0;
@@ -501,6 +506,19 @@ test.describe
       await expect(firstRowShelfGroup).toContainText("上架");
       await expect(firstRowShelfGroup).toContainText("下架");
 
+      // Expand first product's SKUs inline right inside Catalog.
+      await catalogTable
+        .locator("tbody tr")
+        .first()
+        .getByRole("button", { name: /个规格/ })
+        .click();
+      await expect(page.locator("main")).toContainText("新增包装规格");
+      await catalogTable
+        .locator("tbody tr")
+        .first()
+        .getByRole("button", { name: /个规格/ })
+        .click();
+
       // Check first product checkbox -> verify fixed batch toolbar fades in WITHOUT shifting table vertically!
       await catalogTable.locator("tbody tr").first().locator('input[type="checkbox"]').click({
         force: true,
@@ -509,27 +527,10 @@ test.describe
       const afterTableY = (await catalogTable.boundingBox())?.y ?? 0;
       expect(Math.abs(afterTableY - beforeTableY)).toBeLessThanOrEqual(1);
       await page.getByRole("button", { name: "取消", exact: true }).click();
-
-      // B. Inventory: walk all 4 GlassTabs, confirm ZERO scrollbars appear, and verify PO dialog uses SKU dropdown selector.
-      await page.locator("#admin-nav a", { hasText: "库存作业" }).click();
-      await expect(page.locator("main h1")).toContainText("库存作业中心");
-      const invTabs = page.locator('[aria-label="库存作业板块"]');
-      await expect(invTabs).toBeVisible();
-      await invTabs.locator("button", { hasText: "采购单" }).click();
-      await invTabs.locator("button", { hasText: "调拨记录" }).click();
-      await invTabs.locator("button", { hasText: "库存流水" }).click();
-      await invTabs.locator("button", { hasText: "库位余额" }).click();
       const hasOverflow = await page.evaluate(
         () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
       );
       expect(hasOverflow).toBe(false);
-
-      await page.getByRole("button", { name: "新增采购单" }).click();
-      const poDialog = page.locator("dialog[open]").first();
-      await expect(poDialog).toContainText("选择雪茄 SKU");
-      await expect(poDialog).not.toContainText("SKU ID");
-      await poDialog.getByRole("button", { name: "取消" }).click();
-      await expect(poDialog).toBeHidden();
 
       // C. Collections: verify edit dialog launched from right-aligned action cell is 100% left-aligned & uses product picker.
       await page.locator("#admin-nav a", { hasText: "商品系列" }).click();

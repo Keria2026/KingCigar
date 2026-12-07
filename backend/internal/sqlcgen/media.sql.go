@@ -9,27 +9,6 @@ import (
 	"context"
 )
 
-const getMediaAssetByKey = `-- name: GetMediaAssetByKey :one
-SELECT id, object_key, content_type, size_bytes, width, height, created_at
-FROM media_assets
-WHERE object_key = $1
-`
-
-func (q *Queries) GetMediaAssetByKey(ctx context.Context, objectKey string) (MediaAsset, error) {
-	row := q.db.QueryRow(ctx, getMediaAssetByKey, objectKey)
-	var i MediaAsset
-	err := row.Scan(
-		&i.ID,
-		&i.ObjectKey,
-		&i.ContentType,
-		&i.SizeBytes,
-		&i.Width,
-		&i.Height,
-		&i.CreatedAt,
-	)
-	return i, err
-}
-
 const upsertMediaAsset = `-- name: UpsertMediaAsset :one
 INSERT INTO media_assets (
     object_key,

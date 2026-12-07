@@ -1,5 +1,4 @@
 import { ArrowRight, BookOpen, ShieldCheck, Star } from "lucide-react";
-import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactElement } from "react";
@@ -14,7 +13,6 @@ import {
   fetchStoreConfig,
 } from "../../lib/api";
 import { BRAND_CONFIG } from "../../lib/brand";
-import { CURRENCY_COOKIE_NAME, resolvePreferredCurrency } from "../../lib/currency";
 import { resolveMediaUrl } from "../../lib/media";
 
 export const dynamic = "force-dynamic";
@@ -34,13 +32,11 @@ export default async function HomePage({
     notFound();
   }
 
-  const cookieStore = await cookies();
-  const currency = resolvePreferredCurrency(cookieStore.get(CURRENCY_COOKIE_NAME)?.value, locale);
   const copy = getDictionary(locale);
 
   const [newCollection, promoCollection, allCollections, reviews, config] = await Promise.all([
-    fetchCollectionDetail("new-cigars", locale, currency, "featured"),
-    fetchCollectionDetail("promotions", locale, currency, "featured"),
+    fetchCollectionDetail("new-cigars", locale, "CNY", "featured"),
+    fetchCollectionDetail("promotions", locale, "CNY", "featured"),
     fetchCollections(locale),
     fetchReviews(locale, 4),
     fetchStoreConfig(),

@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
 import { useState } from "react";
 import { ActionDialog } from "../../components/ui/admin-dialog";
@@ -33,6 +33,7 @@ export function StorePages() {
 
   const page = useQuery({
     queryKey: ["operations", "page", locale, slug],
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const result = await adminApiClient.GET("/v1/admin/storefront/pages/{locale}/{slug}", {
         params: { path },

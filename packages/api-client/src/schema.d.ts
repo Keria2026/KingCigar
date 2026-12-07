@@ -32,7 +32,8 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /** Delete affiliate agent with no sub-agents, orders, or commissions */
+        delete: operations["delete-admin-agent"];
         options?: never;
         head?: never;
         /** Update agent commission rates or status */
@@ -104,7 +105,8 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /** Delete marketing campaign with zero attributed orders */
+        delete: operations["delete-admin-campaign"];
         options?: never;
         head?: never;
         /** Update marketing campaign */
@@ -173,7 +175,8 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /** Delete product collection without deleting products */
+        delete: operations["delete-admin-collection"];
         options?: never;
         head?: never;
         /** Update collection rules or manual product list */
@@ -242,7 +245,8 @@ export interface paths {
         get: operations["get-admin-customer"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Delete customer account with zero historical orders */
+        delete: operations["delete-admin-customer"];
         options?: never;
         head?: never;
         /** Update customer CRM tags, notes, and bound agent */
@@ -283,91 +287,6 @@ export interface paths {
         head?: never;
         /** Update promotional discount */
         patch: operations["update-admin-discount"];
-        trace?: never;
-    };
-    "/v1/admin/inventory/overview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get warehouses, stock ledger, POs, and transfers */
-        get: operations["get-admin-inventory-overview"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/admin/inventory/purchase-orders": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Create supplier purchase order */
-        post: operations["create-admin-po"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/admin/inventory/purchase-orders/{id}/receive": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Receive purchase order into bonded stock */
-        post: operations["receive-admin-po"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/admin/inventory/stocktake": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Reconcile physical count and record audit delta */
-        post: operations["perform-admin-stocktake"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/admin/inventory/transfers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Transfer inventory between bonded warehouses */
-        post: operations["create-admin-transfer"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/v1/admin/me": {
@@ -461,7 +380,11 @@ export interface paths {
         get: operations["get-admin-order"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete cancelled unpaid order
+         * @description Deletes a cancelled unpaid order that has no returns or commission entries.
+         */
+        delete: operations["delete-admin-order"];
         options?: never;
         head?: never;
         /**
@@ -644,7 +567,8 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /** Delete unreferenced cigar product and its SKUs */
+        delete: operations["delete-admin-product"];
         options?: never;
         head?: never;
         /** Update cigar product status, tags, and metadata */
@@ -837,7 +761,8 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /** Delete admin operator account */
+        delete: operations["delete-admin-staff"];
         options?: never;
         head?: never;
         /** Update admin operator role, status, or password */
@@ -2284,22 +2209,6 @@ export interface components {
             /** @description Sales channel URL source */
             utm_source?: string;
         };
-        CreatePOInput: {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/CreatePOInput.json
-             */
-            readonly $schema?: string;
-            /** @default GENEVA_BONDED */
-            location_code: string;
-            notes: string;
-            /** Format: int32 */
-            ordered_qty: number;
-            /** Format: int64 */
-            sku_id: number;
-            supplier_name: string;
-        };
         CreatePaymentChannelInput: {
             /**
              * Format: uri
@@ -2616,21 +2525,6 @@ export interface components {
             phone: string;
             /** @description WeChat handle */
             wechat_id: string;
-        };
-        CreateTransferInput: {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/CreateTransferInput.json
-             */
-            readonly $schema?: string;
-            from_location_code: string;
-            notes: string;
-            /** Format: int32 */
-            quantity: number;
-            /** Format: int64 */
-            sku_id: number;
-            to_location_code: string;
         };
         Currency: {
             /** @description ISO-4217 uppercase 3-letter currency code */
@@ -3138,75 +3032,6 @@ export interface components {
              * @description Current UTC timestamp in RFC 3339 format
              */
             timestamp: string;
-        };
-        InventoryLocationItem: {
-            channel_sync_enabled: boolean;
-            code: string;
-            country: string;
-            /** Format: int64 */
-            id: number;
-            is_active: boolean;
-            is_primary: boolean;
-            name: string;
-        };
-        InventoryMovementItem: {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/InventoryMovementItem.json
-             */
-            readonly $schema?: string;
-            actor: string;
-            /** Format: date-time */
-            created_at: string;
-            /** Format: int32 */
-            delta_qty: number;
-            /** Format: int64 */
-            id: number;
-            location_code: string;
-            movement_type: string;
-            reason: string;
-            reference_code: string;
-            sku_code: string;
-            /** Format: int64 */
-            sku_id: number;
-            /** Format: int32 */
-            stock_after: number;
-        };
-        InventoryOverviewResult: {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/InventoryOverviewResult.json
-             */
-            readonly $schema?: string;
-            balances: components["schemas"]["WarehouseBalance"][];
-            locations: components["schemas"]["InventoryLocationItem"][];
-            movements: components["schemas"]["InventoryMovementItem"][];
-            purchase_orders: components["schemas"]["PurchaseOrderSummary"][];
-            transfers: components["schemas"]["InventoryTransferItem"][];
-        };
-        InventoryTransferItem: {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/InventoryTransferItem.json
-             */
-            readonly $schema?: string;
-            /** Format: date-time */
-            created_at: string;
-            from_location_code: string;
-            /** Format: int64 */
-            id: number;
-            notes: string;
-            /** Format: int32 */
-            quantity: number;
-            sku_code: string;
-            /** Format: int64 */
-            sku_id: number;
-            status: string;
-            to_location_code: string;
-            transfer_number: string;
         };
         ItemDetail: {
             /**
@@ -4396,44 +4221,6 @@ export interface components {
             /** @description WeChat ID */
             wechat_id: string;
         };
-        PurchaseOrderLine: {
-            /** Format: int64 */
-            id: number;
-            /** Format: int32 */
-            ordered_qty: number;
-            product_title: string;
-            /** Format: int32 */
-            received_qty: number;
-            sku_code: string;
-            /** Format: int64 */
-            sku_id: number;
-            /** Format: int64 */
-            unit_cost_chf_cents: number;
-        };
-        PurchaseOrderSummary: {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/PurchaseOrderSummary.json
-             */
-            readonly $schema?: string;
-            /** Format: date-time */
-            created_at: string;
-            /** Format: date-time */
-            expected_at?: string;
-            /** Format: int64 */
-            id: number;
-            items: components["schemas"]["PurchaseOrderLine"][];
-            location_code: string;
-            notes: string;
-            po_number: string;
-            /** Format: date-time */
-            received_at?: string;
-            status: string;
-            supplier_name: string;
-            /** Format: int64 */
-            total_cost_chf_cents: number;
-        };
         QuoteCartInputBody: {
             /**
              * Format: uri
@@ -5091,21 +4878,6 @@ export interface components {
             /** @description Configured admin console staff accounts */
             staff: components["schemas"]["StaffItem"][];
         };
-        StocktakeInput: {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/StocktakeInput.json
-             */
-            readonly $schema?: string;
-            /** Format: int32 */
-            counted_qty: number;
-            /** @default GENEVA_BONDED */
-            location_code: string;
-            reason: string;
-            /** Format: int64 */
-            sku_id: number;
-        };
         StoreSearchOrigin: {
             /** @description ISO-3166-1 alpha-2 origin code */
             code: string;
@@ -5637,14 +5409,6 @@ export interface components {
             /** Format: email */
             email: string;
         };
-        WarehouseBalance: {
-            location_code: string;
-            /** Format: int32 */
-            quantity: number;
-            sku_code: string;
-            /** Format: int64 */
-            sku_id: number;
-        };
         WebhookAckResponseBody: {
             /**
              * Format: uri
@@ -5714,6 +5478,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AgentItem"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "delete-admin-agent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {
@@ -5876,6 +5669,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CampaignItem"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "delete-admin-campaign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {
@@ -6052,6 +5874,35 @@ export interface operations {
             };
         };
     };
+    "delete-admin-collection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "update-admin-collection": {
         parameters: {
             query?: never;
@@ -6200,6 +6051,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CustomerDetail"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "delete-admin-customer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {
@@ -6373,165 +6253,6 @@ export interface operations {
             };
         };
     };
-    "get-admin-inventory-overview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InventoryOverviewResult"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-        };
-    };
-    "create-admin-po": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreatePOInput"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PurchaseOrderSummary"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-        };
-    };
-    "receive-admin-po": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PurchaseOrderSummary"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-        };
-    };
-    "perform-admin-stocktake": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StocktakeInput"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InventoryMovementItem"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-        };
-    };
-    "create-admin-transfer": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateTransferInput"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InventoryTransferItem"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-        };
-    };
     "get-admin-me": {
         parameters: {
             query?: never;
@@ -6686,6 +6407,36 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["OrderDetail"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "delete-admin-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Public order reference */
+                order_number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {
@@ -7075,6 +6826,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ListEnhancedProductsResponseBody"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "delete-admin-product": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {
@@ -7583,6 +7363,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StaffItem"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "delete-admin-staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {
