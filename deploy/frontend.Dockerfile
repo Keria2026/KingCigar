@@ -7,6 +7,7 @@ COPY apps/storefront/package.json apps/storefront/
 COPY apps/admin/package.json apps/admin/
 COPY packages/api-client/package.json packages/api-client/
 COPY packages/ui/package.json packages/ui/
+COPY packages/liquid-glass/package.json packages/liquid-glass/
 RUN bun install --frozen-lockfile
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1

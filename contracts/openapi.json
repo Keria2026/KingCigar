@@ -78,6 +78,11 @@
           "agent_code": {
             "type": "string"
           },
+          "available_commission_cny_minor": {
+            "description": "Payable commission in CNY fen",
+            "format": "int64",
+            "type": "integer"
+          },
           "created_at": {
             "format": "date-time",
             "type": "string"
@@ -100,6 +105,11 @@
           "email": {
             "type": "string"
           },
+          "estimated_net_profit_cny_minor": {
+            "description": "Estimated platform net profit in CNY fen",
+            "format": "int64",
+            "type": "integer"
+          },
           "id": {
             "format": "int64",
             "type": "integer"
@@ -109,6 +119,30 @@
             "type": "integer"
           },
           "override_commission_bps": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "paid_commission_cny_minor": {
+            "description": "Paid direct + team commissions in CNY fen",
+            "format": "int64",
+            "type": "integer"
+          },
+          "paid_cost_cny_minor": {
+            "description": "Paid direct + team SKU cost in CNY fen",
+            "format": "int64",
+            "type": "integer"
+          },
+          "paid_orders_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "paid_sales_cny_minor": {
+            "description": "Paid direct + team sales volume in CNY fen",
+            "format": "int64",
+            "type": "integer"
+          },
+          "paid_shipping_cny_minor": {
+            "description": "Paid direct + team shipping fees in CNY fen",
             "format": "int64",
             "type": "integer"
           },
@@ -125,11 +159,25 @@
           "payout_account": {
             "type": "string"
           },
+          "pending_commission_cny_minor": {
+            "description": "Pending commission in CNY fen",
+            "format": "int64",
+            "type": "integer"
+          },
           "phone": {
             "type": "string"
           },
+          "settled_commission_cny_minor": {
+            "description": "Settled commission in CNY fen",
+            "format": "int64",
+            "type": "integer"
+          },
           "status": {
             "type": "string"
+          },
+          "team_orders_count": {
+            "format": "int64",
+            "type": "integer"
           },
           "total_commission_chf_cents": {
             "format": "int64",
@@ -161,9 +209,353 @@
           "payout_account",
           "customer_count",
           "direct_orders_count",
+          "team_orders_count",
+          "paid_orders_count",
+          "paid_sales_cny_minor",
+          "paid_shipping_cny_minor",
+          "paid_cost_cny_minor",
+          "paid_commission_cny_minor",
+          "estimated_net_profit_cny_minor",
           "total_commission_chf_cents",
           "total_commission_cny_minor",
+          "pending_commission_cny_minor",
+          "available_commission_cny_minor",
+          "settled_commission_cny_minor",
           "created_at"
+        ],
+        "type": "object"
+      },
+      "AgentProfitSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "agent_available_commission_cny_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "agent_pending_commission_cny_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "agent_settled_commission_cny_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "net_margin_bps": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "paid_cost_cny_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "paid_direct_commission_cny_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "paid_gross_profit_cny_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "paid_merchandise_cny_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "paid_net_profit_cny_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "paid_orders_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "paid_override_commission_cny_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "paid_sales_cny_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "paid_shipping_cny_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "paid_total_commission_cny_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "total_orders_count": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_orders_count",
+          "paid_orders_count",
+          "paid_sales_cny_minor",
+          "paid_shipping_cny_minor",
+          "paid_merchandise_cny_minor",
+          "paid_cost_cny_minor",
+          "paid_gross_profit_cny_minor",
+          "paid_direct_commission_cny_minor",
+          "paid_override_commission_cny_minor",
+          "paid_total_commission_cny_minor",
+          "paid_net_profit_cny_minor",
+          "net_margin_bps",
+          "agent_pending_commission_cny_minor",
+          "agent_available_commission_cny_minor",
+          "agent_settled_commission_cny_minor"
+        ],
+        "type": "object"
+      },
+      "AgentReport": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/AgentReport.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "agent": {
+            "$ref": "#/components/schemas/AgentItem"
+          },
+          "orders": {
+            "items": {
+              "$ref": "#/components/schemas/AgentReportOrderItem"
+            },
+            "type": "array"
+          },
+          "sub_agents": {
+            "items": {
+              "$ref": "#/components/schemas/AgentSubPartnerSummary"
+            },
+            "type": "array"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/AgentProfitSummary"
+          }
+        },
+        "required": [
+          "agent",
+          "summary",
+          "sub_agents",
+          "orders"
+        ],
+        "type": "object"
+      },
+      "AgentReportOrderItem": {
+        "additionalProperties": false,
+        "properties": {
+          "agent_commission_cny_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "agent_commission_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "agent_commission_rate_bps": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "agent_commission_status": {
+            "type": "string"
+          },
+          "agent_commission_type": {
+            "type": "string"
+          },
+          "cost_cny_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "customer_email": {
+            "type": "string"
+          },
+          "customer_name": {
+            "type": "string"
+          },
+          "direct_commission_cny_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "direct_commission_rate_bps": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "display_currency": {
+            "type": "string"
+          },
+          "gross_profit_cny_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "is_direct_order": {
+            "type": "boolean"
+          },
+          "items_summary": {
+            "type": "string"
+          },
+          "merchandise_net_cny_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "net_profit_cny_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "order_number": {
+            "type": "string"
+          },
+          "override_commission_cny_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "override_commission_rate_bps": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "settlement_cny_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "shipping_cny_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "source_agent_code": {
+            "type": "string"
+          },
+          "source_agent_name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "total_commission_cny_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "total_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "total_units": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "order_number",
+          "status",
+          "customer_name",
+          "customer_email",
+          "display_currency",
+          "total_minor",
+          "settlement_cny_minor",
+          "shipping_cny_minor",
+          "merchandise_net_cny_minor",
+          "total_units",
+          "items_summary",
+          "cost_cny_minor",
+          "gross_profit_cny_minor",
+          "direct_commission_cny_minor",
+          "direct_commission_rate_bps",
+          "override_commission_cny_minor",
+          "override_commission_rate_bps",
+          "total_commission_cny_minor",
+          "net_profit_cny_minor",
+          "source_agent_code",
+          "source_agent_name",
+          "is_direct_order",
+          "agent_commission_id",
+          "agent_commission_type",
+          "agent_commission_rate_bps",
+          "agent_commission_cny_minor",
+          "agent_commission_status",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "AgentSubPartnerSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "agent_code": {
+            "type": "string"
+          },
+          "direct_commission_bps": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "direct_commission_cny_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "direct_orders_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "gross_profit_cny_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "net_profit_cny_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "override_commission_cny_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "paid_cost_cny_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "paid_orders_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "paid_sales_cny_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "agent_code",
+          "display_name",
+          "direct_commission_bps",
+          "status",
+          "direct_orders_count",
+          "paid_orders_count",
+          "paid_sales_cny_minor",
+          "paid_cost_cny_minor",
+          "gross_profit_cny_minor",
+          "direct_commission_cny_minor",
+          "override_commission_cny_minor",
+          "net_profit_cny_minor"
         ],
         "type": "object"
       },
@@ -1942,6 +2334,52 @@
         ],
         "type": "object"
       },
+      "CreateRoleInput": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/CreateRoleInput.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "code": {
+            "description": "Lowercase identifier (a-z, 0-9, underscore)",
+            "maxLength": 48,
+            "minLength": 2,
+            "type": "string"
+          },
+          "description": {
+            "description": "Optional role description",
+            "maxLength": 240,
+            "type": "string"
+          },
+          "name": {
+            "description": "Role display name",
+            "maxLength": 80,
+            "minLength": 2,
+            "type": "string"
+          },
+          "permissions": {
+            "description": "Granted admin permission scopes",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "description",
+          "permissions"
+        ],
+        "type": "object"
+      },
       "CreateSKUInput": {
         "additionalProperties": false,
         "properties": {
@@ -2113,6 +2551,56 @@
           "image_width",
           "image_height",
           "is_default",
+          "is_active"
+        ],
+        "type": "object"
+      },
+      "CreateStaffInput": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/CreateStaffInput.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "display_name": {
+            "description": "Operator display name",
+            "maxLength": 100,
+            "minLength": 2,
+            "type": "string"
+          },
+          "email": {
+            "description": "Login email",
+            "format": "email",
+            "type": "string"
+          },
+          "is_active": {
+            "default": true,
+            "description": "Whether account is enabled",
+            "type": "boolean"
+          },
+          "password": {
+            "description": "Initial login password",
+            "maxLength": 72,
+            "minLength": 6,
+            "type": "string"
+          },
+          "role_id": {
+            "description": "Assigned RBAC role ID",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "email",
+          "password",
+          "display_name",
+          "role_id",
           "is_active"
         ],
         "type": "object"
@@ -4079,12 +4567,12 @@
             "type": "string"
           },
           "email": {
-            "description": "Super-admin email",
+            "description": "Admin account email",
             "format": "email",
             "type": "string"
           },
           "password": {
-            "description": "Super-admin password",
+            "description": "Admin account password",
             "maxLength": 72,
             "minLength": 1,
             "type": "string"
@@ -4126,9 +4614,38 @@
             "format": "int64",
             "type": "integer"
           },
-          "is_super_admin": {
-            "description": "Whether account holds full Shopify-admin \u0026 agent permissions",
+          "is_active": {
+            "description": "Whether operator account is active",
             "type": "boolean"
+          },
+          "is_super_admin": {
+            "description": "Whether account holds unrestricted super-admin permissions",
+            "type": "boolean"
+          },
+          "last_login_at": {
+            "description": "Last successful login UTC timestamp",
+            "format": "date-time",
+            "type": "string"
+          },
+          "permissions": {
+            "description": "Granted fine-grained permission scopes",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "role_code": {
+            "description": "Assigned RBAC role code",
+            "type": "string"
+          },
+          "role_id": {
+            "description": "Assigned RBAC role ID",
+            "format": "int64",
+            "type": "integer"
+          },
+          "role_name": {
+            "description": "Assigned RBAC role display name",
+            "type": "string"
           }
         },
         "required": [
@@ -4136,6 +4653,11 @@
           "email",
           "display_name",
           "is_super_admin",
+          "is_active",
+          "role_id",
+          "role_code",
+          "role_name",
+          "permissions",
           "created_at"
         ],
         "type": "object"
@@ -4154,10 +4676,10 @@
           },
           "admin": {
             "$ref": "#/components/schemas/OperatorProfile",
-            "description": "Authenticated super-admin profile"
+            "description": "Authenticated admin profile and RBAC permissions"
           },
           "token": {
-            "description": "Signed super-admin Bearer JWT",
+            "description": "Signed admin Bearer JWT",
             "type": "string"
           }
         },
@@ -4744,6 +5266,32 @@
         ],
         "type": "object"
       },
+      "PageResponseBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/PageResponseBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "overridden": {
+            "description": "True when an admin override replaces the built-in copy",
+            "type": "boolean"
+          },
+          "page": {
+            "$ref": "#/components/schemas/PageContent",
+            "description": "Published override copy when overridden is true"
+          }
+        },
+        "required": [
+          "overridden"
+        ],
+        "type": "object"
+      },
       "PartnerCredentials": {
         "additionalProperties": false,
         "properties": {
@@ -4994,6 +5542,39 @@
           "display_name",
           "provider_type",
           "mode"
+        ],
+        "type": "object"
+      },
+      "PermissionDefinition": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "description": "Detailed operational scope description",
+            "type": "string"
+          },
+          "group_key": {
+            "description": "Logical domain group key",
+            "type": "string"
+          },
+          "group_label": {
+            "description": "Human-readable Chinese domain label",
+            "type": "string"
+          },
+          "key": {
+            "description": "Unique machine-readable permission key",
+            "type": "string"
+          },
+          "label": {
+            "description": "Short permission label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "group_key",
+          "group_label",
+          "label",
+          "description"
         ],
         "type": "object"
       },
@@ -6327,6 +6908,108 @@
         ],
         "type": "object"
       },
+      "RoleItem": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/RoleItem.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "code": {
+            "description": "Immutable role identifier code",
+            "type": "string"
+          },
+          "created_at": {
+            "description": "Creation UTC timestamp",
+            "format": "date-time",
+            "type": "string"
+          },
+          "description": {
+            "description": "Role scope summary",
+            "type": "string"
+          },
+          "id": {
+            "description": "Role ID",
+            "format": "int64",
+            "type": "integer"
+          },
+          "is_system": {
+            "description": "Whether this is a protected built-in role",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "Role display name",
+            "type": "string"
+          },
+          "permissions": {
+            "description": "Granted permission keys",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "staff_count": {
+            "description": "Number of admin accounts assigned to this role",
+            "format": "int64",
+            "type": "integer"
+          },
+          "updated_at": {
+            "description": "Last update UTC timestamp",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "description",
+          "permissions",
+          "is_system",
+          "staff_count",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "RolesOverviewResponseBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/RolesOverviewResponseBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "permission_catalog": {
+            "description": "Canonical assignable permission scopes",
+            "items": {
+              "$ref": "#/components/schemas/PermissionDefinition"
+            },
+            "type": "array"
+          },
+          "roles": {
+            "description": "Configured admin RBAC roles",
+            "items": {
+              "$ref": "#/components/schemas/RoleItem"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "roles",
+          "permission_catalog"
+        ],
+        "type": "object"
+      },
       "SKUInventoryItem": {
         "additionalProperties": false,
         "properties": {
@@ -6643,6 +7326,420 @@
         ],
         "type": "object"
       },
+      "SearchAgentItem": {
+        "additionalProperties": false,
+        "properties": {
+          "agent_code": {
+            "description": "Referral agent code",
+            "type": "string"
+          },
+          "display_name": {
+            "description": "Agent display name",
+            "type": "string"
+          },
+          "email": {
+            "description": "Agent login email",
+            "type": "string"
+          },
+          "id": {
+            "description": "Agent ID",
+            "format": "int64",
+            "type": "integer"
+          },
+          "level": {
+            "description": "Affiliate tier level (1 or 2)",
+            "format": "int32",
+            "type": "integer"
+          },
+          "phone": {
+            "description": "Agent contact phone",
+            "type": "string"
+          },
+          "status": {
+            "description": "Agent account status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "agent_code",
+          "display_name",
+          "email",
+          "phone",
+          "level",
+          "status"
+        ],
+        "type": "object"
+      },
+      "SearchCustomerItem": {
+        "additionalProperties": false,
+        "properties": {
+          "default_city": {
+            "description": "Default shipping city",
+            "type": "string"
+          },
+          "email": {
+            "description": "Customer email",
+            "type": "string"
+          },
+          "full_name": {
+            "description": "Customer display name",
+            "type": "string"
+          },
+          "id": {
+            "description": "Customer ID",
+            "format": "int64",
+            "type": "integer"
+          },
+          "is_active": {
+            "description": "Whether customer account is active",
+            "type": "boolean"
+          },
+          "phone": {
+            "description": "Customer phone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "full_name",
+          "phone",
+          "default_city",
+          "is_active"
+        ],
+        "type": "object"
+      },
+      "SearchOrderItem": {
+        "additionalProperties": false,
+        "properties": {
+          "customer_email": {
+            "description": "Customer email address",
+            "type": "string"
+          },
+          "customer_name": {
+            "description": "Recipient full name",
+            "type": "string"
+          },
+          "customer_phone": {
+            "description": "Recipient phone number",
+            "type": "string"
+          },
+          "display_currency": {
+            "description": "ISO-4217 checkout currency",
+            "type": "string"
+          },
+          "id": {
+            "description": "Order ID",
+            "format": "int64",
+            "type": "integer"
+          },
+          "order_number": {
+            "description": "Public order reference",
+            "type": "string"
+          },
+          "settlement_cny_minor": {
+            "description": "Order settlement total in CNY fen",
+            "format": "int64",
+            "type": "integer"
+          },
+          "status": {
+            "description": "Order fulfillment status",
+            "type": "string"
+          },
+          "total_minor": {
+            "description": "Order total in checkout minor units",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "order_number",
+          "status",
+          "customer_name",
+          "customer_email",
+          "customer_phone",
+          "display_currency",
+          "total_minor",
+          "settlement_cny_minor"
+        ],
+        "type": "object"
+      },
+      "SearchProductItem": {
+        "additionalProperties": false,
+        "properties": {
+          "brand": {
+            "description": "Brand name",
+            "type": "string"
+          },
+          "id": {
+            "description": "Product ID",
+            "format": "int64",
+            "type": "integer"
+          },
+          "is_active": {
+            "description": "Whether product is active",
+            "type": "boolean"
+          },
+          "origin_country": {
+            "description": "ISO-3166-1 alpha-2 origin country",
+            "type": "string"
+          },
+          "slug": {
+            "description": "URL slug",
+            "type": "string"
+          },
+          "status": {
+            "description": "Product editorial status",
+            "type": "string"
+          },
+          "title": {
+            "description": "Localized product title",
+            "type": "string"
+          },
+          "vitola": {
+            "description": "Cigar vitola / format",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "brand",
+          "vitola",
+          "origin_country",
+          "status",
+          "is_active"
+        ],
+        "type": "object"
+      },
+      "SearchResult": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/SearchResult.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "agents": {
+            "description": "Matching agents (requires agents:read)",
+            "items": {
+              "$ref": "#/components/schemas/SearchAgentItem"
+            },
+            "type": "array"
+          },
+          "allowed_layers": {
+            "description": "Entity layers permitted for current operator",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "customers": {
+            "description": "Matching customers (requires customers:read)",
+            "items": {
+              "$ref": "#/components/schemas/SearchCustomerItem"
+            },
+            "type": "array"
+          },
+          "orders": {
+            "description": "Matching orders (requires orders:read)",
+            "items": {
+              "$ref": "#/components/schemas/SearchOrderItem"
+            },
+            "type": "array"
+          },
+          "products": {
+            "description": "Matching products (requires products:read)",
+            "items": {
+              "$ref": "#/components/schemas/SearchProductItem"
+            },
+            "type": "array"
+          },
+          "query": {
+            "description": "Trimmed search query",
+            "type": "string"
+          },
+          "skus": {
+            "description": "Matching SKUs (requires skus:read or inventory:read)",
+            "items": {
+              "$ref": "#/components/schemas/SearchSKUItem"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "query",
+          "allowed_layers",
+          "orders",
+          "products",
+          "skus",
+          "customers",
+          "agents"
+        ],
+        "type": "object"
+      },
+      "SearchSKUItem": {
+        "additionalProperties": false,
+        "properties": {
+          "available_stock": {
+            "description": "Current sellable stock",
+            "format": "int32",
+            "type": "integer"
+          },
+          "base_price_chf_cents": {
+            "description": "Single-unit base price in CHF cents",
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "description": "SKU ID",
+            "format": "int64",
+            "type": "integer"
+          },
+          "is_active": {
+            "description": "Whether SKU is active",
+            "type": "boolean"
+          },
+          "packaging_label": {
+            "description": "Localized packaging label",
+            "type": "string"
+          },
+          "product_id": {
+            "description": "Parent product ID",
+            "format": "int64",
+            "type": "integer"
+          },
+          "product_title": {
+            "description": "Localized parent product title",
+            "type": "string"
+          },
+          "sku_code": {
+            "description": "Internal SKU code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "sku_code",
+          "product_id",
+          "product_title",
+          "packaging_label",
+          "available_stock",
+          "base_price_chf_cents",
+          "is_active"
+        ],
+        "type": "object"
+      },
+      "StaffItem": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/StaffItem.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "created_at": {
+            "description": "Creation UTC timestamp",
+            "format": "date-time",
+            "type": "string"
+          },
+          "display_name": {
+            "description": "Admin display name",
+            "type": "string"
+          },
+          "email": {
+            "description": "Admin login email",
+            "type": "string"
+          },
+          "id": {
+            "description": "Admin user ID",
+            "format": "int64",
+            "type": "integer"
+          },
+          "is_active": {
+            "description": "Whether account can log in",
+            "type": "boolean"
+          },
+          "is_super_admin": {
+            "description": "Whether account holds full super-admin access",
+            "type": "boolean"
+          },
+          "last_login_at": {
+            "description": "Last login UTC timestamp",
+            "format": "date-time",
+            "type": "string"
+          },
+          "permissions": {
+            "description": "Effective granted permissions",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "role_code": {
+            "description": "Assigned RBAC role code",
+            "type": "string"
+          },
+          "role_id": {
+            "description": "Assigned RBAC role ID",
+            "format": "int64",
+            "type": "integer"
+          },
+          "role_name": {
+            "description": "Assigned RBAC role display name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "display_name",
+          "role_id",
+          "role_code",
+          "role_name",
+          "permissions",
+          "is_super_admin",
+          "is_active",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "StaffListResponseBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/StaffListResponseBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "staff": {
+            "description": "Configured admin console staff accounts",
+            "items": {
+              "$ref": "#/components/schemas/StaffItem"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "staff"
+        ],
+        "type": "object"
+      },
       "StocktakeInput": {
         "additionalProperties": false,
         "properties": {
@@ -6680,6 +7777,167 @@
           "location_code",
           "counted_qty",
           "reason"
+        ],
+        "type": "object"
+      },
+      "StoreSearchOrigin": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "description": "ISO-3166-1 alpha-2 origin code",
+            "type": "string"
+          },
+          "collection_slug": {
+            "description": "Primary storefront collection slug",
+            "type": "string"
+          },
+          "label": {
+            "description": "Localized origin display label",
+            "type": "string"
+          },
+          "product_count": {
+            "description": "Active product count for this origin",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "label",
+          "collection_slug",
+          "product_count"
+        ],
+        "type": "object"
+      },
+      "StoreSearchProduct": {
+        "additionalProperties": false,
+        "properties": {
+          "brand": {
+            "description": "Cigar brand name",
+            "type": "string"
+          },
+          "currency": {
+            "description": "Resolved ISO-4217 uppercase currency",
+            "maxLength": 3,
+            "minLength": 3,
+            "type": "string"
+          },
+          "id": {
+            "description": "Product identifier",
+            "format": "int64",
+            "type": "integer"
+          },
+          "in_stock": {
+            "description": "Whether any active SKU has available stock",
+            "type": "boolean"
+          },
+          "origin_country": {
+            "description": "ISO-3166-1 alpha-2 origin country",
+            "type": "string"
+          },
+          "origin_label": {
+            "description": "Localized origin label",
+            "type": "string"
+          },
+          "primary_image_key": {
+            "description": "Relative media object key",
+            "type": "string"
+          },
+          "ring_gauge": {
+            "description": "Cigar ring gauge",
+            "format": "int64",
+            "type": "integer"
+          },
+          "sale_price_minor": {
+            "description": "Active unit price in requested integer minor units",
+            "format": "int64",
+            "type": "integer"
+          },
+          "slug": {
+            "description": "URL slug",
+            "type": "string"
+          },
+          "strength_level": {
+            "description": "Cigar strength level (0-5)",
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "description": "Localized product title",
+            "type": "string"
+          },
+          "vitola": {
+            "description": "Cigar vitola / format",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "brand",
+          "vitola",
+          "origin_country",
+          "origin_label",
+          "ring_gauge",
+          "strength_level",
+          "sale_price_minor",
+          "currency",
+          "primary_image_key",
+          "in_stock"
+        ],
+        "type": "object"
+      },
+      "StoreSearchResult": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/StoreSearchResult.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "collections": {
+            "description": "Matching storefront collections",
+            "items": {
+              "$ref": "#/components/schemas/CollectionSummary"
+            },
+            "type": "array"
+          },
+          "currency": {
+            "description": "Resolved ISO-4217 currency",
+            "maxLength": 3,
+            "minLength": 3,
+            "type": "string"
+          },
+          "origins": {
+            "description": "Matching cigar origin regions",
+            "items": {
+              "$ref": "#/components/schemas/StoreSearchOrigin"
+            },
+            "type": "array"
+          },
+          "products": {
+            "description": "Matching cigars and accessories",
+            "items": {
+              "$ref": "#/components/schemas/StoreSearchProduct"
+            },
+            "type": "array"
+          },
+          "query": {
+            "description": "Trimmed search query",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query",
+          "currency",
+          "products",
+          "collections",
+          "origins"
         ],
         "type": "object"
       },
@@ -7343,6 +8601,45 @@
         ],
         "type": "object"
       },
+      "UpdateRoleInput": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/UpdateRoleInput.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "description": {
+            "description": "Optional role description",
+            "maxLength": 240,
+            "type": "string"
+          },
+          "name": {
+            "description": "Role display name",
+            "maxLength": 80,
+            "minLength": 2,
+            "type": "string"
+          },
+          "permissions": {
+            "description": "Granted admin permission scopes",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "permissions"
+        ],
+        "type": "object"
+      },
       "UpdateSKUInput": {
         "additionalProperties": false,
         "properties": {
@@ -7479,6 +8776,48 @@
             "type": "integer"
           }
         },
+        "type": "object"
+      },
+      "UpdateStaffInput": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/UpdateStaffInput.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "display_name": {
+            "description": "Operator display name",
+            "maxLength": 100,
+            "minLength": 2,
+            "type": "string"
+          },
+          "is_active": {
+            "description": "Whether account is enabled",
+            "type": "boolean"
+          },
+          "new_password": {
+            "description": "Optional password replacement",
+            "maxLength": 72,
+            "type": "string"
+          },
+          "role_id": {
+            "description": "Assigned RBAC role ID",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "display_name",
+          "role_id",
+          "is_active",
+          "new_password"
+        ],
         "type": "object"
       },
       "UpsertCampaignInput": {
@@ -7885,6 +9224,49 @@
           }
         },
         "summary": "Update agent commission rates or status",
+        "tags": [
+          "Admin Agents"
+        ]
+      }
+    },
+    "/v1/admin/agents/{id}/report": {
+      "get": {
+        "operationId": "get-admin-agent-report",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentReport"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Get agent order-level revenue, cost, profit, and commission split report",
         "tags": [
           "Admin Agents"
         ]
@@ -8878,12 +10260,12 @@
         "operationId": "get-admin-me",
         "parameters": [
           {
-            "description": "Super-admin Bearer JWT",
+            "description": "Admin Bearer JWT",
             "in": "header",
             "name": "Authorization",
             "required": true,
             "schema": {
-              "description": "Super-admin Bearer JWT",
+              "description": "Admin Bearer JWT",
               "type": "string"
             }
           }
@@ -8910,7 +10292,7 @@
             "description": "Error"
           }
         },
-        "summary": "Get authenticated super-admin profile",
+        "summary": "Get authenticated admin profile and effective permissions",
         "tags": [
           "Admin Auth"
         ]
@@ -9779,6 +11161,235 @@
         ]
       }
     },
+    "/v1/admin/roles": {
+      "get": {
+        "operationId": "list-admin-roles",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RolesOverviewResponseBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "List admin RBAC roles and permission catalog",
+        "tags": [
+          "Admin RBAC"
+        ]
+      },
+      "post": {
+        "operationId": "create-admin-role",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRoleInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleItem"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Create custom admin RBAC role",
+        "tags": [
+          "Admin RBAC"
+        ]
+      }
+    },
+    "/v1/admin/roles/{id}": {
+      "delete": {
+        "operationId": "delete-admin-role",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Delete unused custom admin RBAC role",
+        "tags": [
+          "Admin RBAC"
+        ]
+      },
+      "patch": {
+        "operationId": "update-admin-role",
+        "parameters": [
+          {
+            "description": "Target role ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Target role ID",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRoleInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleItem"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Update custom admin RBAC role permissions",
+        "tags": [
+          "Admin RBAC"
+        ]
+      }
+    },
+    "/v1/admin/search": {
+      "get": {
+        "description": "Searches orders, products, SKUs, customers, and partner agents strictly filtered by the operator's live permissions.",
+        "operationId": "search-admin",
+        "parameters": [
+          {
+            "description": "Search term for order number, phone, SKU code, product, customer, or agent",
+            "explode": false,
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "description": "Search term for order number, phone, SKU code, product, customer, or agent",
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Requested BCP-47 locale code",
+            "explode": false,
+            "in": "query",
+            "name": "locale",
+            "schema": {
+              "default": "zh",
+              "description": "Requested BCP-47 locale code",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Maximum hits returned per permitted layer",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 6,
+              "description": "Maximum hits returned per permitted layer",
+              "format": "int32",
+              "maximum": 15,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "RBAC-scoped admin command search",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
     "/v1/admin/skus": {
       "get": {
         "description": "Returns SKUs with pricing, cost, custom specs, packaging labels, and stock alert filters.",
@@ -10103,6 +11714,131 @@
         ]
       }
     },
+    "/v1/admin/staff": {
+      "get": {
+        "operationId": "list-admin-staff",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffListResponseBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "List admin operator accounts",
+        "tags": [
+          "Admin RBAC"
+        ]
+      },
+      "post": {
+        "operationId": "create-admin-staff",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStaffInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffItem"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Create role-scoped admin operator account",
+        "tags": [
+          "Admin RBAC"
+        ]
+      }
+    },
+    "/v1/admin/staff/{id}": {
+      "patch": {
+        "operationId": "update-admin-staff",
+        "parameters": [
+          {
+            "description": "Target admin user ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Target admin user ID",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateStaffInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffItem"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Update admin operator role, status, or password",
+        "tags": [
+          "Admin RBAC"
+        ]
+      }
+    },
     "/v1/admin/storefront/pages/{locale}/{slug}": {
       "delete": {
         "operationId": "reset-storefront-page",
@@ -10149,6 +11885,62 @@
           }
         },
         "summary": "Restore the original storefront information page",
+        "tags": [
+          "Admin Storefront"
+        ]
+      },
+      "get": {
+        "operationId": "get-admin-storefront-page",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "maxLength": 80,
+              "minLength": 2,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "locale",
+            "required": true,
+            "schema": {
+              "enum": [
+                "zh",
+                "en",
+                "fr",
+                "de"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResponseBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Inspect a storefront information page override",
         "tags": [
           "Admin Storefront"
         ]
@@ -10584,7 +12376,7 @@
             "description": "Error"
           }
         },
-        "summary": "Authenticate top-level super administrator",
+        "summary": "Authenticate admin operator",
         "tags": [
           "Admin Auth"
         ]
@@ -11804,6 +13596,87 @@
         "summary": "Read a published storefront page override",
         "tags": [
           "Store"
+        ]
+      }
+    },
+    "/v1/store/search": {
+      "get": {
+        "description": "Returns matching cigars with converted integer pricing alongside curated collections and origin regions.",
+        "operationId": "search-store",
+        "parameters": [
+          {
+            "description": "Search term for cigars, brands, vitolas, collections, or origins",
+            "explode": false,
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "description": "Search term for cigars, brands, vitolas, collections, or origins",
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Requested BCP-47 locale code",
+            "explode": false,
+            "in": "query",
+            "name": "locale",
+            "schema": {
+              "default": "zh",
+              "description": "Requested BCP-47 locale code",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Requested ISO-4217 currency code",
+            "explode": false,
+            "in": "query",
+            "name": "currency",
+            "schema": {
+              "default": "CNY",
+              "description": "Requested ISO-4217 currency code",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Maximum items returned per search layer",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 6,
+              "description": "Maximum items returned per search layer",
+              "format": "int64",
+              "maximum": 15,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreSearchResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Multi-layer storefront search across cigars, collections, and origins",
+        "tags": [
+          "Catalog"
         ]
       }
     }

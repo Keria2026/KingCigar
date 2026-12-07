@@ -21,10 +21,13 @@ type Querier interface {
 	BulkUpdateProductStatus(ctx context.Context, arg BulkUpdateProductStatusParams) error
 	ClearCollectionProducts(ctx context.Context, collectionID int64) error
 	ConfigurePrimaryAdmin(ctx context.Context, passwordHash string) error
+	CountActiveSuperAdminsExcluding(ctx context.Context, excludeID int64) (int64, error)
 	CountOrderItemsBySKUID(ctx context.Context, skuID int64) (int64, error)
+	CountStaffByRoleID(ctx context.Context, roleID int64) (int64, error)
 	DeactivateAllPaymentProviders(ctx context.Context) error
 	DeductSKUStock(ctx context.Context, arg DeductSKUStockParams) (int32, error)
 	DeleteAdminDiscount(ctx context.Context, id int64) error
+	DeleteAdminRole(ctx context.Context, id int64) (int64, error)
 	DeleteAdminSKU(ctx context.Context, id int64) error
 	DeletePaymentProviderByCode(ctx context.Context, code string) error
 	GetActiveDiscountByCode(ctx context.Context, code string) (GetActiveDiscountByCodeRow, error)
@@ -37,6 +40,8 @@ type Querier interface {
 	GetAdminOrderReturnForUpdate(ctx context.Context, id int64) (GetAdminOrderReturnForUpdateRow, error)
 	GetAdminOrderStatusCounts(ctx context.Context) ([]GetAdminOrderStatusCountsRow, error)
 	GetAdminOverviewStats(ctx context.Context) (GetAdminOverviewStatsRow, error)
+	GetAdminRoleByCode(ctx context.Context, code string) (AdminRole, error)
+	GetAdminRoleByID(ctx context.Context, id int64) (AdminRole, error)
 	GetAdminSKUByID(ctx context.Context, arg GetAdminSKUByIDParams) (GetAdminSKUByIDRow, error)
 	GetAdminSKUByIDForUpdate(ctx context.Context, id int64) (ProductSku, error)
 	GetAdminUserByEmail(ctx context.Context, email string) (GetAdminUserByEmailRow, error)
@@ -69,7 +74,9 @@ type Querier interface {
 	InsertAdminCollection(ctx context.Context, arg InsertAdminCollectionParams) (int64, error)
 	InsertAdminDiscount(ctx context.Context, arg InsertAdminDiscountParams) (InsertAdminDiscountRow, error)
 	InsertAdminProduct(ctx context.Context, arg InsertAdminProductParams) (int64, error)
+	InsertAdminRole(ctx context.Context, arg InsertAdminRoleParams) (AdminRole, error)
 	InsertAdminSKU(ctx context.Context, arg InsertAdminSKUParams) (int64, error)
+	InsertAdminStaff(ctx context.Context, arg InsertAdminStaffParams) (InsertAdminStaffRow, error)
 	InsertAgent(ctx context.Context, arg InsertAgentParams) (InsertAgentRow, error)
 	InsertAgentCommission(ctx context.Context, arg InsertAgentCommissionParams) error
 	InsertAuditLog(ctx context.Context, arg InsertAuditLogParams) error
@@ -85,6 +92,7 @@ type Querier interface {
 	InsertPurchaseOrderItem(ctx context.Context, arg InsertPurchaseOrderItemParams) (PurchaseOrderItem, error)
 	ListActiveCurrencies(ctx context.Context) ([]ListActiveCurrenciesRow, error)
 	ListActiveLocales(ctx context.Context) ([]ListActiveLocalesRow, error)
+	ListAdminAgentReportOrders(ctx context.Context, agentID int64) ([]ListAdminAgentReportOrdersRow, error)
 	ListAdminCollections(ctx context.Context, locale string) ([]ListAdminCollectionsRow, error)
 	ListAdminCustomerOrders(ctx context.Context, arg ListAdminCustomerOrdersParams) ([]ListAdminCustomerOrdersRow, error)
 	ListAdminCustomers(ctx context.Context, query string) ([]ListAdminCustomersRow, error)
@@ -94,8 +102,11 @@ type Querier interface {
 	ListAdminProducts(ctx context.Context, locale string) ([]ListAdminProductsRow, error)
 	ListAdminProductsEnhanced(ctx context.Context, arg ListAdminProductsEnhancedParams) ([]ListAdminProductsEnhancedRow, error)
 	ListAdminRecentOrders(ctx context.Context, rowLimit int32) ([]ListAdminRecentOrdersRow, error)
+	ListAdminRoles(ctx context.Context) ([]ListAdminRolesRow, error)
 	ListAdminSKUInventory(ctx context.Context, locale string) ([]ListAdminSKUInventoryRow, error)
 	ListAdminSKUs(ctx context.Context, locale string) ([]ListAdminSKUsRow, error)
+	ListAdminStaff(ctx context.Context) ([]ListAdminStaffRow, error)
+	ListAdminSubAgentProfitStats(ctx context.Context, parentAgentID int64) ([]ListAdminSubAgentProfitStatsRow, error)
 	ListAgentCommissions(ctx context.Context, arg ListAgentCommissionsParams) ([]ListAgentCommissionsRow, error)
 	ListAllAgents(ctx context.Context) ([]ListAllAgentsRow, error)
 	ListAuditLogs(ctx context.Context, arg ListAuditLogsParams) ([]AuditLog, error)
@@ -131,6 +142,11 @@ type Querier interface {
 	RestoreSKUStock(ctx context.Context, arg RestoreSKUStockParams) error
 	RestoreSKUStockReturning(ctx context.Context, arg RestoreSKUStockReturningParams) (int32, error)
 	SaveStorefrontPageOverride(ctx context.Context, arg SaveStorefrontPageOverrideParams) error
+	SearchAdminAgents(ctx context.Context, arg SearchAdminAgentsParams) ([]SearchAdminAgentsRow, error)
+	SearchAdminCustomers(ctx context.Context, arg SearchAdminCustomersParams) ([]SearchAdminCustomersRow, error)
+	SearchAdminOrders(ctx context.Context, arg SearchAdminOrdersParams) ([]SearchAdminOrdersRow, error)
+	SearchAdminProducts(ctx context.Context, arg SearchAdminProductsParams) ([]SearchAdminProductsRow, error)
+	SearchAdminSKUs(ctx context.Context, arg SearchAdminSKUsParams) ([]SearchAdminSKUsRow, error)
 	SearchProducts(ctx context.Context, arg SearchProductsParams) ([]SearchProductsRow, error)
 	SetAdminSKUStock(ctx context.Context, arg SetAdminSKUStockParams) (int32, error)
 	SetWarehouseSKUQuantity(ctx context.Context, arg SetWarehouseSKUQuantityParams) error
@@ -143,7 +159,9 @@ type Querier interface {
 	UpdateAdminOrderFulfillment(ctx context.Context, arg UpdateAdminOrderFulfillmentParams) (Order, error)
 	UpdateAdminOrderReturn(ctx context.Context, arg UpdateAdminOrderReturnParams) (UpdateAdminOrderReturnRow, error)
 	UpdateAdminProduct(ctx context.Context, arg UpdateAdminProductParams) error
+	UpdateAdminRole(ctx context.Context, arg UpdateAdminRoleParams) (AdminRole, error)
 	UpdateAdminSKU(ctx context.Context, arg UpdateAdminSKUParams) (int64, error)
+	UpdateAdminStaff(ctx context.Context, arg UpdateAdminStaffParams) (UpdateAdminStaffRow, error)
 	UpdateAgent(ctx context.Context, arg UpdateAgentParams) (UpdateAgentRow, error)
 	UpdateCommissionsStatusByOrder(ctx context.Context, arg UpdateCommissionsStatusByOrderParams) error
 	UpdateCustomerProfile(ctx context.Context, arg UpdateCustomerProfileParams) (Customer, error)

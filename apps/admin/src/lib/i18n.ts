@@ -9,6 +9,7 @@ export const ADMIN_LABELS = {
       orders: "订单",
       payments: "支付渠道",
       audit: "操作记录",
+      roles: "角色与权限",
     },
     overview: {
       title: "总览",
@@ -65,6 +66,7 @@ export const ADMIN_LABELS = {
       orders: "Haitao Orders",
       payments: "Payment Gateways",
       audit: "Audit Logs",
+      roles: "Roles & Access",
     },
     overview: {
       title: "Overview",

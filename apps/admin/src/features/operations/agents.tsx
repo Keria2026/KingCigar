@@ -1,7 +1,11 @@
-import { formatMinorAmount } from "@repo/ui";
+import { GlassSlideToConfirm, toast } from "@repo/liquid-glass";
+import { Button, formatMinorAmount } from "@repo/ui";
 import { useQuery } from "@tanstack/react-query";
+import { BarChart3, UserPlus } from "lucide-react";
+import { useEffect, useState } from "react";
 import { ActionDialog } from "../../components/ui/admin-dialog";
 import { AdminSelect } from "../../components/ui/admin-select";
+import { Badge } from "../../components/ui/badge";
 import { adminApiClient } from "../../lib/api";
 import { statusLabel } from "../../lib/badges";
 import {
@@ -10,11 +14,37 @@ import {
   readAgentFields,
   readCommissionRate,
 } from "../access/agent-fields";
+import { useAdminLang, useAdminSearchTarget, useAdminSession } from "../layout/admin-shell";
 import { ActionForm, formText, requireSuccess, SelectField, TextField } from "./action-form";
+import { AgentReportDialog } from "./agent-report-dialog";
 import { QueryResult } from "./query-result";
 import { WorkspaceTable } from "./table";
 
+function formatRateBps(bps: number): string {
+  const frac = bps % 100;
+  const whole = (bps - frac) / 100;
+  return frac === 0 ? `${whole}%` : `${whole}.${String(frac).padStart(2, "0")}%`;
+}
+
 export function AgentsPage() {
+  const { lang } = useAdminLang();
+  const zh = lang === "zh";
+  const { can } = useAdminSession();
+  const { target, clearTarget } = useAdminSearchTarget();
+  const [reportAgentId, setReportAgentId] = useState<number | null>(null);
+  const canWriteAgents = can("agents:write");
+  const canSettleCommissions = can("commissions:settle");
+
+  useEffect(() => {
+    if (target?.layer === "agents") {
+      const parsed = Number.parseInt(target.value, 10);
+      if (Number.isFinite(parsed) && parsed > 0) {
+        setReportAgentId(parsed);
+      }
+      clearTarget();
+    }
+  }, [target, clearTarget]);
+
   const agents = useQuery({
     queryKey: ["operations", "agents"],
     queryFn: async () => {
@@ -33,157 +63,386 @@ export function AgentsPage() {
   });
 
   return (
-    <section className="space-y-5">
-      <h1 className="text-2xl font-semibold">代理与佣金</h1>
-      <ActionDialog title="新增代理账号" variant="primary">
-        {(close) => (
-          <ActionForm
-            onSuccess={close}
-            label="创建代理"
-            refresh={agents.refetch}
-            action={async (form) => {
-              const parent = Number(form.get("parent"));
-              requireSuccess(
-                await adminApiClient.POST("/v1/admin/agents", {
-                  body: {
-                    ...readAgentFields(form),
-                    level: parent ? 2 : 1,
-                    ...(parent ? { parent_agent_id: parent } : {}),
-                    override_commission_bps: parent ? 0 : readCommissionRate(form, "override"),
-                  },
-                }),
-              );
-            }}
+    <section className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold text-[#0f2140]">
+          {zh ? "代理与佣金核算" : "Partners & Commissions"}
+        </h1>
+        {canWriteAgents ? (
+          <ActionDialog
+            title={zh ? "新增代理账号" : "New partner account"}
+            label={
+              <>
+                <UserPlus className="h-4 w-4" aria-hidden="true" />
+                <span>{zh ? "新增代理账号" : "New partner"}</span>
+              </>
+            }
+            variant="primary"
+            buttonSize="md"
           >
-            <AgentFields />
-            <AdminSelect
-              name="parent"
-              label="上级代理"
-              options={[
-                { value: 0, label: "无（一级代理）" },
-                ...(agents.data ?? [])
-                  .filter((agent) => agent.level === 1)
-                  .map((agent) => ({ value: agent.id, label: agent.display_name })),
+            {(close) => (
+              <ActionForm
+                onSuccess={close}
+                label={zh ? "创建代理" : "Create partner"}
+                refresh={agents.refetch}
+                action={async (form) => {
+                  const parent = Number(form.get("parent"));
+                  requireSuccess(
+                    await adminApiClient.POST("/v1/admin/agents", {
+                      body: {
+                        ...readAgentFields(form),
+                        level: parent ? 2 : 1,
+                        ...(parent ? { parent_agent_id: parent } : {}),
+                        override_commission_bps: parent ? 0 : readCommissionRate(form, "override"),
+                      },
+                    }),
+                  );
+                }}
+              >
+                <AgentFields />
+                <AdminSelect
+                  name="parent"
+                  label={zh ? "上级代理" : "Parent partner"}
+                  options={[
+                    { value: 0, label: zh ? "无（一级代理）" : "None (Level 1)" },
+                    ...(agents.data ?? [])
+                      .filter((agent) => agent.level === 1)
+                      .map((agent) => ({ value: agent.id, label: agent.display_name })),
+                  ]}
+                />
+                <CommissionRateField
+                  name="override"
+                  label={zh ? "二级返佣率" : "Override rate"}
+                  basisPoints={300}
+                  max={30}
+                />
+              </ActionForm>
+            )}
+          </ActionDialog>
+        ) : null}
+      </div>
+
+      <QueryResult query={agents} skeletonRows={4} skeletonColumns={8}>
+        {(rows) => (
+          <WorkspaceTable
+            rows={rows}
+            rowKey={(r) => r.id}
+            columns={[
+              {
+                label: zh ? "代理" : "Partner",
+                sortValue: (r) => r.display_name,
+                cell: (r) => (
+                  <div>
+                    <strong className="text-[#0f2140]">{r.display_name}</strong>
+                    <div className="text-xs text-slate-600">
+                      {r.email} · <span className="font-mono">{r.agent_code}</span>
+                    </div>
+                  </div>
+                ),
+              },
+              {
+                label: zh ? "级别 / 上级" : "Tier",
+                cell: (r) => (
+                  <div className="text-xs">
+                    <Badge className="border-stone-200 bg-stone-50 text-slate-700">
+                      {r.level === 1 ? (zh ? "一级代理" : "Level 1") : zh ? "二级代理" : "Level 2"}
+                    </Badge>
+                    {r.parent_agent_name ? (
+                      <div className="mt-1 text-slate-600">
+                        {zh ? "上级：" : "Parent: "}
+                        {r.parent_agent_name}
+                      </div>
+                    ) : null}
+                  </div>
+                ),
+              },
+              {
+                label: zh ? "佣金比例" : "Rates",
+                cell: (r) => (
+                  <div className="text-xs tabular-nums">
+                    <div>
+                      {zh ? "直推" : "Direct"} {formatRateBps(r.direct_commission_bps)}
+                    </div>
+                    {r.level === 1 ? (
+                      <div className="text-slate-600">
+                        {zh ? "二级" : "Team"} {formatRateBps(r.override_commission_bps)}
+                      </div>
+                    ) : null}
+                  </div>
+                ),
+              },
+              {
+                label: zh ? "已付成交" : "Orders",
+                align: "right",
+                sortValue: (r) => r.paid_orders_count,
+                cell: (r) => (
+                  <div className="text-xs">
+                    <div className="font-semibold text-[#0f2140]">{r.paid_orders_count}</div>
+                    <div className="text-slate-600">
+                      {zh ? "直推" : "Dir"} {r.direct_orders_count}
+                      {r.team_orders_count > 0
+                        ? ` · ${zh ? "团" : "Tm"} ${r.team_orders_count}`
+                        : ""}
+                    </div>
+                  </div>
+                ),
+              },
+              {
+                label: zh ? "有效成交额" : "Paid sales",
+                align: "right",
+                sortValue: (r) => r.paid_sales_cny_minor,
+                cell: (r) => (
+                  <span className="whitespace-nowrap font-semibold text-[#0f2140]">
+                    {formatMinorAmount(r.paid_sales_cny_minor, "CNY", lang)}
+                  </span>
+                ),
+              },
+              {
+                label: zh ? "估算净利" : "Net profit",
+                align: "right",
+                sortValue: (r) => r.estimated_net_profit_cny_minor,
+                cell: (r) => (
+                  <span
+                    className={`whitespace-nowrap font-semibold ${
+                      r.estimated_net_profit_cny_minor >= 0 ? "text-emerald-800" : "text-rose-700"
+                    }`}
+                  >
+                    {formatMinorAmount(r.estimated_net_profit_cny_minor, "CNY", lang)}
+                  </span>
+                ),
+              },
+              {
+                label: zh ? "累计提成" : "Commission",
+                align: "right",
+                sortValue: (r) => r.total_commission_cny_minor,
+                cell: (r) => (
+                  <div className="text-xs">
+                    <div className="font-semibold text-[#0f2140]">
+                      {formatMinorAmount(r.total_commission_cny_minor, "CNY", lang)}
+                    </div>
+                    {r.available_commission_cny_minor > 0 ? (
+                      <div className="font-medium text-amber-800">
+                        {zh ? "待结" : "Due"}{" "}
+                        {formatMinorAmount(r.available_commission_cny_minor, "CNY", lang)}
+                      </div>
+                    ) : null}
+                  </div>
+                ),
+              },
+              {
+                label: zh ? "状态" : "Status",
+                cell: (r) => (
+                  <Badge
+                    className={
+                      r.status === "active"
+                        ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+                        : "border-slate-300 bg-slate-100 text-slate-600"
+                    }
+                  >
+                    {statusLabel(r.status, lang)}
+                  </Badge>
+                ),
+              },
+              {
+                label: zh ? "操作" : "Actions",
+                align: "right",
+                cell: (r) => (
+                  <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      aria-haspopup="dialog"
+                      onClick={() => setReportAgentId(r.id)}
+                    >
+                      <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{zh ? "利润报表" : "Report"}</span>
+                    </Button>
+                    {canWriteAgents ? (
+                      <ActionDialog
+                        title={`${zh ? "编辑代理" : "Edit partner"} · ${r.display_name}`}
+                        label={zh ? "编辑" : "Edit"}
+                      >
+                        {(close) => (
+                          <ActionForm
+                            onSuccess={close}
+                            refresh={agents.refetch}
+                            action={async (form) => {
+                              requireSuccess(
+                                await adminApiClient.PATCH("/v1/admin/agents/{id}", {
+                                  params: { path: { id: r.id } },
+                                  body: {
+                                    display_name: formText(form, "name"),
+                                    phone: r.phone,
+                                    wechat_id: r.wechat_id,
+                                    direct_commission_bps: readCommissionRate(form, "direct"),
+                                    override_commission_bps: readCommissionRate(form, "override"),
+                                    status:
+                                      form.get("status") === "suspended" ? "suspended" : "active",
+                                    payout_account: r.payout_account,
+                                    new_password: "",
+                                  },
+                                }),
+                              );
+                            }}
+                          >
+                            <TextField
+                              name="name"
+                              label={zh ? "姓名" : "Name"}
+                              value={r.display_name}
+                              required
+                            />
+                            <CommissionRateField
+                              name="direct"
+                              label={zh ? "直属佣金率" : "Direct rate"}
+                              basisPoints={r.direct_commission_bps}
+                              max={50}
+                            />
+                            <CommissionRateField
+                              name="override"
+                              label={zh ? "二级返佣率" : "Override rate"}
+                              basisPoints={r.override_commission_bps}
+                              max={30}
+                            />
+                            <SelectField
+                              name="status"
+                              label={zh ? "状态" : "Status"}
+                              items={["active", "suspended"]}
+                              value={r.status}
+                            />
+                          </ActionForm>
+                        )}
+                      </ActionDialog>
+                    ) : null}
+                  </div>
+                ),
+              },
+            ]}
+          />
+        )}
+      </QueryResult>
+
+      <div className="space-y-3">
+        <h2 className="text-lg font-semibold text-[#0f2140]">
+          {zh ? "佣金结算流水" : "Commission Ledger"}
+        </h2>
+        <QueryResult query={ledger} skeletonRows={4} skeletonColumns={6}>
+          {(rows) => (
+            <WorkspaceTable
+              rows={rows}
+              rowKey={(r) => r.id}
+              columns={[
+                {
+                  label: zh ? "订单号" : "Order",
+                  sortValue: (r) => r.order_number,
+                  cell: (r) => <span className="font-mono font-semibold">{r.order_number}</span>,
+                },
+                {
+                  label: zh ? "收款代理" : "Beneficiary",
+                  sortValue: (r) => r.beneficiary_agent_name,
+                  cell: (r) => r.beneficiary_agent_name,
+                },
+                {
+                  label: zh ? "类型 / 比例" : "Type / Rate",
+                  cell: (r) =>
+                    `${
+                      r.commission_type === "direct"
+                        ? zh
+                          ? "直推"
+                          : "Direct"
+                        : zh
+                          ? "二级返佣"
+                          : "Override"
+                    } · ${formatRateBps(r.rate_bps)}`,
+                },
+                {
+                  label: zh ? "佣金 (CNY)" : "Commission",
+                  align: "right",
+                  sortValue: (r) => r.commission_cny_minor,
+                  cell: (r) => (
+                    <span className="font-semibold text-[#0f2140]">
+                      {formatMinorAmount(r.commission_cny_minor, "CNY", lang)}
+                    </span>
+                  ),
+                },
+                {
+                  label: zh ? "状态" : "Status",
+                  cell: (r) => (
+                    <Badge className="border-[#e2ddd2] bg-[#faf8f4] text-[#0f2140]">
+                      {statusLabel(r.status, lang)}
+                    </Badge>
+                  ),
+                },
+                {
+                  label: zh ? "结算" : "Payout",
+                  align: "right",
+                  cell: (r) =>
+                    r.status === "available" && canSettleCommissions ? (
+                      <ActionDialog
+                        title={`${zh ? "登记佣金付款" : "Settle commission"} · ${r.order_number}`}
+                        label={zh ? "登记付款" : "Settle"}
+                      >
+                        {(close) => (
+                          <div className="space-y-4">
+                            <div className="rounded-xl border border-stone-200 bg-[#faf8f4] p-4 text-sm">
+                              <p className="font-semibold text-[#0f2140]">
+                                {zh ? "收款代理：" : "Partner: "}
+                                {r.beneficiary_agent_name}
+                              </p>
+                              <p className="mt-1 text-xs text-slate-600 tabular-nums">
+                                {zh ? "订单" : "Order"} {r.order_number} ·{" "}
+                                {zh ? "结算金额" : "Amount"}{" "}
+                                <strong className="text-[#0f2140]">
+                                  {formatMinorAmount(r.commission_cny_minor, "CNY", lang)}
+                                </strong>
+                              </p>
+                            </div>
+                            <GlassSlideToConfirm
+                              size="md"
+                              fillClassName="bg-[#0f2140] text-[#dcba83]"
+                              pendingLabel={zh ? "结算登记中…" : "Settling…"}
+                              successLabel={zh ? "已登记付款" : "Settled"}
+                              errorLabel={zh ? "结算失败，请右滑重试" : "Failed — slide to retry"}
+                              className="w-full"
+                              onConfirm={async () => {
+                                requireSuccess(
+                                  await adminApiClient.POST("/v1/admin/commissions/{id}/settle", {
+                                    params: { path: { id: r.id } },
+                                  }),
+                                );
+                                await Promise.all([ledger.refetch(), agents.refetch()]);
+                                toast.success(zh ? "佣金付款已登记" : "Commission settled", {
+                                  description: `${r.order_number} · ${formatMinorAmount(r.commission_cny_minor, "CNY", lang)}`,
+                                });
+                                window.setTimeout(close, 260);
+                              }}
+                              onConfirmError={(err) => {
+                                toast.error(
+                                  err instanceof Error
+                                    ? err.message
+                                    : zh
+                                      ? "佣金结算失败"
+                                      : "Settlement failed",
+                                );
+                              }}
+                            >
+                              {zh
+                                ? `右滑确认已付 ${formatMinorAmount(r.commission_cny_minor, "CNY", lang)}`
+                                : `Slide to settle ${formatMinorAmount(r.commission_cny_minor, "CNY", lang)}`}
+                            </GlassSlideToConfirm>
+                          </div>
+                        )}
+                      </ActionDialog>
+                    ) : (
+                      <span className="text-xs text-slate-500">—</span>
+                    ),
+                },
               ]}
             />
-            <CommissionRateField name="override" label="二级返佣率" basisPoints={300} max={30} />
-          </ActionForm>
-        )}
-      </ActionDialog>
-      <QueryResult query={agents}>
-        {(rows) => (
-          <WorkspaceTable
-            rows={rows}
-            rowKey={(r) => r.id}
-            columns={[
-              {
-                label: "代理",
-                cell: (r) => (
-                  <>
-                    <strong>{r.display_name}</strong>
-                    <div>{r.email}</div>
-                  </>
-                ),
-              },
-              { label: "推广码", cell: (r) => r.agent_code },
-              { label: "级别", cell: (r) => r.parent_agent_name || `${r.level} 级` },
-              { label: "状态", cell: (r) => statusLabel(r.status) },
-              {
-                label: "佣金设置",
-                cell: (r) => (
-                  <ActionDialog title={`编辑代理 · ${r.display_name}`} label="编辑代理">
-                    {(close) => (
-                      <ActionForm
-                        onSuccess={close}
-                        refresh={agents.refetch}
-                        action={async (form) => {
-                          requireSuccess(
-                            await adminApiClient.PATCH("/v1/admin/agents/{id}", {
-                              params: { path: { id: r.id } },
-                              body: {
-                                display_name: formText(form, "name"),
-                                phone: r.phone,
-                                wechat_id: r.wechat_id,
-                                direct_commission_bps: readCommissionRate(form, "direct"),
-                                override_commission_bps: readCommissionRate(form, "override"),
-                                status: form.get("status") === "suspended" ? "suspended" : "active",
-                                payout_account: r.payout_account,
-                                new_password: "",
-                              },
-                            }),
-                          );
-                        }}
-                      >
-                        <TextField name="name" label="姓名" value={r.display_name} required />
-                        <CommissionRateField
-                          name="direct"
-                          label="直属佣金率"
-                          basisPoints={r.direct_commission_bps}
-                          max={50}
-                        />
-                        <CommissionRateField
-                          name="override"
-                          label="二级返佣率"
-                          basisPoints={r.override_commission_bps}
-                          max={30}
-                        />
-                        <SelectField
-                          name="status"
-                          label="状态"
-                          items={["active", "suspended"]}
-                          value={r.status}
-                        />
-                      </ActionForm>
-                    )}
-                  </ActionDialog>
-                ),
-              },
-            ]}
-          />
-        )}
-      </QueryResult>
-      <h2 className="text-lg font-semibold">佣金流水</h2>
-      <QueryResult query={ledger}>
-        {(rows) => (
-          <WorkspaceTable
-            rows={rows}
-            rowKey={(r) => r.id}
-            columns={[
-              { label: "订单", cell: (r) => r.order_number },
-              { label: "收款代理", cell: (r) => r.beneficiary_agent_name },
-              {
-                label: "佣金",
-                cell: (r) => formatMinorAmount(r.commission_cny_minor, "CNY", "zh"),
-              },
-              { label: "状态", cell: (r) => statusLabel(r.status) },
-              {
-                label: "结算",
-                cell: (r) =>
-                  r.status === "available" ? (
-                    <ActionDialog title={`登记佣金付款 · ${r.order_number}`} label="登记付款">
-                      {(close) => (
-                        <ActionForm
-                          onSuccess={close}
-                          label={`确认已付 ${formatMinorAmount(r.commission_cny_minor, "CNY", "zh")}`}
-                          refresh={ledger.refetch}
-                          action={async () => {
-                            requireSuccess(
-                              await adminApiClient.POST("/v1/admin/commissions/{id}/settle", {
-                                params: { path: { id: r.id } },
-                              }),
-                            );
-                          }}
-                        />
-                      )}
-                    </ActionDialog>
-                  ) : (
-                    "—"
-                  ),
-              },
-            ]}
-          />
-        )}
-      </QueryResult>
+          )}
+        </QueryResult>
+      </div>
+
+      <AgentReportDialog agentId={reportAgentId} onClose={() => setReportAgentId(null)} />
     </section>
   );
 }

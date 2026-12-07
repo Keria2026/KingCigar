@@ -1,3 +1,4 @@
+import { GlassSlideToConfirm, toast } from "@repo/liquid-glass";
 import { Button } from "@repo/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Wrench } from "lucide-react";
@@ -8,7 +9,7 @@ import { Card } from "../../components/ui/card";
 import { adminApiClient, type PaymentChannel } from "../../lib/api";
 import { ADMIN_LABELS } from "../../lib/i18n";
 import { useAdminLang } from "../layout/admin-shell";
-import { ActionForm, requireSuccess } from "../operations/action-form";
+import { requireSuccess } from "../operations/action-form";
 import { PaymentEditorDialog } from "./payment-editor-dialog";
 
 /** Payment gateway management page supporting live/sandbox driver diagnostics and activation. */
@@ -106,21 +107,50 @@ export function PaymentsPage(): ReactElement {
                     label={copy.activateButton}
                   >
                     {(close) => (
-                      <ActionForm
-                        label={copy.activateButton}
-                        onSuccess={close}
-                        refresh={refreshChannels}
-                        action={async () => {
-                          requireSuccess(
-                            await adminApiClient.POST(
-                              "/v1/admin/payment-providers/{code}/activate",
-                              {
-                                params: { path: { code: ch.code } },
-                              },
-                            ),
-                          );
-                        }}
-                      />
+                      <div className="space-y-4">
+                        <div className="rounded-lg border border-stone-200 bg-[#faf8f4] p-4 text-sm">
+                          <p className="font-semibold text-[#0f2140]">{ch.display_name}</p>
+                          <p className="mt-1 text-xs text-slate-600">
+                            {zh
+                              ? `切换后前台结账将使用 ${ch.code} (${ch.mode}) 通道。`
+                              : `Storefront checkout will switch to ${ch.code} (${ch.mode}).`}
+                          </p>
+                        </div>
+                        <GlassSlideToConfirm
+                          size="md"
+                          fillClassName="bg-[#0f2140] text-[#dcba83]"
+                          pendingLabel={zh ? "正在切换默认网关…" : "Activating…"}
+                          successLabel={zh ? "已设为当前网关" : "Gateway activated"}
+                          errorLabel={zh ? "切换失败，请重试" : "Failed — retry"}
+                          className="w-full"
+                          onConfirm={async () => {
+                            requireSuccess(
+                              await adminApiClient.POST(
+                                "/v1/admin/payment-providers/{code}/activate",
+                                {
+                                  params: { path: { code: ch.code } },
+                                },
+                              ),
+                            );
+                            await refreshChannels();
+                            toast.success(zh ? "默认支付通道已切换" : "Default gateway updated", {
+                              description: ch.display_name,
+                            });
+                            window.setTimeout(close, 260);
+                          }}
+                          onConfirmError={(err) => {
+                            toast.error(
+                              err instanceof Error
+                                ? err.message
+                                : zh
+                                  ? "支付网关切换失败"
+                                  : "Activation failed",
+                            );
+                          }}
+                        >
+                          {`${copy.activateButton} · ${ch.display_name}`}
+                        </GlassSlideToConfirm>
+                      </div>
                     )}
                   </ActionDialog>
                 ) : null}

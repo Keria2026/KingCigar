@@ -1,9 +1,10 @@
-import { formatMinorAmount } from "@repo/ui";
+import { formatMinorAmount, VernierGauge } from "@repo/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { type ReactElement, useEffect } from "react";
+import { Badge } from "../../components/ui/badge";
 import { adminApiClient } from "../../lib/api";
-import { statusLabel } from "../../lib/badges";
+import { ORDER_STATUS_BADGES, statusLabel } from "../../lib/badges";
 import { ADMIN_LABELS } from "../../lib/i18n";
 import { useAdminLang } from "../layout/admin-shell";
 import { QueryResult } from "../operations/query-result";
@@ -78,25 +79,81 @@ export function OverviewPage(): ReactElement {
                 </div>
               ))}
             </dl>
+            {(() => {
+              const activeSkus = Math.max(1, stats.active_skus);
+              const healthySkus = Math.max(0, stats.active_skus - stats.low_stock_skus);
+              const healthyPct = Math.min(100, Math.round((healthySkus * 100) / activeSkus));
+              return (
+                <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-stone-200 bg-white px-5 py-3.5">
+                  <div>
+                    <p className="text-xs font-semibold text-[#0f2140]">
+                      {zh ? "在售 SKU 库存健康度" : "Active SKU stock health"}
+                    </p>
+                    <p className="text-xs text-slate-600 tabular-nums">
+                      {zh
+                        ? `库存充足 ${healthySkus} / 共 ${stats.active_skus} 个在售 SKU`
+                        : `${healthySkus} healthy of ${stats.active_skus} active SKUs`}
+                    </p>
+                  </div>
+                  <VernierGauge
+                    value={healthySkus}
+                    min={0}
+                    max={activeSkus}
+                    totalTicks={30}
+                    tone={stats.low_stock_skus > 0 ? "gold" : "olive"}
+                    label={zh ? "在售 SKU 库存健康度" : "Active SKU stock health"}
+                    readout={`${healthyPct}% (${healthySkus}/${stats.active_skus})`}
+                    className="w-full sm:w-80"
+                  />
+                </div>
+              );
+            })()}
             <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
               <section className="min-w-0 space-y-3">
                 <header className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-lg font-semibold">{copy.recentOrdersHeading}</h2>
-                  <Link to="/orders" className="text-sm font-semibold underline underline-offset-4">
-                    {zh ? "查看订单" : "View orders"}
+                  <h2 className="text-lg font-semibold text-[#0f2140]">
+                    {copy.recentOrdersHeading}
+                  </h2>
+                  <Link
+                    to="/orders"
+                    className="text-sm font-semibold text-[#1e3872] hover:text-[#7c6131] hover:underline"
+                  >
+                    {zh ? "查看全部订单" : "View all orders"}
                   </Link>
                 </header>
                 <WorkspaceTable
                   rows={recent_orders.slice(0, 8)}
                   rowKey={(row) => row.id}
                   columns={[
-                    { label: zh ? "订单号" : "Order", cell: (row) => row.order_number },
-                    { label: zh ? "收件人" : "Recipient", cell: (row) => row.customer_name },
-                    { label: zh ? "状态" : "Status", cell: (row) => statusLabel(row.status, lang) },
                     {
-                      label: zh ? "结算金额" : "Settlement amount",
+                      label: zh ? "订单号" : "Order",
+                      sortValue: (row) => row.order_number,
                       cell: (row) => (
-                        <span className="whitespace-nowrap tabular-nums">
+                        <span className="font-mono font-semibold text-[#0f2140]">
+                          {row.order_number}
+                        </span>
+                      ),
+                    },
+                    { label: zh ? "收件人" : "Recipient", cell: (row) => row.customer_name },
+                    {
+                      label: zh ? "状态" : "Status",
+                      cell: (row) => (
+                        <Badge
+                          className={
+                            ORDER_STATUS_BADGES[row.status] ??
+                            "border-stone-200 bg-stone-50 text-slate-700"
+                          }
+                        >
+                          {statusLabel(row.status, lang)}
+                        </Badge>
+                      ),
+                    },
+                    {
+                      label: zh ? "结算金额" : "Settlement",
+                      align: "right",
+                      sortValue: (row) => row.settlement_cny_minor,
+                      cell: (row) => (
+                        <span className="whitespace-nowrap font-semibold text-[#0f2140]">
                           {formatMinorAmount(row.settlement_cny_minor, "CNY", lang)}
                         </span>
                       ),
@@ -106,9 +163,12 @@ export function OverviewPage(): ReactElement {
               </section>
               <section className="min-w-0 space-y-3">
                 <header className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-lg font-semibold">{copy.lowStockHeading}</h2>
-                  <Link to="/skus" className="text-sm font-semibold underline underline-offset-4">
-                    {zh ? "查看库存" : "View stock"}
+                  <h2 className="text-lg font-semibold text-[#0f2140]">{copy.lowStockHeading}</h2>
+                  <Link
+                    to="/skus"
+                    className="text-sm font-semibold text-[#1e3872] hover:text-[#7c6131] hover:underline"
+                  >
+                    {zh ? "管理库存" : "Manage stock"}
                   </Link>
                 </header>
                 <WorkspaceTable
@@ -119,9 +179,22 @@ export function OverviewPage(): ReactElement {
                     .slice(0, 8)}
                   rowKey={(row) => row.sku_id}
                   columns={[
-                    { label: "SKU", cell: (row) => row.sku_code },
+                    {
+                      label: "SKU",
+                      sortValue: (row) => row.sku_code,
+                      cell: (row) => (
+                        <span className="font-mono font-semibold">{row.sku_code}</span>
+                      ),
+                    },
                     { label: zh ? "商品" : "Product", cell: (row) => row.product_title },
-                    { label: zh ? "可售" : "Available", cell: (row) => row.available_stock },
+                    {
+                      label: zh ? "可售" : "Stock",
+                      align: "right",
+                      sortValue: (row) => row.available_stock,
+                      cell: (row) => (
+                        <span className="font-bold text-[#ab0000]">{row.available_stock}</span>
+                      ),
+                    },
                   ]}
                 />
               </section>

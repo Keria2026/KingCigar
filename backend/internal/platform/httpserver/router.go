@@ -63,11 +63,39 @@ func NewRouter(deps Dependencies) (chi.Router, huma.API) {
 
 		if deps.AuthManager != nil {
 			api.UseMiddleware(func(ctx huma.Context, next func(huma.Context)) {
-				if strings.HasPrefix(ctx.Operation().Path, "/v1/admin/") {
-					if _, err := deps.AuthManager.RequireRole(ctx.Header("Authorization"), auth.RoleSuperAdmin); err != nil {
-						_ = huma.WriteErr(api, ctx, http.StatusUnauthorized, "super-admin authentication required")
+				op := ctx.Operation()
+				if strings.HasPrefix(op.Path, "/v1/admin/") {
+					claims, err := deps.AuthManager.RequireRole(ctx.Header("Authorization"), auth.RoleSuperAdmin, auth.RoleAdmin)
+					if err != nil {
+						_ = huma.WriteErr(api, ctx, http.StatusUnauthorized, "admin authentication required")
 						return
 					}
+
+					effectiveSuper := claims.IsSuperAdmin || claims.Role == auth.RoleSuperAdmin
+					effectivePerms := claims.Permissions
+					if deps.AdminService != nil && deps.AdminService.HasDB() {
+						profile, pErr := deps.AdminService.ResolveAdminAccess(ctx.Context(), claims.Subject)
+						if pErr != nil {
+							_ = huma.WriteErr(api, ctx, http.StatusUnauthorized, "admin account unavailable or disabled")
+							return
+						}
+						effectiveSuper = profile.IsSuperAdmin
+						effectivePerms = profile.Permissions
+						claims.IsSuperAdmin = effectiveSuper
+						claims.Permissions = effectivePerms
+						claims.RoleID = profile.RoleID
+						claims.RoleCode = profile.RoleCode
+						claims.Email = profile.Email
+						claims.Name = profile.DisplayName
+					}
+
+					required, _ := auth.RequiredAdminPermissions(op.Method, op.Path)
+					if !auth.HasAnyPermission(effectiveSuper, effectivePerms, required) {
+						_ = huma.WriteErr(api, ctx, http.StatusForbidden, "insufficient admin role permissions")
+						return
+					}
+
+					ctx = huma.WithContext(ctx, auth.WithClaims(ctx.Context(), claims))
 				}
 				next(ctx)
 			})

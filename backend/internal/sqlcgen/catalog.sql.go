@@ -181,6 +181,7 @@ SELECT
     s.packaging_label_de,
     s.base_price_chf_cents,
     s.compare_at_chf_cents,
+    s.cost_chf_cents,
     s.available_stock,
     p.slug AS product_slug,
     COALESCE(NULLIF(s.image_key, ''), p.primary_image_key)::text AS primary_image_key,
@@ -213,6 +214,7 @@ type GetSKUsByIDsRow struct {
 	PackagingLabelDe  string
 	BasePriceChfCents int64
 	CompareAtChfCents int64
+	CostChfCents      int64
 	AvailableStock    int32
 	ProductSlug       string
 	PrimaryImageKey   string
@@ -240,6 +242,7 @@ func (q *Queries) GetSKUsByIDs(ctx context.Context, arg GetSKUsByIDsParams) ([]G
 			&i.PackagingLabelDe,
 			&i.BasePriceChfCents,
 			&i.CompareAtChfCents,
+			&i.CostChfCents,
 			&i.AvailableStock,
 			&i.ProductSlug,
 			&i.PrimaryImageKey,

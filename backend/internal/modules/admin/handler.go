@@ -329,7 +329,9 @@ func (h *Handler) Register(api huma.API) {
 	}, h.listAuditLogs)
 
 	h.RegisterAuth(api)
+	h.RegisterRBAC(api)
 	h.RegisterShopifyOps(api)
+	h.registerSearchRoutes(api)
 }
 
 func (h *Handler) getOverview(ctx context.Context, in *OverviewInput) (*OverviewResponse, error) {

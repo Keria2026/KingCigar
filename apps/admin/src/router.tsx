@@ -7,6 +7,7 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 import { PartnerPage } from "./features/access/partner";
+import { RolesPage } from "./features/access/roles-page";
 import { AuditPage } from "./features/audit/audit-page";
 import { AdminShell } from "./features/layout/admin-shell";
 import { AgentsPage } from "./features/operations/agents";
@@ -34,6 +35,7 @@ export const ADMIN_ROUTE_PATHS = [
   "/marketing",
   "/storefront",
   "/agents",
+  "/roles",
 ] as const;
 
 const rootRoute = createRootRoute({
@@ -119,6 +121,11 @@ const agentsRoute = createRoute({
   path: "/agents",
   component: AgentsPage,
 });
+const rolesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/roles",
+  component: RolesPage,
+});
 
 const routeTree = rootRoute.addChildren([
   overviewRoute,
@@ -134,6 +141,7 @@ const routeTree = rootRoute.addChildren([
   marketingRoute,
   storefrontRoute,
   agentsRoute,
+  rolesRoute,
 ]);
 
 /** Creates the isolated TanStack Router instance for KingCigar admin operations. */

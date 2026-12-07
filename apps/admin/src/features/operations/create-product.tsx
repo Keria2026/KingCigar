@@ -1,29 +1,69 @@
+import { Plus } from "lucide-react";
 import { ActionDialog } from "../../components/ui/admin-dialog";
+import { AdminSelect } from "../../components/ui/admin-select";
 import { adminApiClient } from "../../lib/api";
+import { parseMajorToMinor } from "../../lib/money-input";
+import { useAdminLang } from "../layout/admin-shell";
 import { ActionForm, formText, NumberField, requireSuccess, TextField } from "./action-form";
 
+const ORIGIN_OPTIONS = [
+  { value: "CU", labelZh: "古巴 (CU)", labelEn: "Cuba (CU)" },
+  { value: "DO", labelZh: "多米尼加 (DO)", labelEn: "Dominican Republic (DO)" },
+  { value: "NI", labelZh: "尼加拉瓜 (NI)", labelEn: "Nicaragua (NI)" },
+  { value: "HN", labelZh: "洪都拉斯 (HN)", labelEn: "Honduras (HN)" },
+  { value: "MX", labelZh: "墨西哥 (MX)", labelEn: "Mexico (MX)" },
+  { value: "CH", labelZh: "瑞士 (CH)", labelEn: "Switzerland (CH)" },
+  { value: "FR", labelZh: "法国 (FR)", labelEn: "France (FR)" },
+] as const;
+
 export function CreateProduct({ refresh }: { refresh: () => unknown }) {
+  const { lang } = useAdminLang();
+  const zh = lang === "zh";
+
   return (
-    <ActionDialog title="创建商品草稿" variant="primary">
+    <ActionDialog
+      title={zh ? "创建商品草稿" : "Create product draft"}
+      label={
+        <>
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          <span>{zh ? "新增商品" : "New product"}</span>
+        </>
+      }
+      variant="primary"
+      buttonSize="md"
+      size="lg"
+    >
       {(close) => (
         <ActionForm
           onSuccess={close}
-          label="创建草稿"
+          label={zh ? "创建草稿" : "Create draft"}
           refresh={refresh}
           action={async (form) => {
+            const priceCents = parseMajorToMinor(formText(form, "price"));
+            if (priceCents === null || priceCents < 100) {
+              throw new Error(
+                zh
+                  ? "请输入有效的默认售价（至少 1.00 CHF，例如 420.00）。"
+                  : "Enter a valid CHF price (at least 1.00, e.g. 420.00).",
+              );
+            }
+            const originCode = formText(form, "origin").toUpperCase();
+            const originOption = ORIGIN_OPTIONS.find((item) => item.value === originCode);
             requireSuccess(
               await adminApiClient.POST("/v1/admin/products", {
                 body: {
                   slug: formText(form, "slug"),
                   brand: formText(form, "brand"),
                   manufacturer: formText(form, "manufacturer"),
-                  origin_country: formText(form, "origin").toUpperCase(),
+                  origin_country: originCode,
                   vitola: formText(form, "vitola"),
                   title_zh: formText(form, "title"),
                   title_en: formText(form, "title_en"),
                   short_description_zh: formText(form, "summary"),
                   description_zh: formText(form, "description"),
-                  origin_label_zh: formText(form, "origin"),
+                  origin_label_zh: originOption
+                    ? originOption.labelZh.replace(/\s*\([A-Z]{2}\)$/, "")
+                    : originCode,
                   terroir_label_zh: "",
                   ring_gauge: Number(form.get("ring")),
                   strength_level: Number(form.get("strength")),
@@ -42,32 +82,53 @@ export function CreateProduct({ refresh }: { refresh: () => unknown }) {
                   is_featured: false,
                   is_new_arrival: false,
                   default_sku_code: formText(form, "sku"),
-                  default_price_chf_cents: Number(form.get("price")),
+                  default_price_chf_cents: priceCents,
                   default_stock: Number(form.get("stock")),
                 },
               }),
             );
           }}
         >
-          <TextField name="title" label="中文名称" required />
-          <TextField name="title_en" label="英文名称" />
-          <TextField name="slug" label="URL 标识" required />
-          <TextField name="brand" label="品牌" required />
-          <TextField name="manufacturer" label="制造商" required />
-          <TextField name="origin" label="产地（ISO 两位码）" required />
-          <TextField name="vitola" label="型号" required />
-          <TextField name="summary" label="商品摘要" />
-          <TextField name="description" label="商品详情" />
-          <TextField name="tags" label="标签（逗号分隔）" />
-          <NumberField name="ring" label="环径" value={0} />
-          <NumberField name="strength" label="浓度（0–5）" value={0} />
-          <TextField name="wrapper" label="茄衣产地" />
-          <TextField name="binder" label="茄套产地" />
-          <TextField name="filler" label="茄芯产地" />
-          <TextField name="image" label="主图对象键" />
-          <TextField name="sku" label="默认 SKU 编码" required />
-          <NumberField name="price" label="价格（CHF 分）" min={100} />
-          <NumberField name="stock" label="主仓初始库存" value={0} />
+          <TextField name="title" label={zh ? "中文名称" : "Chinese title"} required />
+          <TextField name="title_en" label={zh ? "英文名称" : "English title"} />
+          <TextField name="slug" label={zh ? "URL 标识 (slug)" : "URL slug"} required />
+          <TextField name="brand" label={zh ? "品牌" : "Brand"} required />
+          <TextField name="manufacturer" label={zh ? "制造商" : "Manufacturer"} required />
+          <AdminSelect
+            name="origin"
+            label={zh ? "原产国 / 产区" : "Origin country"}
+            defaultValue="CU"
+            options={ORIGIN_OPTIONS.map((item) => ({
+              value: item.value,
+              label: zh ? item.labelZh : item.labelEn,
+            }))}
+          />
+          <TextField name="vitola" label={zh ? "型号 (Vitola)" : "Vitola"} required />
+          <TextField name="summary" label={zh ? "商品摘要" : "Summary"} />
+          <TextField name="description" label={zh ? "商品详情" : "Description"} />
+          <TextField name="tags" label={zh ? "标签（逗号分隔）" : "Tags (comma-separated)"} />
+          <NumberField name="ring" label={zh ? "环径 (Ring Gauge)" : "Ring gauge"} value={0} />
+          <NumberField name="strength" label={zh ? "浓度（0–5）" : "Strength (0–5)"} value={0} />
+          <TextField name="wrapper" label={zh ? "茄衣产地" : "Wrapper"} />
+          <TextField name="binder" label={zh ? "茄套产地" : "Binder"} />
+          <TextField name="filler" label={zh ? "茄芯产地" : "Filler"} />
+          <TextField name="image" label={zh ? "主图对象键" : "Primary image key"} />
+          <TextField name="sku" label={zh ? "默认 SKU 编码" : "Default SKU code"} required />
+          <label>
+            <span className="font-medium text-[#0f2140]">
+              {zh ? "默认售价（CHF）" : "Default price (CHF)"}
+            </span>
+            <input
+              className="ops-input tabular-nums"
+              name="price"
+              type="number"
+              min={1}
+              step="0.01"
+              defaultValue="180.00"
+              required
+            />
+          </label>
+          <NumberField name="stock" label={zh ? "主仓初始库存" : "Initial stock"} value={0} />
         </ActionForm>
       )}
     </ActionDialog>

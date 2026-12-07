@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"math/big"
 	"slices"
 	"strings"
 	"time"
@@ -416,6 +417,8 @@ func (s *Service) CreateOrder(ctx context.Context, idempotencyKey string, in Cre
 			UnitPriceMinor:    ql.UnitPriceMinor,
 			BundleSavingMinor: ql.BundleSavingMinor,
 			LineTotalMinor:    ql.LineTotalMinor,
+			UnitCostChfCents:  ql.UnitCostCHFCents,
+			LineCostCnyMinor:  costInCNY(ql.UnitCostCHFCents, ql.TotalUnits, insertedOrder.CnyExchangeRatePpm),
 		})
 		if itemErr != nil {
 			return Detail{}, fmt.Errorf("insert order item sku %d: %w", ql.SKUID, itemErr)
@@ -738,6 +741,7 @@ func buildQuoteLines(
 			PrimaryImageKey:   sku.PrimaryImageKey,
 			SticksCount:       int(sku.SticksCount),
 			BasePriceCHFCents: sku.BasePriceChfCents,
+			CostCHFCents:      sku.CostChfCents,
 			BundleQty:         bundleQty,
 			Quantity:          item.Quantity,
 		})
@@ -755,6 +759,19 @@ func buildQuoteLines(
 	})
 
 	return lines, deductions, nil
+}
+
+func costInCNY(unitCostCHFCents int64, totalUnits int, cnyExchangeRatePPM int64) int64 {
+	if unitCostCHFCents <= 0 || totalUnits <= 0 || cnyExchangeRatePPM <= 0 {
+		return 0
+	}
+	numerator := big.NewInt(unitCostCHFCents)
+	numerator.Mul(numerator, big.NewInt(int64(totalUnits)))
+	numerator.Mul(numerator, big.NewInt(cnyExchangeRatePPM))
+	scale := big.NewInt(pricing.PPMScale)
+	half := new(big.Int).Rsh(scale, 1)
+	numerator.Add(numerator, half)
+	return numerator.Quo(numerator, scale).Int64()
 }
 
 func validateCreateInput(in CreateOrderInput) error {

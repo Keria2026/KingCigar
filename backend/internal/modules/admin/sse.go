@@ -12,8 +12,24 @@ import (
 // ServeOrderStream streams real-time order creation, payment, and fulfillment events over SSE.
 func (h *Handler) ServeOrderStream(w http.ResponseWriter, r *http.Request) {
 	if h.authMgr != nil {
-		if _, err := h.authMgr.RequireRole(r.Header.Get("Authorization"), auth.RoleSuperAdmin); err != nil {
+		claims, err := h.authMgr.RequireRole(r.Header.Get("Authorization"), auth.RoleSuperAdmin, auth.RoleAdmin)
+		if err != nil {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		isSuper := claims.IsSuperAdmin || claims.Role == auth.RoleSuperAdmin
+		perms := claims.Permissions
+		if h.svc != nil && h.svc.HasDB() {
+			profile, pErr := h.svc.ResolveAdminAccess(r.Context(), claims.Subject)
+			if pErr != nil {
+				http.Error(w, "unauthorized", http.StatusUnauthorized)
+				return
+			}
+			isSuper = profile.IsSuperAdmin
+			perms = profile.Permissions
+		}
+		if !auth.HasAnyPermission(isSuper, perms, []string{"overview:read", "orders:read"}) {
+			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
 	}

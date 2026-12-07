@@ -71,9 +71,21 @@ func (q *Queries) BindOrdersByEmailToCustomer(ctx context.Context, arg BindOrder
 }
 
 const configurePrimaryAdmin = `-- name: ConfigurePrimaryAdmin :exec
-INSERT INTO admin_users (email, password_hash, display_name, is_super_admin)
-VALUES ('admin@kingcigar.ch', $1, 'KingCigar 管理员', TRUE)
-ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash, updated_at = NOW()
+INSERT INTO admin_users (email, password_hash, display_name, is_super_admin, is_active, role_id)
+VALUES (
+    'admin@kingcigar.ch',
+    $1,
+    'KingCigar 管理员',
+    TRUE,
+    TRUE,
+    (SELECT id FROM admin_roles WHERE code = 'super_admin')
+)
+ON CONFLICT (email) DO UPDATE SET
+    password_hash = EXCLUDED.password_hash,
+    is_super_admin = TRUE,
+    is_active = TRUE,
+    role_id = EXCLUDED.role_id,
+    updated_at = NOW()
 `
 
 func (q *Queries) ConfigurePrimaryAdmin(ctx context.Context, passwordHash string) error {
@@ -83,25 +95,36 @@ func (q *Queries) ConfigurePrimaryAdmin(ctx context.Context, passwordHash string
 
 const getAdminUserByEmail = `-- name: GetAdminUserByEmail :one
 SELECT
-    id,
-    email,
-    password_hash,
-    display_name,
-    is_super_admin,
-    last_login_at,
-    created_at
-FROM admin_users
-WHERE LOWER(email) = LOWER($1::text)
+    u.id,
+    u.email,
+    u.password_hash,
+    u.display_name,
+    u.is_super_admin,
+    u.is_active,
+    u.role_id,
+    r.code AS role_code,
+    r.name AS role_name,
+    r.permissions AS role_permissions,
+    u.last_login_at,
+    u.created_at
+FROM admin_users u
+INNER JOIN admin_roles r ON r.id = u.role_id
+WHERE LOWER(u.email) = LOWER($1::text)
 `
 
 type GetAdminUserByEmailRow struct {
-	ID           int64
-	Email        string
-	PasswordHash string
-	DisplayName  string
-	IsSuperAdmin bool
-	LastLoginAt  pgtype.Timestamptz
-	CreatedAt    time.Time
+	ID              int64
+	Email           string
+	PasswordHash    string
+	DisplayName     string
+	IsSuperAdmin    bool
+	IsActive        bool
+	RoleID          int64
+	RoleCode        string
+	RoleName        string
+	RolePermissions []string
+	LastLoginAt     pgtype.Timestamptz
+	CreatedAt       time.Time
 }
 
 func (q *Queries) GetAdminUserByEmail(ctx context.Context, email string) (GetAdminUserByEmailRow, error) {
@@ -113,6 +136,11 @@ func (q *Queries) GetAdminUserByEmail(ctx context.Context, email string) (GetAdm
 		&i.PasswordHash,
 		&i.DisplayName,
 		&i.IsSuperAdmin,
+		&i.IsActive,
+		&i.RoleID,
+		&i.RoleCode,
+		&i.RoleName,
+		&i.RolePermissions,
 		&i.LastLoginAt,
 		&i.CreatedAt,
 	)
@@ -121,23 +149,34 @@ func (q *Queries) GetAdminUserByEmail(ctx context.Context, email string) (GetAdm
 
 const getAdminUserByID = `-- name: GetAdminUserByID :one
 SELECT
-    id,
-    email,
-    display_name,
-    is_super_admin,
-    last_login_at,
-    created_at
-FROM admin_users
-WHERE id = $1
+    u.id,
+    u.email,
+    u.display_name,
+    u.is_super_admin,
+    u.is_active,
+    u.role_id,
+    r.code AS role_code,
+    r.name AS role_name,
+    r.permissions AS role_permissions,
+    u.last_login_at,
+    u.created_at
+FROM admin_users u
+INNER JOIN admin_roles r ON r.id = u.role_id
+WHERE u.id = $1
 `
 
 type GetAdminUserByIDRow struct {
-	ID           int64
-	Email        string
-	DisplayName  string
-	IsSuperAdmin bool
-	LastLoginAt  pgtype.Timestamptz
-	CreatedAt    time.Time
+	ID              int64
+	Email           string
+	DisplayName     string
+	IsSuperAdmin    bool
+	IsActive        bool
+	RoleID          int64
+	RoleCode        string
+	RoleName        string
+	RolePermissions []string
+	LastLoginAt     pgtype.Timestamptz
+	CreatedAt       time.Time
 }
 
 func (q *Queries) GetAdminUserByID(ctx context.Context, id int64) (GetAdminUserByIDRow, error) {
@@ -148,6 +187,11 @@ func (q *Queries) GetAdminUserByID(ctx context.Context, id int64) (GetAdminUserB
 		&i.Email,
 		&i.DisplayName,
 		&i.IsSuperAdmin,
+		&i.IsActive,
+		&i.RoleID,
+		&i.RoleCode,
+		&i.RoleName,
+		&i.RolePermissions,
 		&i.LastLoginAt,
 		&i.CreatedAt,
 	)

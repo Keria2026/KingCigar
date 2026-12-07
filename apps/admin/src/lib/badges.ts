@@ -14,6 +14,16 @@ export const PACKING_PREF_LABELS: Record<string, string> = {
   gift_humidified: "雪松木礼盒恒湿装",
 };
 
+const packingLabelsEn: Record<string, string> = {
+  standard_sealed: "Original Sealed Box (69% RH)",
+  split_parcel: "Split-Parcel Customs Dispatch",
+  gift_humidified: "Cedar Gift Box + Boveda 69%",
+};
+
+export function packingPrefLabel(code: string, lang: "zh" | "en" = "zh"): string {
+  return (lang === "zh" ? PACKING_PREF_LABELS[code] : packingLabelsEn[code]) ?? code;
+}
+
 const statusLabels = {
   zh: {
     pending_payment: "待付款",

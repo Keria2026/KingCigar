@@ -153,6 +153,40 @@ type CollectionDetail struct {
 	Products   []ProductCard     `json:"products" nullable:"false" doc:"Sorted products in collection"`
 }
 
+// StoreSearchProduct summarizes one matching cigar product for quick multi-layer storefront search.
+type StoreSearchProduct struct {
+	ID              int64  `json:"id" doc:"Product identifier"`
+	Slug            string `json:"slug" doc:"URL slug"`
+	Title           string `json:"title" doc:"Localized product title"`
+	Brand           string `json:"brand" doc:"Cigar brand name"`
+	Vitola          string `json:"vitola" doc:"Cigar vitola / format"`
+	OriginCountry   string `json:"origin_country" doc:"ISO-3166-1 alpha-2 origin country"`
+	OriginLabel     string `json:"origin_label" doc:"Localized origin label"`
+	RingGauge       int    `json:"ring_gauge" doc:"Cigar ring gauge"`
+	StrengthLevel   int    `json:"strength_level" doc:"Cigar strength level (0-5)"`
+	SalePriceMinor  int64  `json:"sale_price_minor" doc:"Active unit price in requested integer minor units"`
+	Currency        string `json:"currency" minLength:"3" maxLength:"3" doc:"Resolved ISO-4217 uppercase currency"`
+	PrimaryImageKey string `json:"primary_image_key" doc:"Relative media object key"`
+	InStock         bool   `json:"in_stock" doc:"Whether any active SKU has available stock"`
+}
+
+// StoreSearchOrigin represents an active cigar producing region or atelier layer result.
+type StoreSearchOrigin struct {
+	Code           string `json:"code" doc:"ISO-3166-1 alpha-2 origin code"`
+	Label          string `json:"label" doc:"Localized origin display label"`
+	CollectionSlug string `json:"collection_slug" doc:"Primary storefront collection slug"`
+	ProductCount   int64  `json:"product_count" doc:"Active product count for this origin"`
+}
+
+// StoreSearchResult bundles multi-layer storefront search results (products, collections, origins).
+type StoreSearchResult struct {
+	Query       string               `json:"query" doc:"Trimmed search query"`
+	Currency    string               `json:"currency" minLength:"3" maxLength:"3" doc:"Resolved ISO-4217 currency"`
+	Products    []StoreSearchProduct `json:"products" nullable:"false" doc:"Matching cigars and accessories"`
+	Collections []CollectionSummary  `json:"collections" nullable:"false" doc:"Matching storefront collections"`
+	Origins     []StoreSearchOrigin  `json:"origins" nullable:"false" doc:"Matching cigar origin regions"`
+}
+
 // ProductDetail provides full PDP details matching Mister Cigar's 14-row spec table, SKUs, bundle pricing, reviews, and related products.
 type ProductDetail struct {
 	ID               int64         `json:"id" doc:"Product identifier"`
@@ -418,6 +452,168 @@ func (s *Service) ListProducts(ctx context.Context, locale, currency string, opt
 
 	sortProductCards(filtered, opts.Sort)
 	return filtered, facets, curr.code, nil
+}
+
+type originDescriptor struct {
+	code           string
+	collectionSlug string
+	labels         map[string]string
+	keywords       string
+}
+
+var originCatalog = []originDescriptor{
+	{
+		code:           "CU",
+		collectionSlug: "cuban-cigars",
+		labels: map[string]string{
+			"zh": "古巴产区",
+			"en": "Cuba (Habanos)",
+			"fr": "Cuba (Habanos)",
+			"de": "Kuba (Habanos)",
+		},
+		keywords: "cu cuba habanos 古巴 哈瓦那",
+	},
+	{
+		code:           "DO",
+		collectionSlug: "dominican-cigars",
+		labels: map[string]string{
+			"zh": "多米尼加产区",
+			"en": "Dominican Republic",
+			"fr": "République dominicaine",
+			"de": "Dominikanische Republik",
+		},
+		keywords: "do dominican santiago 多米尼加",
+	},
+	{
+		code:           "NI",
+		collectionSlug: "nicaraguan-cigars",
+		labels: map[string]string{
+			"zh": "尼加拉瓜产区",
+			"en": "Nicaragua",
+			"fr": "Nicaragua",
+			"de": "Nicaragua",
+		},
+		keywords: "ni nicaragua esteli 尼加拉瓜",
+	},
+	{
+		code:           "HN",
+		collectionSlug: "honduran-cigars",
+		labels: map[string]string{
+			"zh": "洪都拉斯产区",
+			"en": "Honduras",
+			"fr": "Honduras",
+			"de": "Honduras",
+		},
+		keywords: "hn honduras danli 洪都拉斯",
+	},
+	{
+		code:           "FR",
+		collectionSlug: "accessories",
+		labels: map[string]string{
+			"zh": "法国工坊配件",
+			"en": "France Atelier",
+			"fr": "Atelier France",
+			"de": "Frankreich Atelier",
+		},
+		keywords: "fr france elie bleu 法国 配件 保湿盒",
+	},
+}
+
+// SearchStore performs a multi-layer search across cigars, collections, and origins using integer pricing.
+func (s *Service) SearchStore(ctx context.Context, locale, currency, query string, limit int) (StoreSearchResult, error) {
+	loc := i18n.NormalizeLocale(locale)
+	curr, err := s.resolveCurrency(ctx, currency)
+	if err != nil {
+		return StoreSearchResult{}, err
+	}
+
+	q := strings.TrimSpace(query)
+	maxItems := min(max(limit, 1), 15)
+	if limit <= 0 {
+		maxItems = 6
+	}
+
+	products, _, resolvedCurr, err := s.ListProducts(ctx, loc, curr.code, ProductFilterOptions{
+		Query: q,
+		Sort:  "featured",
+	})
+	if err != nil {
+		return StoreSearchResult{}, err
+	}
+
+	productOut := make([]StoreSearchProduct, 0, min(len(products), maxItems))
+	for _, p := range products {
+		if len(productOut) >= maxItems {
+			break
+		}
+		productOut = append(productOut, StoreSearchProduct{
+			ID:              p.ID,
+			Slug:            p.Slug,
+			Title:           p.Title,
+			Brand:           p.Brand,
+			Vitola:          p.Vitola,
+			OriginCountry:   p.OriginCountry,
+			OriginLabel:     p.OriginLabel,
+			RingGauge:       p.RingGauge,
+			StrengthLevel:   p.StrengthLevel,
+			SalePriceMinor:  p.SalePriceMinor,
+			Currency:        p.Currency,
+			PrimaryImageKey: p.PrimaryImageKey,
+			InStock:         p.TotalAvailableStock > 0,
+		})
+	}
+
+	collections, err := s.ListCollections(ctx, loc)
+	if err != nil {
+		return StoreSearchResult{}, err
+	}
+
+	qLower := strings.ToLower(q)
+	collectionBySlug := make(map[string]CollectionSummary, len(collections))
+	matchedCollections := make([]CollectionSummary, 0, maxItems)
+	for _, col := range collections {
+		collectionBySlug[col.Slug] = col
+		if qLower == "" ||
+			strings.Contains(strings.ToLower(col.Title), qLower) ||
+			strings.Contains(strings.ToLower(col.Description), qLower) ||
+			strings.Contains(strings.ToLower(col.Slug), qLower) {
+			if len(matchedCollections) < maxItems {
+				matchedCollections = append(matchedCollections, col)
+			}
+		}
+	}
+
+	originOut := make([]StoreSearchOrigin, 0, min(len(originCatalog), maxItems))
+	for _, desc := range originCatalog {
+		if len(originOut) >= maxItems {
+			break
+		}
+		label := desc.labels[loc]
+		if label == "" {
+			label = desc.labels["en"]
+		}
+		col := collectionBySlug[desc.collectionSlug]
+		if qLower != "" &&
+			!strings.Contains(strings.ToLower(label), qLower) &&
+			!strings.Contains(desc.keywords, qLower) &&
+			!strings.Contains(strings.ToLower(col.Title), qLower) {
+			continue
+		}
+		originOut = append(originOut, StoreSearchOrigin{
+			Code:           desc.code,
+			Label:          label,
+			CollectionSlug: desc.collectionSlug,
+			ProductCount:   col.ProductCount,
+		})
+	}
+
+	return StoreSearchResult{
+		Query:       q,
+		Currency:    resolvedCurr,
+		Products:    productOut,
+		Collections: matchedCollections,
+		Origins:     originOut,
+	}, nil
 }
 
 // GetProduct returns complete localized cigar details, 14-row spec fields, SKUs with bundle tiers, reviews, and related cigars.

@@ -1,9 +1,11 @@
 "use client";
 
-import { Filter, RotateCcw, Search } from "lucide-react";
+import { RangeSlider } from "@repo/liquid-glass";
+import { Button, Checkbox, EmptyState, formatMinorAmount, Select } from "@repo/ui";
+import { Filter, RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, type ReactElement, useId, useState } from "react";
+import { type FormEvent, type ReactElement, useId, useMemo, useState, useTransition } from "react";
 import { getDictionary, type StoreLocale } from "../../i18n/config";
 import type { FilterFacetsDTO, ProductCardDTO } from "../../lib/api";
 import { ProductCard } from "./product-card";
@@ -20,9 +22,45 @@ export interface ShopFilterState {
   sort: string;
 }
 
+const ORIGIN_LABELS_ZH: Record<string, string> = {
+  CU: "古巴",
+  DO: "多米尼加",
+  NI: "尼加拉瓜",
+  HN: "洪都拉斯",
+  FR: "法国",
+  CH: "瑞士",
+  MX: "墨西哥",
+  EC: "厄瓜多尔",
+  CR: "哥斯达黎加",
+  US: "美国",
+  IT: "意大利",
+};
+
+const ORIGIN_LABELS_EN: Record<string, string> = {
+  CU: "Cuba",
+  DO: "Dominican Republic",
+  NI: "Nicaragua",
+  HN: "Honduras",
+  FR: "France",
+  CH: "Switzerland",
+  MX: "Mexico",
+  EC: "Ecuador",
+  CR: "Costa Rica",
+  US: "United States",
+  IT: "Italy",
+};
+
+function formatOriginName(code: string, locale: StoreLocale): string {
+  const upper = code.trim().toUpperCase();
+  if (locale === "zh") {
+    return ORIGIN_LABELS_ZH[upper] ?? code;
+  }
+  return ORIGIN_LABELS_EN[upper] ?? code;
+}
+
 /**
- * Replicates Mister Cigar's #203156 title band, left facet filter column (origin, brand, vitola, strength),
- * sort dropdown, and 4-column luxury product grid.
+ * Faceted luxury cigar catalog browser with localized origin labels, Radix Checkbox/Select,
+ * removable filter chips, WebGL2 RangeSlider budget filter, mobile filter toggle, and transition feedback.
  */
 export function ShopBrowser({
   locale,
@@ -45,8 +83,37 @@ export function ShopBrowser({
 }): ReactElement {
   const router = useRouter();
   const copy = getDictionary(locale);
+  const zh = locale === "zh";
   const searchInputId = useId();
   const [searchInput, setSearchInput] = useState(filters.q);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+
+  // Compute integer budget ceiling from displayed catalog currency (strict zero-float arithmetic).
+  const displayCurrency = products[0]?.currency ?? (zh ? "CNY" : "CHF");
+  const maxCatalogMinor = useMemo(
+    () => products.reduce((highest, item) => Math.max(highest, item.sale_price_minor), 0),
+    [products],
+  );
+  const maxCatalogMajor = useMemo(() => {
+    if (maxCatalogMinor <= 0) return 0;
+    const rawMajor = Math.ceil(maxCatalogMinor / 100);
+    return Math.ceil(rawMajor / 50) * 50;
+  }, [maxCatalogMinor]);
+
+  const [budgetCapMajor, setBudgetCapMajor] = useState<number | null>(null);
+  const effectiveBudgetCap =
+    budgetCapMajor !== null && maxCatalogMajor > 0 && budgetCapMajor < maxCatalogMajor
+      ? budgetCapMajor
+      : null;
+
+  const visibleProducts = useMemo(() => {
+    if (effectiveBudgetCap === null) {
+      return products;
+    }
+    const maxMinor = effectiveBudgetCap * 100;
+    return products.filter((item) => item.sale_price_minor <= maxMinor);
+  }, [products, effectiveBudgetCap]);
 
   const navigateWith = (next: Partial<ShopFilterState>): void => {
     const merged: ShopFilterState = { ...filters, ...next };
@@ -76,7 +143,17 @@ export function ShopBrowser({
       params.set("sort", merged.sort);
     }
     const qs = params.toString();
-    router.push(qs ? `${basePath}?${qs}` : basePath);
+    startTransition(() => {
+      router.push(qs ? `${basePath}?${qs}` : basePath);
+    });
+  };
+
+  const resetAllFilters = (): void => {
+    setSearchInput("");
+    setBudgetCapMajor(null);
+    startTransition(() => {
+      router.push(basePath);
+    });
   };
 
   const handleSearchSubmit = (event: FormEvent<HTMLFormElement>): void => {
@@ -84,9 +161,70 @@ export function ShopBrowser({
     navigateWith({ q: searchInput });
   };
 
+  const activeChips: Array<{ id: string; label: string; onRemove: () => void }> = [];
+  if (filters.q) {
+    activeChips.push({
+      id: "q",
+      label: `${copy.shop.searchLabel}: ${filters.q}`,
+      onRemove: () => {
+        setSearchInput("");
+        navigateWith({ q: "" });
+      },
+    });
+  }
+  if (filters.origin) {
+    activeChips.push({
+      id: "origin",
+      label: `${copy.shop.originLabel}: ${formatOriginName(filters.origin, locale)}`,
+      onRemove: () => navigateWith({ origin: "" }),
+    });
+  }
+  if (filters.brand) {
+    activeChips.push({
+      id: "brand",
+      label: `${copy.shop.brandLabel}: ${filters.brand}`,
+      onRemove: () => navigateWith({ brand: "" }),
+    });
+  }
+  if (filters.vitola) {
+    activeChips.push({
+      id: "vitola",
+      label: `${copy.shop.vitolaLabel}: ${filters.vitola}`,
+      onRemove: () => navigateWith({ vitola: "" }),
+    });
+  }
+  if (filters.strength > 0) {
+    activeChips.push({
+      id: "strength",
+      label: `${copy.shop.strengthLabel}: ${filters.strength}+`,
+      onRemove: () => navigateWith({ strength: 0 }),
+    });
+  }
+  if (filters.onSale) {
+    activeChips.push({
+      id: "onSale",
+      label: copy.shop.onSaleOnly,
+      onRemove: () => navigateWith({ onSale: false }),
+    });
+  }
+  if (filters.newOnly) {
+    activeChips.push({
+      id: "newOnly",
+      label: copy.shop.newOnlyLabel,
+      onRemove: () => navigateWith({ newOnly: false }),
+    });
+  }
+  if (effectiveBudgetCap !== null) {
+    activeChips.push({
+      id: "budget",
+      label: `${zh ? "预算上限" : "Max"}: ${formatMinorAmount(effectiveBudgetCap * 100, displayCurrency, locale)}`,
+      onRemove: () => setBudgetCapMajor(null),
+    });
+  }
+
   return (
     <div>
-      {/* Mister Cigar #203156 Title Header Band */}
+      {/* Title Header Band */}
       <section className="bg-[#203156] py-10 text-white">
         <div className="mc-container">
           <nav
@@ -103,39 +241,63 @@ export function ShopBrowser({
             {title}
           </h1>
           {subtitle ? (
-            <p className="mt-2 max-w-2xl wrap-anywhere text-sm text-slate-200">{subtitle}</p>
+            <p className="mt-2 max-w-2xl wrap-anywhere text-sm leading-relaxed text-slate-200">
+              {subtitle}
+            </p>
           ) : null}
         </div>
       </section>
 
       <div className="mc-container py-8">
+        {/* Mobile Filter Trigger */}
+        <div className="mb-4 flex items-center justify-between gap-3 lg:hidden">
+          <Button
+            variant="secondary"
+            size="sm"
+            aria-expanded={mobileFiltersOpen}
+            onClick={() => setMobileFiltersOpen((prev) => !prev)}
+          >
+            <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+            <span>{copy.shop.filterHeading}</span>
+            {activeChips.length > 0 ? (
+              <span className="rounded-full bg-[#0f2140] px-1.5 py-0.5 text-xs font-bold text-[#dcba83] tabular-nums">
+                {activeChips.length}
+              </span>
+            ) : null}
+          </Button>
+          <p className="text-sm font-semibold text-[#0f2140] tabular-nums">
+            {visibleProducts.length} {copy.shop.resultsCount}
+          </p>
+        </div>
+
         <div className="grid gap-8 lg:grid-cols-12">
-          {/* Left Filter Sidebar */}
-          <aside className="space-y-6 lg:col-span-3">
-            <div className="rounded border border-[#e5e1d8] bg-[#faf8f4] p-4">
+          {/* Left Filter Sidebar (collapsible on mobile, persistent on desktop) */}
+          <aside
+            className={`space-y-6 lg:col-span-3 ${mobileFiltersOpen ? "block" : "hidden lg:block"}`}
+          >
+            <div className="rounded-xl border border-[#e5e1d8] bg-[#faf8f4] p-4.5">
               <div className="flex items-center justify-between border-b border-[#e5e1d8] pb-3">
                 <h2 className="flex items-center gap-2 font-serif text-base font-semibold text-[#0f2140]">
-                  <Filter className="h-4 w-4 text-[#dcba83]" aria-hidden="true" />
+                  <Filter className="h-4 w-4 text-[#7c6131]" aria-hidden="true" />
                   <span>{copy.shop.filterHeading}</span>
                 </h2>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearchInput("");
-                    router.push(basePath);
-                  }}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1e3872] hover:text-[#ab0000]"
-                >
-                  <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                  <span>{copy.shop.clearFilters}</span>
-                </button>
+                {activeChips.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={resetAllFilters}
+                    className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-[#1e3872] hover:text-[#ab0000]"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{copy.shop.clearFilters}</span>
+                  </button>
+                ) : null}
               </div>
 
               {/* Keyword search inside catalog */}
               <form onSubmit={handleSearchSubmit} className="mt-4">
                 <label
                   htmlFor={searchInputId}
-                  className="block text-[11px] font-bold uppercase tracking-wider text-[#0f2140]"
+                  className="block text-xs font-bold tracking-wider text-[#0f2140]"
                 >
                   {copy.shop.searchLabel}
                 </label>
@@ -146,47 +308,72 @@ export function ShopBrowser({
                     value={searchInput}
                     onChange={(event) => setSearchInput(event.target.value)}
                     placeholder={copy.searchPlaceholder}
-                    className="w-full rounded border border-[#d6d0c4] bg-white px-2.5 py-1.5 text-xs text-[#0f2140]"
+                    className="min-h-10 w-full rounded-lg border border-[#d6d0c4] bg-white px-3 text-sm text-[#0f2140] focus:border-[#0f2140] focus:outline-none"
                   />
-                  <button
+                  <Button
                     type="submit"
+                    size="sm"
                     aria-label={copy.searchButton}
-                    className="rounded bg-[#19263f] px-2.5 text-white hover:bg-[#dcba83] hover:text-[#0f2140]"
+                    className="min-h-10 shrink-0 px-3"
                   >
-                    <Search className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
+                    <Search className="h-4 w-4" aria-hidden="true" />
+                  </Button>
                 </div>
               </form>
 
               {/* Quick Boolean Flags */}
-              <div className="mt-4 space-y-2 border-t border-[#e8e3d9] pt-4 text-xs">
-                <label className="flex cursor-pointer items-center gap-2 font-medium text-[#0f2140]">
-                  <input
-                    type="checkbox"
-                    checked={filters.onSale}
-                    onChange={(event) => navigateWith({ onSale: event.target.checked })}
-                    className="rounded border-[#d6d0c4]"
-                  />
-                  <span>{copy.shop.onSaleOnly}</span>
-                </label>
-                <label className="flex cursor-pointer items-center gap-2 font-medium text-[#0f2140]">
-                  <input
-                    type="checkbox"
-                    checked={filters.newOnly}
-                    onChange={(event) => navigateWith({ newOnly: event.target.checked })}
-                    className="rounded border-[#d6d0c4]"
-                  />
-                  <span>{copy.shop.newOnlyLabel}</span>
-                </label>
+              <div className="mt-4 space-y-1 border-t border-[#e8e3d9] pt-4">
+                <Checkbox
+                  checked={filters.onSale}
+                  onCheckedChange={(checked) => navigateWith({ onSale: checked })}
+                  label={copy.shop.onSaleOnly}
+                />
+                <Checkbox
+                  checked={filters.newOnly}
+                  onCheckedChange={(checked) => navigateWith({ newOnly: checked })}
+                  label={copy.shop.newOnlyLabel}
+                />
               </div>
 
-              {/* Origin Facets */}
+              {/* Liquid Glass Budget Cap Slider */}
+              {maxCatalogMajor >= 100 ? (
+                <div className="mt-4 border-t border-[#e8e3d9] pt-4">
+                  <div className="mb-2 flex items-baseline justify-between gap-2">
+                    <span className="text-xs font-bold tracking-wider text-[#0f2140]">
+                      {zh ? "预算上限" : "Max budget"}
+                    </span>
+                    <span className="text-xs font-semibold text-[#7c6131] tabular-nums">
+                      {effectiveBudgetCap !== null
+                        ? formatMinorAmount(effectiveBudgetCap * 100, displayCurrency, locale)
+                        : zh
+                          ? "不限"
+                          : "Any"}
+                    </span>
+                  </div>
+                  <RangeSlider
+                    value={effectiveBudgetCap ?? maxCatalogMajor}
+                    onChange={(val) => {
+                      const snapped = Math.round(val);
+                      setBudgetCapMajor(snapped >= maxCatalogMajor ? null : snapped);
+                    }}
+                    min={50}
+                    max={maxCatalogMajor}
+                    step={50}
+                    size="sm"
+                    color="#0f2140"
+                    showValue={false}
+                    label={zh ? "预算上限" : "Max budget"}
+                  />
+                </div>
+              ) : null}
+
+              {/* Origin Facets (Localized Human Names) */}
               {facets.origins.length > 0 ? (
                 <div className="mt-4 border-t border-[#e8e3d9] pt-4">
-                  <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#0f2140]">
+                  <p className="mb-2 text-xs font-bold tracking-wider text-[#0f2140]">
                     {copy.shop.originLabel}
                   </p>
-                  <div className="space-y-1 text-xs">
+                  <div className="space-y-1 text-sm">
                     {facets.origins.map((origin) => {
                       const active = filters.origin === origin.value;
                       return (
@@ -194,14 +381,14 @@ export function ShopBrowser({
                           key={origin.value}
                           type="button"
                           onClick={() => navigateWith({ origin: active ? "" : origin.value })}
-                          className={`flex w-full items-center justify-between rounded px-2 py-1 text-left transition ${
+                          className={`flex min-h-9 w-full cursor-pointer items-center justify-between rounded-lg px-2.5 text-left transition ${
                             active
-                              ? "bg-[#19263f] font-bold text-[#dcba83]"
-                              : "text-[#5b5b5b] hover:bg-white hover:text-[#0f2140]"
+                              ? "bg-[#19263f] font-semibold text-[#dcba83]"
+                              : "text-slate-700 hover:bg-white hover:text-[#0f2140]"
                           }`}
                         >
-                          <span>{origin.value}</span>
-                          <span className="text-[11px] opacity-80">{origin.count}</span>
+                          <span>{formatOriginName(origin.value, locale)}</span>
+                          <span className="text-xs tabular-nums opacity-80">{origin.count}</span>
                         </button>
                       );
                     })}
@@ -212,10 +399,10 @@ export function ShopBrowser({
               {/* Brand Facets */}
               {facets.brands.length > 0 ? (
                 <div className="mt-4 border-t border-[#e8e3d9] pt-4">
-                  <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#0f2140]">
+                  <p className="mb-2 text-xs font-bold tracking-wider text-[#0f2140]">
                     {copy.shop.brandLabel}
                   </p>
-                  <div className="max-h-48 space-y-1 overflow-y-auto pr-1 text-xs">
+                  <div className="max-h-52 space-y-1 overflow-y-auto pr-1 text-sm">
                     {facets.brands.map((brand) => {
                       const active = filters.brand === brand.value;
                       return (
@@ -223,14 +410,14 @@ export function ShopBrowser({
                           key={brand.value}
                           type="button"
                           onClick={() => navigateWith({ brand: active ? "" : brand.value })}
-                          className={`flex w-full items-center justify-between rounded px-2 py-1 text-left transition ${
+                          className={`flex min-h-9 w-full cursor-pointer items-center justify-between rounded-lg px-2.5 text-left transition ${
                             active
-                              ? "bg-[#19263f] font-bold text-[#dcba83]"
-                              : "text-[#5b5b5b] hover:bg-white hover:text-[#0f2140]"
+                              ? "bg-[#19263f] font-semibold text-[#dcba83]"
+                              : "text-slate-700 hover:bg-white hover:text-[#0f2140]"
                           }`}
                         >
                           <span className="truncate">{brand.value}</span>
-                          <span className="text-[11px] opacity-80">{brand.count}</span>
+                          <span className="text-xs tabular-nums opacity-80">{brand.count}</span>
                         </button>
                       );
                     })}
@@ -241,7 +428,7 @@ export function ShopBrowser({
               {/* Vitola Facets */}
               {facets.vitolas.length > 0 ? (
                 <div className="mt-4 border-t border-[#e8e3d9] pt-4">
-                  <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#0f2140]">
+                  <p className="mb-2 text-xs font-bold tracking-wider text-[#0f2140]">
                     {copy.shop.vitolaLabel}
                   </p>
                   <div className="flex flex-wrap gap-1.5">
@@ -252,10 +439,10 @@ export function ShopBrowser({
                           key={vitola.value}
                           type="button"
                           onClick={() => navigateWith({ vitola: active ? "" : vitola.value })}
-                          className={`rounded border px-2 py-1 text-[11px] transition ${
+                          className={`min-h-8 cursor-pointer rounded-lg border px-2.5 text-xs transition ${
                             active
-                              ? "border-[#0f2140] bg-[#0f2140] font-bold text-[#dcba83]"
-                              : "border-[#dcd6c9] bg-white text-[#5b5b5b] hover:border-[#0f2140]"
+                              ? "border-[#0f2140] bg-[#0f2140] font-semibold text-[#dcba83]"
+                              : "border-[#dcd6c9] bg-white text-slate-700 hover:border-[#0f2140]"
                           }`}
                         >
                           {vitola.value} ({vitola.count})
@@ -268,7 +455,7 @@ export function ShopBrowser({
 
               {/* Strength 1-5 */}
               <div className="mt-4 border-t border-[#e8e3d9] pt-4">
-                <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#0f2140]">
+                <p className="mb-2 text-xs font-bold tracking-wider text-[#0f2140]">
                   {copy.shop.strengthLabel}
                 </p>
                 <div className="space-y-1">
@@ -279,12 +466,12 @@ export function ShopBrowser({
                         key={lvl}
                         type="button"
                         onClick={() => navigateWith({ strength: active ? 0 : lvl })}
-                        className={`flex w-full items-center justify-between rounded px-2 py-1 text-xs ${
-                          active ? "bg-[#e9e3d7] font-bold" : "hover:bg-white"
+                        className={`flex min-h-9 w-full cursor-pointer items-center justify-between rounded-lg px-2.5 text-xs transition ${
+                          active ? "bg-[#e9e3d7] font-bold text-[#0f2140]" : "hover:bg-white"
                         }`}
                       >
                         <StrengthDots level={lvl} label={copy.shop.strengthLabel} />
-                        <span className="text-[11px] text-[#5b5b5b]">{lvl}+</span>
+                        <span className="text-xs text-slate-600 tabular-nums">{lvl}+</span>
                       </button>
                     );
                   })}
@@ -293,16 +480,16 @@ export function ShopBrowser({
             </div>
 
             {collectionLinks && collectionLinks.length > 0 ? (
-              <div className="rounded border border-[#e5e1d8] bg-white p-4">
-                <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#0f2140]">
+              <div className="rounded-xl border border-[#e5e1d8] bg-white p-4.5">
+                <p className="mb-2.5 text-xs font-bold tracking-wider text-[#0f2140]">
                   {copy.megaMenu.curatedHeading}
                 </p>
-                <ul className="space-y-1.5 text-xs">
+                <ul className="space-y-2 text-sm">
                   {collectionLinks.map((col) => (
                     <li key={col.slug}>
                       <Link
                         href={`/${locale}/collections/${col.slug}`}
-                        className="text-[#1e3872] hover:text-[#dcba83]"
+                        className="text-[#1e3872] hover:text-[#7c6131]"
                       >
                         {col.label}
                       </Link>
@@ -315,51 +502,84 @@ export function ShopBrowser({
 
           {/* Right Product Grid & Sort Controls */}
           <div className="lg:col-span-9">
-            <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-[#e5e1d8] pb-4">
-              <p className="text-sm font-semibold text-[#0f2140]">
-                {products.length} {copy.shop.resultsCount}
-              </p>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#e5e1d8] pb-4">
+              <div className="flex items-center gap-3">
+                <p className="text-sm font-semibold text-[#0f2140] tabular-nums">
+                  {visibleProducts.length} {copy.shop.resultsCount}
+                </p>
+                {isPending ? (
+                  <span
+                    role="status"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#faf8f4] px-2.5 py-0.5 text-xs font-medium text-[#7c6131]"
+                  >
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#7c6131]" />
+                    {zh ? "正在更新目录…" : "Updating…"}
+                  </span>
+                ) : null}
+              </div>
 
-              <label className="inline-flex items-center gap-2 text-xs">
-                <span className="font-semibold text-[#5b5b5b]">{copy.shop.sortLabel}:</span>
-                <select
+              <div className="flex items-center gap-2.5">
+                <span className="text-xs font-semibold text-slate-600">{copy.shop.sortLabel}</span>
+                <Select
+                  ariaLabel={copy.shop.sortLabel}
+                  size="sm"
                   value={filters.sort}
-                  onChange={(event) => navigateWith({ sort: event.target.value })}
-                  className="rounded border border-[#d6d0c4] bg-white px-3 py-1.5 text-xs font-semibold text-[#0f2140]"
-                >
-                  {copy.shop.sortOptions.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  onValueChange={(value) => navigateWith({ sort: value })}
+                  options={copy.shop.sortOptions.map((opt) => ({
+                    value: opt.value,
+                    label: opt.label,
+                  }))}
+                  className="min-w-44"
+                />
+              </div>
             </div>
 
-            {products.length === 0 ? (
-              <div className="rounded border border-[#e5e1d8] bg-[#faf8f4] p-10 text-center">
-                <h2 className="font-serif text-xl font-semibold text-[#0f2140]">
-                  {copy.shop.emptyTitle}
-                </h2>
-                <p className="mt-2 text-sm text-[#5b5b5b]">{copy.shop.emptyBody}</p>
+            {/* Active Filter Chips Bar */}
+            {activeChips.length > 0 ? (
+              <div className="mb-5 flex flex-wrap items-center gap-2">
+                {activeChips.map((chip) => (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    onClick={chip.onRemove}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#d9d2c5] bg-[#faf8f4] px-3 py-1 text-xs font-medium text-[#0f2140] transition hover:border-[#0f2140] hover:bg-white"
+                  >
+                    <span>{chip.label}</span>
+                    <X className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+                  </button>
+                ))}
                 <button
                   type="button"
-                  onClick={() => {
-                    setSearchInput("");
-                    router.push(basePath);
-                  }}
-                  className="mc-btn-primary mt-5 px-5 py-2 text-xs"
+                  onClick={resetAllFilters}
+                  className="cursor-pointer px-2 py-1 text-xs font-semibold text-[#1e3872] hover:text-[#ab0000]"
                 >
                   {copy.shop.clearFilters}
                 </button>
               </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
-                {products.map((product) => (
-                  <ProductCard key={product.id} product={product} locale={locale} />
-                ))}
-              </div>
-            )}
+            ) : null}
+
+            <div
+              className={`transition-opacity duration-200 ${isPending ? "pointer-events-none opacity-55" : "opacity-100"}`}
+            >
+              {visibleProducts.length === 0 ? (
+                <EmptyState
+                  icon={<Search className="h-5 w-5" aria-hidden="true" />}
+                  title={copy.shop.emptyTitle}
+                  description={copy.shop.emptyBody}
+                  action={
+                    <Button onClick={resetAllFilters} size="sm">
+                      {copy.shop.clearFilters}
+                    </Button>
+                  }
+                />
+              ) : (
+                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
+                  {visibleProducts.map((product) => (
+                    <ProductCard key={product.id} product={product} locale={locale} />
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>

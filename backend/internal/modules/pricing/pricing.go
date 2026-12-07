@@ -51,6 +51,7 @@ type QuoteLineInput struct {
 	PrimaryImageKey   string
 	SticksCount       int
 	BasePriceCHFCents int64
+	CostCHFCents      int64
 	BundleQty         int
 	Quantity          int
 }
@@ -67,6 +68,7 @@ type QuotedLine struct {
 	Quantity          int    `json:"quantity" minimum:"1" doc:"Number of bundles ordered"`
 	TotalUnits        int    `json:"total_units" minimum:"1" doc:"Total SKU units (bundle_qty * quantity)"`
 	UnitPriceMinor    int64  `json:"unit_price_minor" doc:"Converted single-unit base price in minor units"`
+	UnitCostCHFCents  int64  `json:"-"`
 	BundleSavingMinor int64  `json:"bundle_saving_minor" doc:"Bundle savings applied to this line"`
 	LineTotalMinor    int64  `json:"line_total_minor" doc:"Line net total in minor units after bundle savings"`
 	Currency          string `json:"currency" minLength:"3" maxLength:"3" doc:"ISO-4217 uppercase currency code"`
@@ -247,6 +249,7 @@ func CalculateQuoteWithPromo(
 			Quantity:          line.Quantity,
 			TotalUnits:        lineUnits,
 			UnitPriceMinor:    unitMinor,
+			UnitCostCHFCents:  line.CostCHFCents,
 			BundleSavingMinor: lineBundleSaving,
 			LineTotalMinor:    lineTotal,
 			Currency:          currency,

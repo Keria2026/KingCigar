@@ -1,9 +1,13 @@
+import { Button, TableSkeleton } from "@repo/ui";
 import type { ReactNode } from "react";
+import { useAdminLang } from "../layout/admin-shell";
 
 export function QueryResult<T>({
   query,
   children,
   transitionKey,
+  skeletonRows = 5,
+  skeletonColumns = 5,
 }: {
   query: {
     data: T | undefined;
@@ -14,22 +18,32 @@ export function QueryResult<T>({
   };
   children: (data: T) => ReactNode;
   transitionKey?: string;
+  skeletonRows?: number;
+  skeletonColumns?: number;
 }) {
-  if (query.isPending)
+  const { lang } = useAdminLang();
+  const zh = lang === "zh";
+
+  if (query.isPending) {
     return (
-      <p role="status" className="py-4 text-sm">
-        正在加载…
-      </p>
+      <div className="rounded-xl border border-stone-200 bg-white p-5">
+        <TableSkeleton rows={skeletonRows} columns={skeletonColumns} />
+      </div>
     );
-  if (query.isError)
+  }
+  if (query.isError) {
     return (
-      <p role="alert" className="py-4 text-sm text-red-800">
-        {query.error?.message ?? "加载失败"}{" "}
-        <button type="button" onClick={() => void query.refetch()} className="underline">
-          重试
-        </button>
-      </p>
+      <div
+        role="alert"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3.5 text-sm text-rose-900"
+      >
+        <span>{query.error?.message ?? (zh ? "加载失败" : "Failed to load data")}</span>
+        <Button variant="secondary" size="sm" onClick={() => void query.refetch()}>
+          {zh ? "重试" : "Retry"}
+        </Button>
+      </div>
     );
+  }
   if (query.data === undefined) return null;
   const content = children(query.data);
   return transitionKey === undefined ? (

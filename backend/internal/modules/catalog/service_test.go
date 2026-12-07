@@ -58,3 +58,42 @@ func TestCatalogQueriesAndFilters(t *testing.T) {
 		t.Fatalf("incomplete PDP data: %+v", pdp)
 	}
 }
+
+func TestSearchStoreMultiLayer(t *testing.T) {
+	dsn := os.Getenv("DATABASE_URL")
+	if dsn == "" {
+		dsn = defaultTestDatabaseURL
+	}
+
+	pool, err := db.NewPool(t.Context(), dsn)
+	if err != nil {
+		if os.Getenv("DATABASE_URL") == "" {
+			t.Skipf("skipping store search integration test (postgres unreachable): %v", err)
+		}
+		t.Fatalf("connect test postgres: %v", err)
+	}
+	t.Cleanup(pool.Close)
+
+	svc := catalog.NewService(sqlcgen.New(pool), "zh", "CNY")
+
+	res, err := svc.SearchStore(t.Context(), "zh", "CNY", "Cohiba", 6)
+	if err != nil {
+		t.Fatalf("SearchStore(Cohiba) error: %v", err)
+	}
+	if res.Currency != "CNY" || len(res.Products) == 0 {
+		t.Fatalf("expected CNY Cohiba search results, got %+v", res)
+	}
+	for _, item := range res.Products {
+		if item.SalePriceMinor <= 0 || item.Currency != "CNY" {
+			t.Fatalf("expected integer CNY price > 0, got %+v", item)
+		}
+	}
+
+	allRes, err := svc.SearchStore(t.Context(), "zh", "CNY", "", 6)
+	if err != nil {
+		t.Fatalf("SearchStore empty query error: %v", err)
+	}
+	if len(allRes.Products) == 0 || len(allRes.Collections) == 0 || len(allRes.Origins) == 0 {
+		t.Fatalf("expected multi-layer browse results, got products=%d collections=%d origins=%d", len(allRes.Products), len(allRes.Collections), len(allRes.Origins))
+	}
+}

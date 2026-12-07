@@ -10,6 +10,17 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AdminRole struct {
+	ID          int64
+	Code        string
+	Name        string
+	Description string
+	Permissions []string
+	IsSystem    bool
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
 type AdminUser struct {
 	ID           int64
 	Email        string
@@ -19,6 +30,8 @@ type AdminUser struct {
 	LastLoginAt  pgtype.Timestamptz
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
+	RoleID       int64
+	IsActive     bool
 }
 
 type Agent struct {
@@ -264,6 +277,8 @@ type OrderItem struct {
 	UnitPriceMinor    int64
 	BundleSavingMinor int64
 	LineTotalMinor    int64
+	UnitCostChfCents  int64
+	LineCostCnyMinor  int64
 }
 
 type OrderReturn struct {

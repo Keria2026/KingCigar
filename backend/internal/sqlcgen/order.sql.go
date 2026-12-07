@@ -680,7 +680,9 @@ INSERT INTO order_items (
     total_units,
     unit_price_minor,
     bundle_saving_minor,
-    line_total_minor
+    line_total_minor,
+    unit_cost_chf_cents,
+    line_cost_cny_minor
 ) VALUES (
     $1,
     $2,
@@ -693,7 +695,9 @@ INSERT INTO order_items (
     $9,
     $10,
     $11,
-    $12
+    $12,
+    $13,
+    $14
 )
 RETURNING
     id,
@@ -708,7 +712,9 @@ RETURNING
     total_units,
     unit_price_minor,
     bundle_saving_minor,
-    line_total_minor
+    line_total_minor,
+    unit_cost_chf_cents,
+    line_cost_cny_minor
 `
 
 type InsertOrderItemParams struct {
@@ -724,6 +730,8 @@ type InsertOrderItemParams struct {
 	UnitPriceMinor    int64
 	BundleSavingMinor int64
 	LineTotalMinor    int64
+	UnitCostChfCents  int64
+	LineCostCnyMinor  int64
 }
 
 func (q *Queries) InsertOrderItem(ctx context.Context, arg InsertOrderItemParams) (OrderItem, error) {
@@ -740,6 +748,8 @@ func (q *Queries) InsertOrderItem(ctx context.Context, arg InsertOrderItemParams
 		arg.UnitPriceMinor,
 		arg.BundleSavingMinor,
 		arg.LineTotalMinor,
+		arg.UnitCostChfCents,
+		arg.LineCostCnyMinor,
 	)
 	var i OrderItem
 	err := row.Scan(
@@ -756,6 +766,8 @@ func (q *Queries) InsertOrderItem(ctx context.Context, arg InsertOrderItemParams
 		&i.UnitPriceMinor,
 		&i.BundleSavingMinor,
 		&i.LineTotalMinor,
+		&i.UnitCostChfCents,
+		&i.LineCostCnyMinor,
 	)
 	return i, err
 }
@@ -801,7 +813,9 @@ SELECT
     total_units,
     unit_price_minor,
     bundle_saving_minor,
-    line_total_minor
+    line_total_minor,
+    unit_cost_chf_cents,
+    line_cost_cny_minor
 FROM order_items
 WHERE order_id = $1
 ORDER BY id ASC
@@ -830,6 +844,8 @@ func (q *Queries) ListOrderItemsByOrderID(ctx context.Context, orderID int64) ([
 			&i.UnitPriceMinor,
 			&i.BundleSavingMinor,
 			&i.LineTotalMinor,
+			&i.UnitCostChfCents,
+			&i.LineCostCnyMinor,
 		); err != nil {
 			return nil, err
 		}

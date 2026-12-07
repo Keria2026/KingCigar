@@ -1,10 +1,13 @@
-import { formatMinorAmount } from "@repo/ui";
+import { GlassTabs, GlassToaster, toast } from "@repo/liquid-glass";
+import { Button, formatMinorAmount } from "@repo/ui";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { Check, Copy, LayoutDashboard, LogOut, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { ActionDialog } from "../../components/ui/admin-dialog";
+import { Badge } from "../../components/ui/badge";
 import { adminApiClient, STOREFRONT_BASE_URL } from "../../lib/api";
-import { statusLabel } from "../../lib/badges";
+import { ORDER_STATUS_BADGES, statusLabel } from "../../lib/badges";
 import { ActionForm, requireSuccess } from "../operations/action-form";
 import { QueryResult } from "../operations/query-result";
 import { WorkspaceTable } from "../operations/table";
@@ -38,7 +41,8 @@ export function PartnerPage() {
 function PartnerWorkspace({ token, signOut }: { token: string; signOut: () => void }) {
   const params = { header: { Authorization: `Bearer ${token}` } };
   const [section, setSection] = useState<"orders" | "commissions" | "team">("orders");
-  const [copyStatus, setCopyStatus] = useState("");
+  const [copied, setCopied] = useState(false);
+
   const overview = useQuery({
     queryKey: ["partner", token, "overview"],
     queryFn: async () => {
@@ -75,150 +79,146 @@ function PartnerWorkspace({ token, signOut }: { token: string; signOut: () => vo
     },
   });
 
+  const tabOptions = [
+    { value: "orders" as const, label: "客户订单" },
+    { value: "commissions" as const, label: "佣金明细" },
+    ...(overview.data?.agent.level === 1
+      ? [{ value: "team" as const, label: "二级代理团队" }]
+      : []),
+  ];
+
   return (
-    <main className="mx-auto max-w-6xl space-y-6 px-5 py-8">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">代理工作台</h1>
-        <div className="flex gap-4 text-sm">
-          <Link to="/">管理员入口</Link>
-          <button type="button" onClick={signOut}>
-            退出登录
-          </button>
+    <div className="min-h-screen bg-[#f6f4ef]">
+      <header className="border-b border-[#e2ddd2] bg-white px-5 py-3.5 sm:px-8">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="rounded-lg bg-[#0f2140] px-2.5 py-1.5">
+              <img src="/brand/king-cigar-emblem.svg" alt="KingCigar" className="h-6 w-auto" />
+            </span>
+            <div>
+              <h1 className="text-lg font-bold text-[#0f2140]">代理分销工作台</h1>
+              <p className="text-xs text-slate-600">推广链接、成交归因与人民币佣金结算</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <Link
+              to="/"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#e2ddd2] bg-[#faf8f4] px-3 text-xs font-semibold text-[#0f2140] transition hover:border-[#0f2140]/40 hover:bg-[#f2eee4]"
+            >
+              <LayoutDashboard className="h-3.5 w-3.5 text-[#7c6131]" aria-hidden="true" />
+              <span>管理员入口</span>
+            </Link>
+            <Button variant="ghost" size="sm" onClick={signOut}>
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>退出登录</span>
+            </Button>
+          </div>
         </div>
       </header>
-      <QueryResult query={overview}>
-        {({ agent, stats, referral_query }) => {
-          const link = `${STOREFRONT_BASE_URL}/zh${referral_query}`;
-          return (
-            <section className="space-y-4 rounded-xl border border-stone-200 bg-white p-5">
-              <h2 className="font-semibold">
-                {agent.display_name} · {agent.level} 级代理
-              </h2>
-              <dl className="grid gap-4 sm:grid-cols-4">
-                <div>
-                  <dt>直属客户</dt>
-                  <dd className="text-xl font-semibold">{stats.direct_customers_count}</dd>
+
+      <main className="mx-auto max-w-6xl space-y-6 px-5 py-8 sm:px-8">
+        <QueryResult query={overview} skeletonRows={2} skeletonColumns={4}>
+          {({ agent, stats, referral_query }) => {
+            const link = `${STOREFRONT_BASE_URL}/zh${referral_query}`;
+            return (
+              <section className="space-y-5 rounded-2xl border border-[#e2ddd2] bg-white p-6 shadow-xs">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#f0ece3] pb-4">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <h2 className="text-lg font-bold text-[#0f2140]">{agent.display_name}</h2>
+                    <Badge className="border-[#dcba83] bg-[#fdfaf3] text-[#7c6131]">
+                      {agent.level === 1 ? "一级代理" : "二级代理"}
+                    </Badge>
+                    <Badge className="border-stone-200 bg-stone-50 text-slate-700 font-mono">
+                      {agent.agent_code}
+                    </Badge>
+                  </div>
+                  <span className="text-xs text-slate-600">{agent.email}</span>
                 </div>
-                <div>
-                  <dt>待确认佣金</dt>
-                  <dd className="text-xl font-semibold">
-                    {formatMinorAmount(stats.pending_commission_cny_minor, "CNY", "zh")}
-                  </dd>
+
+                <dl className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="rounded-xl border border-[#ece8df] bg-[#faf8f4] p-4">
+                    <dt className="text-xs font-medium text-slate-600">直属客户</dt>
+                    <dd className="mt-1.5 text-2xl font-bold text-[#0f2140] tabular-nums">
+                      {stats.direct_customers_count}
+                    </dd>
+                  </div>
+                  <div className="rounded-xl border border-[#ece8df] bg-[#faf8f4] p-4">
+                    <dt className="text-xs font-medium text-slate-600">待确认佣金</dt>
+                    <dd className="mt-1.5 text-2xl font-bold text-[#0f2140] tabular-nums">
+                      {formatMinorAmount(stats.pending_commission_cny_minor, "CNY", "zh")}
+                    </dd>
+                  </div>
+                  <div className="rounded-xl border border-[#dcba83]/70 bg-[#fdfaf3] p-4">
+                    <dt className="text-xs font-medium text-[#7c6131]">可结算佣金</dt>
+                    <dd className="mt-1.5 text-2xl font-bold text-[#0f2140] tabular-nums">
+                      {formatMinorAmount(stats.available_commission_cny_minor, "CNY", "zh")}
+                    </dd>
+                  </div>
+                  <div className="rounded-xl border border-[#ece8df] bg-[#faf8f4] p-4">
+                    <dt className="text-xs font-medium text-slate-600">已结算佣金</dt>
+                    <dd className="mt-1.5 text-2xl font-bold text-emerald-800 tabular-nums">
+                      {formatMinorAmount(stats.settled_commission_cny_minor, "CNY", "zh")}
+                    </dd>
+                  </div>
+                </dl>
+
+                <div className="rounded-xl border border-[#e2ddd2] bg-[#faf8f4] p-4">
+                  <label className="block text-xs font-semibold text-[#0f2140]">
+                    专属推广链接
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <input readOnly className="ops-input flex-1 font-mono text-xs" value={link} />
+                      <Button
+                        variant="primary"
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(link);
+                            setCopied(true);
+                            toast.success("推广链接已复制", { description: agent.agent_code });
+                            window.setTimeout(() => setCopied(false), 1800);
+                          } catch {
+                            toast.error("浏览器限制剪贴板访问，请手动选中复制");
+                          }
+                        }}
+                      >
+                        {copied ? (
+                          <Check className="h-4 w-4" aria-hidden="true" />
+                        ) : (
+                          <Copy className="h-4 w-4" aria-hidden="true" />
+                        )}
+                        <span>{copied ? "已复制" : "复制推广链接"}</span>
+                      </Button>
+                    </div>
+                  </label>
                 </div>
-                <div>
-                  <dt>可结算佣金</dt>
-                  <dd className="text-xl font-semibold">
-                    {formatMinorAmount(stats.available_commission_cny_minor, "CNY", "zh")}
-                  </dd>
-                </div>
-                <div>
-                  <dt>已结算佣金</dt>
-                  <dd className="text-xl font-semibold">
-                    {formatMinorAmount(stats.settled_commission_cny_minor, "CNY", "zh")}
-                  </dd>
-                </div>
-              </dl>
-              <label className="block text-sm">
-                推广链接
-                <input readOnly className="ops-input mt-1 w-full" value={link} />
-              </label>
-              <button
-                type="button"
-                className="ops-button"
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(link);
-                    setCopyStatus("已复制");
-                  } catch {
-                    setCopyStatus("请选中链接并手动复制");
-                  }
-                }}
-              >
-                复制链接
-              </button>{" "}
-              <span role="status">{copyStatus}</span>
-            </section>
-          );
-        }}
-      </QueryResult>
-      <nav aria-label="代理工作区" className="admin-filter-bar flex flex-wrap">
-        <button
-          type="button"
-          className="ops-tab"
-          aria-pressed={section === "orders"}
-          onClick={() => setSection("orders")}
-        >
-          客户订单
-        </button>
-        <button
-          type="button"
-          className="ops-tab"
-          aria-pressed={section === "commissions"}
-          onClick={() => setSection("commissions")}
-        >
-          佣金明细
-        </button>
-        {overview.data?.agent.level === 1 && (
-          <button
-            type="button"
-            className="ops-tab"
-            aria-pressed={section === "team"}
-            onClick={() => setSection("team")}
-          >
-            二级代理
-          </button>
-        )}
-      </nav>
-      <div key={section} className="admin-view">
-        {section === "orders" && (
-          <QueryResult query={orders}>
-            {(rows) => (
-              <WorkspaceTable
-                rows={rows}
-                rowKey={(r) => r.id}
-                columns={[
-                  { label: "订单", cell: (r) => r.order_number },
-                  { label: "客户", cell: (r) => r.customer_name },
-                  {
-                    label: "归属",
-                    cell: (r) => (r.is_direct_order ? "直属" : r.source_agent_name),
-                  },
-                  { label: "状态", cell: (r) => statusLabel(r.status) },
-                  {
-                    label: "金额",
-                    cell: (r) => formatMinorAmount(r.settlement_cny_minor, "CNY", "zh"),
-                  },
-                ]}
-              />
-            )}
-          </QueryResult>
-        )}
-        {section === "commissions" && (
-          <QueryResult query={commissions}>
-            {(rows) => (
-              <WorkspaceTable
-                rows={rows}
-                rowKey={(r) => r.id}
-                columns={[
-                  { label: "订单", cell: (r) => r.order_number },
-                  { label: "推广码", cell: (r) => r.source_agent_code },
-                  {
-                    label: "类型",
-                    cell: (r) => (r.commission_type === "direct" ? "直属佣金" : "二级佣金"),
-                  },
-                  {
-                    label: "金额",
-                    cell: (r) => formatMinorAmount(r.commission_cny_minor, "CNY", "zh"),
-                  },
-                  { label: "状态", cell: (r) => statusLabel(r.status) },
-                ]}
-              />
-            )}
-          </QueryResult>
-        )}
-        {section === "team" && (
-          <>
-            <ActionDialog title="创建二级代理" variant="primary">
+              </section>
+            );
+          }}
+        </QueryResult>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <GlassTabs
+            aria-label="代理工作区"
+            size="md"
+            value={section}
+            onValueChange={setSection}
+            highlightClassName="bg-white shadow-xs ring-1 ring-[#dcba83]/85"
+            className="bg-[#eae4d6]"
+            options={tabOptions}
+          />
+
+          {section === "team" && overview.data?.agent.level === 1 ? (
+            <ActionDialog
+              title="创建二级代理"
+              label={
+                <>
+                  <UserPlus className="h-4 w-4" aria-hidden="true" />
+                  <span>创建二级代理</span>
+                </>
+              }
+              variant="primary"
+              buttonSize="md"
+            >
               {(close) => (
                 <ActionForm
                   label="创建代理"
@@ -237,24 +237,155 @@ function PartnerWorkspace({ token, signOut }: { token: string; signOut: () => vo
                 </ActionForm>
               )}
             </ActionDialog>
+          ) : null}
+        </div>
+
+        <div key={section} className="admin-view">
+          {section === "orders" && (
+            <QueryResult query={orders}>
+              {(rows) => (
+                <WorkspaceTable
+                  rows={rows}
+                  rowKey={(r) => r.id}
+                  columns={[
+                    {
+                      label: "订单",
+                      sortValue: (r) => r.order_number,
+                      cell: (r) => (
+                        <span className="font-mono font-semibold">{r.order_number}</span>
+                      ),
+                    },
+                    {
+                      label: "客户",
+                      sortValue: (r) => r.customer_name,
+                      cell: (r) => r.customer_name,
+                    },
+                    {
+                      label: "归属",
+                      cell: (r) => (r.is_direct_order ? "直属" : r.source_agent_name),
+                    },
+                    {
+                      label: "状态",
+                      cell: (r) => (
+                        <Badge
+                          className={
+                            ORDER_STATUS_BADGES[r.status] ??
+                            "border-stone-200 bg-stone-50 text-slate-700"
+                          }
+                        >
+                          {statusLabel(r.status)}
+                        </Badge>
+                      ),
+                    },
+                    {
+                      label: "金额 (CNY)",
+                      align: "right",
+                      sortValue: (r) => r.settlement_cny_minor,
+                      cell: (r) => (
+                        <span className="font-semibold">
+                          {formatMinorAmount(r.settlement_cny_minor, "CNY", "zh")}
+                        </span>
+                      ),
+                    },
+                  ]}
+                />
+              )}
+            </QueryResult>
+          )}
+          {section === "commissions" && (
+            <QueryResult query={commissions}>
+              {(rows) => (
+                <WorkspaceTable
+                  rows={rows}
+                  rowKey={(r) => r.id}
+                  columns={[
+                    {
+                      label: "订单",
+                      sortValue: (r) => r.order_number,
+                      cell: (r) => (
+                        <span className="font-mono font-semibold">{r.order_number}</span>
+                      ),
+                    },
+                    {
+                      label: "推广码",
+                      cell: (r) => <span className="font-mono text-xs">{r.source_agent_code}</span>,
+                    },
+                    {
+                      label: "类型",
+                      cell: (r) => (r.commission_type === "direct" ? "直属佣金" : "二级佣金"),
+                    },
+                    {
+                      label: "金额 (CNY)",
+                      align: "right",
+                      sortValue: (r) => r.commission_cny_minor,
+                      cell: (r) => (
+                        <span className="font-semibold">
+                          {formatMinorAmount(r.commission_cny_minor, "CNY", "zh")}
+                        </span>
+                      ),
+                    },
+                    {
+                      label: "状态",
+                      cell: (r) => (
+                        <Badge className="border-[#e2ddd2] bg-[#faf8f4] text-[#0f2140]">
+                          {statusLabel(r.status)}
+                        </Badge>
+                      ),
+                    },
+                  ]}
+                />
+              )}
+            </QueryResult>
+          )}
+          {section === "team" && (
             <QueryResult query={team}>
               {(rows) => (
                 <WorkspaceTable
                   rows={rows}
                   rowKey={(r) => r.id}
                   columns={[
-                    { label: "代理", cell: (r) => r.display_name },
-                    { label: "推广码", cell: (r) => r.agent_code },
-                    { label: "客户数", cell: (r) => r.customer_count },
-                    { label: "订单数", cell: (r) => r.orders_count },
-                    { label: "状态", cell: (r) => statusLabel(r.status) },
+                    {
+                      label: "代理",
+                      sortValue: (r) => r.display_name,
+                      cell: (r) => <span className="font-semibold">{r.display_name}</span>,
+                    },
+                    {
+                      label: "推广码",
+                      cell: (r) => <span className="font-mono text-xs">{r.agent_code}</span>,
+                    },
+                    {
+                      label: "客户数",
+                      align: "right",
+                      sortValue: (r) => r.customer_count,
+                      cell: (r) => r.customer_count,
+                    },
+                    {
+                      label: "订单数",
+                      align: "right",
+                      sortValue: (r) => r.orders_count,
+                      cell: (r) => r.orders_count,
+                    },
+                    {
+                      label: "状态",
+                      cell: (r) => (
+                        <Badge className="border-stone-200 bg-stone-50 text-slate-700">
+                          {statusLabel(r.status)}
+                        </Badge>
+                      ),
+                    },
                   ]}
                 />
               )}
             </QueryResult>
-          </>
-        )}
-      </div>
-    </main>
+          )}
+        </div>
+      </main>
+      <GlassToaster
+        side="top"
+        align="end"
+        title="代理工作台"
+        labels={{ less: "收起", clear: "清空" }}
+      />
+    </div>
   );
 }

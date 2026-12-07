@@ -41,7 +41,7 @@ const nextConfig: NextConfig = {
     output: "standalone",
     outputFileTracingRoot: resolve(import.meta.dirname, "../.."),
   }),
-  transpilePackages: ["@repo/api-client", "@repo/ui"],
+  transpilePackages: ["@repo/api-client", "@repo/ui", "@repo/liquid-glass"],
   images: {
     formats: ["image/avif", "image/webp"],
     dangerouslyAllowSVG: true,

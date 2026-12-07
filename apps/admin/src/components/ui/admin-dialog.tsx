@@ -1,35 +1,48 @@
 import { Button, type ButtonProps, Modal } from "@repo/ui";
 import { X } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { createContext, type ReactNode, useContext, useState } from "react";
+
+export type AdminDialogSize = "md" | "lg" | "xl";
+
+const AdminDialogCloseContext = createContext<(() => void) | null>(null);
+
+/** Allows nested forms (e.g., ActionForm) to render a Cancel button wired to the enclosing centered AdminDialog. */
+export function useAdminDialogClose(): (() => void) | null {
+  return useContext(AdminDialogCloseContext);
+}
 
 export function AdminDialog({
   open,
   title,
   onClose,
+  size = "md",
   children,
 }: {
   open: boolean;
   title: string;
   onClose: () => void;
+  size?: AdminDialogSize;
   children: ReactNode;
 }) {
   return (
     <Modal open={open} label={title} onClose={onClose}>
-      <div className="kc-modal-surface admin-dialog-surface">
-        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-stone-200 px-5 py-3 sm:px-6">
-          <h2 className="min-w-0 break-words text-lg font-semibold">{title}</h2>
+      <div className="kc-modal-surface admin-dialog-surface" data-size={size}>
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-stone-200 px-5 py-3.5 sm:px-6">
+          <h2 className="min-w-0 break-words text-lg font-semibold text-[#0f2140]">{title}</h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="关闭弹窗"
-            className="ops-icon-button grid size-10 shrink-0 place-items-center rounded-md text-slate-600 hover:bg-stone-100 hover:text-[#0f2140]"
+            className="ops-icon-button grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-slate-600 transition hover:bg-stone-100 hover:text-[#0f2140]"
           >
-            <X size={19} aria-hidden="true" />
+            <X size={18} aria-hidden="true" />
           </button>
         </header>
-        <div className="admin-dialog-body min-h-0 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
-          {children}
-        </div>
+        <AdminDialogCloseContext.Provider value={onClose}>
+          <div className="admin-dialog-body min-h-0 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
+            {children}
+          </div>
+        </AdminDialogCloseContext.Provider>
       </div>
     </Modal>
   );
@@ -39,11 +52,15 @@ export function ActionDialog({
   title,
   label = title,
   variant = "secondary",
+  buttonSize = "sm",
+  size = "md",
   children,
 }: {
   title: string;
   label?: ReactNode;
   variant?: ButtonProps["variant"];
+  buttonSize?: ButtonProps["size"];
+  size?: AdminDialogSize;
   children: (close: () => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -54,6 +71,7 @@ export function ActionDialog({
     <>
       <Button
         variant={variant}
+        size={buttonSize}
         aria-haspopup="dialog"
         onClick={() => {
           setRevision((current) => current + 1);
@@ -63,7 +81,7 @@ export function ActionDialog({
         {label}
       </Button>
       {revision > 0 && (
-        <AdminDialog open={open} title={title} onClose={close}>
+        <AdminDialog open={open} title={title} size={size} onClose={close}>
           <div key={revision}>{children(close)}</div>
         </AdminDialog>
       )}

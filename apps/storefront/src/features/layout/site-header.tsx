@@ -1,24 +1,28 @@
 "use client";
 
-import { formatMinorAmount, LanguageMenu } from "@repo/ui";
+import { GlassSearch, type GlassSearchLayer } from "@repo/liquid-glass";
+import { formatMinorAmount, LanguageMenu, Select } from "@repo/ui";
 import {
   ChevronDown,
+  Flame,
+  Folder,
+  Globe2,
   Heart,
   Menu,
   PackageSearch,
-  Search,
   ShieldCheck,
   ShoppingBag,
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { type FormEvent, type ReactElement, useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { type FormEvent, type ReactElement, useEffect, useMemo, useRef, useState } from "react";
 import { getDictionary, LOCALE_LABELS, LOCALES } from "../../i18n/config";
 import type { CollectionSummaryDTO } from "../../lib/api";
 import { BRAND_CONFIG } from "../../lib/brand";
 import { resolveMediaUrl } from "../../lib/media";
 import { useCart } from "../cart/cart-context";
+import { fetchStoreSearch } from "./store-search-client";
 
 const CURATED_COLLECTIONS = [
   "new-cigars",
@@ -28,9 +32,27 @@ const CURATED_COLLECTIONS = [
   "accessories",
 ];
 
+function buildLocaleHref(
+  pathname: string | null,
+  currentLocale: string,
+  nextLocale: string,
+): string {
+  if (!pathname) {
+    return `/${nextLocale}`;
+  }
+  const prefix = `/${currentLocale}`;
+  if (pathname === prefix) {
+    return `/${nextLocale}`;
+  }
+  if (pathname.startsWith(`${prefix}/`)) {
+    return `/${nextLocale}${pathname.slice(prefix.length)}`;
+  }
+  return `/${nextLocale}`;
+}
+
 /**
- * Three-row Swiss luxury cigar header replicating Mister Cigar's #0a172d / #222f4c / #19263f
- * navigation hierarchy with Chinese Haitao mega-menu, multi-currency switcher, and live cart total.
+ * Compact Swiss luxury cigar header with dark heritage utility bar, equal-height search/bag controls,
+ * Radix currency switcher, path-preserving locale switcher, and hover-intent mega-menu.
  */
 export function SiteHeader({
   announcement = "",
@@ -40,6 +62,7 @@ export function SiteHeader({
   collections: CollectionSummaryDTO[];
 }): ReactElement {
   const router = useRouter();
+  const pathname = usePathname();
   const {
     locale,
     currency,
@@ -55,12 +78,34 @@ export function SiteHeader({
   const [searchTerm, setSearchTerm] = useState("");
   const [megaOpen, setMegaOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const closeTimerRef = useRef<number | null>(null);
 
-  useEffect(() => {
-    const refresh = (): void => router.refresh();
-    window.addEventListener("focus", refresh);
-    return () => window.removeEventListener("focus", refresh);
-  }, [router]);
+  useEffect(
+    () => () => {
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+      }
+    },
+    [],
+  );
+
+  const openMegaMenu = (): void => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    setMegaOpen(true);
+  };
+
+  const scheduleCloseMegaMenu = (): void => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+    }
+    closeTimerRef.current = window.setTimeout(() => {
+      setMegaOpen(false);
+      closeTimerRef.current = null;
+    }, 140);
+  };
 
   const bySlug = new Map(collections.map((collection) => [collection.slug, collection]));
   const origins = BRAND_CONFIG.categoryStrip.flatMap(({ slug }) => bySlug.get(slug) ?? []);
@@ -72,7 +117,7 @@ export function SiteHeader({
   const languageOptions = LOCALES.map((code) => ({
     code,
     label: LOCALE_LABELS[code],
-    href: `/${code}`,
+    href: buildLocaleHref(pathname, locale, code),
   }));
 
   const handleSearch = (event: FormEvent<HTMLFormElement>): void => {
@@ -86,49 +131,101 @@ export function SiteHeader({
   const currencyCodes =
     currencies.length > 0 ? currencies.map((c) => c.code) : ["CNY", "CHF", "USD", "EUR", "HKD"];
 
+  const searchLayers = useMemo<GlassSearchLayer[]>(
+    () => [
+      {
+        value: "products",
+        label: locale === "zh" ? "雪茄" : "Cigars",
+        icon: <Flame className="h-4 w-4" aria-hidden="true" />,
+        search: async (query, signal) => {
+          const data = await fetchStoreSearch(query, locale, currency, signal);
+          if (!data) return [];
+          return data.products.map((item) => ({
+            value: item.slug,
+            label: item.title,
+            description: `${item.brand} · ${item.vitola} · ${formatMinorAmount(item.sale_price_minor, item.currency, locale)}`,
+            keywords: [item.brand, item.vitola, item.origin_label, item.origin_country],
+          }));
+        },
+      },
+      {
+        value: "collections",
+        label: locale === "zh" ? "系列" : "Collections",
+        icon: <Folder className="h-4 w-4" aria-hidden="true" />,
+        search: async (query, signal) => {
+          const data = await fetchStoreSearch(query, locale, currency, signal);
+          if (!data) return [];
+          return data.collections.map((col) => ({
+            value: col.slug,
+            label: col.title,
+            description:
+              locale === "zh" ? `${col.product_count} 款在售雪茄` : `${col.product_count} items`,
+            keywords: [col.slug, col.description],
+          }));
+        },
+      },
+      {
+        value: "origins",
+        label: locale === "zh" ? "产区" : "Origins",
+        icon: <Globe2 className="h-4 w-4" aria-hidden="true" />,
+        search: async (query, signal) => {
+          const data = await fetchStoreSearch(query, locale, currency, signal);
+          if (!data) return [];
+          return data.origins.map((org) => ({
+            value: org.collection_slug ? `col:${org.collection_slug}` : `code:${org.code}`,
+            label: org.label,
+            description:
+              locale === "zh"
+                ? `${org.label} · ${org.product_count} 款`
+                : `${org.label} · ${org.product_count} products`,
+            keywords: [org.code, org.label, org.collection_slug],
+          }));
+        },
+      },
+    ],
+    [locale, currency],
+  );
+
   return (
-    <header className="sticky top-0 z-40 shadow-md">
-      {/* Row 1: #0a172d Top Heritage & Utility Bar */}
+    <header className="sticky top-0 z-40 shadow-[0_8px_24px_rgba(10,23,45,0.2)]">
+      {/* Row 1: #0a172d Compact Utility & Locale/Currency Bar */}
       <div className="bg-[var(--store-top)] text-white">
-        <div className="mc-container flex min-h-[34px] flex-wrap items-center justify-between gap-2 py-1 text-[11px]">
-          <p className="flex items-center gap-1.5 font-medium tracking-wide text-[#e2dccf]">
-            <ShieldCheck className="h-3.5 w-3.5 text-[#dcba83]" aria-hidden="true" />
+        <div className="mc-container flex min-h-9 flex-wrap items-center justify-between gap-2 py-1 text-xs">
+          <p className="flex items-center gap-1.5 font-medium tracking-wide text-[#e8e2d5]">
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#dcba83]" aria-hidden="true" />
             <span>{announcement || copy.topbarLeft}</span>
           </p>
 
           <div className="flex items-center gap-3">
-            <Link href={`/${locale}/account`} className="text-slate-200 hover:text-[#dcba83]">
+            <Link
+              href={`/${locale}/account`}
+              className="rounded px-1.5 py-1 text-slate-200 hover:bg-white/10 hover:text-[#dcba83]"
+            >
               {locale === "zh" ? "我的账户" : "My account"}
             </Link>
             <Link
               href={`/${locale}/orders/track`}
-              className="hidden items-center gap-1 text-slate-200 transition hover:text-[#dcba83] sm:inline-flex"
+              className="hidden items-center gap-1 rounded px-1.5 py-1 text-slate-200 hover:bg-white/10 hover:text-[#dcba83] sm:inline-flex"
             >
               <PackageSearch className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{copy.trackOrder}</span>
             </Link>
             <Link
               href={`/${locale}/pages/shipping-customs`}
-              className="hidden text-slate-200 transition hover:text-[#dcba83] md:inline"
+              className="hidden rounded px-1.5 py-1 text-slate-200 hover:bg-white/10 hover:text-[#dcba83] md:inline"
             >
               {copy.haitaoGuide}
             </Link>
 
-            <label className="inline-flex items-center gap-1 text-slate-200">
-              <span className="sr-only">Currency</span>
-              <select
-                aria-label="Currency selector"
-                value={currency}
-                onChange={(event) => setCurrency(event.target.value)}
-                className="cursor-pointer rounded border border-white/15 bg-[var(--store-nav)] px-2 py-0.5 text-[11px] font-bold text-[#dcba83] focus:border-[#dcba83] focus:outline-none"
-              >
-                {currencyCodes.map((code) => (
-                  <option key={code} value={code}>
-                    {code}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <Select
+              ariaLabel="Currency selector"
+              tone="dark"
+              size="sm"
+              value={currency}
+              onValueChange={setCurrency}
+              options={currencyCodes.map((code) => ({ value: code, label: code }))}
+              className="w-[82px] font-semibold text-[#dcba83]"
+            />
 
             <LanguageMenu
               label="Language"
@@ -140,29 +237,46 @@ export function SiteHeader({
         </div>
       </div>
 
-      {/* Row 2: #222f4c Brand Crest, Search & Bag */}
+      {/* Row 2: #222f4c Brand Crest, Search & Equal-Height Utility Controls */}
       <div className="border-b border-white/10 bg-[var(--store-main)] text-white">
-        <div className="mc-container flex min-h-[82px] items-center justify-between gap-4 py-2.5 lg:min-h-[92px]">
-          {/* Left: Desktop Search */}
-          <form onSubmit={handleSearch} className="hidden w-full max-w-xs lg:block">
-            <div className="relative flex items-center">
-              <input
-                type="search"
-                value={searchTerm}
-                onChange={(event) => setSearchTerm(event.target.value)}
-                placeholder={copy.searchPlaceholder}
-                aria-label={copy.searchPlaceholder}
-                className="w-full rounded-[3px] border border-white/20 bg-[var(--store-nav)]/90 py-2 pl-3 pr-9 text-xs text-white placeholder:text-slate-300/80 focus:border-[#dcba83] focus:outline-none"
-              />
-              <button
-                type="submit"
-                aria-label={copy.searchButton}
-                className="absolute right-1.5 rounded p-1 text-[#dcba83] transition hover:bg-white/10"
-              >
-                <Search className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-          </form>
+        <div className="mc-container flex min-h-[68px] items-center justify-between gap-4 py-2">
+          {/* Left: Desktop Multi-Layer Liquid Glass Search */}
+          <div className="hidden w-full max-w-sm lg:block">
+            <GlassSearch
+              layers={searchLayers}
+              label={copy.searchPlaceholder}
+              placeholder={
+                locale === "zh" ? "搜索品牌、品型或产区…" : "Search brand, vitola, origin…"
+              }
+              material="tinted"
+              tempo="quick"
+              layersAfter={1200}
+              empty={
+                <p className="px-4 py-5 text-center text-xs text-slate-300">
+                  {locale === "zh"
+                    ? "未找到匹配雪茄，按回车浏览全部目录"
+                    : "No matching cigars found"}
+                </p>
+              }
+              className="w-full [&_[data-glass-host]]:border [&_[data-glass-host]]:border-white/20 [&_[data-glass-host]]:bg-[#19263f] [&_[data-glass-host]]:text-white"
+              onAction={(item, layer) => {
+                if (layer.value === "products") {
+                  router.push(`/${locale}/products/${item.value}`);
+                  return;
+                }
+                if (layer.value === "collections") {
+                  router.push(`/${locale}/collections/${item.value}`);
+                  return;
+                }
+                if (item.value.startsWith("col:")) {
+                  router.push(`/${locale}/collections/${item.value.slice(4)}`);
+                  return;
+                }
+                const code = item.value.replace(/^code:/, "");
+                router.push(`/${locale}/shop?origin=${encodeURIComponent(code)}`);
+              }}
+            />
+          </div>
 
           {/* Mobile Menu Trigger */}
           <button
@@ -170,7 +284,7 @@ export function SiteHeader({
             onClick={() => setMobileMenuOpen((prev) => !prev)}
             aria-expanded={mobileMenuOpen}
             aria-label="Toggle navigation menu"
-            className="rounded border border-white/20 p-2 text-white hover:border-[#dcba83] hover:text-[#dcba83] lg:hidden"
+            className="kc-pressable inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/20 text-white hover:border-[#dcba83] hover:text-[#dcba83] lg:hidden"
           >
             {mobileMenuOpen ? (
               <X className="h-5 w-5" aria-hidden="true" />
@@ -187,23 +301,23 @@ export function SiteHeader({
             <img
               src={resolveMediaUrl("brand/king-cigar-emblem.svg")}
               alt="KingCigar Genève"
-              width={230}
-              height={68}
-              className="h-12 w-auto sm:h-14 lg:h-16"
+              width={210}
+              height={60}
+              className="h-11 w-auto sm:h-12"
             />
           </Link>
 
-          {/* Right: Wishlist & Shopping Bag */}
-          <div className="flex items-center justify-end gap-2 sm:gap-4 lg:w-full lg:max-w-xs">
+          {/* Right: Equal-height (h-12 on desktop matching GlassSearch) Wishlist & Bag */}
+          <div className="flex items-center justify-end gap-2.5 lg:w-full lg:max-w-sm">
             <Link
               href={`/${locale}/wishlist`}
-              className="relative inline-flex items-center gap-1.5 rounded px-2.5 py-2 text-xs font-semibold text-slate-200 transition hover:bg-white/10 hover:text-[#dcba83]"
+              className="relative inline-flex h-11 items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 text-xs font-semibold text-slate-100 transition hover:border-[#dcba83]/60 hover:bg-white/10 hover:text-[#dcba83] lg:h-12"
               aria-label={copy.wishlistLabel}
             >
               <Heart className="h-4 w-4 text-[#dcba83]" aria-hidden="true" />
               <span className="hidden sm:inline">{copy.wishlistLabel}</span>
               {wishlistSlugs.length > 0 ? (
-                <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#dcba83] px-1 text-[10px] font-bold text-[#0f2140]">
+                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#dcba83] px-1.5 text-xs font-bold text-[#0f2140] tabular-nums">
                   {wishlistSlugs.length}
                 </span>
               ) : null}
@@ -212,16 +326,16 @@ export function SiteHeader({
             <button
               type="button"
               onClick={openDrawer}
-              className="inline-flex items-center gap-2 rounded-[3px] border border-[#dcba83]/45 bg-[var(--store-nav)] px-3 py-2 text-xs font-bold text-white transition hover:border-[#dcba83] hover:bg-[#dcba83] hover:text-[#0f2140]"
+              className="kc-pressable inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border border-[#dcba83]/50 bg-[var(--store-nav)] px-4 text-xs font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] transition hover:border-[#dcba83] hover:bg-[#dcba83] hover:text-[#0f2140] lg:h-12"
             >
               <ShoppingBag className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span className="hidden sm:inline">{copy.cartLabel}</span>
               {quote ? (
-                <span className="hidden md:inline font-mono text-[11px]">
+                <span className="hidden font-mono text-xs tabular-nums md:inline">
                   {formatMinorAmount(quote.total_minor, quote.currency, locale)}
                 </span>
               ) : null}
-              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#dcba83] px-1.5 text-[11px] font-bold text-[#0f2140]">
+              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#dcba83] px-1.5 text-xs font-bold text-[#0f2140] tabular-nums">
                 {totalUnits}
               </span>
             </button>
@@ -229,29 +343,35 @@ export function SiteHeader({
         </div>
       </div>
 
-      {/* Row 3: #19263f Primary Desktop Nav + Interactive Mega-Menu */}
+      {/* Row 3: #19263f Primary Desktop Nav + Hover-Intent Mega-Menu */}
       <nav
         aria-label="Primary navigation"
         className="relative hidden border-b border-[#dcba83]/20 bg-[var(--store-nav)] text-white lg:block"
-        onMouseLeave={() => setMegaOpen(false)}
+        onMouseLeave={scheduleCloseMegaMenu}
+        onMouseEnter={() => {
+          if (megaOpen && closeTimerRef.current !== null) {
+            window.clearTimeout(closeTimerRef.current);
+            closeTimerRef.current = null;
+          }
+        }}
       >
-        <div className="mc-container flex flex-wrap items-center justify-center gap-x-7 gap-y-1 py-2.5 text-[13px] font-bold tracking-[0.06em]">
+        <div className="mc-container flex flex-wrap items-center justify-center gap-x-7 gap-y-1 py-2 text-sm font-semibold tracking-[0.04em]">
           {hasMegaMenu ? (
             <div className="relative">
               <button
                 type="button"
                 aria-expanded={megaOpen}
-                onMouseEnter={() => setMegaOpen(true)}
+                onMouseEnter={openMegaMenu}
                 onClick={() => setMegaOpen((prev) => !prev)}
-                className="inline-flex items-center gap-1 py-1 text-[#dcba83] transition hover:text-white"
+                className="inline-flex cursor-pointer items-center gap-1 py-0.5 text-[#dcba83] transition hover:text-white"
               >
                 <span>{copy.nav.cigars}</span>
-                <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                <ChevronDown className="motion-chevron h-4 w-4" aria-hidden="true" />
               </button>
             </div>
           ) : null}
 
-          <Link href={`/${locale}/shop`} className="py-1 transition hover:text-[#dcba83]">
+          <Link href={`/${locale}/shop`} className="py-0.5 transition hover:text-[#dcba83]">
             {copy.nav.shopAll}
           </Link>
           {curated.map(({ slug, title }) => (
@@ -259,19 +379,19 @@ export function SiteHeader({
               key={slug}
               href={`/${locale}/collections/${slug}`}
               title={title}
-              className={`max-w-44 truncate py-1 transition hover:text-[#dcba83] ${
-                slug === "promotions" ? "text-[#9ec479]" : ""
+              className={`max-w-44 truncate py-0.5 transition hover:text-[#dcba83] ${
+                slug === "promotions" ? "text-[#a9d182]" : ""
               }`}
             >
               {title}
             </Link>
           ))}
-          <Link href={`/${locale}/blog`} className="py-1 transition hover:text-[#dcba83]">
+          <Link href={`/${locale}/blog`} className="py-0.5 transition hover:text-[#dcba83]">
             {copy.nav.journal}
           </Link>
           <Link
             href={`/${locale}/pages/shipping-customs`}
-            className="py-1 transition hover:text-[#dcba83]"
+            className="py-0.5 transition hover:text-[#dcba83]"
           >
             {copy.nav.haitaoGuide}
           </Link>
@@ -282,33 +402,33 @@ export function SiteHeader({
           <div
             data-open={megaOpen}
             inert={!megaOpen}
-            className="motion-dropdown absolute inset-x-0 top-full border-t border-[#dcba83]/25 bg-white text-[#0f2140] shadow-2xl"
+            className="motion-dropdown absolute inset-x-0 top-full border-t border-[#dcba83]/25 bg-white text-[#0f2140] shadow-[0_24px_48px_rgba(10,23,45,0.18)]"
           >
             <div className="mc-container grid grid-cols-12 gap-8 py-7">
               {origins.length > 0 ? (
                 <div className="col-span-5">
-                  <p className="mb-3 text-[11px] font-bold uppercase tracking-widest text-[#7d7668]">
+                  <p className="mb-3 text-xs font-bold uppercase tracking-[0.14em] text-[#7c6131]">
                     {copy.megaMenu.originsHeading}
                   </p>
-                  <div className="space-y-2">
+                  <div className="space-y-1.5">
                     {origins.map((origin) => (
                       <Link
                         key={origin.slug}
                         href={`/${locale}/collections/${origin.slug}`}
                         onClick={() => setMegaOpen(false)}
-                        className="flex items-center justify-between gap-3 rounded border border-transparent px-3 py-2 transition hover:border-[#dcba83]/50 hover:bg-[#f8f7f4]"
+                        className="flex items-center justify-between gap-3 rounded-lg border border-transparent px-3 py-2.5 transition hover:border-[#dcba83]/60 hover:bg-[#f8f7f4]"
                       >
                         <div className="min-w-0">
                           <p className="wrap-anywhere font-serif text-base font-semibold text-[#0f2140]">
                             {origin.title}
                           </p>
                           {origin.description ? (
-                            <p className="line-clamp-2 wrap-anywhere text-[11px] text-[#5b5b5b]">
+                            <p className="mt-0.5 line-clamp-2 wrap-anywhere text-xs text-slate-600">
                               {origin.description}
                             </p>
                           ) : null}
                         </div>
-                        <span className="rounded bg-[var(--store-nav)] px-2 py-0.5 text-[11px] font-bold text-[#dcba83]">
+                        <span className="rounded-md bg-[var(--store-nav)] px-2.5 py-0.5 text-xs font-bold text-[#dcba83] tabular-nums">
                           {origin.product_count}
                         </span>
                       </Link>
@@ -319,7 +439,7 @@ export function SiteHeader({
 
               {curated.length > 0 ? (
                 <div className="col-span-3 border-l border-[#ece8df] pl-6">
-                  <p className="mb-3 text-[11px] font-bold uppercase tracking-widest text-[#7d7668]">
+                  <p className="mb-3 text-xs font-bold uppercase tracking-[0.14em] text-[#7c6131]">
                     {copy.megaMenu.curatedHeading}
                   </p>
                   <ul className="space-y-2.5 text-sm">
@@ -328,7 +448,7 @@ export function SiteHeader({
                         <Link
                           href={`/${locale}/collections/${item.slug}`}
                           onClick={() => setMegaOpen(false)}
-                          className="wrap-anywhere font-medium text-[#1e3872] transition hover:text-[#dcba83]"
+                          className="wrap-anywhere font-medium text-[#1e3872] transition hover:text-[#7c6131]"
                         >
                           {item.title}
                         </Link>
@@ -339,22 +459,22 @@ export function SiteHeader({
               ) : null}
 
               {featuredOrigin ? (
-                <div className="col-span-4 rounded bg-[#0f2140] p-5 text-white">
-                  <span className="inline-block rounded bg-[#dcba83] px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-[#0f2140]">
+                <div className="col-span-4 rounded-xl bg-[#0f2140] p-6 text-white">
+                  <span className="inline-block rounded-md bg-[#dcba83] px-2.5 py-0.5 text-xs font-bold uppercase tracking-widest text-[#0f2140]">
                     INTERTABAK AG
                   </span>
                   <h3 className="mt-3 wrap-anywhere font-serif text-xl font-semibold text-white">
                     {featuredOrigin.title}
                   </h3>
                   {featuredOrigin.description ? (
-                    <p className="mt-2 line-clamp-4 wrap-anywhere text-xs leading-relaxed text-slate-300">
+                    <p className="mt-2 line-clamp-4 wrap-anywhere text-sm leading-relaxed text-slate-200">
                       {featuredOrigin.description}
                     </p>
                   ) : null}
                   <Link
                     href={`/${locale}/collections/${featuredOrigin.slug}`}
                     onClick={() => setMegaOpen(false)}
-                    className="mc-btn-gold mt-4 px-4 py-2 text-xs"
+                    className="mc-btn-gold mt-5 px-4 py-2.5 text-xs"
                   >
                     {copy.megaMenu.featuredOriginCta}
                   </Link>
@@ -374,18 +494,18 @@ export function SiteHeader({
               value={searchTerm}
               onChange={(event) => setSearchTerm(event.target.value)}
               placeholder={copy.searchPlaceholder}
-              className="flex-1 rounded border border-white/20 bg-[var(--store-top)] px-3 py-2 text-xs text-white placeholder:text-slate-400"
+              className="flex-1 rounded-lg border border-white/20 bg-[var(--store-top)] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-300"
             />
-            <button type="submit" className="mc-btn-gold px-3 text-xs">
+            <button type="submit" className="mc-btn-gold px-4 text-sm">
               {copy.searchButton}
             </button>
           </form>
 
-          <div className="grid grid-cols-2 gap-2 text-xs font-semibold">
+          <div className="grid grid-cols-2 gap-2 text-sm font-medium">
             <Link
               href={`/${locale}/shop`}
               onClick={() => setMobileMenuOpen(false)}
-              className="rounded bg-[var(--store-main)] px-3 py-2"
+              className="rounded-lg bg-[var(--store-main)] px-3.5 py-2.5"
             >
               {copy.nav.shopAll}
             </Link>
@@ -394,8 +514,8 @@ export function SiteHeader({
                 key={slug}
                 href={`/${locale}/collections/${slug}`}
                 onClick={() => setMobileMenuOpen(false)}
-                className={`rounded bg-[var(--store-main)] px-3 py-2 wrap-anywhere ${
-                  slug === "promotions" ? "text-[#9ec479]" : ""
+                className={`rounded-lg bg-[var(--store-main)] px-3.5 py-2.5 wrap-anywhere ${
+                  slug === "promotions" ? "text-[#a9d182]" : ""
                 }`}
               >
                 {title}
@@ -404,7 +524,7 @@ export function SiteHeader({
             <Link
               href={`/${locale}/orders/track`}
               onClick={() => setMobileMenuOpen(false)}
-              className="rounded bg-[var(--store-main)] px-3 py-2"
+              className="rounded-lg bg-[var(--store-main)] px-3.5 py-2.5"
             >
               {copy.trackOrder}
             </Link>

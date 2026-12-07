@@ -34,6 +34,7 @@ export type CartQuoteDTO = components["schemas"]["CartQuote"];
 export type QuotedLineDTO = components["schemas"]["QuotedLine"];
 export type OrderDetailDTO = components["schemas"]["Detail"];
 export type CreateOrderInputDTO = components["schemas"]["CreateOrderInput"];
+export type StoreSearchResultDTO = components["schemas"]["StoreSearchResult"];
 
 /** Fetches global store config (locales, currencies, shipping thresholds, active payment gateway). */
 export async function fetchStoreConfig(): Promise<StoreConfigDTO | null> {

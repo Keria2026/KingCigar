@@ -85,6 +85,19 @@ type ListReviewsResponse struct {
 	}
 }
 
+// SearchStoreInput binds query parameters for GET /v1/store/search.
+type SearchStoreInput struct {
+	Query    string `query:"q" default:"" maxLength:"100" doc:"Search term for cigars, brands, vitolas, collections, or origins"`
+	Locale   string `query:"locale" default:"zh" doc:"Requested BCP-47 locale code"`
+	Currency string `query:"currency" default:"CNY" doc:"Requested ISO-4217 currency code"`
+	Limit    int    `query:"limit" default:"6" minimum:"1" maximum:"15" doc:"Maximum items returned per search layer"`
+}
+
+// SearchStoreResponse wraps multi-layer storefront search results.
+type SearchStoreResponse struct {
+	Body StoreSearchResult
+}
+
 // Handler mounts catalog HTTP endpoints onto a Huma API.
 type Handler struct {
 	svc *Service
@@ -145,6 +158,15 @@ func (h *Handler) Register(api huma.API) {
 		Description: "Returns verified buyer reviews joined with localized product references.",
 		Tags:        []string{"Catalog"},
 	}, h.listReviews)
+
+	huma.Register(api, huma.Operation{
+		OperationID: "search-store",
+		Method:      http.MethodGet,
+		Path:        "/v1/store/search",
+		Summary:     "Multi-layer storefront search across cigars, collections, and origins",
+		Description: "Returns matching cigars with converted integer pricing alongside curated collections and origin regions.",
+		Tags:        []string{"Catalog"},
+	}, h.searchStore)
 }
 
 func (h *Handler) listCollections(ctx context.Context, in *ListCollectionsInput) (*ListCollectionsResponse, error) {
@@ -216,6 +238,15 @@ func (h *Handler) listReviews(ctx context.Context, in *ListReviewsInput) (*ListR
 	resp := &ListReviewsResponse{}
 	resp.Body.Reviews = reviews
 	return resp, nil
+}
+
+func (h *Handler) searchStore(ctx context.Context, in *SearchStoreInput) (*SearchStoreResponse, error) {
+	result, err := h.svc.SearchStore(ctx, in.Locale, in.Currency, in.Query, in.Limit)
+	if err != nil {
+		h.logError(ctx, "search store failed", err)
+		return nil, huma.Error500InternalServerError("failed to search store catalog")
+	}
+	return &SearchStoreResponse{Body: result}, nil
 }
 
 func (h *Handler) logError(ctx context.Context, msg string, err error) {

@@ -1,11 +1,14 @@
 import type { components } from "@repo/api-client";
 import { formatMinorAmount } from "@repo/ui";
 import { useQuery } from "@tanstack/react-query";
+import { ExternalLink, Plus } from "lucide-react";
 import { useState } from "react";
 import { ActionDialog } from "../../components/ui/admin-dialog";
+import { Badge } from "../../components/ui/badge";
 import { adminApiClient, STOREFRONT_BASE_URL } from "../../lib/api";
 import { statusLabel } from "../../lib/badges";
 import { formatMinorToMajorInput, parseMajorToMinor } from "../../lib/money-input";
+import { useAdminLang } from "../layout/admin-shell";
 import {
   ActionForm,
   formText,
@@ -21,6 +24,9 @@ const discountTypes = ["percentage_bps", "fixed_chf_cents", "free_shipping"] as 
 const campaignStatuses = ["active", "paused", "completed"] as const;
 
 export function MarketingPage() {
+  const { lang } = useAdminLang();
+  const zh = lang === "zh";
+
   const coupons = useQuery({
     queryKey: ["operations", "discounts"],
     queryFn: async () => {
@@ -47,103 +53,197 @@ export function MarketingPage() {
   });
 
   return (
-    <section className="space-y-5">
-      <h1 className="text-2xl font-semibold">营销与折扣</h1>
-      <h2 className="text-lg font-semibold">优惠码</h2>
-      <ActionDialog title="新增优惠码" variant="primary">
-        {(close) => <DiscountEditor onSaved={close} refresh={coupons.refetch} />}
-      </ActionDialog>
-      <QueryResult query={coupons}>
-        {(rows) => (
-          <WorkspaceTable
-            rows={rows}
-            rowKey={(r) => r.id}
-            columns={[
-              {
-                label: "优惠码",
-                cell: (r) => (
-                  <>
-                    <strong>{r.code}</strong>
-                    <div>{r.title}</div>
-                  </>
-                ),
-              },
-              { label: "状态", cell: (r) => statusLabel(r.status) },
-              { label: "已使用", cell: (r) => r.used_count },
-              {
-                label: "管理",
-                cell: (r) => (
-                  <ActionDialog title={`编辑优惠码 · ${r.title}`} label="编辑优惠码">
-                    {(close) => (
-                      <DiscountEditor onSaved={close} current={r} refresh={coupons.refetch} />
-                    )}
-                  </ActionDialog>
-                ),
-              },
-            ]}
-          />
-        )}
-      </QueryResult>
-      <h2 className="text-lg font-semibold">营销活动</h2>
-      <ActionDialog title="新增营销活动" variant="primary">
-        {(close) => (
-          <CampaignEditor
-            onSaved={close}
-            channels={channels.data?.map((c) => c.code) ?? ["online_store"]}
-            refresh={campaigns.refetch}
-          />
-        )}
-      </ActionDialog>
-      <QueryResult query={campaigns}>
-        {(rows) => (
-          <WorkspaceTable
-            rows={rows}
-            rowKey={(r) => r.id}
-            columns={[
-              { label: "活动", cell: (r) => r.name },
-              { label: "渠道", cell: (r) => r.channel_code },
-              { label: "优惠码", cell: (r) => r.discount_code || "—" },
-              { label: "状态", cell: (r) => statusLabel(r.status) },
-              { label: "已付订单", cell: (r) => r.attributed_orders },
-              {
-                label: "归因销售额",
-                cell: (r) => formatMinorAmount(r.attributed_revenue_cny_minor, "CNY", "zh"),
-              },
-              {
-                label: "入口",
-                cell: (r) =>
-                  r.utm_campaign ? (
-                    <a
-                      className="underline"
-                      target="_blank"
-                      rel="noreferrer"
-                      href={`${STOREFRONT_BASE_URL}/zh?utm_campaign=${encodeURIComponent(r.utm_campaign)}`}
-                    >
-                      推广链接
-                    </a>
-                  ) : (
-                    "—"
+    <section className="space-y-7">
+      <h1 className="text-2xl font-bold text-[#0f2140]">
+        {zh ? "营销与折扣" : "Marketing & Discounts"}
+      </h1>
+
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold text-[#0f2140]">
+            {zh ? "优惠码" : "Discount codes"}
+          </h2>
+          <ActionDialog
+            title={zh ? "新增优惠码" : "New discount code"}
+            label={
+              <>
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                <span>{zh ? "新增优惠码" : "New code"}</span>
+              </>
+            }
+            variant="primary"
+            buttonSize="md"
+          >
+            {(close) => <DiscountEditor onSaved={close} refresh={coupons.refetch} />}
+          </ActionDialog>
+        </div>
+
+        <QueryResult query={coupons} skeletonRows={4} skeletonColumns={4}>
+          {(rows) => (
+            <WorkspaceTable
+              rows={rows}
+              rowKey={(r) => r.id}
+              columns={[
+                {
+                  label: zh ? "优惠码" : "Code",
+                  sortValue: (r) => r.code,
+                  cell: (r) => (
+                    <div>
+                      <strong className="font-mono text-[#0f2140]">{r.code}</strong>
+                      <div className="text-xs text-slate-600">{r.title}</div>
+                    </div>
                   ),
-              },
-              {
-                label: "管理",
-                cell: (r) => (
-                  <ActionDialog title={`编辑活动 · ${r.name}`} label="编辑活动">
-                    {(close) => (
-                      <CampaignEditor
-                        onSaved={close}
-                        current={r}
-                        channels={channels.data?.map((c) => c.code) ?? [r.channel_code]}
-                        refresh={campaigns.refetch}
-                      />
-                    )}
-                  </ActionDialog>
-                ),
-              },
-            ]}
-          />
-        )}
-      </QueryResult>
+                },
+                {
+                  label: zh ? "状态" : "Status",
+                  sortValue: (r) => r.status,
+                  cell: (r) => (
+                    <Badge
+                      className={
+                        r.status === "active"
+                          ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+                          : "border-slate-300 bg-slate-100 text-slate-600"
+                      }
+                    >
+                      {statusLabel(r.status, lang)}
+                    </Badge>
+                  ),
+                },
+                {
+                  label: zh ? "已使用次数" : "Uses",
+                  align: "right",
+                  sortValue: (r) => r.used_count,
+                  cell: (r) => <span className="font-semibold">{r.used_count}</span>,
+                },
+                {
+                  label: zh ? "管理" : "Manage",
+                  align: "right",
+                  cell: (r) => (
+                    <ActionDialog
+                      title={`${zh ? "编辑优惠码" : "Edit discount"} · ${r.title}`}
+                      label={zh ? "编辑" : "Edit"}
+                    >
+                      {(close) => (
+                        <DiscountEditor onSaved={close} current={r} refresh={coupons.refetch} />
+                      )}
+                    </ActionDialog>
+                  ),
+                },
+              ]}
+            />
+          )}
+        </QueryResult>
+      </div>
+
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold text-[#0f2140]">{zh ? "营销活动" : "Campaigns"}</h2>
+          <ActionDialog
+            title={zh ? "新增营销活动" : "New campaign"}
+            label={
+              <>
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                <span>{zh ? "新增营销活动" : "New campaign"}</span>
+              </>
+            }
+            variant="primary"
+            buttonSize="md"
+          >
+            {(close) => (
+              <CampaignEditor
+                onSaved={close}
+                channels={channels.data?.map((c) => c.code) ?? ["online_store"]}
+                refresh={campaigns.refetch}
+              />
+            )}
+          </ActionDialog>
+        </div>
+
+        <QueryResult query={campaigns} skeletonRows={4} skeletonColumns={7}>
+          {(rows) => (
+            <WorkspaceTable
+              rows={rows}
+              rowKey={(r) => r.id}
+              columns={[
+                {
+                  label: zh ? "活动名称" : "Campaign",
+                  sortValue: (r) => r.name,
+                  cell: (r) => <span className="font-semibold text-[#0f2140]">{r.name}</span>,
+                },
+                {
+                  label: zh ? "渠道" : "Channel",
+                  cell: (r) => <span className="font-mono text-xs">{r.channel_code}</span>,
+                },
+                {
+                  label: zh ? "优惠码" : "Code",
+                  cell: (r) => <span className="font-mono text-xs">{r.discount_code || "—"}</span>,
+                },
+                {
+                  label: zh ? "状态" : "Status",
+                  sortValue: (r) => r.status,
+                  cell: (r) => (
+                    <Badge className="border-stone-200 bg-stone-50 text-slate-700">
+                      {statusLabel(r.status, lang)}
+                    </Badge>
+                  ),
+                },
+                {
+                  label: zh ? "已付订单" : "Paid orders",
+                  align: "right",
+                  sortValue: (r) => r.attributed_orders,
+                  cell: (r) => r.attributed_orders,
+                },
+                {
+                  label: zh ? "归因销售额 (CNY)" : "Revenue (CNY)",
+                  align: "right",
+                  sortValue: (r) => r.attributed_revenue_cny_minor,
+                  cell: (r) => (
+                    <span className="font-semibold">
+                      {formatMinorAmount(r.attributed_revenue_cny_minor, "CNY", lang)}
+                    </span>
+                  ),
+                },
+                {
+                  label: zh ? "推广入口" : "Landing",
+                  cell: (r) =>
+                    r.utm_campaign ? (
+                      <a
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#1e3872] hover:text-[#7c6131] hover:underline"
+                        target="_blank"
+                        rel="noreferrer"
+                        href={`${STOREFRONT_BASE_URL}/${lang}?utm_campaign=${encodeURIComponent(r.utm_campaign)}`}
+                      >
+                        <span>{zh ? "打开链接" : "Open link"}</span>
+                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                      </a>
+                    ) : (
+                      "—"
+                    ),
+                },
+                {
+                  label: zh ? "管理" : "Manage",
+                  align: "right",
+                  cell: (r) => (
+                    <ActionDialog
+                      title={`${zh ? "编辑活动" : "Edit campaign"} · ${r.name}`}
+                      label={zh ? "编辑" : "Edit"}
+                    >
+                      {(close) => (
+                        <CampaignEditor
+                          onSaved={close}
+                          current={r}
+                          channels={channels.data?.map((c) => c.code) ?? [r.channel_code]}
+                          refresh={campaigns.refetch}
+                        />
+                      )}
+                    </ActionDialog>
+                  ),
+                },
+              ]}
+            />
+          )}
+        </QueryResult>
+      </div>
     </section>
   );
 }
@@ -157,6 +257,8 @@ function DiscountEditor({
   refresh: () => unknown;
   onSaved: () => void;
 }) {
+  const { lang } = useAdminLang();
+  const zh = lang === "zh";
   const [discountType, setDiscountType] = useState<(typeof discountTypes)[number]>(
     discountTypes.find((type) => type === current?.discount_type) ?? discountTypes[0],
   );
@@ -169,7 +271,11 @@ function DiscountEditor({
           discountType === "free_shipping" ? 0 : parseMajorToMinor(formText(form, "value"));
         const threshold = parseMajorToMinor(formText(form, "threshold"));
         if (value === null || threshold === null)
-          throw new Error("请输入有效的金额或百分比，最多保留两位小数。");
+          throw new Error(
+            zh
+              ? "请输入有效的金额或百分比，最多保留两位小数。"
+              : "Enter a valid amount or percentage (up to 2 decimal places).",
+          );
         const body = {
           code: formText(form, "code"),
           title: formText(form, "title"),
@@ -190,20 +296,28 @@ function DiscountEditor({
         );
       }}
     >
-      <TextField name="code" label="优惠码" value={current?.code ?? ""} required />
-      <TextField name="title" label="名称" value={current?.title ?? ""} required />
+      <TextField name="code" label={zh ? "优惠码" : "Code"} value={current?.code ?? ""} required />
+      <TextField name="title" label={zh ? "名称" : "Title"} value={current?.title ?? ""} required />
       <SelectField
         name="type"
-        label="优惠类型"
+        label={zh ? "优惠类型" : "Discount type"}
         items={discountTypes}
         value={discountType}
         onChange={setDiscountType}
       />
       {discountType !== "free_shipping" && (
         <label key={discountType} className="admin-result">
-          {discountType === "percentage_bps" ? "减免比例（%）" : "减免额（CHF）"}
+          <span className="font-medium text-[#0f2140]">
+            {discountType === "percentage_bps"
+              ? zh
+                ? "减免比例（%）"
+                : "Percentage (%)"
+              : zh
+                ? "减免金额（CHF）"
+                : "Fixed discount (CHF)"}
+          </span>
           <input
-            className="ops-input"
+            className="ops-input tabular-nums"
             name="value"
             type="number"
             min={0}
@@ -217,9 +331,11 @@ function DiscountEditor({
         </label>
       )}
       <label>
-        最低消费（CHF）
+        <span className="font-medium text-[#0f2140]">
+          {zh ? "最低消费门槛（CHF）" : "Minimum order (CHF)"}
+        </span>
         <input
-          className="ops-input"
+          className="ops-input tabular-nums"
           name="threshold"
           type="number"
           min={0}
@@ -228,10 +344,14 @@ function DiscountEditor({
           defaultValue={formatMinorToMajorInput(current?.min_order_chf_cents ?? 0)}
         />
       </label>
-      <NumberField name="limit" label="次数上限（0 为不限）" value={current?.max_uses ?? 0} />
+      <NumberField
+        name="limit"
+        label={zh ? "次数上限（0 为不限）" : "Max uses (0 = unlimited)"}
+        value={current?.max_uses ?? 0}
+      />
       <SelectField
         name="status"
-        label="状态"
+        label={zh ? "状态" : "Status"}
         items={["active", "disabled"]}
         value={current?.status ?? "active"}
       />
@@ -250,20 +370,31 @@ function CampaignEditor({
   refresh: () => unknown;
   onSaved: () => void;
 }) {
+  const { lang } = useAdminLang();
+  const zh = lang === "zh";
+
   return (
     <ActionForm
       onSuccess={onSaved}
       refresh={refresh}
       action={async (form) => {
         const status = campaignStatuses.find((item) => item === form.get("status"));
-        if (!status) throw new Error("请选择活动状态。");
+        if (!status) throw new Error(zh ? "请选择活动状态。" : "Select a campaign status.");
+        const budgetCents = parseMajorToMinor(formText(form, "budget"));
+        if (budgetCents === null) {
+          throw new Error(
+            zh
+              ? "请输入有效的 CHF 预算金额（如 500.00）。"
+              : "Enter a valid CHF budget (e.g. 500.00).",
+          );
+        }
         const body = {
           name: formText(form, "name"),
           channel_code: formText(form, "channel"),
           discount_code: formText(form, "code"),
           utm_campaign: formText(form, "utm"),
           banner_title: formText(form, "banner"),
-          budget_chf_cents: Number(form.get("budget")),
+          budget_chf_cents: budgetCents,
           status,
         };
         requireSuccess(
@@ -276,20 +407,46 @@ function CampaignEditor({
         );
       }}
     >
-      <TextField name="name" label="活动名称" value={current?.name ?? ""} required />
+      <TextField
+        name="name"
+        label={zh ? "活动名称" : "Campaign name"}
+        value={current?.name ?? ""}
+        required
+      />
       <SelectField
         name="channel"
-        label="销售渠道"
+        label={zh ? "销售渠道" : "Channel"}
         items={channels}
         value={current?.channel_code ?? "online_store"}
       />
-      <TextField name="code" label="优惠码" value={current?.discount_code ?? ""} />
+      <TextField
+        name="code"
+        label={zh ? "关联优惠码" : "Discount code"}
+        value={current?.discount_code ?? ""}
+      />
       <TextField name="utm" label="UTM Campaign" value={current?.utm_campaign ?? ""} />
-      <TextField name="banner" label="活动文案" value={current?.banner_title ?? ""} />
-      <NumberField name="budget" label="预算（CHF 分）" value={current?.budget_chf_cents ?? 0} />
+      <TextField
+        name="banner"
+        label={zh ? "活动文案" : "Banner copy"}
+        value={current?.banner_title ?? ""}
+      />
+      <label>
+        <span className="font-medium text-[#0f2140]">
+          {zh ? "活动预算（CHF）" : "Budget (CHF)"}
+        </span>
+        <input
+          className="ops-input tabular-nums"
+          name="budget"
+          type="number"
+          min={0}
+          step="0.01"
+          required
+          defaultValue={formatMinorToMajorInput(current?.budget_chf_cents ?? 0)}
+        />
+      </label>
       <SelectField
         name="status"
-        label="状态"
+        label={zh ? "状态" : "Status"}
         items={campaignStatuses}
         value={current?.status ?? "active"}
       />

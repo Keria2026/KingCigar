@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @import "@repo/ui/motion.css";
+@source "../../../packages/liquid-glass/src";
+@source "../../../packages/ui/src";
 
 :root {
   --admin-navy: #0f2140;
@@ -93,11 +95,11 @@ body {
 .admin-select-icon {
   flex: none;
   color: #625c50;
-  transition: rotate var(--motion-fast) var(--motion-ease);
+  transition: transform var(--motion-fast) var(--motion-ease-out);
 }
 
 .admin-select-trigger[data-state="open"] .admin-select-icon {
-  rotate: 180deg;
+  transform: rotate(180deg) translateZ(0);
 }
 
 .admin-select-menu {
@@ -111,17 +113,17 @@ body {
   background: white;
   padding: 0.25rem;
   color: var(--admin-navy);
-  box-shadow: 0 8px 24px #0f214026;
+  box-shadow: 0 8px 20px rgba(15, 33, 64, 0.14);
   transform-origin: var(--radix-select-content-transform-origin);
   z-index: 50;
 }
 
 .admin-select-menu[data-state="open"] {
-  animation: admin-menu-in var(--motion-fast) var(--motion-ease) both;
+  animation: admin-menu-in var(--motion-fast) var(--motion-ease-out) both;
 }
 
 .admin-select-menu[data-state="closed"] {
-  animation: admin-menu-out 100ms ease-in both;
+  animation: admin-menu-out 90ms var(--motion-ease-in) both;
   pointer-events: none;
 }
 
@@ -167,7 +169,39 @@ body {
 @keyframes admin-menu-in {
   from {
     opacity: 0;
-    transform: scaleY(0.95);
+    transform: translate3d(0, -4px, 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes admin-menu-out {
+  to {
+    opacity: 0;
+    transform: translate3d(0, -3px, 0) scale(0.985);
+  }
+}
+
+.admin-view {
+  animation: admin-view-in 190ms var(--motion-ease-out) backwards;
+}
+
+.admin-result {
+  animation: admin-result-in 140ms ease-out backwards;
+}
+
+@media (max-width: 63.999rem) and (prefers-reduced-motion: no-preference) {
+  .admin-mobile-menu[data-open="true"] {
+    animation: admin-view-in 150ms var(--motion-ease-out) backwards;
+  }
+}
+
+@keyframes admin-view-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 5px, 0);
   }
   to {
     opacity: 1;
@@ -175,40 +209,9 @@ body {
   }
 }
 
-@keyframes admin-menu-out {
-  to {
-    opacity: 0;
-  }
-}
-
-.admin-view {
-  animation: admin-view-in 210ms var(--motion-ease) both;
-}
-
-.admin-result {
-  animation: admin-result-in 150ms ease-out both;
-}
-
-@media (max-width: 63.999rem) and (prefers-reduced-motion: no-preference) {
-  .admin-mobile-menu[data-open="true"] {
-    animation: admin-view-in 150ms var(--motion-ease) both;
-  }
-}
-
-@keyframes admin-view-in {
-  from {
-    opacity: 0.72;
-    translate: 0 4px;
-  }
-  to {
-    opacity: 1;
-    translate: none;
-  }
-}
-
 @keyframes admin-result-in {
   from {
-    opacity: 0.78;
+    opacity: 0.85;
   }
   to {
     opacity: 1;
@@ -250,7 +253,7 @@ body {
   border-radius: 50%;
   background: white;
   content: "";
-  transition: translate var(--motion-fast) var(--motion-ease);
+  transition: transform var(--motion-fast) var(--motion-ease-out);
 }
 
 .admin-switch:checked {
@@ -259,7 +262,7 @@ body {
 }
 
 .admin-switch:checked::before {
-  translate: 1.125rem 0;
+  transform: translate3d(1.125rem, 0, 0);
 }
 
 .ops-button,
@@ -331,7 +334,15 @@ body {
   overflow: hidden;
   border-radius: 1rem;
   background: white;
-  box-shadow: 0 18px 48px #0f214033;
+  box-shadow: 0 18px 44px rgba(15, 33, 64, 0.22);
+}
+
+.admin-dialog-surface[data-size="lg"] {
+  width: min(100%, 56rem);
+}
+
+.admin-dialog-surface[data-size="xl"] {
+  width: min(100%, 70rem);
 }
 
 .admin-dialog-body .ops-form {

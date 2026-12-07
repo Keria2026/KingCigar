@@ -25,6 +25,15 @@ export type CreatePaymentChannelInput = components["schemas"]["CreatePaymentChan
 export type UpdatePaymentChannelInput = components["schemas"]["UpdatePaymentChannelInput"];
 export type DiagnosticResult = components["schemas"]["DiagnosticResult"];
 export type AuditLogEntry = components["schemas"]["AuditLogEntry"];
+export type OperatorProfile = components["schemas"]["OperatorProfile"];
+export type PermissionDefinition = components["schemas"]["PermissionDefinition"];
+export type RoleItem = components["schemas"]["RoleItem"];
+export type StaffItem = components["schemas"]["StaffItem"];
+export type AgentItem = components["schemas"]["AgentItem"];
+export type AgentReport = components["schemas"]["AgentReport"];
+export type AgentReportOrderItem = components["schemas"]["AgentReportOrderItem"];
+export type AgentSubPartnerSummary = components["schemas"]["AgentSubPartnerSummary"];
+export type AdminSearchResult = components["schemas"]["SearchResult"];
 
 adminApiClient.use({
   onRequest({ request, schemaPath }) {

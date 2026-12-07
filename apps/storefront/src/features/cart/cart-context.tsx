@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@repo/liquid-glass";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import {
@@ -132,20 +133,29 @@ export function CartProvider({
     [router],
   );
 
-  const addItem = useCallback((incoming: LocalCartItem) => {
-    setItems((prev) => {
-      const idx = prev.findIndex(
-        (entry) => entry.skuId === incoming.skuId && entry.bundleQty === incoming.bundleQty,
-      );
-      if (idx === -1) {
-        return [...prev, incoming];
-      }
-      return prev.map((entry, entryIndex) =>
-        entryIndex === idx ? { ...entry, quantity: entry.quantity + incoming.quantity } : entry,
-      );
-    });
-    setDrawerOpen(true);
-  }, []);
+  const addItem = useCallback(
+    (incoming: LocalCartItem) => {
+      setItems((prev) => {
+        const idx = prev.findIndex(
+          (entry) => entry.skuId === incoming.skuId && entry.bundleQty === incoming.bundleQty,
+        );
+        if (idx === -1) {
+          return [...prev, incoming];
+        }
+        return prev.map((entry, entryIndex) =>
+          entryIndex === idx ? { ...entry, quantity: entry.quantity + incoming.quantity } : entry,
+        );
+      });
+      toast.success(locale === "zh" ? "已加入购物袋" : "Added to bag", {
+        description: `${incoming.title} · ${incoming.packagingLabel}`,
+        action: {
+          label: locale === "zh" ? "查看购物袋" : "View bag",
+          onAction: () => setDrawerOpen(true),
+        },
+      });
+    },
+    [locale],
+  );
 
   const updateItemQuantity = useCallback((skuId: number, bundleQty: number, quantity: number) => {
     setItems((prev) => {
@@ -168,11 +178,24 @@ export function CartProvider({
     setItems([]);
   }, []);
 
-  const toggleWishlist = useCallback((slug: string) => {
-    setWishlistSlugs((prev) =>
-      prev.includes(slug) ? prev.filter((item) => item !== slug) : [...prev, slug],
-    );
-  }, []);
+  const toggleWishlist = useCallback(
+    (slug: string) => {
+      const removing = wishlistSlugs.includes(slug);
+      setWishlistSlugs((prev) =>
+        prev.includes(slug) ? prev.filter((item) => item !== slug) : [...prev, slug],
+      );
+      toast.success(
+        removing
+          ? locale === "zh"
+            ? "已从心愿单移除"
+            : "Removed from wishlist"
+          : locale === "zh"
+            ? "已收藏到心愿单"
+            : "Saved to wishlist",
+      );
+    },
+    [locale, wishlistSlugs],
+  );
 
   const isWishlisted = useCallback((slug: string) => wishlistSlugs.includes(slug), [wishlistSlugs]);
 

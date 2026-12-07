@@ -263,6 +263,11 @@ type CommissionResponse struct {
 	Body CommissionItem
 }
 
+// AgentReportResponse wraps AgentReport for order-level profit & commission analytics.
+type AgentReportResponse struct {
+	Body AgentReport
+}
+
 // RegisterShopifyOps mounts Shopify-grade catalog, inventory, CRM, marketing, theme, channel, and agent operations onto api.
 func (h *Handler) RegisterShopifyOps(api huma.API) {
 	h.registerPages(api)
@@ -310,6 +315,7 @@ func (h *Handler) RegisterShopifyOps(api huma.API) {
 
 	// Super-Admin Agent Hierarchy & Commissions
 	huma.Register(api, huma.Operation{OperationID: "list-admin-agents", Method: http.MethodGet, Path: "/v1/admin/agents", Summary: "List Level-1 and Level-2 affiliate agents", Tags: []string{"Admin Agents"}}, h.listAgents)
+	huma.Register(api, huma.Operation{OperationID: "get-admin-agent-report", Method: http.MethodGet, Path: "/v1/admin/agents/{id}/report", Summary: "Get agent order-level revenue, cost, profit, and commission split report", Tags: []string{"Admin Agents"}}, h.getAgentReport)
 	huma.Register(api, huma.Operation{OperationID: "create-admin-agent", Method: http.MethodPost, Path: "/v1/admin/agents", DefaultStatus: http.StatusCreated, Summary: "Create Level-1 or Level-2 affiliate agent", Tags: []string{"Admin Agents"}}, h.createAgent)
 	huma.Register(api, huma.Operation{OperationID: "update-admin-agent", Method: http.MethodPatch, Path: "/v1/admin/agents/{id}", Summary: "Update agent commission rates or status", Tags: []string{"Admin Agents"}}, h.updateAgent)
 	huma.Register(api, huma.Operation{OperationID: "list-admin-commissions", Method: http.MethodGet, Path: "/v1/admin/commissions", Summary: "List all affiliate commissions across hierarchy", Tags: []string{"Admin Agents"}}, h.listCommissions)
@@ -560,6 +566,14 @@ func (h *Handler) listAgents(ctx context.Context, _ *struct{}) (*ListAgentsRespo
 	resp := &ListAgentsResponse{}
 	resp.Body.Agents = items
 	return resp, nil
+}
+
+func (h *Handler) getAgentReport(ctx context.Context, in *IDPathInput) (*AgentReportResponse, error) {
+	report, err := h.svc.GetAgentReport(ctx, in.ID)
+	if err != nil {
+		return nil, h.mapMutationError(ctx, "get agent report failed", err)
+	}
+	return &AgentReportResponse{Body: report}, nil
 }
 
 func (h *Handler) createAgent(ctx context.Context, in *CreateAdminAgentHTTPInput) (*AgentResponse, error) {

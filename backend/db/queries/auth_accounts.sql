@@ -1,25 +1,37 @@
 -- name: GetAdminUserByEmail :one
 SELECT
-    id,
-    email,
-    password_hash,
-    display_name,
-    is_super_admin,
-    last_login_at,
-    created_at
-FROM admin_users
-WHERE LOWER(email) = LOWER(@email::text);
+    u.id,
+    u.email,
+    u.password_hash,
+    u.display_name,
+    u.is_super_admin,
+    u.is_active,
+    u.role_id,
+    r.code AS role_code,
+    r.name AS role_name,
+    r.permissions AS role_permissions,
+    u.last_login_at,
+    u.created_at
+FROM admin_users u
+INNER JOIN admin_roles r ON r.id = u.role_id
+WHERE LOWER(u.email) = LOWER(@email::text);
 
 -- name: GetAdminUserByID :one
 SELECT
-    id,
-    email,
-    display_name,
-    is_super_admin,
-    last_login_at,
-    created_at
-FROM admin_users
-WHERE id = @id;
+    u.id,
+    u.email,
+    u.display_name,
+    u.is_super_admin,
+    u.is_active,
+    u.role_id,
+    r.code AS role_code,
+    r.name AS role_name,
+    r.permissions AS role_permissions,
+    u.last_login_at,
+    u.created_at
+FROM admin_users u
+INNER JOIN admin_roles r ON r.id = u.role_id
+WHERE u.id = @id;
 
 -- name: TouchAdminLastLogin :exec
 UPDATE admin_users
@@ -297,6 +309,18 @@ SELECT EXISTS (
 );
 
 -- name: ConfigurePrimaryAdmin :exec
-INSERT INTO admin_users (email, password_hash, display_name, is_super_admin)
-VALUES ('admin@kingcigar.ch', @password_hash, 'KingCigar 管理员', TRUE)
-ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash, updated_at = NOW();
+INSERT INTO admin_users (email, password_hash, display_name, is_super_admin, is_active, role_id)
+VALUES (
+    'admin@kingcigar.ch',
+    @password_hash,
+    'KingCigar 管理员',
+    TRUE,
+    TRUE,
+    (SELECT id FROM admin_roles WHERE code = 'super_admin')
+)
+ON CONFLICT (email) DO UPDATE SET
+    password_hash = EXCLUDED.password_hash,
+    is_super_admin = TRUE,
+    is_active = TRUE,
+    role_id = EXCLUDED.role_id,
+    updated_at = NOW();

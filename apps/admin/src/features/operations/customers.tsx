@@ -1,16 +1,29 @@
-import { formatMinorAmount } from "@repo/ui";
+import { DialogSkeleton, formatMinorAmount, Switch } from "@repo/ui";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ActionDialog } from "../../components/ui/admin-dialog";
+import { Badge } from "../../components/ui/badge";
 import { Input } from "../../components/ui/input";
 import { adminApiClient } from "../../lib/api";
-import { statusLabel } from "../../lib/badges";
+import { ORDER_STATUS_BADGES, statusLabel } from "../../lib/badges";
+import { useAdminLang, useAdminSearchTarget } from "../layout/admin-shell";
 import { ActionForm, formText, requireSuccess, TextField } from "./action-form";
 import { QueryResult } from "./query-result";
 import { WorkspaceTable } from "./table";
 
 export function CustomersPage() {
+  const { lang } = useAdminLang();
+  const { target, clearTarget } = useAdminSearchTarget();
+  const zh = lang === "zh";
   const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    if (target?.layer === "customers") {
+      setSearch(target.value);
+      clearTarget();
+    }
+  }, [target, clearTarget]);
+
   const customers = useQuery({
     queryKey: ["operations", "customers", search],
     queryFn: async () => {
@@ -21,32 +34,36 @@ export function CustomersPage() {
       return result.data?.customers ?? [];
     },
   });
+
   return (
     <section className="space-y-5">
-      <h1 className="text-2xl font-semibold">客户管理</h1>
-      <div className="admin-filter-bar">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold text-[#0f2140]">{zh ? "客户管理" : "Customers"}</h1>
         <Input
           type="search"
-          aria-label="搜索客户"
-          placeholder="搜索客户"
-          className="sm:max-w-xs"
+          aria-label={zh ? "搜索客户" : "Search customers"}
+          placeholder={zh ? "搜索姓名、邮箱或城市…" : "Search name, email, or city…"}
+          className="w-full sm:w-72"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
       </div>
-      <QueryResult query={customers} transitionKey={search}>
+
+      <QueryResult query={customers} transitionKey={search} skeletonRows={5} skeletonColumns={6}>
         {(rows) => (
           <WorkspaceTable
             rows={rows}
             rowKey={(r) => r.id}
             columns={[
               {
-                label: "客户",
+                label: zh ? "客户" : "Customer",
+                sortValue: (r) => r.full_name || r.email,
                 cell: (r) => (
                   <ActionDialog
-                    title={`客户档案 · ${r.full_name || r.email}`}
+                    title={`${zh ? "客户档案" : "Customer profile"} · ${r.full_name || r.email}`}
                     label={r.full_name || r.email}
                     variant="ghost"
+                    size="lg"
                   >
                     {(close) => (
                       <CustomerDetail id={r.id} close={close} refresh={customers.refetch} />
@@ -54,14 +71,46 @@ export function CustomersPage() {
                   </ActionDialog>
                 ),
               },
-              { label: "邮箱", cell: (r) => r.email },
-              { label: "订单数", cell: (r) => r.orders_count },
               {
-                label: "累计消费",
-                cell: (r) => formatMinorAmount(r.lifetime_cny_minor, "CNY", "zh"),
+                label: zh ? "邮箱" : "Email",
+                sortValue: (r) => r.email,
+                cell: (r) => <span className="text-slate-700">{r.email}</span>,
               },
-              { label: "代理", cell: (r) => r.assigned_agent_name || "—" },
-              { label: "标签", cell: (r) => r.tags.join("、") || "—" },
+              {
+                label: zh ? "订单数" : "Orders",
+                align: "right",
+                sortValue: (r) => r.orders_count,
+                cell: (r) => <span className="font-semibold">{r.orders_count}</span>,
+              },
+              {
+                label: zh ? "累计消费 (CNY)" : "Lifetime (CNY)",
+                align: "right",
+                sortValue: (r) => r.lifetime_cny_minor,
+                cell: (r) => (
+                  <span className="font-semibold text-[#0f2140]">
+                    {formatMinorAmount(r.lifetime_cny_minor, "CNY", lang)}
+                  </span>
+                ),
+              },
+              {
+                label: zh ? "归属代理" : "Partner",
+                cell: (r) => r.assigned_agent_name || "—",
+              },
+              {
+                label: zh ? "标签" : "Tags",
+                cell: (r) =>
+                  r.tags.length > 0 ? (
+                    <div className="flex flex-wrap gap-1">
+                      {r.tags.map((tag) => (
+                        <Badge key={tag} className="border-[#e2ddd2] bg-[#faf8f4] text-[#6a4c28]">
+                          {tag}
+                        </Badge>
+                      ))}
+                    </div>
+                  ) : (
+                    "—"
+                  ),
+              },
             ]}
           />
         )}
@@ -79,6 +128,9 @@ function CustomerDetail({
   close: () => void;
   refresh: () => unknown;
 }) {
+  const { lang } = useAdminLang();
+  const zh = lang === "zh";
+
   const detail = useQuery({
     queryKey: ["operations", "customer", id],
     queryFn: async () => {
@@ -89,64 +141,127 @@ function CustomerDetail({
       return result.data;
     },
   });
+
+  if (detail.isPending) {
+    return <DialogSkeleton />;
+  }
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <QueryResult query={detail}>
         {({ customer, orders }) => (
-          <>
-            <p>
-              {customer.full_name} · {customer.email} · {customer.phone || "无联系电话"}
-            </p>
-            <ActionForm
-              onSuccess={close}
-              refresh={() => {
-                void detail.refetch();
-                void refresh();
-              }}
-              action={async (form) => {
-                requireSuccess(
-                  await adminApiClient.PATCH("/v1/admin/customers/{id}", {
-                    params: { path: { id } },
-                    body: {
-                      notes: formText(form, "note"),
-                      tags: formText(form, "tags")
-                        .split(/[,，]/)
-                        .map((tag) => tag.trim())
-                        .filter(Boolean),
-                      ...(customer.assigned_agent_id
-                        ? { assigned_agent_id: customer.assigned_agent_id }
-                        : {}),
-                      is_active: form.has("active"),
-                    },
-                  }),
-                );
-              }}
-            >
-              <TextField name="note" label="售后备注" value={customer.notes} />
-              <TextField name="tags" label="标签（逗号分隔）" value={customer.tags.join(", ")} />
-              <label>
-                启用账户
-                <input
-                  type="checkbox"
-                  className="admin-switch"
-                  name="active"
-                  defaultChecked={customer.is_active}
-                />
-              </label>
-            </ActionForm>
-            <h3 className="font-semibold">购买记录</h3>
-            <WorkspaceTable
-              rows={orders}
-              rowKey={(r) => r.order_number}
-              columns={[
-                { label: "订单", cell: (r) => r.order_number },
-                { label: "状态", cell: (r) => statusLabel(r.status) },
-                { label: "日期", cell: (r) => new Date(r.created_at).toLocaleDateString("zh-CN") },
-              ]}
-            />
-          </>
+          <CustomerDetailContent
+            customer={customer}
+            orders={orders}
+            zh={zh}
+            lang={lang}
+            close={close}
+            onSaved={() => {
+              void detail.refetch();
+              void refresh();
+            }}
+          />
         )}
       </QueryResult>
     </div>
+  );
+}
+
+function CustomerDetailContent({
+  customer,
+  orders,
+  zh,
+  lang,
+  close,
+  onSaved,
+}: {
+  customer: import("@repo/api-client").components["schemas"]["CustomerSummary"];
+  orders: readonly import("@repo/api-client").components["schemas"]["CustomerOrderMini"][];
+  zh: boolean;
+  lang: "zh" | "en";
+  close: () => void;
+  onSaved: () => void;
+}) {
+  const [isActive, setIsActive] = useState(customer.is_active);
+
+  return (
+    <>
+      <div className="rounded-xl border border-[#e2ddd2] bg-[#faf8f4] p-4 text-sm">
+        <p className="font-semibold text-[#0f2140]">{customer.full_name || customer.email}</p>
+        <p className="mt-0.5 text-xs text-slate-600">
+          {customer.email} · {customer.phone || (zh ? "未登记联系电话" : "No phone")}
+        </p>
+      </div>
+
+      <ActionForm
+        onSuccess={close}
+        refresh={onSaved}
+        action={async (form) => {
+          requireSuccess(
+            await adminApiClient.PATCH("/v1/admin/customers/{id}", {
+              params: { path: { id: customer.id } },
+              body: {
+                notes: formText(form, "note"),
+                tags: formText(form, "tags")
+                  .split(/[,，]/)
+                  .map((tag) => tag.trim())
+                  .filter(Boolean),
+                ...(customer.assigned_agent_id
+                  ? { assigned_agent_id: customer.assigned_agent_id }
+                  : {}),
+                is_active: isActive,
+              },
+            }),
+          );
+        }}
+      >
+        <TextField name="note" label={zh ? "客户备注" : "Notes"} value={customer.notes} />
+        <TextField
+          name="tags"
+          label={zh ? "客户标签（逗号分隔）" : "Tags (comma-separated)"}
+          value={customer.tags.join(", ")}
+        />
+        <div className="col-span-full">
+          <Switch
+            checked={isActive}
+            onCheckedChange={setIsActive}
+            label={zh ? "启用客户账户" : "Active customer account"}
+          />
+        </div>
+      </ActionForm>
+
+      <div className="space-y-2.5">
+        <h3 className="text-sm font-semibold text-[#0f2140]">
+          {zh ? "历史购买记录" : "Order history"}
+        </h3>
+        <WorkspaceTable
+          rows={orders}
+          rowKey={(r) => r.order_number}
+          columns={[
+            {
+              label: zh ? "订单号" : "Order",
+              cell: (r) => <span className="font-mono font-semibold">{r.order_number}</span>,
+            },
+            {
+              label: zh ? "状态" : "Status",
+              cell: (r) => (
+                <Badge
+                  className={
+                    ORDER_STATUS_BADGES[r.status] ?? "border-stone-200 bg-stone-50 text-slate-700"
+                  }
+                >
+                  {statusLabel(r.status, lang)}
+                </Badge>
+              ),
+            },
+            {
+              label: zh ? "下单日期" : "Date",
+              align: "right",
+              cell: (r) => new Date(r.created_at).toLocaleDateString(zh ? "zh-CN" : "en-US"),
+            },
+          ]}
+        />
+      </div>
+    </>
   );
 }

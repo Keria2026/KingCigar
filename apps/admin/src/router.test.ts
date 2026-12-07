@@ -17,6 +17,7 @@ describe("admin router", () => {
       "/marketing",
       "/storefront",
       "/agents",
+      "/roles",
     ]);
     const router = createAdminRouter(true);
     expect(router.routeTree.children?.length).toBe(ADMIN_ROUTE_PATHS.length);

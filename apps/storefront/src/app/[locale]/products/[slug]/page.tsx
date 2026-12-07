@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactElement } from "react";
+import { PDPAssuranceAccordion } from "../../../../features/catalog/pdp-assurance-accordion";
 import { ProductBuyBox } from "../../../../features/catalog/product-buy-box";
 import { ProductCard } from "../../../../features/catalog/product-card";
 import { ProductGallery } from "../../../../features/catalog/product-gallery";
@@ -158,23 +159,39 @@ export default async function ProductDetailPage({
           </div>
 
           <div className="lg:col-span-6">
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#a58852]">
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#7c6131]">
               {product.origin_label} · {product.brand}
             </p>
             <h1 className="mt-2 font-serif text-3xl font-semibold leading-tight text-[#0f2140] sm:text-4xl">
               {product.title}
             </h1>
-            <p className="mt-2 text-sm text-[#5b5b5b]">{product.short_description}</p>
+            <p className="mt-2.5 text-sm leading-relaxed text-slate-700">
+              {product.short_description}
+            </p>
 
             {product.review_count > 0 ? (
-              <div className="mt-3 flex items-center gap-2 text-xs text-[#0f2140]">
-                <span className="inline-flex items-center gap-0.5 text-[#dcba83]">
-                  {[1, 2, 3, 4, 5].map((starIdx) => (
-                    <Star key={starIdx} className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-                  ))}
+              <div className="mt-3.5 flex items-center gap-2 text-sm text-[#0f2140]">
+                <span
+                  aria-hidden="true"
+                  className="inline-flex items-center gap-0.5 text-[#7c6131]"
+                >
+                  {[1, 2, 3, 4, 5].map((starIdx) => {
+                    const filled = starIdx <= Math.round(product.rating_tenths / 10);
+                    return (
+                      <Star
+                        key={starIdx}
+                        className={`h-4 w-4 ${filled ? "fill-current text-[#7c6131]" : "text-slate-300"}`}
+                        aria-hidden="true"
+                      />
+                    );
+                  })}
                 </span>
-                <span className="font-bold">{formatTenths(product.rating_tenths)} / 5.0</span>
-                <span className="text-[#6d6658]">({product.review_count})</span>
+                <span className="font-bold tabular-nums">
+                  {formatTenths(product.rating_tenths)} / 5.0
+                </span>
+                <span className="text-xs text-slate-600 tabular-nums">
+                  ({product.review_count})
+                </span>
               </div>
             ) : null}
 
@@ -190,22 +207,22 @@ export default async function ProductDetailPage({
             <h2 className="mb-4 font-serif text-2xl font-semibold text-[#0f2140]">
               {copy.pdp.specHeading}
             </h2>
-            <div className="overflow-hidden rounded border border-[#e5e1d8]">
-              <table className="w-full text-left text-xs sm:text-sm">
+            <div className="overflow-hidden rounded-xl border border-[#e5e1d8]">
+              <table className="w-full text-left text-sm">
                 <tbody>
                   {specRows.map((row, idx) => (
                     <tr key={row.label} className={idx % 2 === 0 ? "bg-[#faf8f4]" : "bg-white"}>
                       <th
                         scope="row"
-                        className="w-2/5 border-b border-[#ece8df] px-4 py-2.5 font-semibold text-[#0f2140]"
+                        className="w-2/5 border-b border-[#ece8df] px-4 py-3 font-semibold text-[#0f2140]"
                       >
                         {row.label}
                       </th>
-                      <td className="border-b border-[#ece8df] px-4 py-2.5 text-[#5b5b5b]">
+                      <td className="border-b border-[#ece8df] px-4 py-3 text-slate-700">
                         {row.strengthDots !== undefined && row.strengthDots > 0 ? (
                           <div className="flex items-center gap-2.5">
                             <StrengthDots level={row.strengthDots} label={row.label} />
-                            <span className="text-xs font-medium">{row.value}</span>
+                            <span className="text-xs font-semibold tabular-nums">{row.value}</span>
                           </div>
                         ) : (
                           row.value || "—"
@@ -223,10 +240,12 @@ export default async function ProductDetailPage({
               <h2 className="mb-3 font-serif text-2xl font-semibold text-[#0f2140]">
                 {copy.pdp.tastingHeading}
               </h2>
-              <div className="rounded border border-[#e5e1d8] bg-[#faf8f4] p-6 text-sm leading-relaxed text-[#5b5b5b]">
+              <div className="rounded-xl border border-[#e5e1d8] bg-[#faf8f4] p-6 text-sm leading-7 text-slate-700">
                 {product.description}
               </div>
             </div>
+
+            <PDPAssuranceAccordion locale={locale} />
 
             {product.reviews.length > 0 ? (
               <div>
@@ -235,26 +254,29 @@ export default async function ProductDetailPage({
                 </h2>
                 <div className="space-y-3">
                   {product.reviews.map((rev) => (
-                    <article key={rev.id} className="rounded border border-[#e5e1d8] bg-white p-4">
+                    <article
+                      key={rev.id}
+                      className="rounded-xl border border-[#e5e1d8] bg-white p-5"
+                    >
                       <div className="flex items-center justify-between text-xs">
-                        <span className="inline-flex items-center gap-0.5 text-[#dcba83]">
-                          {[1, 2, 3, 4, 5]
-                            .filter((starNum) => starNum <= rev.rating)
-                            .map((starNum) => (
-                              <Star
-                                key={`${rev.id}-star-${starNum}`}
-                                className="h-3.5 w-3.5 fill-current"
-                                aria-hidden="true"
-                              />
-                            ))}
+                        <span className="inline-flex items-center gap-0.5 text-[#7c6131]">
+                          {[1, 2, 3, 4, 5].map((starNum) => (
+                            <Star
+                              key={`${rev.id}-star-${starNum}`}
+                              className={`h-4 w-4 ${starNum <= rev.rating ? "fill-current" : "text-slate-300"}`}
+                              aria-hidden="true"
+                            />
+                          ))}
                         </span>
-                        <span className="font-semibold text-[#7a9c59]">Verified Haitao</span>
+                        <span className="font-semibold text-[#5f7d41]">
+                          {locale === "zh" ? "已认证海淘评价" : "Verified Haitao"}
+                        </span>
                       </div>
-                      <h3 className="mt-1.5 font-serif text-base font-semibold text-[#0f2140]">
+                      <h3 className="mt-2 font-serif text-base font-semibold text-[#0f2140]">
                         {rev.headline}
                       </h3>
-                      <p className="mt-1 text-xs leading-relaxed text-[#5b5b5b]">{rev.body}</p>
-                      <p className="mt-2 text-[11px] font-semibold text-[#1e3872]">
+                      <p className="mt-1.5 text-sm leading-relaxed text-slate-700">{rev.body}</p>
+                      <p className="mt-2.5 text-xs font-semibold text-[#1e3872]">
                         {rev.author_masked}
                       </p>
                     </article>

@@ -387,6 +387,198 @@ func (q *Queries) InsertAgentCommission(ctx context.Context, arg InsertAgentComm
 	return err
 }
 
+const listAdminAgentReportOrders = `-- name: ListAdminAgentReportOrders :many
+SELECT
+    o.id,
+    o.order_number,
+    o.status,
+    o.customer_name,
+    o.customer_email,
+    o.display_currency,
+    o.total_minor,
+    o.settlement_cny_minor,
+    ROUND(o.shipping_minor::numeric * o.cny_exchange_rate_ppm / o.exchange_rate_ppm)::bigint AS shipping_cny_minor,
+    o.created_at,
+    COALESCE(src.agent_code, '')::text AS source_agent_code,
+    COALESCE(src.display_name, '')::text AS source_agent_name,
+    (o.agent_id = $1::bigint)::boolean AS is_direct_order,
+    COALESCE((SELECT SUM(oi.total_units)::bigint FROM order_items oi WHERE oi.order_id = o.id), 0)::bigint AS total_units,
+    COALESCE((SELECT STRING_AGG(oi.product_title || ' (' || oi.packaging_label || ') ×' || oi.total_units, '；' ORDER BY oi.id) FROM order_items oi WHERE oi.order_id = o.id), '')::text AS items_summary,
+    COALESCE((SELECT SUM(oi.line_cost_cny_minor)::bigint FROM order_items oi WHERE oi.order_id = o.id), 0)::bigint AS cost_cny_minor,
+    COALESCE((SELECT SUM(ac.commission_cny_minor)::bigint FROM agent_commissions ac WHERE ac.order_id = o.id AND ac.commission_type = 'direct' AND ac.status <> 'cancelled'), 0)::bigint AS direct_commission_cny_minor,
+    COALESCE((SELECT MAX(ac.rate_bps)::int FROM agent_commissions ac WHERE ac.order_id = o.id AND ac.commission_type = 'direct' AND ac.status <> 'cancelled'), 0)::int AS direct_commission_rate_bps,
+    COALESCE((SELECT SUM(ac.commission_cny_minor)::bigint FROM agent_commissions ac WHERE ac.order_id = o.id AND ac.commission_type = 'tier2_override' AND ac.status <> 'cancelled'), 0)::bigint AS override_commission_cny_minor,
+    COALESCE((SELECT MAX(ac.rate_bps)::int FROM agent_commissions ac WHERE ac.order_id = o.id AND ac.commission_type = 'tier2_override' AND ac.status <> 'cancelled'), 0)::int AS override_commission_rate_bps,
+    COALESCE((SELECT SUM(ac.commission_cny_minor)::bigint FROM agent_commissions ac WHERE ac.order_id = o.id AND ac.status <> 'cancelled'), 0)::bigint AS total_commission_cny_minor,
+    COALESCE(my_ac.id, 0)::bigint AS agent_commission_id,
+    COALESCE(my_ac.commission_type, '')::text AS agent_commission_type,
+    COALESCE(my_ac.rate_bps, 0)::int AS agent_commission_rate_bps,
+    COALESCE(my_ac.commission_cny_minor, 0)::bigint AS agent_commission_cny_minor,
+    COALESCE(my_ac.status, '')::text AS agent_commission_status
+FROM orders o
+LEFT JOIN agents src ON src.id = o.agent_id
+LEFT JOIN LATERAL (
+    SELECT
+        ac.id,
+        ac.commission_type,
+        ac.rate_bps,
+        ac.commission_cny_minor,
+        ac.status
+    FROM agent_commissions ac
+    WHERE ac.order_id = o.id
+      AND ac.beneficiary_agent_id = $1::bigint
+    ORDER BY ac.id DESC
+    LIMIT 1
+) my_ac ON TRUE
+WHERE o.agent_id = $1::bigint
+   OR src.parent_agent_id = $1::bigint
+ORDER BY o.created_at DESC, o.id DESC
+LIMIT 200
+`
+
+type ListAdminAgentReportOrdersRow struct {
+	ID                         int64
+	OrderNumber                string
+	Status                     string
+	CustomerName               string
+	CustomerEmail              string
+	DisplayCurrency            string
+	TotalMinor                 int64
+	SettlementCnyMinor         int64
+	ShippingCnyMinor           int64
+	CreatedAt                  time.Time
+	SourceAgentCode            string
+	SourceAgentName            string
+	IsDirectOrder              bool
+	TotalUnits                 int64
+	ItemsSummary               string
+	CostCnyMinor               int64
+	DirectCommissionCnyMinor   int64
+	DirectCommissionRateBps    int32
+	OverrideCommissionCnyMinor int64
+	OverrideCommissionRateBps  int32
+	TotalCommissionCnyMinor    int64
+	AgentCommissionID          int64
+	AgentCommissionType        string
+	AgentCommissionRateBps     int32
+	AgentCommissionCnyMinor    int64
+	AgentCommissionStatus      string
+}
+
+func (q *Queries) ListAdminAgentReportOrders(ctx context.Context, agentID int64) ([]ListAdminAgentReportOrdersRow, error) {
+	rows, err := q.db.Query(ctx, listAdminAgentReportOrders, agentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAdminAgentReportOrdersRow{}
+	for rows.Next() {
+		var i ListAdminAgentReportOrdersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrderNumber,
+			&i.Status,
+			&i.CustomerName,
+			&i.CustomerEmail,
+			&i.DisplayCurrency,
+			&i.TotalMinor,
+			&i.SettlementCnyMinor,
+			&i.ShippingCnyMinor,
+			&i.CreatedAt,
+			&i.SourceAgentCode,
+			&i.SourceAgentName,
+			&i.IsDirectOrder,
+			&i.TotalUnits,
+			&i.ItemsSummary,
+			&i.CostCnyMinor,
+			&i.DirectCommissionCnyMinor,
+			&i.DirectCommissionRateBps,
+			&i.OverrideCommissionCnyMinor,
+			&i.OverrideCommissionRateBps,
+			&i.TotalCommissionCnyMinor,
+			&i.AgentCommissionID,
+			&i.AgentCommissionType,
+			&i.AgentCommissionRateBps,
+			&i.AgentCommissionCnyMinor,
+			&i.AgentCommissionStatus,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAdminSubAgentProfitStats = `-- name: ListAdminSubAgentProfitStats :many
+SELECT
+    a.id,
+    a.agent_code,
+    a.display_name,
+    a.direct_commission_bps,
+    a.status,
+    (SELECT COUNT(*)::bigint FROM orders o WHERE o.agent_id = a.id) AS direct_orders_count,
+    (SELECT COUNT(*)::bigint FROM orders o WHERE o.agent_id = a.id AND o.status IN ('paid', 'processing', 'shipped', 'delivered')) AS paid_orders_count,
+    COALESCE((SELECT SUM(o.settlement_cny_minor)::bigint FROM orders o WHERE o.agent_id = a.id AND o.status IN ('paid', 'processing', 'shipped', 'delivered')), 0)::bigint AS paid_sales_cny_minor,
+    COALESCE((SELECT SUM(ROUND(o.shipping_minor::numeric * o.cny_exchange_rate_ppm / o.exchange_rate_ppm)::bigint)::bigint FROM orders o WHERE o.agent_id = a.id AND o.status IN ('paid', 'processing', 'shipped', 'delivered')), 0)::bigint AS paid_shipping_cny_minor,
+    COALESCE((SELECT SUM(oi.line_cost_cny_minor)::bigint FROM order_items oi INNER JOIN orders o ON o.id = oi.order_id WHERE o.agent_id = a.id AND o.status IN ('paid', 'processing', 'shipped', 'delivered')), 0)::bigint AS paid_cost_cny_minor,
+    COALESCE((SELECT SUM(ac.commission_cny_minor)::bigint FROM agent_commissions ac INNER JOIN orders o ON o.id = ac.order_id WHERE o.agent_id = a.id AND o.status IN ('paid', 'processing', 'shipped', 'delivered') AND ac.commission_type = 'direct' AND ac.status <> 'cancelled'), 0)::bigint AS direct_commission_cny_minor,
+    COALESCE((SELECT SUM(ac.commission_cny_minor)::bigint FROM agent_commissions ac INNER JOIN orders o ON o.id = ac.order_id WHERE o.agent_id = a.id AND o.status IN ('paid', 'processing', 'shipped', 'delivered') AND ac.commission_type = 'tier2_override' AND ac.beneficiary_agent_id = $1::bigint AND ac.status <> 'cancelled'), 0)::bigint AS override_commission_cny_minor
+FROM agents a
+WHERE a.parent_agent_id = $1::bigint
+ORDER BY paid_sales_cny_minor DESC, a.id ASC
+`
+
+type ListAdminSubAgentProfitStatsRow struct {
+	ID                         int64
+	AgentCode                  string
+	DisplayName                string
+	DirectCommissionBps        int32
+	Status                     string
+	DirectOrdersCount          int64
+	PaidOrdersCount            int64
+	PaidSalesCnyMinor          int64
+	PaidShippingCnyMinor       int64
+	PaidCostCnyMinor           int64
+	DirectCommissionCnyMinor   int64
+	OverrideCommissionCnyMinor int64
+}
+
+func (q *Queries) ListAdminSubAgentProfitStats(ctx context.Context, parentAgentID int64) ([]ListAdminSubAgentProfitStatsRow, error) {
+	rows, err := q.db.Query(ctx, listAdminSubAgentProfitStats, parentAgentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAdminSubAgentProfitStatsRow{}
+	for rows.Next() {
+		var i ListAdminSubAgentProfitStatsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AgentCode,
+			&i.DisplayName,
+			&i.DirectCommissionBps,
+			&i.Status,
+			&i.DirectOrdersCount,
+			&i.PaidOrdersCount,
+			&i.PaidSalesCnyMinor,
+			&i.PaidShippingCnyMinor,
+			&i.PaidCostCnyMinor,
+			&i.DirectCommissionCnyMinor,
+			&i.OverrideCommissionCnyMinor,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAgentCommissions = `-- name: ListAgentCommissions :many
 SELECT
     ac.id,
@@ -495,34 +687,52 @@ SELECT
     a.updated_at,
     (SELECT COUNT(*)::bigint FROM customers c WHERE c.assigned_agent_id = a.id) AS customer_count,
     (SELECT COUNT(*)::bigint FROM orders o WHERE o.agent_id = a.id) AS direct_orders_count,
+    (SELECT COUNT(*)::bigint FROM orders o INNER JOIN agents sa ON sa.id = o.agent_id WHERE sa.parent_agent_id = a.id) AS team_orders_count,
+    (SELECT COUNT(*)::bigint FROM orders o LEFT JOIN agents sa ON sa.id = o.agent_id WHERE (o.agent_id = a.id OR sa.parent_agent_id = a.id) AND o.status IN ('paid', 'processing', 'shipped', 'delivered')) AS paid_orders_count,
+    COALESCE((SELECT SUM(o.settlement_cny_minor)::bigint FROM orders o LEFT JOIN agents sa ON sa.id = o.agent_id WHERE (o.agent_id = a.id OR sa.parent_agent_id = a.id) AND o.status IN ('paid', 'processing', 'shipped', 'delivered')), 0)::bigint AS paid_sales_cny_minor,
+    COALESCE((SELECT SUM(ROUND(o.shipping_minor::numeric * o.cny_exchange_rate_ppm / o.exchange_rate_ppm)::bigint)::bigint FROM orders o LEFT JOIN agents sa ON sa.id = o.agent_id WHERE (o.agent_id = a.id OR sa.parent_agent_id = a.id) AND o.status IN ('paid', 'processing', 'shipped', 'delivered')), 0)::bigint AS paid_shipping_cny_minor,
+    COALESCE((SELECT SUM(oi.line_cost_cny_minor)::bigint FROM order_items oi INNER JOIN orders o ON o.id = oi.order_id LEFT JOIN agents sa ON sa.id = o.agent_id WHERE (o.agent_id = a.id OR sa.parent_agent_id = a.id) AND o.status IN ('paid', 'processing', 'shipped', 'delivered')), 0)::bigint AS paid_cost_cny_minor,
+    COALESCE((SELECT SUM(ac.commission_cny_minor)::bigint FROM agent_commissions ac INNER JOIN orders o ON o.id = ac.order_id LEFT JOIN agents sa ON sa.id = o.agent_id WHERE (o.agent_id = a.id OR sa.parent_agent_id = a.id) AND o.status IN ('paid', 'processing', 'shipped', 'delivered') AND ac.status <> 'cancelled'), 0)::bigint AS paid_commission_cny_minor,
     COALESCE((SELECT SUM(ac.commission_chf_cents)::bigint FROM agent_commissions ac WHERE ac.beneficiary_agent_id = a.id AND ac.status <> 'cancelled'), 0)::bigint AS total_commission_chf_cents,
-    COALESCE((SELECT SUM(ac.commission_cny_minor)::bigint FROM agent_commissions ac WHERE ac.beneficiary_agent_id = a.id AND ac.status <> 'cancelled'), 0)::bigint AS total_commission_cny_minor
+    COALESCE((SELECT SUM(ac.commission_cny_minor)::bigint FROM agent_commissions ac WHERE ac.beneficiary_agent_id = a.id AND ac.status <> 'cancelled'), 0)::bigint AS total_commission_cny_minor,
+    COALESCE((SELECT SUM(ac.commission_cny_minor)::bigint FROM agent_commissions ac WHERE ac.beneficiary_agent_id = a.id AND ac.status = 'pending'), 0)::bigint AS pending_commission_cny_minor,
+    COALESCE((SELECT SUM(ac.commission_cny_minor)::bigint FROM agent_commissions ac WHERE ac.beneficiary_agent_id = a.id AND ac.status = 'available'), 0)::bigint AS available_commission_cny_minor,
+    COALESCE((SELECT SUM(ac.commission_cny_minor)::bigint FROM agent_commissions ac WHERE ac.beneficiary_agent_id = a.id AND ac.status = 'settled'), 0)::bigint AS settled_commission_cny_minor
 FROM agents a
 LEFT JOIN agents p ON p.id = a.parent_agent_id
 ORDER BY a.level ASC, a.id ASC
 `
 
 type ListAllAgentsRow struct {
-	ID                      int64
-	AgentCode               string
-	Email                   string
-	DisplayName             string
-	Phone                   string
-	WechatID                string
-	Level                   int16
-	ParentAgentID           *int64
-	ParentAgentCode         string
-	ParentAgentName         string
-	DirectCommissionBps     int32
-	OverrideCommissionBps   int32
-	Status                  string
-	PayoutAccount           string
-	CreatedAt               time.Time
-	UpdatedAt               time.Time
-	CustomerCount           int64
-	DirectOrdersCount       int64
-	TotalCommissionChfCents int64
-	TotalCommissionCnyMinor int64
+	ID                          int64
+	AgentCode                   string
+	Email                       string
+	DisplayName                 string
+	Phone                       string
+	WechatID                    string
+	Level                       int16
+	ParentAgentID               *int64
+	ParentAgentCode             string
+	ParentAgentName             string
+	DirectCommissionBps         int32
+	OverrideCommissionBps       int32
+	Status                      string
+	PayoutAccount               string
+	CreatedAt                   time.Time
+	UpdatedAt                   time.Time
+	CustomerCount               int64
+	DirectOrdersCount           int64
+	TeamOrdersCount             int64
+	PaidOrdersCount             int64
+	PaidSalesCnyMinor           int64
+	PaidShippingCnyMinor        int64
+	PaidCostCnyMinor            int64
+	PaidCommissionCnyMinor      int64
+	TotalCommissionChfCents     int64
+	TotalCommissionCnyMinor     int64
+	PendingCommissionCnyMinor   int64
+	AvailableCommissionCnyMinor int64
+	SettledCommissionCnyMinor   int64
 }
 
 func (q *Queries) ListAllAgents(ctx context.Context) ([]ListAllAgentsRow, error) {
@@ -553,8 +763,17 @@ func (q *Queries) ListAllAgents(ctx context.Context) ([]ListAllAgentsRow, error)
 			&i.UpdatedAt,
 			&i.CustomerCount,
 			&i.DirectOrdersCount,
+			&i.TeamOrdersCount,
+			&i.PaidOrdersCount,
+			&i.PaidSalesCnyMinor,
+			&i.PaidShippingCnyMinor,
+			&i.PaidCostCnyMinor,
+			&i.PaidCommissionCnyMinor,
 			&i.TotalCommissionChfCents,
 			&i.TotalCommissionCnyMinor,
+			&i.PendingCommissionCnyMinor,
+			&i.AvailableCommissionCnyMinor,
+			&i.SettledCommissionCnyMinor,
 		); err != nil {
 			return nil, err
 		}

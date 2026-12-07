@@ -1,5 +1,11 @@
 "use client";
 
+import {
+  GlassButton,
+  GlassButtonGroup,
+  GlassButtonGroupItem,
+  GlassButtonGroupSeparator,
+} from "@repo/liquid-glass";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { type ReactElement, useEffect, useState } from "react";
@@ -9,7 +15,7 @@ import { resolveMediaUrl } from "../../lib/media";
 
 const COLLECTION_PATH = "/collections/";
 
-/** Full-bleed hero carousel replicating Mister Cigar's dark architectural luxury stage. */
+/** Full-bleed architectural hero stage with calm nameplate, optical legibility scrim, and rounded WebGL2 CTAs. */
 export function HeroSlider({
   locale,
   headline = "",
@@ -57,26 +63,35 @@ export function HeroSlider({
     return <div />;
   }
 
+  const originTag = locale === "zh" ? "日内瓦保税恒湿仓" : "GENÈVE VAULT";
+
   return (
     <section className="relative overflow-hidden bg-[#0a172d] text-white">
-      <div className="relative min-h-[420px] sm:min-h-[490px] lg:min-h-[540px]">
+      <div className="relative min-h-[420px] sm:min-h-[480px] lg:min-h-[520px]">
         <img
           src={resolveMediaUrl(current.imageKey)}
           alt=""
           key={current.imageKey}
-          className="absolute inset-0 h-full w-full object-cover object-right opacity-90 kc-page-enter"
+          className="absolute inset-0 h-full w-full object-cover object-right opacity-90 kc-hero-fade"
         />
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-r from-[#0a172d] via-[#0a172d]/90 to-transparent"
-        />
+        <div aria-hidden="true" className="dg-scrim-hero absolute inset-0" />
 
-        <div className="mc-container relative z-10 flex min-h-[420px] items-center py-12 sm:min-h-[490px] lg:min-h-[540px]">
+        <div className="mc-container relative z-10 flex min-h-[420px] items-center py-12 sm:min-h-[480px] lg:min-h-[520px]">
           <div className="min-w-0 max-w-2xl">
-            <span className="inline-block rounded border border-[#dcba83]/50 bg-[#19263f]/90 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-[#dcba83]">
-              {current.badge}
-            </span>
-            <h1 className="mt-4 wrap-anywhere font-serif text-3xl font-semibold leading-tight tracking-wide text-white sm:text-5xl">
+            <div className="inline-flex flex-wrap items-center gap-2.5 rounded-full border border-[#dcba83]/35 bg-[#0f2140]/80 px-3.5 py-1.5 backdrop-blur-sm">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#dcba83]" aria-hidden="true" />
+              <span className="text-xs font-semibold tracking-[0.14em] text-[#dcba83]">
+                {originTag}
+              </span>
+              <span className="text-xs text-white/35" aria-hidden="true">
+                ·
+              </span>
+              <span className="text-xs font-medium tracking-[0.08em] text-[#f2e8d4]">
+                {current.badge}
+              </span>
+            </div>
+
+            <h1 className="mt-5 wrap-anywhere font-serif text-3xl font-semibold leading-tight tracking-wide text-white sm:text-5xl">
               {current.headline}
             </h1>
             {current.subheadline ? (
@@ -84,45 +99,58 @@ export function HeroSlider({
                 {current.subheadline}
               </p>
             ) : null}
-            <div className="mt-7 flex flex-wrap gap-3">
-              <Link
-                href={`/${locale}${current.ctaHref}`}
-                className="mc-btn-gold px-6 py-3 text-xs uppercase sm:text-sm"
+
+            <div className="mt-8 flex flex-wrap items-center gap-3.5">
+              <GlassButton
+                asChild
+                material="tinted"
+                size="lg"
+                tempo="quick"
+                className="rounded-xl bg-[#dcba83] text-sm font-bold tracking-wider text-[#0f2140]"
               >
-                {current.ctaLabel}
-              </Link>
+                <Link href={`/${locale}${current.ctaHref}`}>{current.ctaLabel}</Link>
+              </GlassButton>
               {current.secondaryCtaLabel ? (
-                <Link
-                  href={`/${locale}${current.secondaryCtaHref}`}
-                  className="inline-flex min-w-0 items-center justify-center rounded-[3px] border border-white/30 bg-white/10 px-6 py-3 text-xs font-bold tracking-wider text-white backdrop-blur-sm transition hover:border-[#dcba83] hover:text-[#dcba83] sm:text-sm"
+                <GlassButton
+                  asChild
+                  material="clear"
+                  size="lg"
+                  tempo="quick"
+                  className="rounded-xl text-sm font-semibold tracking-wider text-white"
                 >
-                  <span className="wrap-anywhere">{current.secondaryCtaLabel}</span>
-                </Link>
+                  <Link href={`/${locale}${current.secondaryCtaHref}`}>
+                    {current.secondaryCtaLabel}
+                  </Link>
+                </GlassButton>
               ) : null}
             </div>
           </div>
         </div>
 
-        {/* Navigation Arrows */}
+        {/* Shared Glass Slide Controls */}
         {slides.length > 1 ? (
-          <>
-            <button
-              type="button"
-              aria-label="Previous slide"
-              onClick={() => setActiveIndex((prev) => (prev - 1 + slides.length) % slides.length)}
-              className="absolute left-3 top-1/2 z-20 -translate-y-1/2 rounded-full border border-white/20 bg-[#0a172d]/70 p-2 text-white transition hover:border-[#dcba83] hover:text-[#dcba83]"
+          <div className="absolute bottom-5 right-5 z-20">
+            <GlassButtonGroup
+              material="clear"
+              size="md"
+              tempo="quick"
+              aria-label={locale === "zh" ? "幻灯片切换" : "Slide navigation"}
             >
-              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              aria-label="Next slide"
-              onClick={() => setActiveIndex((prev) => (prev + 1) % slides.length)}
-              className="absolute right-3 top-1/2 z-20 -translate-y-1/2 rounded-full border border-white/20 bg-[#0a172d]/70 p-2 text-white transition hover:border-[#dcba83] hover:text-[#dcba83]"
-            >
-              <ChevronRight className="h-5 w-5" aria-hidden="true" />
-            </button>
-          </>
+              <GlassButtonGroupItem
+                aria-label="Previous slide"
+                onClick={() => setActiveIndex((prev) => (prev - 1 + slides.length) % slides.length)}
+              >
+                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+              </GlassButtonGroupItem>
+              <GlassButtonGroupSeparator />
+              <GlassButtonGroupItem
+                aria-label="Next slide"
+                onClick={() => setActiveIndex((prev) => (prev + 1) % slides.length)}
+              >
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              </GlassButtonGroupItem>
+            </GlassButtonGroup>
+          </div>
         ) : null}
 
         {/* Bottom Slide Dots */}
@@ -133,8 +161,10 @@ export function HeroSlider({
               type="button"
               aria-label={`Slide ${index + 1}: ${slide.headline}`}
               onClick={() => setActiveIndex(index)}
-              className={`h-2 rounded-full transition-all ${
-                index === visibleIndex ? "w-7 bg-[#dcba83]" : "w-2 bg-white/40 hover:bg-white/70"
+              className={`h-2 w-6 origin-center cursor-pointer rounded-full transition-[transform,background-color] duration-200 ease-out ${
+                index === visibleIndex
+                  ? "scale-x-100 bg-[#dcba83]"
+                  : "scale-x-[0.35] bg-white/45 hover:bg-white/75"
               }`}
             />
           ))}

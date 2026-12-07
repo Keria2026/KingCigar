@@ -1,4 +1,5 @@
-import { Button } from "@repo/ui";
+import { toast } from "@repo/liquid-glass";
+import { Button, formatMinorAmount, Switch } from "@repo/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type ReactElement, useEffect, useState } from "react";
 import { AdminDialog } from "../../components/ui/admin-dialog";
@@ -6,9 +7,10 @@ import { AdminSelect } from "../../components/ui/admin-select";
 import { ADMIN_INPUT_CLASS } from "../../components/ui/input";
 import { adminApiClient, type ProductSummary, type SKUItem } from "../../lib/api";
 import { formatMinorToMajorInput, parseMajorToMinor } from "../../lib/money-input";
+import { useAdminLang } from "../layout/admin-shell";
 import { SkuMediaManager } from "./sku-media-manager";
 
-/** Dialog form for creating or editing a cigar SKU variant using strict integer CHF cents. */
+/** Centered dialog form for creating or editing a cigar SKU variant with strict integer CHF math and live margin preview. */
 export function SkuEditorDialog({
   open,
   sku,
@@ -20,6 +22,8 @@ export function SkuEditorDialog({
   products: ProductSummary[];
   onClose: () => void;
 }): ReactElement {
+  const { lang } = useAdminLang();
+  const zh = lang === "zh";
   const queryClient = useQueryClient();
   const isEditing = sku !== null;
 
@@ -94,13 +98,30 @@ export function SkuEditorDialog({
     setErrorMsg(null);
   }, [sku, products, open]);
 
+  // Strict integer-minor margin preview (no floating point currency math).
+  const parsedSale = parseMajorToMinor(saleMajor);
+  const parsedCost = parseMajorToMinor(costMajor);
+  const parsedCompare = parseMajorToMinor(compareMajor);
+  const grossProfitCents =
+    parsedSale !== null && parsedCost !== null ? parsedSale - parsedCost : null;
+  const marginBps =
+    grossProfitCents !== null && parsedSale !== null && parsedSale > 0
+      ? Math.round((grossProfitCents * 10000) / parsedSale)
+      : null;
+  const discountPct =
+    parsedCompare !== null && parsedSale !== null && parsedCompare > parsedSale && parsedCompare > 0
+      ? Math.round(((parsedCompare - parsedSale) * 100) / parsedCompare)
+      : 0;
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
     const saleCents = parseMajorToMinor(saleMajor);
     const compareCents = parseMajorToMinor(compareMajor);
     const costCents = parseMajorToMinor(costMajor);
     if (saleCents === null || compareCents === null || costCents === null) {
-      setErrorMsg("Invalid CHF amount format (use e.g. 814.00)");
+      setErrorMsg(
+        zh ? "CHF 金额格式无效（示例：814.00）" : "Invalid CHF amount format (use e.g. 814.00)",
+      );
       return;
     }
     const sticks = Number.parseInt(sticksCount, 10) || 1;
@@ -113,7 +134,7 @@ export function SkuEditorDialog({
     try {
       if (isEditing && sku) {
         const res = await adminApiClient.PATCH("/v1/admin/skus/{id}", {
-          params: { path: { id: sku.id }, query: { locale: "zh" } },
+          params: { path: { id: sku.id }, query: { locale: lang } },
           body: {
             sku_code: skuCode.trim().toUpperCase(),
             barcode: barcode.trim(),
@@ -136,12 +157,12 @@ export function SkuEditorDialog({
           },
         });
         if (res.error) {
-          setErrorMsg(res.error.detail ?? "Failed to update SKU");
+          setErrorMsg(res.error.detail ?? (zh ? "更新 SKU 失败" : "Failed to update SKU"));
           return;
         }
       } else {
         const res = await adminApiClient.POST("/v1/admin/skus", {
-          params: { query: { locale: "zh" } },
+          params: { query: { locale: lang } },
           body: {
             product_id: productId,
             sku_code: skuCode.trim().toUpperCase(),
@@ -168,12 +189,16 @@ export function SkuEditorDialog({
           },
         });
         if (res.error) {
-          setErrorMsg(res.error.detail ?? "Failed to create SKU");
+          setErrorMsg(res.error.detail ?? (zh ? "创建 SKU 失败" : "Failed to create SKU"));
           return;
         }
       }
       await queryClient.invalidateQueries({ queryKey: ["admin-skus"] });
       await queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
+      toast.success(
+        isEditing ? (zh ? "SKU 规格已更新" : "SKU updated") : zh ? "SKU 规格已创建" : "SKU created",
+        { description: skuCode.trim().toUpperCase() },
+      );
       onClose();
     } finally {
       setSaving(false);
@@ -184,12 +209,19 @@ export function SkuEditorDialog({
     <AdminDialog
       open={open}
       onClose={onClose}
-      title={isEditing ? `编辑 SKU · ${sku?.sku_code ?? ""}` : "新增雪茄包装 SKU"}
+      size="lg"
+      title={
+        isEditing
+          ? `${zh ? "编辑 SKU" : "Edit SKU"} · ${sku?.sku_code ?? ""}`
+          : zh
+            ? "新增雪茄包装 SKU"
+            : "New Cigar Packaging SKU"
+      }
     >
-      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4 text-xs">
+      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4 text-sm">
         {!isEditing ? (
           <AdminSelect
-            label="所属雪茄品系"
+            label={zh ? "所属雪茄品系" : "Cigar product"}
             value={productId}
             onValueChange={setProductId}
             options={products.map((prod) => ({
@@ -199,52 +231,60 @@ export function SkuEditorDialog({
           />
         ) : null}
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="block">
-            <span className="font-semibold text-[#0f2140]">SKU 编码 *</span>
+            <span className="font-semibold text-[#0f2140]">{zh ? "SKU 编码 *" : "SKU Code *"}</span>
             <input
               required
               value={skuCode}
               onChange={(event) => setSkuCode(event.target.value)}
-              className={`${ADMIN_INPUT_CLASS} mt-1`}
+              className={`${ADMIN_INPUT_CLASS} mt-1 font-mono`}
             />
           </label>
           <label className="block">
-            <span className="font-semibold text-[#0f2140]">条形码 / EAN</span>
+            <span className="font-semibold text-[#0f2140]">
+              {zh ? "条形码 / EAN" : "Barcode / EAN"}
+            </span>
             <input
               value={barcode}
               onChange={(event) => setBarcode(event.target.value)}
-              className={`${ADMIN_INPUT_CLASS} mt-1`}
+              className={`${ADMIN_INPUT_CLASS} mt-1 font-mono`}
             />
           </label>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="block">
-            <span className="font-semibold text-[#0f2140]">包装编码 (packaging_code)</span>
+            <span className="font-semibold text-[#0f2140]">
+              {zh ? "包装编码" : "Packaging code"}
+            </span>
             <input
               required
               value={packagingCode}
               onChange={(event) => setPackagingCode(event.target.value)}
-              className={`${ADMIN_INPUT_CLASS} mt-1`}
+              className={`${ADMIN_INPUT_CLASS} mt-1 font-mono`}
             />
           </label>
           <label className="block">
-            <span className="font-semibold text-[#0f2140]">单件含支数 (sticks)</span>
+            <span className="font-semibold text-[#0f2140]">
+              {zh ? "单件含支数" : "Sticks per unit"}
+            </span>
             <input
               type="number"
               min="1"
               required
               value={sticksCount}
               onChange={(event) => setSticksCount(event.target.value)}
-              className={`${ADMIN_INPUT_CLASS} mt-1`}
+              className={`${ADMIN_INPUT_CLASS} mt-1 tabular-nums`}
             />
           </label>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="block">
-            <span className="font-semibold text-[#0f2140]">中文包装名称 *</span>
+            <span className="font-semibold text-[#0f2140]">
+              {zh ? "中文包装名称 *" : "Chinese packaging label *"}
+            </span>
             <input
               required
               value={packagingLabelZh}
@@ -253,7 +293,9 @@ export function SkuEditorDialog({
             />
           </label>
           <label className="block">
-            <span className="font-semibold text-[#0f2140]">英文包装名称 *</span>
+            <span className="font-semibold text-[#0f2140]">
+              {zh ? "英文包装名称 *" : "English packaging label *"}
+            </span>
             <input
               required
               value={packagingLabelEn}
@@ -263,64 +305,91 @@ export function SkuEditorDialog({
           </label>
         </div>
 
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <label className="block">
-            <span className="font-semibold text-[#0f2140]">CHF 销售价 *</span>
+            <span className="font-semibold text-[#0f2140]">
+              {zh ? "CHF 销售价 *" : "Sale price (CHF) *"}
+            </span>
             <input
               required
               value={saleMajor}
               onChange={(event) => setSaleMajor(event.target.value)}
-              className={`${ADMIN_INPUT_CLASS} mt-1 font-mono`}
+              className={`${ADMIN_INPUT_CLASS} mt-1 font-mono tabular-nums`}
             />
           </label>
           <label className="block">
-            <span className="font-semibold text-[#0f2140]">CHF 原价 *</span>
+            <span className="font-semibold text-[#0f2140]">
+              {zh ? "CHF 原价 *" : "Compare-at (CHF) *"}
+            </span>
             <input
               required
               value={compareMajor}
               onChange={(event) => setCompareMajor(event.target.value)}
-              className={`${ADMIN_INPUT_CLASS} mt-1 font-mono`}
+              className={`${ADMIN_INPUT_CLASS} mt-1 font-mono tabular-nums`}
             />
           </label>
           <label className="block">
-            <span className="font-semibold text-[#0f2140]">CHF 采购成本</span>
+            <span className="font-semibold text-[#0f2140]">
+              {zh ? "CHF 采购成本" : "Unit cost (CHF)"}
+            </span>
             <input
               value={costMajor}
               onChange={(event) => setCostMajor(event.target.value)}
-              className={`${ADMIN_INPUT_CLASS} mt-1 font-mono`}
+              className={`${ADMIN_INPUT_CLASS} mt-1 font-mono tabular-nums`}
             />
           </label>
         </div>
 
-        <div className="grid grid-cols-3 gap-3">
+        {grossProfitCents !== null && marginBps !== null ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e2ddd2] bg-[#faf8f4] px-4 py-2.5 text-xs tabular-nums">
+            <span className="font-medium text-slate-700">
+              {zh ? "预估单件毛利：" : "Est. gross margin: "}
+              <strong className={grossProfitCents >= 0 ? "text-emerald-800" : "text-rose-700"}>
+                {formatMinorAmount(grossProfitCents, "CHF", lang)} ({Math.trunc(marginBps / 100)}.
+                {String(Math.abs(marginBps) % 100).padStart(2, "0")}%)
+              </strong>
+            </span>
+            {discountPct > 0 ? (
+              <span className="font-semibold text-[#5f7d41]">
+                {zh ? `前台展示折扣：-${discountPct}%` : `Storefront discount: -${discountPct}%`}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <label className="block">
-            <span className="font-semibold text-[#0f2140]">可售库存</span>
+            <span className="font-semibold text-[#0f2140]">
+              {zh ? "可售库存" : "Available stock"}
+            </span>
             <input
               type="number"
               min="0"
               value={availableStock}
               onChange={(event) => setAvailableStock(event.target.value)}
-              className={`${ADMIN_INPUT_CLASS} mt-1`}
+              className={`${ADMIN_INPUT_CLASS} mt-1 tabular-nums`}
             />
           </label>
           <label className="block">
-            <span className="font-semibold text-[#0f2140]">预警阈值</span>
+            <span className="font-semibold text-[#0f2140]">
+              {zh ? "预警阈值" : "Low-stock alert"}
+            </span>
             <input
               type="number"
               min="0"
               value={lowStockThreshold}
               onChange={(event) => setLowStockThreshold(event.target.value)}
-              className={`${ADMIN_INPUT_CLASS} mt-1`}
+              className={`${ADMIN_INPUT_CLASS} mt-1 tabular-nums`}
             />
           </label>
           <label className="block">
-            <span className="font-semibold text-[#0f2140]">重量 (g)</span>
+            <span className="font-semibold text-[#0f2140]">{zh ? "重量 (g)" : "Weight (g)"}</span>
             <input
               type="number"
               min="1"
               value={weightGrams}
               onChange={(event) => setWeightGrams(event.target.value)}
-              className={`${ADMIN_INPUT_CLASS} mt-1`}
+              className={`${ADMIN_INPUT_CLASS} mt-1 tabular-nums`}
             />
           </label>
         </div>
@@ -336,39 +405,34 @@ export function SkuEditorDialog({
           }}
         />
 
-        <div className="flex flex-wrap items-center gap-4 pt-1">
-          <label className="flex items-center gap-2 font-semibold text-[#0f2140]">
-            <input
-              type="checkbox"
-              className="admin-switch"
-              checked={isActive}
-              onChange={(event) => setIsActive(event.target.checked)}
-            />
-            <span>上架销售</span>
-          </label>
-          <label className="flex items-center gap-2 font-semibold text-[#0f2140]">
-            <input
-              type="checkbox"
-              className="admin-switch"
-              checked={isDefault}
-              onChange={(event) => setIsDefault(event.target.checked)}
-            />
-            <span>设为主图默认规格</span>
-          </label>
+        <div className="flex flex-wrap items-center gap-6 pt-1">
+          <Switch
+            checked={isActive}
+            onCheckedChange={setIsActive}
+            label={zh ? "上架销售" : "Active for sale"}
+          />
+          <Switch
+            checked={isDefault}
+            onCheckedChange={setIsDefault}
+            label={zh ? "设为主图默认规格" : "Default packaging variant"}
+          />
         </div>
 
         {errorMsg ? (
-          <p className="rounded bg-rose-50 p-2.5 text-xs font-semibold text-[#ab0000]">
+          <p
+            role="alert"
+            className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-800"
+          >
             {errorMsg}
           </p>
         ) : null}
 
-        <div className="flex justify-end gap-2 border-t border-[#e2ddd2] pt-4">
-          <Button type="button" variant="secondary" onClick={onClose}>
-            取消
+        <div className="flex justify-end gap-2.5 border-t border-[#e2ddd2] pt-4">
+          <Button type="button" variant="secondary" onClick={onClose} disabled={saving}>
+            {zh ? "取消" : "Cancel"}
           </Button>
           <Button type="submit" disabled={saving}>
-            {saving ? "保存中..." : "保存 SKU 规格"}
+            {saving ? (zh ? "保存中…" : "Saving…") : zh ? "保存 SKU 规格" : "Save SKU"}
           </Button>
         </div>
       </form>

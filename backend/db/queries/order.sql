@@ -114,7 +114,9 @@ SELECT
     total_units,
     unit_price_minor,
     bundle_saving_minor,
-    line_total_minor
+    line_total_minor,
+    unit_cost_chf_cents,
+    line_cost_cny_minor
 FROM order_items
 WHERE order_id = @order_id
 ORDER BY id ASC;
@@ -330,7 +332,9 @@ INSERT INTO order_items (
     total_units,
     unit_price_minor,
     bundle_saving_minor,
-    line_total_minor
+    line_total_minor,
+    unit_cost_chf_cents,
+    line_cost_cny_minor
 ) VALUES (
     @order_id,
     @sku_id,
@@ -343,7 +347,9 @@ INSERT INTO order_items (
     @total_units,
     @unit_price_minor,
     @bundle_saving_minor,
-    @line_total_minor
+    @line_total_minor,
+    @unit_cost_chf_cents,
+    @line_cost_cny_minor
 )
 RETURNING
     id,
@@ -358,7 +364,9 @@ RETURNING
     total_units,
     unit_price_minor,
     bundle_saving_minor,
-    line_total_minor;
+    line_total_minor,
+    unit_cost_chf_cents,
+    line_cost_cny_minor;
 
 -- name: UpdateOrderStatus :exec
 UPDATE orders

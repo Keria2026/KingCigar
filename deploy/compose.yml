@@ -120,8 +120,6 @@ services:
       SHOP_SITE: ${SHOP_SITE:?required}
       ADMIN_SITE: ${ADMIN_SITE:?required}
       ADMIN_ORIGIN: ${ADMIN_ORIGIN:?required}
-      ADMIN_USERNAME: ${ADMIN_USERNAME:?required}
-      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:?required}
     ports:
       - "${EDGE_BIND:-127.0.0.1}:${SHOP_HTTP_PORT:-28080}:80"
       - "${EDGE_BIND:-127.0.0.1}:${SHOP_HTTPS_PORT:-28443}:443"

@@ -1,15 +1,31 @@
-import { formatMinorAmount } from "@repo/ui";
+import { Checkbox, formatMinorAmount } from "@repo/ui";
 import { useQuery } from "@tanstack/react-query";
 import { ActionDialog } from "../../components/ui/admin-dialog";
+import { Badge } from "../../components/ui/badge";
 import { adminApiClient } from "../../lib/api";
 import { statusLabel } from "../../lib/badges";
+import { useAdminLang } from "../layout/admin-shell";
 import { ActionForm, formText, requireSuccess, SelectField, TextField } from "./action-form";
 import { QueryResult } from "./query-result";
 import { WorkspaceTable } from "./table";
 
 const statuses = ["requested", "approved", "completed", "rejected"] as const;
 
-export function ReturnsSection() {
+const RETURN_BADGE_TONES: Record<string, string> = {
+  requested: "border-amber-200 bg-amber-50 text-amber-900",
+  approved: "border-sky-200 bg-sky-50 text-sky-900",
+  completed: "border-emerald-200 bg-emerald-50 text-emerald-900",
+  rejected: "border-rose-200 bg-rose-50 text-rose-800",
+};
+
+export function ReturnsSection({
+  onInspectOrder,
+}: {
+  onInspectOrder?: (orderNumber: string) => void;
+}) {
+  const { lang } = useAdminLang();
+  const zh = lang === "zh";
+
   const returns = useQuery({
     queryKey: ["operations", "returns"],
     queryFn: async () => {
@@ -21,50 +37,93 @@ export function ReturnsSection() {
 
   return (
     <section className="space-y-3">
-      <h2 className="text-lg font-semibold">退换货</h2>
-      <QueryResult query={returns}>
+      <h2 className="text-lg font-semibold text-[#0f2140]">{zh ? "退换货售后" : "Returns"}</h2>
+      <QueryResult query={returns} skeletonRows={3} skeletonColumns={6}>
         {(rows) => (
           <WorkspaceTable
             rows={rows}
             rowKey={(r) => r.id}
+            emptyTitle={zh ? "暂无售后申请" : "No return requests"}
+            emptyDescription={
+              zh
+                ? "客户在个人中心提交退换货申请后会出现在此处。"
+                : "Customer return tickets appear here."
+            }
             columns={[
               {
-                label: "售后单",
+                label: zh ? "售后单 / 订单" : "Ticket / Order",
+                sortValue: (r) => r.return_number,
                 cell: (r) => (
-                  <>
-                    {r.return_number}
-                    <div>{r.order_number}</div>
-                  </>
+                  <div>
+                    <p className="font-mono font-semibold text-[#0f2140]">{r.return_number}</p>
+                    {onInspectOrder ? (
+                      <button
+                        type="button"
+                        onClick={() => onInspectOrder(r.order_number)}
+                        className="mt-0.5 cursor-pointer font-mono text-xs text-[#1e3872] underline underline-offset-2 hover:text-[#7c6131]"
+                      >
+                        {r.order_number}
+                      </button>
+                    ) : (
+                      <div className="mt-0.5 font-mono text-xs text-slate-600">
+                        {r.order_number}
+                      </div>
+                    )}
+                  </div>
                 ),
               },
-              { label: "类型", cell: (r) => (r.return_type === "refund" ? "退款" : "换货") },
               {
-                label: "退款金额",
+                label: zh ? "类型" : "Type",
+                cell: (r) =>
+                  r.return_type === "refund" ? (zh ? "退款" : "Refund") : zh ? "换货" : "Exchange",
+              },
+              {
+                label: zh ? "退款金额" : "Refund",
+                align: "right",
+                sortValue: (r) => r.refund_cny_minor,
                 cell: (r) =>
                   r.return_type === "refund"
-                    ? formatMinorAmount(r.refund_cny_minor, "CNY", "zh")
+                    ? formatMinorAmount(r.refund_cny_minor, "CNY", lang)
                     : "—",
               },
-              { label: "申请原因", cell: (r) => r.reason },
-              { label: "状态", cell: (r) => statusLabel(r.status) },
+              { label: zh ? "申请原因" : "Reason", cell: (r) => r.reason },
               {
-                label: "处理",
+                label: zh ? "状态" : "Status",
+                sortValue: (r) => r.status,
                 cell: (r) => (
-                  <ActionDialog title={`处理售后 · ${r.return_number}`} label="处理售后">
+                  <Badge
+                    className={
+                      RETURN_BADGE_TONES[r.status] ?? "border-stone-200 bg-stone-50 text-slate-700"
+                    }
+                  >
+                    {statusLabel(r.status, lang)}
+                  </Badge>
+                ),
+              },
+              {
+                label: zh ? "处理" : "Action",
+                align: "right",
+                cell: (r) => (
+                  <ActionDialog
+                    title={`${zh ? "处理售后" : "Process return"} · ${r.return_number}`}
+                    label={zh ? "处理售后" : "Process"}
+                  >
                     {(close) => (
                       <div className="space-y-3">
                         {r.return_type === "refund" && r.currency !== "CNY" && (
-                          <p className="my-2 text-sm">
-                            原币退款额 {formatMinorAmount(r.refund_minor, r.currency, "zh")}
+                          <p className="rounded-lg bg-[#faf8f4] px-3 py-2 text-sm tabular-nums">
+                            {zh ? "原币退款额：" : "Original refund: "}
+                            <strong>{formatMinorAmount(r.refund_minor, r.currency, lang)}</strong>
                           </p>
                         )}
                         <ActionForm
                           onSuccess={close}
-                          label="保存售后状态"
+                          label={zh ? "保存售后状态" : "Save return"}
                           refresh={returns.refetch}
                           action={async (form) => {
                             const status = statuses.find((item) => item === form.get("status"));
-                            if (!status) throw new Error("请选择售后状态。");
+                            if (!status)
+                              throw new Error(zh ? "请选择售后状态。" : "Select a return status.");
                             requireSuccess(
                               await adminApiClient.PATCH("/v1/admin/returns/{id}", {
                                 params: { path: { id: r.id } },
@@ -79,22 +138,32 @@ export function ReturnsSection() {
                         >
                           <SelectField
                             name="status"
-                            label="售后状态"
+                            label={zh ? "售后状态" : "Return status"}
                             items={statuses}
                             value={r.status}
                             labels={{
-                              completed: r.return_type === "refund" ? "登记已退款" : "登记已换货",
+                              completed:
+                                r.return_type === "refund"
+                                  ? zh
+                                    ? "登记已退款"
+                                    : "Mark refunded"
+                                  : zh
+                                    ? "登记已换货"
+                                    : "Mark exchanged",
                             }}
                           />
-                          <TextField name="note" label="处理备注" value={r.admin_note} />
-                          <label>
-                            收货后补回库存
-                            <input
-                              type="checkbox"
+                          <TextField
+                            name="note"
+                            label={zh ? "处理备注" : "Admin note"}
+                            value={r.admin_note}
+                          />
+                          <div className="col-span-full">
+                            <Checkbox
                               name="restock"
                               defaultChecked={r.restock_items}
+                              label={zh ? "收货验真后自动补回库存" : "Restock items on receipt"}
                             />
-                          </label>
+                          </div>
                         </ActionForm>
                       </div>
                     )}

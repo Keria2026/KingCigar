@@ -2,7 +2,7 @@
 
 使用与 `Indep-Ciga` 同源的多容器架构部署：Go API (`:8082`)、River Worker、Next.js Storefront (`:3002`)、Vite Admin SPA + Caddy 边缘反代。
 
-将 [环境变量示例](.env.example) 复制到服务器上的 `/etc/king-cigar/production.env`，文件权限设为 `0600`。为 PostgreSQL、会话签名和支付 Webhook 各生成独立的密钥。设置 `PRIMARY_ADMIN_PASSWORD` 以初始化 `admin@kingcigar.ch`，并单独设置 Caddy 入口的管理员账号和 bcrypt 密码哈希。
+将 [环境变量示例](.env.example) 复制到服务器上的 `/etc/king-cigar/production.env`，文件权限设为 `0600`。为 PostgreSQL、会话签名和支付 Webhook 各生成独立的密钥。设置 `PRIMARY_ADMIN_PASSWORD` 以初始化主超级管理员 `admin@kingcigar.ch`（后台采用应用内单步账号密码登录与角色权限鉴权，不再额外弹出一层浏览器 Basic Auth）。
 
 ```sh
 docker compose --env-file /etc/king-cigar/production.env -f deploy/compose.yml config --quiet

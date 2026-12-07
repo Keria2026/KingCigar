@@ -1,18 +1,38 @@
 import { useQuery } from "@tanstack/react-query";
 import { type ReactElement, useState } from "react";
 import { AdminSelect } from "../../components/ui/admin-select";
+import { Badge } from "../../components/ui/badge";
 import { Card } from "../../components/ui/card";
+import { Input } from "../../components/ui/input";
 import { adminApiClient } from "../../lib/api";
 import { ADMIN_LABELS } from "../../lib/i18n";
 import { useAdminLang } from "../layout/admin-shell";
 import { QueryResult } from "../operations/query-result";
+import { WorkspaceTable } from "../operations/table";
 
-/** Immutable operator audit log viewer with entity type filters. */
+const ENTITY_LABELS: Record<string, { zh: string; en: string }> = {
+  sku: { zh: "SKU 规格", en: "SKU" },
+  order: { zh: "海淘订单", en: "Order" },
+  payment_provider: { zh: "支付渠道", en: "Payment" },
+  media_asset: { zh: "媒体素材", en: "Media" },
+  role: { zh: "角色权限", en: "Role" },
+  staff: { zh: "管理员", en: "Staff" },
+  product: { zh: "商品", en: "Product" },
+  agent: { zh: "代理", en: "Partner" },
+};
+
+function entityLabel(code: string, lang: "zh" | "en"): string {
+  const entry = ENTITY_LABELS[code];
+  return entry ? entry[lang] : code;
+}
+
+/** Immutable operator audit log viewer with bilingual headers, entity filter, and keyword search. */
 export function AuditPage(): ReactElement {
   const { lang } = useAdminLang();
   const copy = ADMIN_LABELS[lang].audit;
   const zh = lang === "zh";
   const [entityType, setEntityType] = useState("");
+  const [keyword, setKeyword] = useState("");
 
   const logsQuery = useQuery({
     queryKey: ["admin-audit-logs", entityType],
@@ -26,7 +46,9 @@ export function AuditPage(): ReactElement {
         },
       });
       if (res.error || !res.data) {
-        throw new Error(res.error?.detail ?? "Failed to load audit logs");
+        throw new Error(
+          res.error?.detail ?? (zh ? "操作日志加载失败" : "Failed to load audit logs"),
+        );
       }
       return res.data.logs;
     },
@@ -35,15 +57,11 @@ export function AuditPage(): ReactElement {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-[#0f2140]">
-            <span>{copy.title}</span>
-          </h1>
-        </div>
+        <h1 className="text-2xl font-bold text-[#0f2140]">{copy.title}</h1>
       </div>
 
-      <Card>
-        <div className="admin-filter-bar mb-4">
+      <Card className="space-y-4">
+        <div className="admin-filter-bar flex flex-wrap items-center gap-3">
           <AdminSelect
             label={zh ? "按操作对象筛选" : "Filter by resource"}
             hideLabel
@@ -51,53 +69,85 @@ export function AuditPage(): ReactElement {
             value={entityType}
             onValueChange={setEntityType}
             options={[
-              { value: "", label: zh ? "全部对象" : "All entities" },
-              { value: "sku", label: "SKU" },
+              { value: "", label: zh ? "全部操作对象" : "All entities" },
+              { value: "sku", label: zh ? "SKU 规格" : "SKU" },
               { value: "order", label: zh ? "订单" : "Orders" },
               { value: "payment_provider", label: zh ? "支付渠道" : "Payment channels" },
-              { value: "media_asset", label: zh ? "媒体" : "Media" },
+              { value: "media_asset", label: zh ? "媒体素材" : "Media" },
             ]}
           />
+          <Input
+            type="search"
+            aria-label={zh ? "检索操作人或摘要" : "Search actor or summary"}
+            placeholder={zh ? "过滤操作人、动作或摘要…" : "Filter actor, action, or summary…"}
+            value={keyword}
+            onChange={(event) => setKeyword(event.target.value)}
+            className="w-full sm:w-72"
+          />
         </div>
-        <QueryResult query={logsQuery} transitionKey={entityType}>
-          {(logs) =>
-            logs.length ? (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-[#ece8df] text-slate-500">
-                      <th className="pb-2">Time</th>
-                      <th className="pb-2">Actor</th>
-                      <th className="pb-2">Entity</th>
-                      <th className="pb-2">Action</th>
-                      <th className="pb-2">Summary</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#f2efe8]">
-                    {logs.map((entry) => (
-                      <tr key={entry.id}>
-                        <td className="py-2.5 font-mono text-[11px] text-slate-500">
-                          {new Date(entry.created_at).toLocaleString()}
-                        </td>
-                        <td className="py-2.5 font-semibold text-[#0f2140]">{entry.actor}</td>
-                        <td className="py-2.5">
-                          {entry.entity_type} · {entry.entity_id}
-                        </td>
-                        <td className="py-2.5 font-mono font-semibold text-[#1e3872]">
-                          {entry.action}
-                        </td>
-                        <td className="py-2.5 text-slate-700">{entry.summary}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <p className="py-5 text-sm text-slate-600">
-                {zh ? "没有匹配的操作记录。" : "No matching activity."}
-              </p>
-            )
-          }
+
+        <QueryResult query={logsQuery} transitionKey={`${entityType}-${keyword}`}>
+          {(logs) => {
+            const q = keyword.trim().toLowerCase();
+            const filtered = q
+              ? logs.filter(
+                  (entry) =>
+                    entry.actor.toLowerCase().includes(q) ||
+                    entry.action.toLowerCase().includes(q) ||
+                    entry.summary.toLowerCase().includes(q) ||
+                    entry.entity_id.toLowerCase().includes(q),
+                )
+              : logs;
+
+            return (
+              <WorkspaceTable
+                rows={filtered}
+                rowKey={(entry) => entry.id}
+                emptyTitle={zh ? "没有匹配的操作记录" : "No matching activity"}
+                columns={[
+                  {
+                    label: zh ? "时间" : "Time",
+                    sortValue: (entry) => entry.created_at,
+                    cell: (entry) => (
+                      <span className="whitespace-nowrap font-mono text-xs text-slate-600 tabular-nums">
+                        {new Date(entry.created_at).toLocaleString(zh ? "zh-CN" : "en-US")}
+                      </span>
+                    ),
+                  },
+                  {
+                    label: zh ? "操作人" : "Actor",
+                    sortValue: (entry) => entry.actor,
+                    cell: (entry) => (
+                      <span className="font-semibold text-[#0f2140]">{entry.actor}</span>
+                    ),
+                  },
+                  {
+                    label: zh ? "操作对象" : "Entity",
+                    cell: (entry) => (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge className="border-stone-200 bg-stone-50 text-slate-700">
+                          {entityLabel(entry.entity_type, lang)}
+                        </Badge>
+                        <span className="font-mono text-xs text-slate-600">{entry.entity_id}</span>
+                      </div>
+                    ),
+                  },
+                  {
+                    label: zh ? "动作" : "Action",
+                    cell: (entry) => (
+                      <span className="font-mono text-xs font-semibold text-[#1e3872]">
+                        {entry.action}
+                      </span>
+                    ),
+                  },
+                  {
+                    label: zh ? "变更摘要" : "Summary",
+                    cell: (entry) => <span className="text-slate-700">{entry.summary}</span>,
+                  },
+                ]}
+              />
+            );
+          }}
         </QueryResult>
       </Card>
     </div>

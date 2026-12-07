@@ -273,6 +273,7 @@ SELECT
     s.packaging_label_de,
     s.base_price_chf_cents,
     s.compare_at_chf_cents,
+    s.cost_chf_cents,
     s.available_stock,
     p.slug AS product_slug,
     COALESCE(NULLIF(s.image_key, ''), p.primary_image_key)::text AS primary_image_key,

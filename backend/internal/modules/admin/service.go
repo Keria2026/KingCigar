@@ -15,6 +15,7 @@ import (
 
 	"github.com/king-cigar/backend/internal/modules/catalog"
 	"github.com/king-cigar/backend/internal/modules/payment"
+	"github.com/king-cigar/backend/internal/platform/auth"
 	"github.com/king-cigar/backend/internal/platform/events"
 	"github.com/king-cigar/backend/internal/platform/i18n"
 	"github.com/king-cigar/backend/internal/sqlcgen"
@@ -114,6 +115,11 @@ func NewService(pool *pgxpool.Pool, hub *events.OrderHub, fallbackWebhookSecret 
 		hub:                   hub,
 		fallbackWebhookSecret: fallbackWebhookSecret,
 	}
+}
+
+// HasDB reports whether the admin service has a backing database pool for live account verification.
+func (s *Service) HasDB() bool {
+	return s != nil && s.pool != nil
 }
 
 // SubscribeOrderEvents registers an SSE consumer for real-time order updates.
@@ -266,8 +272,13 @@ func recordAudit(
 		return fmt.Errorf("marshal audit metadata: %w", err)
 	}
 
+	actor := "admin"
+	if claims, ok := auth.ClaimsFromContext(ctx); ok && strings.TrimSpace(claims.Email) != "" {
+		actor = claims.Email
+	}
+
 	if err := qtx.InsertAuditLog(ctx, sqlcgen.InsertAuditLogParams{
-		Actor:      "admin",
+		Actor:      actor,
 		Action:     action,
 		EntityType: entityType,
 		EntityID:   entityID,

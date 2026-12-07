@@ -1,26 +1,77 @@
 :root {
+  --motion-press: 85ms;
   --motion-fast: 150ms;
-  --motion-panel: 240ms;
-  --motion-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --motion-panel: 230ms;
+  --motion-enter: 220ms;
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-ease-in: cubic-bezier(0.4, 0, 1, 1);
 }
 
-:where(a[href], button, input, select, textarea, summary) {
+.dg-scrim-hero {
+  background:
+    radial-gradient(
+      90% 80% at 18% 50%,
+      rgba(10, 23, 45, 0.94) 0%,
+      rgba(10, 23, 45, 0.78) 54%,
+      rgba(10, 23, 45, 0.22) 100%
+    ),
+    linear-gradient(90deg, rgba(10, 23, 45, 0.96) 0%, rgba(10, 23, 45, 0.72) 48%, transparent 100%);
+}
+
+.dg-surface-elevated {
+  box-shadow:
+    0 1px 2px rgba(15, 33, 64, 0.05),
+    0 8px 24px -12px rgba(15, 33, 64, 0.14);
+}
+
+.dg-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+:where(a[href]) {
+  touch-action: manipulation;
   transition:
-    color var(--motion-fast) ease,
-    background-color var(--motion-fast) ease,
-    border-color var(--motion-fast) ease,
-    box-shadow var(--motion-fast) ease,
-    opacity var(--motion-fast) ease,
-    filter var(--motion-fast) ease,
-    scale var(--motion-fast) var(--motion-ease);
+    color var(--motion-fast) ease-out,
+    background-color var(--motion-fast) ease-out,
+    border-color var(--motion-fast) ease-out,
+    opacity var(--motion-fast) ease-out;
 }
 
-:where(a[href], button:enabled, input:enabled, select:enabled, summary):active {
-  filter: brightness(0.95);
+:where(.kc-pressable, .mc-btn-primary, .mc-btn-gold, .ops-button, .ops-tab) {
+  touch-action: manipulation;
+  transition:
+    transform var(--motion-press) var(--motion-ease-out),
+    background-color var(--motion-fast) ease-out,
+    color var(--motion-fast) ease-out,
+    border-color var(--motion-fast) ease-out,
+    box-shadow var(--motion-fast) ease-out,
+    opacity var(--motion-fast) ease-out;
 }
 
-:where(button:enabled, a[href], summary):active {
-  scale: 0.99;
+:where(button, [role="button"], summary) {
+  touch-action: manipulation;
+  transition:
+    background-color var(--motion-fast) ease-out,
+    color var(--motion-fast) ease-out,
+    border-color var(--motion-fast) ease-out,
+    opacity var(--motion-fast) ease-out;
+}
+
+:where(input, select, textarea) {
+  transition:
+    border-color var(--motion-fast) ease-out,
+    background-color var(--motion-fast) ease-out,
+    box-shadow var(--motion-fast) ease-out;
+}
+
+:where(
+  .kc-pressable:enabled,
+  .mc-btn-primary:enabled,
+  .mc-btn-gold:enabled,
+  .ops-button:enabled
+):active {
+  transform: translate3d(0, 0, 0) scale(0.98);
 }
 
 :where(a[href], button, input, select, textarea, summary):focus-visible {
@@ -29,80 +80,115 @@
 }
 
 .motion-chevron {
-  transition: rotate var(--motion-fast) var(--motion-ease);
+  transition: transform var(--motion-fast) var(--motion-ease-out);
 }
 
 [aria-expanded="true"] > .motion-chevron {
-  rotate: 180deg;
+  transform: rotate(180deg) translateZ(0);
 }
 
 .motion-dropdown {
   visibility: hidden;
   opacity: 0;
-  translate: 0 -6px;
+  transform: translate3d(0, -6px, 0) scale(0.985);
   transition:
-    opacity var(--motion-fast) ease,
-    translate var(--motion-fast) var(--motion-ease),
+    opacity var(--motion-fast) ease-out,
+    transform var(--motion-fast) var(--motion-ease-out),
     visibility 0s var(--motion-fast);
 }
 
 .motion-dropdown[data-open="true"] {
   visibility: visible;
   opacity: 1;
-  translate: 0 0;
+  transform: translate3d(0, 0, 0) scale(1);
   transition-delay: 0s;
 }
 
 .motion-enter {
-  animation: motion-enter var(--motion-panel) var(--motion-ease) both;
+  animation: motion-enter var(--motion-enter) var(--motion-ease-out) backwards;
 }
 
 @keyframes motion-enter {
   from {
     opacity: 0;
-    translate: 0 6px;
+    transform: translate3d(0, 6px, 0);
   }
   to {
     opacity: 1;
-    translate: 0 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  :root {
-    --motion-fast: 0ms;
-    --motion-panel: 0ms;
-  }
-
-  .motion-enter {
-    animation: none;
-  }
-
-  :where(button:enabled, a[href], summary):active {
-    scale: none;
+    transform: none;
   }
 }
 
 .kc-page-enter {
-  animation: kc-view-in var(--motion-panel) var(--motion-ease) both;
+  animation: kc-view-in var(--motion-enter) var(--motion-ease-out) backwards;
 }
+
+.kc-hero-fade {
+  animation: kc-hero-fade 280ms ease-out backwards;
+}
+
 details[open] > :not(summary) {
-  animation: motion-enter var(--motion-panel) var(--motion-ease) both;
+  animation: motion-enter var(--motion-enter) var(--motion-ease-out) backwards;
 }
 
 @keyframes kc-view-in {
   from {
-    opacity: 0.7;
+    opacity: 0;
+    transform: translate3d(0, 4px, 0);
   }
   to {
     opacity: 1;
+    transform: none;
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .kc-page-enter,
-  details[open] > :not(summary) {
-    animation: none;
+@keyframes kc-hero-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 0.9;
+  }
+}
+
+.kc-crossfade {
+  animation: kc-crossfade 170ms var(--motion-ease-out) backwards;
+}
+
+@keyframes kc-crossfade {
+  from {
+    opacity: 0.35;
+    transform: scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.kc-skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: #ece8df;
+}
+
+.kc-skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.58) 50%,
+    transparent 100%
+  );
+  animation: kc-shimmer 1.5s infinite ease-in-out;
+}
+
+@keyframes kc-shimmer {
+  100% {
+    transform: translateX(100%);
   }
 }
 
@@ -118,19 +204,21 @@ details[open] > :not(summary) {
   border: 0;
   background: transparent;
   color: inherit;
+  align-items: safe center;
+  justify-content: safe center;
   opacity: 0;
   overflow: auto;
+  pointer-events: none;
   transition:
-    opacity var(--motion-fast) ease,
-    display var(--motion-panel) allow-discrete,
-    overlay var(--motion-panel) allow-discrete;
+    opacity var(--motion-fast) ease-out,
+    display var(--motion-fast) allow-discrete,
+    overlay var(--motion-fast) allow-discrete;
 }
 
 .kc-modal[open] {
   display: flex;
-  align-items: safe center;
-  justify-content: safe center;
   opacity: 1;
+  pointer-events: auto;
 }
 
 .kc-modal[data-placement="end"] {
@@ -138,13 +226,24 @@ details[open] > :not(summary) {
   justify-content: flex-end;
   align-items: stretch;
   overflow: hidden;
+  transition:
+    opacity var(--motion-panel) ease-out,
+    display var(--motion-panel) allow-discrete,
+    overlay var(--motion-panel) allow-discrete;
 }
 
 .kc-modal::backdrop {
-  background-color: #0a172d99;
+  background-color: rgba(15, 33, 64, 0.48);
   opacity: 0;
   transition:
-    opacity var(--motion-fast) ease,
+    opacity var(--motion-fast) ease-out,
+    display var(--motion-fast) allow-discrete,
+    overlay var(--motion-fast) allow-discrete;
+}
+
+.kc-modal[data-placement="end"]::backdrop {
+  transition:
+    opacity var(--motion-panel) ease-out,
     display var(--motion-panel) allow-discrete,
     overlay var(--motion-panel) allow-discrete;
 }
@@ -152,16 +251,33 @@ details[open] > :not(summary) {
 .kc-modal[open]::backdrop {
   opacity: 1;
 }
+
 .kc-modal-surface {
-  translate: 0 0.5rem;
-  transition: translate var(--motion-panel) var(--motion-ease);
+  opacity: 0;
+  transform: translate3d(0, 10px, 0) scale(0.97);
+  backface-visibility: hidden;
+  transition:
+    transform var(--motion-fast) var(--motion-ease-in),
+    opacity var(--motion-fast) ease-in;
 }
+
 .kc-modal[data-placement="end"] > .kc-modal-surface {
-  translate: 100% 0;
+  opacity: 1;
+  transform: translate3d(100%, 0, 0);
+  transition: transform var(--motion-panel) var(--motion-ease-out);
 }
-.kc-modal[open] > .kc-modal-surface,
+
+.kc-modal[open] > .kc-modal-surface {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  transition:
+    transform var(--motion-panel) var(--motion-ease-out),
+    opacity var(--motion-fast) ease-out;
+}
+
 .kc-modal[data-placement="end"][open] > .kc-modal-surface {
-  translate: none;
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
 }
 
 @starting-style {
@@ -170,17 +286,46 @@ details[open] > :not(summary) {
     opacity: 0;
   }
   .kc-modal[open] > .kc-modal-surface {
-    translate: 0 0.5rem;
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.97);
   }
   .kc-modal[data-placement="end"][open] > .kc-modal-surface {
-    translate: 100% 0;
+    opacity: 1;
+    transform: translate3d(100%, 0, 0);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-press: 0ms;
+    --motion-fast: 0ms;
+    --motion-panel: 0ms;
+    --motion-enter: 0ms;
+  }
+
+  .motion-enter,
+  .kc-page-enter,
+  .kc-hero-fade,
+  .kc-crossfade,
+  .kc-skeleton::after,
+  details[open] > :not(summary) {
+    animation: none;
+  }
+
+  :where(
+    .kc-pressable:enabled,
+    .mc-btn-primary:enabled,
+    .mc-btn-gold:enabled,
+    .ops-button:enabled
+  ):active {
+    transform: none;
+  }
+
   .kc-modal,
   .kc-modal::backdrop,
-  .kc-modal-surface {
+  .kc-modal-surface,
+  .motion-dropdown,
+  .motion-chevron {
     transition: none;
   }
 }

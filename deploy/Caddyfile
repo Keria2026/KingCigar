@@ -3,7 +3,7 @@
 
 	@catalog {
 		method GET HEAD
-		path /v1/health /v1/store/config /v1/store/pages/* /v1/products /v1/products/* /v1/collections /v1/collections/* /v1/reviews /v1/orders/*
+		path /v1/health /v1/store/config /v1/store/pages/* /v1/store/search /v1/products /v1/products/* /v1/collections /v1/collections/* /v1/reviews /v1/orders/*
 	}
 	handle @catalog {
 		reverse_proxy api:8082
@@ -50,15 +50,9 @@
 			respond 404
 		}
 		handle {
-			route {
-				@adminPage not path /partner /assets/* /brand/* /favicon.ico
-				basic_auth @adminPage {
-					{$ADMIN_USERNAME} {$ADMIN_PASSWORD_HASH}
-				}
-				root * /srv/admin
-				try_files {path} /index.html
-				file_server
-			}
+			root * /srv/admin
+			try_files {path} /index.html
+			file_server
 		}
 	}
 }

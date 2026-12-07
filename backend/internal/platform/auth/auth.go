@@ -2,6 +2,7 @@
 package auth
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/pbkdf2"
 	"crypto/rand"
@@ -20,6 +21,8 @@ import (
 const (
 	// RoleSuperAdmin grants top-level Shopify-grade store and agent management permissions.
 	RoleSuperAdmin = "super_admin"
+	// RoleAdmin identifies a role-scoped admin console operator account.
+	RoleAdmin = "admin"
 	// RoleAgent grants affiliate partner portal access scoped to the agent's hierarchy.
 	RoleAgent = "agent"
 	// RoleCustomer grants storefront member account and linked order access.
@@ -40,14 +43,39 @@ var (
 
 // Claims describes the authenticated identity encoded inside a signed KingCigar bearer token.
 type Claims struct {
-	Subject    int64  `json:"sub"`
-	Role       string `json:"role"`
-	Email      string `json:"email"`
-	Name       string `json:"name"`
-	AgentCode  string `json:"agent_code,omitempty"`
-	AgentLevel int    `json:"agent_level,omitempty"`
-	IssuedAt   int64  `json:"iat"`
-	ExpiresAt  int64  `json:"exp"`
+	Subject      int64    `json:"sub"`
+	Role         string   `json:"role"`
+	RoleID       int64    `json:"role_id,omitempty"`
+	RoleCode     string   `json:"role_code,omitempty"`
+	IsSuperAdmin bool     `json:"is_super_admin,omitempty"`
+	Permissions  []string `json:"permissions,omitempty"`
+	Email        string   `json:"email"`
+	Name         string   `json:"name"`
+	AgentCode    string   `json:"agent_code,omitempty"`
+	AgentLevel   int      `json:"agent_level,omitempty"`
+	IssuedAt     int64    `json:"iat"`
+	ExpiresAt    int64    `json:"exp"`
+}
+
+type claimsContextKey struct{}
+
+// WithClaims stores authenticated claims on ctx for downstream audit and service authorization.
+func WithClaims(ctx context.Context, claims Claims) context.Context {
+	return context.WithValue(ctx, claimsContextKey{}, claims)
+}
+
+// ClaimsFromContext retrieves authenticated claims attached to ctx, if present.
+func ClaimsFromContext(ctx context.Context) (Claims, bool) {
+	if ctx == nil {
+		return Claims{}, false
+	}
+	claims, ok := ctx.Value(claimsContextKey{}).(Claims)
+	return claims, ok
+}
+
+// IsAdminRole reports whether role represents an admin console operator (super-admin or role-scoped staff).
+func IsAdminRole(role string) bool {
+	return role == RoleSuperAdmin || role == RoleAdmin
 }
 
 // Manager signs and verifies stateless HMAC-SHA256 bearer tokens and password hashes.

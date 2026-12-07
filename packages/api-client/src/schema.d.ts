@@ -39,6 +39,23 @@ export interface paths {
         patch: operations["update-admin-agent"];
         trace?: never;
     };
+    "/v1/admin/agents/{id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get agent order-level revenue, cost, profit, and commission split report */
+        get: operations["get-admin-agent-report"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/audit-logs": {
         parameters: {
             query?: never;
@@ -360,7 +377,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get authenticated super-admin profile */
+        /** Get authenticated admin profile and effective permissions */
         get: operations["get-admin-me"];
         put?: never;
         post?: never;
@@ -668,6 +685,62 @@ export interface paths {
         patch: operations["update-admin-return"];
         trace?: never;
     };
+    "/v1/admin/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List admin RBAC roles and permission catalog */
+        get: operations["list-admin-roles"];
+        put?: never;
+        /** Create custom admin RBAC role */
+        post: operations["create-admin-role"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/roles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete unused custom admin RBAC role */
+        delete: operations["delete-admin-role"];
+        options?: never;
+        head?: never;
+        /** Update custom admin RBAC role permissions */
+        patch: operations["update-admin-role"];
+        trace?: never;
+    };
+    "/v1/admin/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * RBAC-scoped admin command search
+         * @description Searches orders, products, SKUs, customers, and partner agents strictly filtered by the operator's live permissions.
+         */
+        get: operations["search-admin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/skus": {
         parameters: {
             query?: never;
@@ -736,7 +809,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/admin/storefront/pages/{locale}/{slug}": {
+    "/v1/admin/staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List admin operator accounts */
+        get: operations["list-admin-staff"];
+        put?: never;
+        /** Create role-scoped admin operator account */
+        post: operations["create-admin-staff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/staff/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -744,6 +835,24 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update admin operator role, status, or password */
+        patch: operations["update-admin-staff"];
+        trace?: never;
+    };
+    "/v1/admin/storefront/pages/{locale}/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inspect a storefront information page override */
+        get: operations["get-admin-storefront-page"];
         /** Publish a storefront information page */
         put: operations["save-storefront-page"];
         post?: never;
@@ -867,7 +976,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Authenticate top-level super administrator */
+        /** Authenticate admin operator */
         post: operations["login-admin"];
         delete?: never;
         options?: never;
@@ -1252,6 +1361,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/store/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Multi-layer storefront search across cigars, collections, and origins
+         * @description Returns matching cigars with converted integer pricing alongside curated collections and origin regions.
+         */
+        get: operations["search-store"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1294,6 +1423,11 @@ export interface components {
              */
             readonly $schema?: string;
             agent_code: string;
+            /**
+             * Format: int64
+             * @description Payable commission in CNY fen
+             */
+            available_commission_cny_minor: number;
             /** Format: date-time */
             created_at: string;
             /** Format: int64 */
@@ -1304,19 +1438,58 @@ export interface components {
             direct_orders_count: number;
             display_name: string;
             email: string;
+            /**
+             * Format: int64
+             * @description Estimated platform net profit in CNY fen
+             */
+            estimated_net_profit_cny_minor: number;
             /** Format: int64 */
             id: number;
             /** Format: int64 */
             level: number;
             /** Format: int64 */
             override_commission_bps: number;
+            /**
+             * Format: int64
+             * @description Paid direct + team commissions in CNY fen
+             */
+            paid_commission_cny_minor: number;
+            /**
+             * Format: int64
+             * @description Paid direct + team SKU cost in CNY fen
+             */
+            paid_cost_cny_minor: number;
+            /** Format: int64 */
+            paid_orders_count: number;
+            /**
+             * Format: int64
+             * @description Paid direct + team sales volume in CNY fen
+             */
+            paid_sales_cny_minor: number;
+            /**
+             * Format: int64
+             * @description Paid direct + team shipping fees in CNY fen
+             */
+            paid_shipping_cny_minor: number;
             parent_agent_code: string;
             /** Format: int64 */
             parent_agent_id: number;
             parent_agent_name: string;
             payout_account: string;
+            /**
+             * Format: int64
+             * @description Pending commission in CNY fen
+             */
+            pending_commission_cny_minor: number;
             phone: string;
+            /**
+             * Format: int64
+             * @description Settled commission in CNY fen
+             */
+            settled_commission_cny_minor: number;
             status: string;
+            /** Format: int64 */
+            team_orders_count: number;
             /** Format: int64 */
             total_commission_chf_cents: number;
             /**
@@ -1325,6 +1498,124 @@ export interface components {
              */
             total_commission_cny_minor: number;
             wechat_id: string;
+        };
+        AgentProfitSummary: {
+            /** Format: int64 */
+            agent_available_commission_cny_minor: number;
+            /** Format: int64 */
+            agent_pending_commission_cny_minor: number;
+            /** Format: int64 */
+            agent_settled_commission_cny_minor: number;
+            /** Format: int64 */
+            net_margin_bps: number;
+            /** Format: int64 */
+            paid_cost_cny_minor: number;
+            /** Format: int64 */
+            paid_direct_commission_cny_minor: number;
+            /** Format: int64 */
+            paid_gross_profit_cny_minor: number;
+            /** Format: int64 */
+            paid_merchandise_cny_minor: number;
+            /** Format: int64 */
+            paid_net_profit_cny_minor: number;
+            /** Format: int64 */
+            paid_orders_count: number;
+            /** Format: int64 */
+            paid_override_commission_cny_minor: number;
+            /** Format: int64 */
+            paid_sales_cny_minor: number;
+            /** Format: int64 */
+            paid_shipping_cny_minor: number;
+            /** Format: int64 */
+            paid_total_commission_cny_minor: number;
+            /** Format: int64 */
+            total_orders_count: number;
+        };
+        AgentReport: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/AgentReport.json
+             */
+            readonly $schema?: string;
+            agent: components["schemas"]["AgentItem"];
+            orders: components["schemas"]["AgentReportOrderItem"][];
+            sub_agents: components["schemas"]["AgentSubPartnerSummary"][];
+            summary: components["schemas"]["AgentProfitSummary"];
+        };
+        AgentReportOrderItem: {
+            /** Format: int64 */
+            agent_commission_cny_minor: number;
+            /** Format: int64 */
+            agent_commission_id: number;
+            /** Format: int64 */
+            agent_commission_rate_bps: number;
+            agent_commission_status: string;
+            agent_commission_type: string;
+            /** Format: int64 */
+            cost_cny_minor: number;
+            /** Format: date-time */
+            created_at: string;
+            customer_email: string;
+            customer_name: string;
+            /** Format: int64 */
+            direct_commission_cny_minor: number;
+            /** Format: int64 */
+            direct_commission_rate_bps: number;
+            display_currency: string;
+            /** Format: int64 */
+            gross_profit_cny_minor: number;
+            /** Format: int64 */
+            id: number;
+            is_direct_order: boolean;
+            items_summary: string;
+            /** Format: int64 */
+            merchandise_net_cny_minor: number;
+            /** Format: int64 */
+            net_profit_cny_minor: number;
+            order_number: string;
+            /** Format: int64 */
+            override_commission_cny_minor: number;
+            /** Format: int64 */
+            override_commission_rate_bps: number;
+            /** Format: int64 */
+            settlement_cny_minor: number;
+            /** Format: int64 */
+            shipping_cny_minor: number;
+            source_agent_code: string;
+            source_agent_name: string;
+            status: string;
+            /** Format: int64 */
+            total_commission_cny_minor: number;
+            /** Format: int64 */
+            total_minor: number;
+            /** Format: int64 */
+            total_units: number;
+        };
+        AgentSubPartnerSummary: {
+            agent_code: string;
+            /** Format: int64 */
+            direct_commission_bps: number;
+            /** Format: int64 */
+            direct_commission_cny_minor: number;
+            /** Format: int64 */
+            direct_orders_count: number;
+            display_name: string;
+            /** Format: int64 */
+            gross_profit_cny_minor: number;
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            net_profit_cny_minor: number;
+            /** Format: int64 */
+            override_commission_cny_minor: number;
+            /** Format: int64 */
+            paid_cost_cny_minor: number;
+            /** Format: int64 */
+            paid_orders_count: number;
+            /** Format: int64 */
+            paid_sales_cny_minor: number;
+            status: string;
         };
         Asset: {
             /**
@@ -2162,6 +2453,22 @@ export interface components {
              */
             return_type: "refund" | "exchange";
         };
+        CreateRoleInput: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CreateRoleInput.json
+             */
+            readonly $schema?: string;
+            /** @description Lowercase identifier (a-z, 0-9, underscore) */
+            code: string;
+            /** @description Optional role description */
+            description: string;
+            /** @description Role display name */
+            name: string;
+            /** @description Granted admin permission scopes */
+            permissions: string[];
+        };
         CreateSKUInput: {
             /**
              * Format: uri
@@ -2251,6 +2558,33 @@ export interface components {
              * @default 320
              */
             weight_grams: number;
+        };
+        CreateStaffInput: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CreateStaffInput.json
+             */
+            readonly $schema?: string;
+            /** @description Operator display name */
+            display_name: string;
+            /**
+             * Format: email
+             * @description Login email
+             */
+            email: string;
+            /**
+             * @description Whether account is enabled
+             * @default true
+             */
+            is_active: boolean;
+            /** @description Initial login password */
+            password: string;
+            /**
+             * Format: int64
+             * @description Assigned RBAC role ID
+             */
+            role_id: number;
         };
         CreateSubAgentInput: {
             /**
@@ -3126,10 +3460,10 @@ export interface components {
             readonly $schema?: string;
             /**
              * Format: email
-             * @description Super-admin email
+             * @description Admin account email
              */
             email: string;
-            /** @description Super-admin password */
+            /** @description Admin account password */
             password: string;
         };
         OperatorProfile: {
@@ -3153,8 +3487,26 @@ export interface components {
              * @description Admin user ID
              */
             id: number;
-            /** @description Whether account holds full Shopify-admin & agent permissions */
+            /** @description Whether operator account is active */
+            is_active: boolean;
+            /** @description Whether account holds unrestricted super-admin permissions */
             is_super_admin: boolean;
+            /**
+             * Format: date-time
+             * @description Last successful login UTC timestamp
+             */
+            last_login_at?: string;
+            /** @description Granted fine-grained permission scopes */
+            permissions: string[];
+            /** @description Assigned RBAC role code */
+            role_code: string;
+            /**
+             * Format: int64
+             * @description Assigned RBAC role ID
+             */
+            role_id: number;
+            /** @description Assigned RBAC role display name */
+            role_name: string;
         };
         OperatorSession: {
             /**
@@ -3163,9 +3515,9 @@ export interface components {
              * @example https://example.com/schemas/OperatorSession.json
              */
             readonly $schema?: string;
-            /** @description Authenticated super-admin profile */
+            /** @description Authenticated admin profile and RBAC permissions */
             admin: components["schemas"]["OperatorProfile"];
-            /** @description Signed super-admin Bearer JWT */
+            /** @description Signed admin Bearer JWT */
             token: string;
         };
         OrderDetail: {
@@ -3466,6 +3818,18 @@ export interface components {
             subtitle: string;
             title: string;
         };
+        PageResponseBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PageResponseBody.json
+             */
+            readonly $schema?: string;
+            /** @description True when an admin override replaces the built-in copy */
+            overridden: boolean;
+            /** @description Published override copy when overridden is true */
+            page?: components["schemas"]["PageContent"];
+        };
         PartnerCredentials: {
             /**
              * Format: uri
@@ -3604,6 +3968,18 @@ export interface components {
             mode: string;
             /** @description Provider driver identifier */
             provider_type: string;
+        };
+        PermissionDefinition: {
+            /** @description Detailed operational scope description */
+            description: string;
+            /** @description Logical domain group key */
+            group_key: string;
+            /** @description Human-readable Chinese domain label */
+            group_label: string;
+            /** @description Unique machine-readable permission key */
+            key: string;
+            /** @description Short permission label */
+            label: string;
         };
         PresignInput: {
             /**
@@ -4299,6 +4675,56 @@ export interface components {
              */
             rating: number;
         };
+        RoleItem: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/RoleItem.json
+             */
+            readonly $schema?: string;
+            /** @description Immutable role identifier code */
+            code: string;
+            /**
+             * Format: date-time
+             * @description Creation UTC timestamp
+             */
+            created_at: string;
+            /** @description Role scope summary */
+            description: string;
+            /**
+             * Format: int64
+             * @description Role ID
+             */
+            id: number;
+            /** @description Whether this is a protected built-in role */
+            is_system: boolean;
+            /** @description Role display name */
+            name: string;
+            /** @description Granted permission keys */
+            permissions: string[];
+            /**
+             * Format: int64
+             * @description Number of admin accounts assigned to this role
+             */
+            staff_count: number;
+            /**
+             * Format: date-time
+             * @description Last update UTC timestamp
+             */
+            updated_at: string;
+        };
+        RolesOverviewResponseBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/RolesOverviewResponseBody.json
+             */
+            readonly $schema?: string;
+            /** @description Canonical assignable permission scopes */
+            permission_catalog: components["schemas"]["PermissionDefinition"][];
+            /** @description Configured admin RBAC roles */
+            roles: components["schemas"]["RoleItem"][];
+        };
         SKUInventoryItem: {
             /**
              * Format: int32
@@ -4472,6 +4898,199 @@ export interface components {
             /** Format: date-time */
             updated_at: string;
         };
+        SearchAgentItem: {
+            /** @description Referral agent code */
+            agent_code: string;
+            /** @description Agent display name */
+            display_name: string;
+            /** @description Agent login email */
+            email: string;
+            /**
+             * Format: int64
+             * @description Agent ID
+             */
+            id: number;
+            /**
+             * Format: int32
+             * @description Affiliate tier level (1 or 2)
+             */
+            level: number;
+            /** @description Agent contact phone */
+            phone: string;
+            /** @description Agent account status */
+            status: string;
+        };
+        SearchCustomerItem: {
+            /** @description Default shipping city */
+            default_city: string;
+            /** @description Customer email */
+            email: string;
+            /** @description Customer display name */
+            full_name: string;
+            /**
+             * Format: int64
+             * @description Customer ID
+             */
+            id: number;
+            /** @description Whether customer account is active */
+            is_active: boolean;
+            /** @description Customer phone */
+            phone: string;
+        };
+        SearchOrderItem: {
+            /** @description Customer email address */
+            customer_email: string;
+            /** @description Recipient full name */
+            customer_name: string;
+            /** @description Recipient phone number */
+            customer_phone: string;
+            /** @description ISO-4217 checkout currency */
+            display_currency: string;
+            /**
+             * Format: int64
+             * @description Order ID
+             */
+            id: number;
+            /** @description Public order reference */
+            order_number: string;
+            /**
+             * Format: int64
+             * @description Order settlement total in CNY fen
+             */
+            settlement_cny_minor: number;
+            /** @description Order fulfillment status */
+            status: string;
+            /**
+             * Format: int64
+             * @description Order total in checkout minor units
+             */
+            total_minor: number;
+        };
+        SearchProductItem: {
+            /** @description Brand name */
+            brand: string;
+            /**
+             * Format: int64
+             * @description Product ID
+             */
+            id: number;
+            /** @description Whether product is active */
+            is_active: boolean;
+            /** @description ISO-3166-1 alpha-2 origin country */
+            origin_country: string;
+            /** @description URL slug */
+            slug: string;
+            /** @description Product editorial status */
+            status: string;
+            /** @description Localized product title */
+            title: string;
+            /** @description Cigar vitola / format */
+            vitola: string;
+        };
+        SearchResult: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/SearchResult.json
+             */
+            readonly $schema?: string;
+            /** @description Matching agents (requires agents:read) */
+            agents: components["schemas"]["SearchAgentItem"][];
+            /** @description Entity layers permitted for current operator */
+            allowed_layers: string[];
+            /** @description Matching customers (requires customers:read) */
+            customers: components["schemas"]["SearchCustomerItem"][];
+            /** @description Matching orders (requires orders:read) */
+            orders: components["schemas"]["SearchOrderItem"][];
+            /** @description Matching products (requires products:read) */
+            products: components["schemas"]["SearchProductItem"][];
+            /** @description Trimmed search query */
+            query: string;
+            /** @description Matching SKUs (requires skus:read or inventory:read) */
+            skus: components["schemas"]["SearchSKUItem"][];
+        };
+        SearchSKUItem: {
+            /**
+             * Format: int32
+             * @description Current sellable stock
+             */
+            available_stock: number;
+            /**
+             * Format: int64
+             * @description Single-unit base price in CHF cents
+             */
+            base_price_chf_cents: number;
+            /**
+             * Format: int64
+             * @description SKU ID
+             */
+            id: number;
+            /** @description Whether SKU is active */
+            is_active: boolean;
+            /** @description Localized packaging label */
+            packaging_label: string;
+            /**
+             * Format: int64
+             * @description Parent product ID
+             */
+            product_id: number;
+            /** @description Localized parent product title */
+            product_title: string;
+            /** @description Internal SKU code */
+            sku_code: string;
+        };
+        StaffItem: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/StaffItem.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: date-time
+             * @description Creation UTC timestamp
+             */
+            created_at: string;
+            /** @description Admin display name */
+            display_name: string;
+            /** @description Admin login email */
+            email: string;
+            /**
+             * Format: int64
+             * @description Admin user ID
+             */
+            id: number;
+            /** @description Whether account can log in */
+            is_active: boolean;
+            /** @description Whether account holds full super-admin access */
+            is_super_admin: boolean;
+            /**
+             * Format: date-time
+             * @description Last login UTC timestamp
+             */
+            last_login_at?: string;
+            /** @description Effective granted permissions */
+            permissions: string[];
+            /** @description Assigned RBAC role code */
+            role_code: string;
+            /**
+             * Format: int64
+             * @description Assigned RBAC role ID
+             */
+            role_id: number;
+            /** @description Assigned RBAC role display name */
+            role_name: string;
+        };
+        StaffListResponseBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/StaffListResponseBody.json
+             */
+            readonly $schema?: string;
+            /** @description Configured admin console staff accounts */
+            staff: components["schemas"]["StaffItem"][];
+        };
         StocktakeInput: {
             /**
              * Format: uri
@@ -4486,6 +5105,77 @@ export interface components {
             reason: string;
             /** Format: int64 */
             sku_id: number;
+        };
+        StoreSearchOrigin: {
+            /** @description ISO-3166-1 alpha-2 origin code */
+            code: string;
+            /** @description Primary storefront collection slug */
+            collection_slug: string;
+            /** @description Localized origin display label */
+            label: string;
+            /**
+             * Format: int64
+             * @description Active product count for this origin
+             */
+            product_count: number;
+        };
+        StoreSearchProduct: {
+            /** @description Cigar brand name */
+            brand: string;
+            /** @description Resolved ISO-4217 uppercase currency */
+            currency: string;
+            /**
+             * Format: int64
+             * @description Product identifier
+             */
+            id: number;
+            /** @description Whether any active SKU has available stock */
+            in_stock: boolean;
+            /** @description ISO-3166-1 alpha-2 origin country */
+            origin_country: string;
+            /** @description Localized origin label */
+            origin_label: string;
+            /** @description Relative media object key */
+            primary_image_key: string;
+            /**
+             * Format: int64
+             * @description Cigar ring gauge
+             */
+            ring_gauge: number;
+            /**
+             * Format: int64
+             * @description Active unit price in requested integer minor units
+             */
+            sale_price_minor: number;
+            /** @description URL slug */
+            slug: string;
+            /**
+             * Format: int64
+             * @description Cigar strength level (0-5)
+             */
+            strength_level: number;
+            /** @description Localized product title */
+            title: string;
+            /** @description Cigar vitola / format */
+            vitola: string;
+        };
+        StoreSearchResult: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/StoreSearchResult.json
+             */
+            readonly $schema?: string;
+            /** @description Matching storefront collections */
+            collections: components["schemas"]["CollectionSummary"][];
+            /** @description Resolved ISO-4217 currency */
+            currency: string;
+            /** @description Matching cigar origin regions */
+            origins: components["schemas"]["StoreSearchOrigin"][];
+            /** @description Matching cigars and accessories */
+            products: components["schemas"]["StoreSearchProduct"][];
+            /** @description Trimmed search query */
+            query: string;
         };
         SubAgentSummary: {
             /** @description Sub-agent ?ref= code */
@@ -4750,6 +5440,20 @@ export interface components {
             /** @enum {string} */
             status: "requested" | "approved" | "completed" | "rejected";
         };
+        UpdateRoleInput: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/UpdateRoleInput.json
+             */
+            readonly $schema?: string;
+            /** @description Optional role description */
+            description: string;
+            /** @description Role display name */
+            name: string;
+            /** @description Granted admin permission scopes */
+            permissions: string[];
+        };
         UpdateSKUInput: {
             /**
              * Format: uri
@@ -4828,6 +5532,25 @@ export interface components {
              * @description Updated shipping weight in grams
              */
             weight_grams?: number;
+        };
+        UpdateStaffInput: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/UpdateStaffInput.json
+             */
+            readonly $schema?: string;
+            /** @description Operator display name */
+            display_name: string;
+            /** @description Whether account is enabled */
+            is_active: boolean;
+            /** @description Optional password replacement */
+            new_password: string;
+            /**
+             * Format: int64
+             * @description Assigned RBAC role ID
+             */
+            role_id: number;
         };
         UpsertCampaignInput: {
             /**
@@ -5025,6 +5748,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AgentItem"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-admin-agent-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentReport"];
                 };
             };
             /** @description Error */
@@ -5782,7 +6536,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Super-admin Bearer JWT */
+                /** @description Admin Bearer JWT */
                 Authorization: string;
             };
             path?: never;
@@ -6432,6 +7186,169 @@ export interface operations {
             };
         };
     };
+    "list-admin-roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RolesOverviewResponseBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "create-admin-role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateRoleInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleItem"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "delete-admin-role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "update-admin-role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Target role ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateRoleInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleItem"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "search-admin": {
+        parameters: {
+            query?: {
+                /** @description Search term for order number, phone, SKU code, product, customer, or agent */
+                q?: string;
+                /** @description Requested BCP-47 locale code */
+                locale?: string;
+                /** @description Maximum hits returned per permitted layer */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchResult"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "list-admin-skus": {
         parameters: {
             query?: {
@@ -6603,6 +7520,136 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SKUItem"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-admin-staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffListResponseBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "create-admin-staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateStaffInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffItem"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "update-admin-staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Target admin user ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateStaffInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffItem"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-admin-storefront-page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                locale: "zh" | "en" | "fr" | "de";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageResponseBody"];
                 };
             };
             /** @description Error */
@@ -7696,6 +8743,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PageContent"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "search-store": {
+        parameters: {
+            query?: {
+                /** @description Search term for cigars, brands, vitolas, collections, or origins */
+                q?: string;
+                /** @description Requested BCP-47 locale code */
+                locale?: string;
+                /** @description Requested ISO-4217 currency code */
+                currency?: string;
+                /** @description Maximum items returned per search layer */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreSearchResult"];
                 };
             };
             /** @description Error */

@@ -1,6 +1,6 @@
 "use client";
 
-import { formatMinorAmount, Modal } from "@repo/ui";
+import { Button, formatMinorAmount, Modal, Skeleton } from "@repo/ui";
 import { useQuery } from "@tanstack/react-query";
 import { ShoppingBag, X } from "lucide-react";
 import Link from "next/link";
@@ -11,7 +11,7 @@ import { formatTenths, resolveMediaUrl } from "../../lib/media";
 import { useCart } from "../cart/cart-context";
 import { StrengthDots } from "./strength-dots";
 
-/** Interactive quick-view modal allowing fast packaging selection without leaving catalog grids. */
+/** Interactive quick-view modal with loading skeleton, unified rounded-xl surfaces, and SKU switcher. */
 export function QuickViewModal({
   product,
   open,
@@ -64,37 +64,38 @@ export function QuickViewModal({
 
   return (
     <Modal open={open} label={product.title} onClose={onClose}>
-      <div className="kc-modal-surface relative grid w-full max-w-3xl overflow-hidden rounded border border-[#e5e1d8] bg-white shadow-2xl md:grid-cols-2">
+      <div className="kc-modal-surface relative grid w-full max-w-3xl overflow-hidden rounded-2xl border border-[#e5e1d8] bg-white shadow-2xl md:grid-cols-2">
         <button
           type="button"
           onClick={onClose}
           aria-label="Close modal"
-          className="absolute right-3 top-3 z-10 rounded-full bg-white/90 p-1.5 text-[#0f2140] shadow hover:bg-[#dcba83]"
+          className="kc-pressable absolute right-3.5 top-3.5 z-10 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[#e5e1d8] bg-white/95 text-[#0f2140] shadow-xs hover:bg-[#dcba83]"
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
 
         <div className="flex items-center justify-center bg-[#f8f7f4] p-6">
           <img
+            key={imageKey}
             src={resolveMediaUrl(imageKey)}
             alt={product.title}
-            className="max-h-72 w-auto object-contain"
+            className="kc-crossfade max-h-72 w-auto object-contain"
           />
         </div>
 
         <div className="flex flex-col justify-between p-6">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-widest text-[#7d7668]">
+            <p className="text-xs font-bold uppercase tracking-wider text-[#7c6131]">
               {product.brand} · {product.origin_label}
             </p>
-            <h3 className="mt-1 font-serif text-xl font-semibold text-[#0f2140]">
+            <h3 className="mt-1.5 font-serif text-xl font-semibold text-[#0f2140]">
               {product.title}
             </h3>
-            <p className="mt-2 text-xs leading-relaxed text-[#5b5b5b]">
+            <p className="mt-2 text-sm leading-relaxed text-slate-600">
               {detailQuery.data?.short_description ?? product.short_description}
             </p>
 
-            <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-[#5b5b5b]">
+            <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-slate-600">
               <span>
                 {product.vitola} · {product.length_mm}mm ×{" "}
                 {formatTenths(product.diameter_tenths_mm)}mm
@@ -107,20 +108,28 @@ export function QuickViewModal({
               ) : null}
             </div>
 
-            <div className="mt-4 flex items-baseline gap-2.5">
+            <div className="mt-4 flex items-baseline gap-2.5 tabular-nums">
               <span className="text-xl font-bold text-[#0f2140]">
                 {formatMinorAmount(priceMinor, displayCurrency, locale)}
               </span>
               {compareAtMinor > priceMinor ? (
-                <span className="text-xs text-slate-400 line-through">
+                <span className="text-xs text-slate-600 line-through">
                   {formatMinorAmount(compareAtMinor, displayCurrency, locale)}
                 </span>
               ) : null}
             </div>
 
-            {skus.length > 0 ? (
+            {detailQuery.isPending ? (
+              <div className="mt-4 space-y-2">
+                <Skeleton className="h-3.5 w-24" />
+                <div className="flex gap-2">
+                  <Skeleton className="h-9 w-28 rounded-lg" />
+                  <Skeleton className="h-9 w-28 rounded-lg" />
+                </div>
+              </div>
+            ) : skus.length > 0 ? (
               <div className="mt-4">
-                <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[#0f2140]">
+                <p className="mb-2 text-xs font-bold tracking-wider text-[#0f2140]">
                   {copy.pdp.selectPackaging}
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -130,8 +139,9 @@ export function QuickViewModal({
                       <button
                         key={sku.id}
                         type="button"
+                        aria-pressed={selected}
                         onClick={() => setSelectedSkuId(sku.id)}
-                        className={`rounded border px-2.5 py-1.5 text-xs font-semibold transition ${
+                        className={`kc-pressable min-h-9 cursor-pointer rounded-lg border px-3 text-xs font-semibold transition ${
                           selected
                             ? "border-[#0f2140] bg-[#0f2140] text-[#dcba83]"
                             : "border-[#d8d3c8] bg-white text-[#0f2140] hover:border-[#0f2140]"
@@ -147,19 +157,14 @@ export function QuickViewModal({
           </div>
 
           <div className="mt-6 flex flex-col gap-2">
-            <button
-              type="button"
-              disabled={!inStock}
-              onClick={handleAdd}
-              className="mc-btn-primary w-full gap-2 py-2.5 text-xs uppercase disabled:opacity-45"
-            >
+            <Button disabled={!inStock} onClick={handleAdd} className="w-full">
               <ShoppingBag className="h-4 w-4" aria-hidden="true" />
               <span>{inStock ? copy.card.addToCart : copy.card.outOfStock}</span>
-            </button>
+            </Button>
             <Link
               href={`/${locale}/products/${product.slug}`}
               onClick={onClose}
-              className="inline-flex items-center justify-center rounded border border-[#d8d3c8] py-2 text-xs font-semibold text-[#1e3872] transition hover:border-[#1e3872]"
+              className="inline-flex min-h-10 items-center justify-center rounded-lg border border-[#d8d3c8] text-sm font-semibold text-[#1e3872] transition hover:border-[#1e3872] hover:bg-[#faf8f4]"
             >
               {copy.card.viewDetails}
             </Link>

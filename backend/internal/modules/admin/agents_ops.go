@@ -16,25 +16,112 @@ import (
 
 // AgentItem describes a Level-1 or Level-2 partner agent in the super-admin console.
 type AgentItem struct {
-	ID                      int64     `json:"id"`
-	AgentCode               string    `json:"agent_code"`
-	Email                   string    `json:"email"`
-	DisplayName             string    `json:"display_name"`
-	Phone                   string    `json:"phone"`
-	WechatID                string    `json:"wechat_id"`
-	Level                   int       `json:"level"`
-	ParentAgentID           int64     `json:"parent_agent_id"`
-	ParentAgentCode         string    `json:"parent_agent_code"`
-	ParentAgentName         string    `json:"parent_agent_name"`
-	DirectCommissionBPS     int       `json:"direct_commission_bps"`
-	OverrideCommissionBPS   int       `json:"override_commission_bps"`
-	Status                  string    `json:"status"`
-	PayoutAccount           string    `json:"payout_account"`
-	CustomerCount           int64     `json:"customer_count"`
-	DirectOrdersCount       int64     `json:"direct_orders_count"`
-	TotalCommissionCHFCents int64     `json:"total_commission_chf_cents"`
-	TotalCommissionCNYMinor int64     `json:"total_commission_cny_minor" doc:"Amount in CNY fen"`
-	CreatedAt               time.Time `json:"created_at"`
+	ID                          int64     `json:"id"`
+	AgentCode                   string    `json:"agent_code"`
+	Email                       string    `json:"email"`
+	DisplayName                 string    `json:"display_name"`
+	Phone                       string    `json:"phone"`
+	WechatID                    string    `json:"wechat_id"`
+	Level                       int       `json:"level"`
+	ParentAgentID               int64     `json:"parent_agent_id"`
+	ParentAgentCode             string    `json:"parent_agent_code"`
+	ParentAgentName             string    `json:"parent_agent_name"`
+	DirectCommissionBPS         int       `json:"direct_commission_bps"`
+	OverrideCommissionBPS       int       `json:"override_commission_bps"`
+	Status                      string    `json:"status"`
+	PayoutAccount               string    `json:"payout_account"`
+	CustomerCount               int64     `json:"customer_count"`
+	DirectOrdersCount           int64     `json:"direct_orders_count"`
+	TeamOrdersCount             int64     `json:"team_orders_count"`
+	PaidOrdersCount             int64     `json:"paid_orders_count"`
+	PaidSalesCNYMinor           int64     `json:"paid_sales_cny_minor" doc:"Paid direct + team sales volume in CNY fen"`
+	PaidShippingCNYMinor        int64     `json:"paid_shipping_cny_minor" doc:"Paid direct + team shipping fees in CNY fen"`
+	PaidCostCNYMinor            int64     `json:"paid_cost_cny_minor" doc:"Paid direct + team SKU cost in CNY fen"`
+	PaidCommissionCNYMinor      int64     `json:"paid_commission_cny_minor" doc:"Paid direct + team commissions in CNY fen"`
+	EstimatedNetProfitCNYMinor  int64     `json:"estimated_net_profit_cny_minor" doc:"Estimated platform net profit in CNY fen"`
+	TotalCommissionCHFCents     int64     `json:"total_commission_chf_cents"`
+	TotalCommissionCNYMinor     int64     `json:"total_commission_cny_minor" doc:"Amount in CNY fen"`
+	PendingCommissionCNYMinor   int64     `json:"pending_commission_cny_minor" doc:"Pending commission in CNY fen"`
+	AvailableCommissionCNYMinor int64     `json:"available_commission_cny_minor" doc:"Payable commission in CNY fen"`
+	SettledCommissionCNYMinor   int64     `json:"settled_commission_cny_minor" doc:"Settled commission in CNY fen"`
+	CreatedAt                   time.Time `json:"created_at"`
+}
+
+// AgentProfitSummary aggregates exact integer CNY revenue, cost, gross profit, commission splits, and net profit for one agent.
+type AgentProfitSummary struct {
+	TotalOrdersCount               int64 `json:"total_orders_count"`
+	PaidOrdersCount                int64 `json:"paid_orders_count"`
+	PaidSalesCNYMinor              int64 `json:"paid_sales_cny_minor"`
+	PaidShippingCNYMinor           int64 `json:"paid_shipping_cny_minor"`
+	PaidMerchandiseCNYMinor        int64 `json:"paid_merchandise_cny_minor"`
+	PaidCostCNYMinor               int64 `json:"paid_cost_cny_minor"`
+	PaidGrossProfitCNYMinor        int64 `json:"paid_gross_profit_cny_minor"`
+	PaidDirectCommissionCNYMinor   int64 `json:"paid_direct_commission_cny_minor"`
+	PaidOverrideCommissionCNYMinor int64 `json:"paid_override_commission_cny_minor"`
+	PaidTotalCommissionCNYMinor    int64 `json:"paid_total_commission_cny_minor"`
+	PaidNetProfitCNYMinor          int64 `json:"paid_net_profit_cny_minor"`
+	NetMarginBPS                   int64 `json:"net_margin_bps"`
+	AgentPendingCommissionCNYMinor int64 `json:"agent_pending_commission_cny_minor"`
+	AgentAvailableCommissionCNYMin int64 `json:"agent_available_commission_cny_minor"`
+	AgentSettledCommissionCNYMinor int64 `json:"agent_settled_commission_cny_minor"`
+}
+
+// AgentSubPartnerSummary breaks down sales, cost, profit, and override commissions per Level-2 sub-agent.
+type AgentSubPartnerSummary struct {
+	ID                         int64  `json:"id"`
+	AgentCode                  string `json:"agent_code"`
+	DisplayName                string `json:"display_name"`
+	DirectCommissionBPS        int    `json:"direct_commission_bps"`
+	Status                     string `json:"status"`
+	DirectOrdersCount          int64  `json:"direct_orders_count"`
+	PaidOrdersCount            int64  `json:"paid_orders_count"`
+	PaidSalesCNYMinor          int64  `json:"paid_sales_cny_minor"`
+	PaidCostCNYMinor           int64  `json:"paid_cost_cny_minor"`
+	GrossProfitCNYMinor        int64  `json:"gross_profit_cny_minor"`
+	DirectCommissionCNYMinor   int64  `json:"direct_commission_cny_minor"`
+	OverrideCommissionCNYMinor int64  `json:"override_commission_cny_minor"`
+	NetProfitCNYMinor          int64  `json:"net_profit_cny_minor"`
+}
+
+// AgentReportOrderItem exposes itemized CNY revenue, SKU cost, gross profit, commission splits, and net profit per order.
+type AgentReportOrderItem struct {
+	ID                         int64     `json:"id"`
+	OrderNumber                string    `json:"order_number"`
+	Status                     string    `json:"status"`
+	CustomerName               string    `json:"customer_name"`
+	CustomerEmail              string    `json:"customer_email"`
+	DisplayCurrency            string    `json:"display_currency"`
+	TotalMinor                 int64     `json:"total_minor"`
+	SettlementCNYMinor         int64     `json:"settlement_cny_minor"`
+	ShippingCNYMinor           int64     `json:"shipping_cny_minor"`
+	MerchandiseNetCNYMinor     int64     `json:"merchandise_net_cny_minor"`
+	TotalUnits                 int64     `json:"total_units"`
+	ItemsSummary               string    `json:"items_summary"`
+	CostCNYMinor               int64     `json:"cost_cny_minor"`
+	GrossProfitCNYMinor        int64     `json:"gross_profit_cny_minor"`
+	DirectCommissionCNYMinor   int64     `json:"direct_commission_cny_minor"`
+	DirectCommissionRateBPS    int       `json:"direct_commission_rate_bps"`
+	OverrideCommissionCNYMinor int64     `json:"override_commission_cny_minor"`
+	OverrideCommissionRateBPS  int       `json:"override_commission_rate_bps"`
+	TotalCommissionCNYMinor    int64     `json:"total_commission_cny_minor"`
+	NetProfitCNYMinor          int64     `json:"net_profit_cny_minor"`
+	SourceAgentCode            string    `json:"source_agent_code"`
+	SourceAgentName            string    `json:"source_agent_name"`
+	IsDirectOrder              bool      `json:"is_direct_order"`
+	AgentCommissionID          int64     `json:"agent_commission_id"`
+	AgentCommissionType        string    `json:"agent_commission_type"`
+	AgentCommissionRateBPS     int       `json:"agent_commission_rate_bps"`
+	AgentCommissionCNYMinor    int64     `json:"agent_commission_cny_minor"`
+	AgentCommissionStatus      string    `json:"agent_commission_status"`
+	CreatedAt                  time.Time `json:"created_at"`
+}
+
+// AgentReport bundles agent profile metrics, profit/commission KPIs, sub-partner rollups, and order-level financials.
+type AgentReport struct {
+	Agent     AgentItem                `json:"agent"`
+	Summary   AgentProfitSummary       `json:"summary"`
+	SubAgents []AgentSubPartnerSummary `json:"sub_agents" nullable:"false"`
+	Orders    []AgentReportOrderItem   `json:"orders" nullable:"false"`
 }
 
 // CreateAdminAgentInput lets super-admin create either a Level-1 master agent or Level-2 sub-agent.
@@ -98,29 +185,184 @@ func (s *Service) ListAgents(ctx context.Context) ([]AgentItem, error) {
 		if r.ParentAgentID != nil {
 			parentID = *r.ParentAgentID
 		}
+		merchandiseNet := max(r.PaidSalesCnyMinor-r.PaidShippingCnyMinor, 0)
+		estNetProfit := merchandiseNet - r.PaidCostCnyMinor - r.PaidCommissionCnyMinor
 		out = append(out, AgentItem{
-			ID:                      r.ID,
-			AgentCode:               r.AgentCode,
-			Email:                   r.Email,
-			DisplayName:             r.DisplayName,
-			Phone:                   r.Phone,
-			WechatID:                r.WechatID,
-			Level:                   int(r.Level),
-			ParentAgentID:           parentID,
-			ParentAgentCode:         r.ParentAgentCode,
-			ParentAgentName:         r.ParentAgentName,
-			DirectCommissionBPS:     int(r.DirectCommissionBps),
-			OverrideCommissionBPS:   int(r.OverrideCommissionBps),
-			Status:                  r.Status,
-			PayoutAccount:           r.PayoutAccount,
-			CustomerCount:           r.CustomerCount,
-			DirectOrdersCount:       r.DirectOrdersCount,
-			TotalCommissionCHFCents: r.TotalCommissionChfCents,
-			TotalCommissionCNYMinor: r.TotalCommissionCnyMinor,
-			CreatedAt:               r.CreatedAt.UTC(),
+			ID:                          r.ID,
+			AgentCode:                   r.AgentCode,
+			Email:                       r.Email,
+			DisplayName:                 r.DisplayName,
+			Phone:                       r.Phone,
+			WechatID:                    r.WechatID,
+			Level:                       int(r.Level),
+			ParentAgentID:               parentID,
+			ParentAgentCode:             r.ParentAgentCode,
+			ParentAgentName:             r.ParentAgentName,
+			DirectCommissionBPS:         int(r.DirectCommissionBps),
+			OverrideCommissionBPS:       int(r.OverrideCommissionBps),
+			Status:                      r.Status,
+			PayoutAccount:               r.PayoutAccount,
+			CustomerCount:               r.CustomerCount,
+			DirectOrdersCount:           r.DirectOrdersCount,
+			TeamOrdersCount:             r.TeamOrdersCount,
+			PaidOrdersCount:             r.PaidOrdersCount,
+			PaidSalesCNYMinor:           r.PaidSalesCnyMinor,
+			PaidShippingCNYMinor:        r.PaidShippingCnyMinor,
+			PaidCostCNYMinor:            r.PaidCostCnyMinor,
+			PaidCommissionCNYMinor:      r.PaidCommissionCnyMinor,
+			EstimatedNetProfitCNYMinor:  estNetProfit,
+			TotalCommissionCHFCents:     r.TotalCommissionChfCents,
+			TotalCommissionCNYMinor:     r.TotalCommissionCnyMinor,
+			PendingCommissionCNYMinor:   r.PendingCommissionCnyMinor,
+			AvailableCommissionCNYMinor: r.AvailableCommissionCnyMinor,
+			SettledCommissionCNYMinor:   r.SettledCommissionCnyMinor,
+			CreatedAt:                   r.CreatedAt.UTC(),
 		})
 	}
 	return out, nil
+}
+
+// GetAgentReport returns order-level revenue, cost, profit, and commission split analytics for a partner agent.
+func (s *Service) GetAgentReport(ctx context.Context, agentID int64) (AgentReport, error) {
+	if s.pool == nil || agentID <= 0 {
+		return AgentReport{}, ErrNotFound
+	}
+	agents, err := s.ListAgents(ctx)
+	if err != nil {
+		return AgentReport{}, err
+	}
+	var targetAgent AgentItem
+	found := false
+	for _, ag := range agents {
+		if ag.ID == agentID {
+			targetAgent = ag
+			found = true
+			break
+		}
+	}
+	if !found {
+		return AgentReport{}, ErrNotFound
+	}
+
+	queries := sqlcgen.New(s.pool)
+	orderRows, err := queries.ListAdminAgentReportOrders(ctx, agentID)
+	if err != nil {
+		return AgentReport{}, fmt.Errorf("list agent %d report orders: %w", agentID, err)
+	}
+	subRows, err := queries.ListAdminSubAgentProfitStats(ctx, agentID)
+	if err != nil {
+		return AgentReport{}, fmt.Errorf("list agent %d sub-agent profit stats: %w", agentID, err)
+	}
+
+	summary := AgentProfitSummary{
+		TotalOrdersCount:               int64(len(orderRows)),
+		AgentPendingCommissionCNYMinor: targetAgent.PendingCommissionCNYMinor,
+		AgentAvailableCommissionCNYMin: targetAgent.AvailableCommissionCNYMinor,
+		AgentSettledCommissionCNYMinor: targetAgent.SettledCommissionCNYMinor,
+	}
+
+	reportOrders := make([]AgentReportOrderItem, 0, len(orderRows))
+	for _, r := range orderRows {
+		merchandiseNet := max(r.SettlementCnyMinor-r.ShippingCnyMinor, 0)
+		grossProfit := merchandiseNet - r.CostCnyMinor
+		netProfit := grossProfit - r.TotalCommissionCnyMinor
+
+		if isPaidOrderStatus(r.Status) {
+			summary.PaidOrdersCount++
+			summary.PaidSalesCNYMinor += r.SettlementCnyMinor
+			summary.PaidShippingCNYMinor += r.ShippingCnyMinor
+			summary.PaidMerchandiseCNYMinor += merchandiseNet
+			summary.PaidCostCNYMinor += r.CostCnyMinor
+			summary.PaidGrossProfitCNYMinor += grossProfit
+			summary.PaidDirectCommissionCNYMinor += r.DirectCommissionCnyMinor
+			summary.PaidOverrideCommissionCNYMinor += r.OverrideCommissionCnyMinor
+			summary.PaidTotalCommissionCNYMinor += r.TotalCommissionCnyMinor
+			summary.PaidNetProfitCNYMinor += netProfit
+		}
+
+		reportOrders = append(reportOrders, AgentReportOrderItem{
+			ID:                         r.ID,
+			OrderNumber:                r.OrderNumber,
+			Status:                     r.Status,
+			CustomerName:               r.CustomerName,
+			CustomerEmail:              r.CustomerEmail,
+			DisplayCurrency:            strings.TrimSpace(r.DisplayCurrency),
+			TotalMinor:                 r.TotalMinor,
+			SettlementCNYMinor:         r.SettlementCnyMinor,
+			ShippingCNYMinor:           r.ShippingCnyMinor,
+			MerchandiseNetCNYMinor:     merchandiseNet,
+			TotalUnits:                 r.TotalUnits,
+			ItemsSummary:               r.ItemsSummary,
+			CostCNYMinor:               r.CostCnyMinor,
+			GrossProfitCNYMinor:        grossProfit,
+			DirectCommissionCNYMinor:   r.DirectCommissionCnyMinor,
+			DirectCommissionRateBPS:    int(r.DirectCommissionRateBps),
+			OverrideCommissionCNYMinor: r.OverrideCommissionCnyMinor,
+			OverrideCommissionRateBPS:  int(r.OverrideCommissionRateBps),
+			TotalCommissionCNYMinor:    r.TotalCommissionCnyMinor,
+			NetProfitCNYMinor:          netProfit,
+			SourceAgentCode:            r.SourceAgentCode,
+			SourceAgentName:            r.SourceAgentName,
+			IsDirectOrder:              r.IsDirectOrder,
+			AgentCommissionID:          r.AgentCommissionID,
+			AgentCommissionType:        r.AgentCommissionType,
+			AgentCommissionRateBPS:     int(r.AgentCommissionRateBps),
+			AgentCommissionCNYMinor:    r.AgentCommissionCnyMinor,
+			AgentCommissionStatus:      r.AgentCommissionStatus,
+			CreatedAt:                  r.CreatedAt.UTC(),
+		})
+	}
+
+	if summary.PaidMerchandiseCNYMinor > 0 {
+		absProfit := summary.PaidNetProfitCNYMinor
+		negative := absProfit < 0
+		if negative {
+			absProfit = -absProfit
+		}
+		marginBPS := (absProfit*10_000 + summary.PaidMerchandiseCNYMinor/2) / summary.PaidMerchandiseCNYMinor
+		if negative {
+			marginBPS = -marginBPS
+		}
+		summary.NetMarginBPS = marginBPS
+	}
+
+	subAgents := make([]AgentSubPartnerSummary, 0, len(subRows))
+	for _, sr := range subRows {
+		subMerchNet := max(sr.PaidSalesCnyMinor-sr.PaidShippingCnyMinor, 0)
+		subGross := subMerchNet - sr.PaidCostCnyMinor
+		subNet := subGross - sr.DirectCommissionCnyMinor - sr.OverrideCommissionCnyMinor
+		subAgents = append(subAgents, AgentSubPartnerSummary{
+			ID:                         sr.ID,
+			AgentCode:                  sr.AgentCode,
+			DisplayName:                sr.DisplayName,
+			DirectCommissionBPS:        int(sr.DirectCommissionBps),
+			Status:                     sr.Status,
+			DirectOrdersCount:          sr.DirectOrdersCount,
+			PaidOrdersCount:            sr.PaidOrdersCount,
+			PaidSalesCNYMinor:          sr.PaidSalesCnyMinor,
+			PaidCostCNYMinor:           sr.PaidCostCnyMinor,
+			GrossProfitCNYMinor:        subGross,
+			DirectCommissionCNYMinor:   sr.DirectCommissionCnyMinor,
+			OverrideCommissionCNYMinor: sr.OverrideCommissionCnyMinor,
+			NetProfitCNYMinor:          subNet,
+		})
+	}
+
+	return AgentReport{
+		Agent:     targetAgent,
+		Summary:   summary,
+		SubAgents: subAgents,
+		Orders:    reportOrders,
+	}, nil
+}
+
+func isPaidOrderStatus(status string) bool {
+	switch status {
+	case "paid", "processing", "shipped", "delivered":
+		return true
+	default:
+		return false
+	}
 }
 
 // CreateAgent allows the super-admin to create a Level-1 or Level-2 partner account.
@@ -171,14 +413,9 @@ func (s *Service) CreateAgent(ctx context.Context, in CreateAdminAgentInput) (Ag
 		return AgentItem{}, fmt.Errorf("create agent: %w", err)
 	}
 
-	_ = queries.InsertAuditLog(ctx, sqlcgen.InsertAuditLogParams{
-		Actor:      "super_admin",
-		Action:     "agent.created",
-		EntityType: "agent",
-		EntityID:   inserted.AgentCode,
-		Summary:    fmt.Sprintf("Created level-%d partner %s", in.Level, inserted.AgentCode),
-		Metadata:   []byte("{}"),
-	})
+	_ = recordAudit(ctx, queries, "agent.created", "agent", inserted.AgentCode,
+		fmt.Sprintf("Created level-%d partner %s", in.Level, inserted.AgentCode),
+		map[string]string{"level": fmt.Sprint(in.Level)})
 
 	agents, _ := s.ListAgents(ctx)
 	for _, ag := range agents {
@@ -223,14 +460,9 @@ func (s *Service) UpdateAgent(ctx context.Context, agentID int64, in UpdateAdmin
 		return AgentItem{}, fmt.Errorf("update agent %d: %w", agentID, err)
 	}
 
-	_ = queries.InsertAuditLog(ctx, sqlcgen.InsertAuditLogParams{
-		Actor:      "super_admin",
-		Action:     "agent.updated",
-		EntityType: "agent",
-		EntityID:   updated.AgentCode,
-		Summary:    "Updated partner commission or status for " + updated.AgentCode,
-		Metadata:   []byte("{}"),
-	})
+	_ = recordAudit(ctx, queries, "agent.updated", "agent", updated.AgentCode,
+		"Updated partner commission or status for "+updated.AgentCode,
+		map[string]string{"status": updated.Status})
 
 	agents, _ := s.ListAgents(ctx)
 	for _, ag := range agents {

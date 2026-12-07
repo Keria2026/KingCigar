@@ -1,11 +1,14 @@
-import { Button, formatMinorAmount } from "@repo/ui";
+import { toast } from "@repo/liquid-glass";
+import { Button, DialogSkeleton, formatMinorAmount } from "@repo/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type ReactElement, useEffect, useState } from "react";
 import { AdminDialog } from "../../components/ui/admin-dialog";
 import { AdminSelect } from "../../components/ui/admin-select";
+import { Badge } from "../../components/ui/badge";
 import { ADMIN_INPUT_CLASS } from "../../components/ui/input";
 import { adminApiClient, type OrderDetail } from "../../lib/api";
-import { PACKING_PREF_LABELS, statusLabel } from "../../lib/badges";
+import { ORDER_STATUS_BADGES, packingPrefLabel, statusLabel } from "../../lib/badges";
+import { useAdminLang } from "../layout/admin-shell";
 
 const ORDER_STATUSES = [
   "pending_payment",
@@ -17,7 +20,7 @@ const ORDER_STATUSES = [
   "refunded",
 ] as const;
 
-/** Modal Haitao order fulfillment dialog showing +86 recipient details and status controls. */
+/** Centered modal Haitao order fulfillment dialog with status badge, bilingual copy, cancel button, and toast feedback. */
 export function OrderDetailDialog({
   orderNumber,
   onClose,
@@ -25,6 +28,8 @@ export function OrderDetailDialog({
   orderNumber: string | null;
   onClose: () => void;
 }): ReactElement {
+  const { lang } = useAdminLang();
+  const zh = lang === "zh";
   const queryClient = useQueryClient();
   const [nextStatus, setNextStatus] = useState<OrderDetail["status"]>("processing");
   const [carrier, setCarrier] = useState("Swiss Post International / EMS");
@@ -43,7 +48,8 @@ export function OrderDetailDialog({
       const res = await adminApiClient.GET("/v1/admin/orders/{order_number}", {
         params: { path: { order_number: orderNumber } },
       });
-      if (!res.data) throw new Error(res.error?.detail ?? "订单加载失败");
+      if (!res.data)
+        throw new Error(res.error?.detail ?? (zh ? "订单加载失败" : "Failed to load order"));
       return res.data;
     },
   });
@@ -85,12 +91,15 @@ export function OrderDetailDialog({
         },
       });
       if (res.error) {
-        setErrorMsg(res.error.detail ?? "Update failed");
+        setErrorMsg(res.error.detail ?? (zh ? "更新失败" : "Update failed"));
         return;
       }
       await queryClient.invalidateQueries({ queryKey: ["admin-orders"] });
       await queryClient.invalidateQueries({ queryKey: ["admin-order-detail", orderNumber] });
       await queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
+      toast.success(zh ? "订单状态已保存" : "Order updated", {
+        description: `${order.order_number} · ${statusLabel(nextStatus, lang)}`,
+      });
       onClose();
     } finally {
       setSaving(false);
@@ -98,69 +107,88 @@ export function OrderDetailDialog({
   };
 
   return (
-    <AdminDialog open={orderNumber !== null} onClose={onClose} title={`订单 ${orderNumber ?? ""}`}>
+    <AdminDialog
+      open={orderNumber !== null}
+      onClose={onClose}
+      title={`${zh ? "订单详情" : "Order"} · ${orderNumber ?? ""}`}
+    >
       {order ? (
-        <div className="space-y-5 text-xs">
-          <div className="flex items-center justify-between rounded border border-[#e2ddd2] bg-[#faf8f4] p-3.5">
+        <div className="space-y-5 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e2ddd2] bg-[#faf8f4] p-4">
             <div>
               <p className="font-bold text-[#0f2140]">{order.customer_name}</p>
-              <p className="text-slate-600">
+              <p className="mt-0.5 text-xs text-slate-600">
                 {order.customer_phone} · {order.customer_email}
               </p>
             </div>
-            <span className="font-medium">{statusLabel(order.status)}</span>
+            <Badge
+              className={
+                ORDER_STATUS_BADGES[order.status] ?? "border-stone-200 bg-stone-50 text-slate-700"
+              }
+            >
+              {statusLabel(order.status, lang)}
+            </Badge>
           </div>
 
-          <div className="rounded border border-[#e2ddd2] p-3.5">
-            <p className="font-bold text-[#0f2140]">收货地址</p>
-            <p className="mt-1 text-slate-700">
+          <div className="rounded-xl border border-[#e2ddd2] p-4">
+            <p className="text-xs font-bold text-slate-600">
+              {zh ? "收货地址" : "Shipping address"}
+            </p>
+            <p className="mt-1 text-slate-800">
               [{order.shipping_country}] {order.shipping_state} {order.shipping_city}{" "}
               {order.shipping_address_line1} ({order.shipping_postal_code})
             </p>
-            <p className="mt-1.5 font-semibold text-[#1e3872]">
-              {PACKING_PREF_LABELS[order.shipping_preference] ?? order.shipping_preference}
+            <p className="mt-2 text-xs font-semibold text-[#1e3872]">
+              {packingPrefLabel(order.shipping_preference, lang)}
             </p>
             {order.order_note ? (
-              <p className="mt-1 rounded bg-amber-50 p-2 text-amber-950">
-                买家备注： {order.order_note}
+              <p className="mt-2 rounded-lg bg-amber-50 p-2.5 text-xs text-amber-950">
+                {zh ? "买家备注：" : "Customer note: "} {order.order_note}
               </p>
             ) : null}
           </div>
 
-          <ul className="space-y-2 rounded border border-[#e2ddd2] p-3.5">
+          <ul className="space-y-2 rounded-xl border border-[#e2ddd2] p-4 text-sm">
             {order.items.map((item) => (
-              <li key={item.id} className="flex justify-between gap-3">
-                <span>
-                  {item.product_title} ({item.packaging_label} × {item.total_units})
+              <li key={item.id} className="flex items-center justify-between gap-3">
+                <span className="text-[#0f2140]">
+                  {item.product_title}{" "}
+                  <span className="text-xs text-slate-600">
+                    ({item.packaging_label} × {item.total_units})
+                  </span>
+                </span>
+                <span className="shrink-0 font-semibold text-[#0f2140] tabular-nums">
+                  {formatMinorAmount(item.line_total_minor, order.display_currency, lang)}
                 </span>
               </li>
             ))}
           </ul>
+
           <dl className="space-y-2 border-t border-stone-200 px-1 pt-3 text-sm tabular-nums">
             {order.display_currency !== "CNY" && (
-              <div className="flex items-center justify-between gap-3">
-                <dt>支付金额</dt>
-                <dd>{formatMinorAmount(order.total_minor, order.display_currency, "zh")}</dd>
+              <div className="flex items-center justify-between gap-3 text-slate-600">
+                <dt>{zh ? "原币支付金额" : "Paid amount"}</dt>
+                <dd>{formatMinorAmount(order.total_minor, order.display_currency, lang)}</dd>
               </div>
             )}
-            <div className="flex items-center justify-between gap-3 font-semibold">
-              <dt>结算金额</dt>
-              <dd>{formatMinorAmount(order.settlement_cny_minor, "CNY", "zh")}</dd>
+            <div className="flex items-center justify-between gap-3 font-bold text-[#0f2140]">
+              <dt>{zh ? "人民币结算金额" : "Settlement (CNY)"}</dt>
+              <dd>{formatMinorAmount(order.settlement_cny_minor, "CNY", lang)}</dd>
             </div>
           </dl>
 
-          <form onSubmit={(e) => void handleUpdate(e)} className="space-y-3 border-t pt-4">
+          <form onSubmit={(e) => void handleUpdate(e)} className="space-y-3.5 border-t pt-4">
             <AdminSelect
-              label="订单状态"
+              label={zh ? "订单状态" : "Order status"}
               value={nextStatus}
               onValueChange={setNextStatus}
               options={ORDER_STATUSES.filter(
                 (status) => status === order.status || order.allowed_transitions.includes(status),
-              ).map((status) => ({ value: status, label: statusLabel(status) }))}
+              ).map((status) => ({ value: status, label: statusLabel(status, lang) }))}
             />
 
             <label className="block">
-              <span className="font-semibold text-[#0f2140]">承运商</span>
+              <span className="font-semibold text-[#0f2140]">{zh ? "承运商" : "Carrier"}</span>
               <input
                 value={carrier}
                 onChange={(event) => setCarrier(event.target.value)}
@@ -169,7 +197,9 @@ export function OrderDetailDialog({
             </label>
 
             <label className="block">
-              <span className="font-semibold text-[#0f2140]">运单号</span>
+              <span className="font-semibold text-[#0f2140]">
+                {zh ? "运单号" : "Tracking number"}
+              </span>
               <input
                 value={trackingNumber}
                 onChange={(event) => setTrackingNumber(event.target.value)}
@@ -179,7 +209,7 @@ export function OrderDetailDialog({
             </label>
 
             <label className="block">
-              <span className="font-semibold text-[#0f2140]">操作备注</span>
+              <span className="font-semibold text-[#0f2140]">{zh ? "操作备注" : "Note"}</span>
               <input
                 value={note}
                 onChange={(event) => setNote(event.target.value)}
@@ -187,26 +217,34 @@ export function OrderDetailDialog({
               />
             </label>
 
-            {errorMsg ? <p className="text-xs font-semibold text-[#ab0000]">{errorMsg}</p> : null}
+            {errorMsg ? (
+              <p
+                role="alert"
+                className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800"
+              >
+                {errorMsg}
+              </p>
+            ) : null}
 
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex justify-end gap-2.5 border-t border-stone-200 pt-3.5">
+              <Button variant="secondary" onClick={onClose} disabled={saving}>
+                {zh ? "取消" : "Cancel"}
+              </Button>
               <Button type="submit" disabled={saving}>
-                {saving ? "保存中…" : "保存订单"}
+                {saving ? (zh ? "保存中…" : "Saving…") : zh ? "保存订单" : "Save order"}
               </Button>
             </div>
           </form>
         </div>
       ) : detailQuery.isError ? (
-        <p role="alert" className="text-sm text-red-800">
-          {detailQuery.error.message}{" "}
-          <button type="button" className="underline" onClick={() => void detailQuery.refetch()}>
-            重试
-          </button>
-        </p>
+        <div role="alert" className="flex items-center justify-between gap-3 text-sm text-rose-800">
+          <span>{detailQuery.error.message}</span>
+          <Button variant="secondary" size="sm" onClick={() => void detailQuery.refetch()}>
+            {zh ? "重试" : "Retry"}
+          </Button>
+        </div>
       ) : orderNumber !== null ? (
-        <p role="status" className="text-sm text-slate-600">
-          正在加载订单…
-        </p>
+        <DialogSkeleton />
       ) : null}
     </AdminDialog>
   );
