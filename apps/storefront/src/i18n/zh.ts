@@ -39,7 +39,7 @@ export const ZH_COPY: StorefrontCopy = {
       badge: "SWISS BONDED · 日内瓦 18°C / 69% RH",
       headline: "瑞士日内瓦自由港恒湿直邮中国",
       subheadline:
-        "全站采用瑞士法郎基准直采价透明折算人民币，订单同仓内置 Boveda 69% 保湿袋，提供瑞士邮政转中国 EMS 原盒密封或智能分箱服务。",
+        "全站统一人民币透明直采标价，订单同仓内置 Boveda 69% 保湿袋，提供瑞士邮政转中国 EMS 原盒密封或智能分箱服务。",
       ctaLabel: "浏览全站名茄目录",
       ctaHref: "/shop",
       secondaryCtaLabel: "查看海淘清关方案",
@@ -131,7 +131,7 @@ export const ZH_COPY: StorefrontCopy = {
   },
   shop: {
     title: "全部雪茄与奢华配件",
-    subtitle: "瑞士保税现货 · 支持人民币/瑞郎多币种结算与条件筛选",
+    subtitle: "瑞士保税现货 · 人民币明码标价与多维条件筛选",
     breadcrumbHome: "首页",
     breadcrumbShop: "全部商品",
     filterHeading: "条件筛选",

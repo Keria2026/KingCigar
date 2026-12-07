@@ -117,7 +117,7 @@ export const STATIC_PAGES_ZH: Record<string, StaticPolicyPage> = {
     sections: [
       {
         heading: "国际运费与满额包邮标准",
-        body: "人民币订单满 ¥3,000（瑞士法郎满 Fr. 400）自动免除 Swiss Post International 挂号空运运费；未满门槛按统一低费率计费。通常发往中国一线城市约 8–14 个工作日。",
+        body: "人民币订单满 ¥1,500 自动免除 Swiss Post International 挂号空运运费；未满门槛按统一低费率 ¥228 计费。通常发往中国一线城市约 8–14 个工作日。",
       },
       {
         heading: "三种海淘封装策略说明",
@@ -194,7 +194,7 @@ export const STATIC_PAGES_EN: Record<string, StaticPolicyPage> = {
     sections: [
       {
         heading: "Complimentary Threshold & Transit",
-        body: "Orders exceeding ¥3,000 (or Fr. 400 equivalent) qualify automatically for free Swiss Post Registered Air Mail delivery across China and worldwide.",
+        body: "Orders exceeding ¥1,500 CNY qualify automatically for free Swiss Post Registered Air Mail delivery across China and worldwide.",
       },
       {
         heading: "Three Bonded Packing Modes",

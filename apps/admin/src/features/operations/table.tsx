@@ -5,6 +5,7 @@ import { useAdminLang } from "../layout/admin-shell";
 
 export interface WorkspaceColumn<T> {
   label: string;
+  header?: ReactNode;
   cell: (row: T) => ReactNode;
   align?: "left" | "right" | "center";
   sortValue?: (row: T) => string | number;
@@ -92,7 +93,9 @@ export function WorkspaceTable<T>({
                   scope="col"
                   className={`whitespace-nowrap px-4 py-3 font-semibold ${alignClass}`}
                 >
-                  {col.sortValue ? (
+                  {col.header ? (
+                    col.header
+                  ) : col.sortValue ? (
                     <button
                       type="button"
                       onClick={() => toggleSort(col.label)}

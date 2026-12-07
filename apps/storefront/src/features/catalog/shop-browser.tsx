@@ -90,7 +90,7 @@ export function ShopBrowser({
   const [isPending, startTransition] = useTransition();
 
   // Compute integer budget ceiling from displayed catalog currency (strict zero-float arithmetic).
-  const displayCurrency = products[0]?.currency ?? (zh ? "CNY" : "CHF");
+  const displayCurrency = products[0]?.currency ?? "CNY";
   const maxCatalogMinor = useMemo(
     () => products.reduce((highest, item) => Math.max(highest, item.sale_price_minor), 0),
     [products],

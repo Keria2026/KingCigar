@@ -43,8 +43,8 @@ export function CreateProduct({ refresh }: { refresh: () => unknown }) {
             if (priceCents === null || priceCents < 100) {
               throw new Error(
                 zh
-                  ? "请输入有效的默认售价（至少 1.00 CHF，例如 420.00）。"
-                  : "Enter a valid CHF price (at least 1.00, e.g. 420.00).",
+                  ? "请输入有效的默认售价（至少 1.00 元人民币，例如 1500.00）。"
+                  : "Enter a valid CNY price (at least 1.00, e.g. 1500.00).",
               );
             }
             const originCode = formText(form, "origin").toUpperCase();
@@ -116,7 +116,7 @@ export function CreateProduct({ refresh }: { refresh: () => unknown }) {
           <TextField name="sku" label={zh ? "默认 SKU 编码" : "Default SKU code"} required />
           <label>
             <span className="font-medium text-[#0f2140]">
-              {zh ? "默认售价（CHF）" : "Default price (CHF)"}
+              {zh ? "默认售价（人民币 ¥）" : "Default price (CNY ¥)"}
             </span>
             <input
               className="ops-input tabular-nums"
@@ -124,7 +124,7 @@ export function CreateProduct({ refresh }: { refresh: () => unknown }) {
               type="number"
               min={1}
               step="0.01"
-              defaultValue="180.00"
+              defaultValue="1500.00"
               required
             />
           </label>

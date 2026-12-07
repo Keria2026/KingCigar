@@ -10,7 +10,7 @@ import { formatMinorToMajorInput, parseMajorToMinor } from "../../lib/money-inpu
 import { useAdminLang } from "../layout/admin-shell";
 import { SkuMediaManager } from "./sku-media-manager";
 
-/** Centered dialog form for creating or editing a cigar SKU variant with strict integer CHF math and live margin preview. */
+/** Centered dialog form for creating or editing a cigar SKU variant with strict integer CNY math and live margin preview. */
 export function SkuEditorDialog({
   open,
   sku,
@@ -82,9 +82,9 @@ export function SkuEditorDialog({
       setSticksCount("25");
       setPackagingLabelZh("原装 25 支木盒");
       setPackagingLabelEn("Box of 25");
-      setSaleMajor("400.00");
-      setCompareMajor("450.00");
-      setCostMajor("240.00");
+      setSaleMajor("3200.00");
+      setCompareMajor("3600.00");
+      setCostMajor("1920.00");
       setAvailableStock("15");
       setLowStockThreshold("5");
       setWeightGrams("680");
@@ -120,7 +120,7 @@ export function SkuEditorDialog({
     const costCents = parseMajorToMinor(costMajor);
     if (saleCents === null || compareCents === null || costCents === null) {
       setErrorMsg(
-        zh ? "CHF 金额格式无效（示例：814.00）" : "Invalid CHF amount format (use e.g. 814.00)",
+        zh ? "人民币金额格式无效（示例：3200.00）" : "Invalid CNY amount format (use e.g. 3200.00)",
       );
       return;
     }
@@ -308,7 +308,7 @@ export function SkuEditorDialog({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <label className="block">
             <span className="font-semibold text-[#0f2140]">
-              {zh ? "CHF 销售价 *" : "Sale price (CHF) *"}
+              {zh ? "销售价（人民币 ¥）*" : "Sale price (CNY ¥) *"}
             </span>
             <input
               required
@@ -319,7 +319,7 @@ export function SkuEditorDialog({
           </label>
           <label className="block">
             <span className="font-semibold text-[#0f2140]">
-              {zh ? "CHF 原价 *" : "Compare-at (CHF) *"}
+              {zh ? "原价（人民币 ¥）*" : "Compare-at (CNY ¥) *"}
             </span>
             <input
               required
@@ -330,7 +330,7 @@ export function SkuEditorDialog({
           </label>
           <label className="block">
             <span className="font-semibold text-[#0f2140]">
-              {zh ? "CHF 采购成本" : "Unit cost (CHF)"}
+              {zh ? "采购成本（人民币 ¥）" : "Unit cost (CNY ¥)"}
             </span>
             <input
               value={costMajor}
@@ -345,7 +345,7 @@ export function SkuEditorDialog({
             <span className="font-medium text-slate-700">
               {zh ? "预估单件毛利：" : "Est. gross margin: "}
               <strong className={grossProfitCents >= 0 ? "text-emerald-800" : "text-rose-700"}>
-                {formatMinorAmount(grossProfitCents, "CHF", lang)} ({Math.trunc(marginBps / 100)}.
+                {formatMinorAmount(grossProfitCents, "CNY", lang)} ({Math.trunc(marginBps / 100)}.
                 {String(Math.abs(marginBps) % 100).padStart(2, "0")}%)
               </strong>
             </span>

@@ -659,7 +659,7 @@ func (s *Service) resolveCurrency(ctx context.Context, queries *sqlcgen.Queries,
 	fbRow, fbErr := queries.GetCurrencyByCode(ctx, s.defaultCurrency)
 	if fbErr != nil {
 		if errors.Is(fbErr, pgx.ErrNoRows) {
-			return "CNY", 8_150_000, nil
+			return "CNY", pricing.PPMScale, nil
 		}
 		return "", 0, fmt.Errorf("lookup fallback currency %s: %w", s.defaultCurrency, fbErr)
 	}

@@ -121,7 +121,7 @@ test.describe
   .serial("KingCigar Full-Scenario Real-User E2E", () => {
     let createdOrderNumber = "";
 
-    test("1. Storefront homepage, Radix currency switch, path-preserving language switch, mega-menu & live GlassSearch", async ({
+    test("1. Storefront homepage, unified CNY pricing, path-preserving language switch, mega-menu & live GlassSearch", async ({
       page,
     }) => {
       const guard = await setupPage(page);
@@ -134,17 +134,10 @@ test.describe
       // Zero visible raw browser <select> elements on the homepage.
       await expect(page.locator('select:not([aria-hidden="true"])')).toHaveCount(0);
 
-      // Switch display currency CNY -> CHF via Radix Select and verify CHF price formatting updates.
-      const currencyTrigger = page.getByRole("combobox", { name: "Currency selector" });
-      await currencyTrigger.click();
-      await page.getByRole("option", { name: "CHF" }).click();
-      await expect(currencyTrigger).toContainText("CHF");
-      await expect(page.locator("article").first()).toContainText(/CHF|瑞士法郎/);
-
-      // Switch back to CNY.
-      await currencyTrigger.click();
-      await page.getByRole("option", { name: "CNY" }).click();
-      await expect(currencyTrigger).toContainText("CNY");
+      // Verify unified CNY pricing across storefront (no multi-currency CHF/USD switcher).
+      await expect(banner).toContainText("¥ CNY");
+      await expect(page.locator("article").first()).toContainText("¥");
+      await expect(page.locator("article").first()).not.toContainText(/CHF|瑞士法郎/);
 
       // Hover primary "雪茄" trigger to open hover-intent Mega-Menu.
       const cigarsNavBtn = banner.locator("nav button").first();
@@ -383,7 +376,11 @@ test.describe
       await page.getByRole("button", { name: "隐藏密码" }).click();
       await page.getByRole("button", { name: "安全登录" }).click();
 
-      // B. Verify grouped 4-domain sidebar renders cleanly.
+      // B. Verify simplified admin name ("顶级管理员") and grouped 4-domain sidebar.
+      const adminBanner = page.getByRole("banner");
+      await expect(adminBanner).toContainText("顶级管理员");
+      await expect(adminBanner).not.toContainText("日内瓦顶级管理员");
+      await expect(adminBanner).not.toContainText("Super Admin");
       const sidebarNav = page.locator("#admin-nav");
       await expect(sidebarNav).toContainText("经营与履约");
       await expect(sidebarNav).toContainText("商品与库存");
@@ -445,7 +442,7 @@ test.describe
       guard.assertClean("Scenario 4: Admin Auth/Ctrl+K Search/Orders/Returns/Bilingual");
     });
 
-    test("5. Admin operations workflows: SKU margin preview & CRUD cleanup, Inventory 4 GlassTabs + SKU picker, Collections picker, Marketing CHF budget, Roles & Agents report", async ({
+    test("5. Admin operations workflows: CNY SKU margin preview & CRUD cleanup, Catalog grouped shelf actions, Inventory 4 GlassTabs, left-aligned Collections editor, Marketing CNY budget, Roles & Agents report", async ({
       page,
     }) => {
       test.skip(!ADMIN_PASSWORD, "PRIMARY_ADMIN_PASSWORD not provided in environment");
@@ -458,13 +455,17 @@ test.describe
       await page.getByRole("button", { name: "安全登录" }).click();
       await expect(page.locator("#admin-nav")).toBeVisible();
 
-      // A. SKUs: live margin preview + Radix Switch + create & delete test SKU cleanly.
+      // A. SKUs: live CNY margin preview + Radix Switch + create & delete test SKU cleanly.
       await page.locator("#admin-nav a", { hasText: "SKU 与库存" }).click();
       await expect(page.locator("main h1")).toContainText("SKU");
+      await expect(page.locator("main")).not.toContainText("CHF");
       await page.getByRole("button", { name: "新增 SKU" }).click();
       const skuDialog = page.locator("dialog[open]").first();
       await expect(skuDialog).toBeVisible();
+      await expect(skuDialog).toContainText("销售价（人民币 ¥）");
       await expect(skuDialog).toContainText("预估单件毛利");
+      await expect(skuDialog).toContainText("¥");
+      await expect(skuDialog).not.toContainText("CHF");
       await expect(skuDialog.locator('[role="switch"]')).toHaveCount(2);
 
       await skuDialog
@@ -474,18 +475,42 @@ test.describe
       await skuDialog.getByRole("button", { name: "保存 SKU 规格" }).click();
       await expect(skuDialog).toBeHidden();
 
-      // Verify new SKU appears in table, then delete it via confirmation dialog to leave DB clean.
+      // Verify new SKU appears in table with CNY price, then delete it via confirmation dialog to leave DB clean.
       const skuSearch = page.locator('input[aria-label="搜索 SKU"]');
       await skuSearch.fill(TEST_SKU_CODE);
       const createdSkuRow = page.locator("tr", { hasText: TEST_SKU_CODE });
       await expect(createdSkuRow).toBeVisible();
+      await expect(createdSkuRow).toContainText("¥");
       await createdSkuRow.getByRole("button", { name: "删除" }).click();
       const delDialog = page.locator("dialog[open]").first();
       await delDialog.getByRole("button", { name: "确认删除 SKU" }).click();
       await expect(delDialog).toBeHidden();
       await expect(createdSkuRow).toHaveCount(0);
 
-      // B. Inventory: walk all 4 GlassTabs and verify PO dialog uses SKU dropdown selector (not numeric SKU ID).
+      // A2. Catalog: verify multi-select fixed right-side batch toolbar (zero table shift) & row grouped 上架/下架 actions.
+      await page.locator("#admin-nav a", { hasText: "商品管理" }).click();
+      await expect(page.locator("main h1")).toContainText("商品管理");
+      const catalogTable = page.locator("main table").first();
+      await expect(catalogTable).toBeVisible();
+      const beforeTableY = (await catalogTable.boundingBox())?.y ?? 0;
+      const firstRowShelfGroup = catalogTable
+        .locator("tbody tr")
+        .first()
+        .locator("fieldset")
+        .first();
+      await expect(firstRowShelfGroup).toContainText("上架");
+      await expect(firstRowShelfGroup).toContainText("下架");
+
+      // Check first product checkbox -> verify fixed batch toolbar fades in WITHOUT shifting table vertically!
+      await catalogTable.locator("tbody tr").first().locator('input[type="checkbox"]').click({
+        force: true,
+      });
+      await expect(page.locator('[aria-label="批量上下架分组"]')).toBeVisible();
+      const afterTableY = (await catalogTable.boundingBox())?.y ?? 0;
+      expect(Math.abs(afterTableY - beforeTableY)).toBeLessThanOrEqual(1);
+      await page.getByRole("button", { name: "取消", exact: true }).click();
+
+      // B. Inventory: walk all 4 GlassTabs, confirm ZERO scrollbars appear, and verify PO dialog uses SKU dropdown selector.
       await page.locator("#admin-nav a", { hasText: "库存作业" }).click();
       await expect(page.locator("main h1")).toContainText("库存作业中心");
       const invTabs = page.locator('[aria-label="库存作业板块"]');
@@ -494,6 +519,10 @@ test.describe
       await invTabs.locator("button", { hasText: "调拨记录" }).click();
       await invTabs.locator("button", { hasText: "库存流水" }).click();
       await invTabs.locator("button", { hasText: "库位余额" }).click();
+      const hasOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      );
+      expect(hasOverflow).toBe(false);
 
       await page.getByRole("button", { name: "新增采购单" }).click();
       const poDialog = page.locator("dialog[open]").first();
@@ -502,21 +531,27 @@ test.describe
       await poDialog.getByRole("button", { name: "取消" }).click();
       await expect(poDialog).toBeHidden();
 
-      // C. Collections: verify manual product picker checklist replaces comma-separated IDs.
+      // C. Collections: verify edit dialog launched from right-aligned action cell is 100% left-aligned & uses product picker.
       await page.locator("#admin-nav a", { hasText: "商品系列" }).click();
-      await page.getByRole("button", { name: "创建系列" }).click();
-      const colDialog = page.locator("dialog[open]").first();
-      await expect(colDialog).toContainText("选择包含商品");
-      await expect(colDialog).not.toContainText("逗号分隔");
-      await colDialog.getByRole("button", { name: "取消" }).click();
-      await expect(colDialog).toBeHidden();
+      await page.getByRole("button", { name: "编辑系列" }).first().click();
+      const editColDialog = page.locator("dialog[open]").first();
+      await expect(editColDialog).toBeVisible();
+      const labelAlign = await editColDialog
+        .locator("label")
+        .first()
+        .evaluate((el) => getComputedStyle(el).textAlign);
+      expect(["left", "start"]).toContain(labelAlign);
+      await expect(editColDialog).toContainText("选择包含商品");
+      await expect(editColDialog).not.toContainText("逗号分隔");
+      await editColDialog.getByRole("button", { name: "取消" }).click();
+      await expect(editColDialog).toBeHidden();
 
-      // D. Marketing: verify Campaign budget uses CHF major units (never CHF cents).
+      // D. Marketing: verify Campaign budget uses CNY major units (never CHF).
       await page.locator("#admin-nav a", { hasText: "营销与折扣" }).click();
       await page.getByRole("button", { name: "新增营销活动" }).click();
       const mktDialog = page.locator("dialog[open]").first();
-      await expect(mktDialog).toContainText("活动预算（CHF）");
-      await expect(mktDialog).not.toContainText("CHF 分");
+      await expect(mktDialog).toContainText("活动预算（人民币 ¥）");
+      await expect(mktDialog).not.toContainText("CHF");
       await mktDialog.getByRole("button", { name: "取消" }).click();
       await expect(mktDialog).toBeHidden();
 

@@ -26,8 +26,8 @@ export function AdminDialog({
 }) {
   return (
     <Modal open={open} label={title} onClose={onClose}>
-      <div className="kc-modal-surface admin-dialog-surface" data-size={size}>
-        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-stone-200 px-5 py-3.5 sm:px-6">
+      <div className="kc-modal-surface admin-dialog-surface text-left" data-size={size}>
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-stone-200 px-5 py-3.5 text-left sm:px-6">
           <h2 className="min-w-0 break-words text-lg font-semibold text-[#0f2140]">{title}</h2>
           <button
             type="button"
@@ -39,7 +39,7 @@ export function AdminDialog({
           </button>
         </header>
         <AdminDialogCloseContext.Provider value={onClose}>
-          <div className="admin-dialog-body min-h-0 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
+          <div className="admin-dialog-body min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain px-5 py-5 text-left sm:px-6">
             {children}
           </div>
         </AdminDialogCloseContext.Provider>

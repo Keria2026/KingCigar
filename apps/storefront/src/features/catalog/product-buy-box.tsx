@@ -163,7 +163,7 @@ export function ProductBuyBox({
           <p className="mb-2.5 text-xs font-bold tracking-wider text-[#0f2140]">
             {copy.pdp.selectBundleTier}
           </p>
-          <div className="overflow-x-auto pb-1">
+          <div className="kc-tabs-rail -mx-3 -my-2 px-3 py-2">
             <GlassTabs
               aria-label={copy.pdp.selectBundleTier}
               size="md"

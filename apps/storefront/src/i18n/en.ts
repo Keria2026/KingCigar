@@ -39,7 +39,7 @@ export const EN_COPY: StorefrontCopy = {
       badge: "GENEVA FREEPORT · 18°C / 69% RH",
       headline: "Climate-Controlled Swiss Humidor Dispatch",
       subheadline:
-        "Transparent Swiss franc pricing converted cleanly at checkout. Every order ships sealed with a 69% Boveda humidification packet.",
+        "Transparent CNY pricing with zero hidden fees at checkout. Every order ships sealed with a 69% Boveda humidification packet.",
       ctaLabel: "Browse Full Catalog",
       ctaHref: "/shop",
       secondaryCtaLabel: "Shipping & Customs Guide",

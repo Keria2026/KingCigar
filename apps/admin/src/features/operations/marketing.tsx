@@ -313,8 +313,8 @@ function DiscountEditor({
                 ? "减免比例（%）"
                 : "Percentage (%)"
               : zh
-                ? "减免金额（CHF）"
-                : "Fixed discount (CHF)"}
+                ? "减免金额（人民币 ¥）"
+                : "Fixed discount (CNY ¥)"}
           </span>
           <input
             className="ops-input tabular-nums"
@@ -332,7 +332,7 @@ function DiscountEditor({
       )}
       <label>
         <span className="font-medium text-[#0f2140]">
-          {zh ? "最低消费门槛（CHF）" : "Minimum order (CHF)"}
+          {zh ? "最低消费门槛（人民币 ¥）" : "Minimum order (CNY ¥)"}
         </span>
         <input
           className="ops-input tabular-nums"
@@ -384,8 +384,8 @@ function CampaignEditor({
         if (budgetCents === null) {
           throw new Error(
             zh
-              ? "请输入有效的 CHF 预算金额（如 500.00）。"
-              : "Enter a valid CHF budget (e.g. 500.00).",
+              ? "请输入有效的人民币预算金额（如 5000.00）。"
+              : "Enter a valid CNY budget (e.g. 5000.00).",
           );
         }
         const body = {
@@ -432,7 +432,7 @@ function CampaignEditor({
       />
       <label>
         <span className="font-medium text-[#0f2140]">
-          {zh ? "活动预算（CHF）" : "Budget (CHF)"}
+          {zh ? "活动预算（人民币 ¥）" : "Budget (CNY ¥)"}
         </span>
         <input
           className="ops-input tabular-nums"

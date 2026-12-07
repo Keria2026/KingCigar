@@ -38,7 +38,7 @@ export function PaymentEditorDialog({
   const [publicKey, setPublicKey] = useState("");
   const [secretKey, setSecretKey] = useState("");
   const [webhookSecret, setWebhookSecret] = useState("");
-  const [currenciesText, setCurrenciesText] = useState("CNY, CHF, USD");
+  const [currenciesText, setCurrenciesText] = useState("CNY");
   const [isEnabled, setIsEnabled] = useState(true);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -73,7 +73,7 @@ export function PaymentEditorDialog({
       setPublicKey("");
       setSecretKey("");
       setWebhookSecret("");
-      setCurrenciesText("CNY, CHF, USD");
+      setCurrenciesText("CNY");
       setIsEnabled(true);
     }
     setErrorMsg(null);

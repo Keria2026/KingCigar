@@ -19,7 +19,7 @@ export async function generateMetadata({
   if (!isSupportedLocale(locale)) {
     return {};
   }
-  const detail = await fetchCollectionDetail(slug, locale, locale === "zh" ? "CNY" : "CHF");
+  const detail = await fetchCollectionDetail(slug, locale, "CNY");
   return {
     title: detail?.collection.title ?? slug,
     description: detail?.collection.description ?? "",

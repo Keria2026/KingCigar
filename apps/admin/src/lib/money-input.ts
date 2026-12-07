@@ -1,5 +1,5 @@
 /**
- * Parses a decimal string CHF amount (e.g. "814.00") strictly into integer cents (81400)
+ * Parses a decimal string CNY amount (e.g. "3200.00") strictly into integer fen (320000)
  * using string splitting to avoid IEEE-754 floating-point precision drift.
  */
 export function parseMajorToMinor(raw: string): number | null {
@@ -19,7 +19,7 @@ export function parseMajorToMinor(raw: string): number | null {
   return total;
 }
 
-/** Converts integer CHF cents into a normalized major-unit decimal string without floats. */
+/** Converts integer CNY fen into a normalized major-unit decimal string without floats. */
 export function formatMinorToMajorInput(cents: number): string {
   if (!Number.isSafeInteger(cents) || cents < 0) {
     return "0.00";

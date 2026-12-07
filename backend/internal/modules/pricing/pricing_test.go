@@ -44,22 +44,23 @@ func TestCalculateQuoteHaitaoRules(t *testing.T) {
 				ProductTitle:      "Test Single",
 				PackagingLabel:    "Single",
 				SticksCount:       1,
-				BasePriceCHFCents: 4400, // CHF 44.00 -> below CHF 185 free shipping
+				BasePriceCHFCents: 35860, // ¥358.60 -> below ¥1,500 free shipping
 				BundleQty:         1,
 				Quantity:          1,
 			},
-		}, 1_000_000, "CHF")
+		}, pricing.PPMScale, "CNY")
 		if err != nil {
 			t.Fatalf("CalculateQuote error: %v", err)
 		}
-		if q.ShippingMinor != 2800 {
-			t.Fatalf("ShippingMinor = %d, want 2800", q.ShippingMinor)
+		if q.ShippingMinor != pricing.StandardShippingCHFCents {
+			t.Fatalf("ShippingMinor = %d, want %d", q.ShippingMinor, pricing.StandardShippingCHFCents)
 		}
 		if q.FreeGiftIncluded {
 			t.Fatal("expected FreeGiftIncluded = false for single low-value item")
 		}
-		if q.TotalMinor != 7200 {
-			t.Fatalf("TotalMinor = %d, want 7200", q.TotalMinor)
+		wantTotal := int64(35860) + pricing.StandardShippingCHFCents
+		if q.TotalMinor != wantTotal {
+			t.Fatalf("TotalMinor = %d, want %d", q.TotalMinor, wantTotal)
 		}
 	})
 
@@ -72,11 +73,11 @@ func TestCalculateQuoteHaitaoRules(t *testing.T) {
 				ProductTitle:      "Robusto Box",
 				PackagingLabel:    "Box of 20",
 				SticksCount:       20,
-				BasePriceCHFCents: 81400, // CHF 814.00
+				BasePriceCHFCents: 663410, // ¥6,634.10
 				BundleQty:         2,
 				Quantity:          1,
 			},
-		}, 8_150_000, "CNY")
+		}, pricing.PPMScale, "CNY")
 		if err != nil {
 			t.Fatalf("CalculateQuote error: %v", err)
 		}

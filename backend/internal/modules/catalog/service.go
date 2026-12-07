@@ -277,11 +277,7 @@ type resolvedCurrency struct {
 func (s *Service) resolveCurrency(ctx context.Context, raw string) (resolvedCurrency, error) {
 	requested := normalizeCurrency(raw, s.defaultCurrency)
 	if s.repo == nil {
-		rate := int64(8_150_000)
-		if requested == "CHF" {
-			rate = pricing.PPMScale
-		}
-		return resolvedCurrency{code: requested, ratePPM: rate}, nil
+		return resolvedCurrency{code: "CNY", ratePPM: pricing.PPMScale}, nil
 	}
 
 	row, err := s.repo.GetCurrencyByCode(ctx, requested)
@@ -298,7 +294,7 @@ func (s *Service) resolveCurrency(ctx context.Context, raw string) (resolvedCurr
 	fallbackRow, fbErr := s.repo.GetCurrencyByCode(ctx, s.defaultCurrency)
 	if fbErr != nil {
 		if errors.Is(fbErr, pgx.ErrNoRows) {
-			return resolvedCurrency{code: "CNY", ratePPM: 8_150_000}, nil
+			return resolvedCurrency{code: "CNY", ratePPM: pricing.PPMScale}, nil
 		}
 		return resolvedCurrency{}, fmt.Errorf("lookup fallback currency %s: %w", s.defaultCurrency, fbErr)
 	}

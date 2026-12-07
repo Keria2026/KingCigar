@@ -166,14 +166,14 @@ func (s *Service) GetConfig(ctx context.Context) (Config, error) {
 	}
 	if len(currencies) == 0 {
 		currencies = []Currency{{
-			Code:                       defaultCurrency,
+			Code:                       "CNY",
 			Symbol:                     "¥",
 			MinorUnit:                  2,
-			ExchangeRatePPM:            8_150_000,
+			ExchangeRatePPM:            pricing.PPMScale,
 			IsDefault:                  true,
-			FreeShippingThresholdMinor: pricing.ConvertFromCHFCents(pricing.FreeShippingThresholdCHFCents, 8_150_000),
-			Tier1ThresholdMinor:        pricing.ConvertFromCHFCents(pricing.Tier1ThresholdCHFCents, 8_150_000),
-			Tier2ThresholdMinor:        pricing.ConvertFromCHFCents(pricing.Tier2ThresholdCHFCents, 8_150_000),
+			FreeShippingThresholdMinor: pricing.ConvertFromCHFCents(pricing.FreeShippingThresholdCHFCents, pricing.PPMScale),
+			Tier1ThresholdMinor:        pricing.ConvertFromCHFCents(pricing.Tier1ThresholdCHFCents, pricing.PPMScale),
+			Tier2ThresholdMinor:        pricing.ConvertFromCHFCents(pricing.Tier2ThresholdCHFCents, pricing.PPMScale),
 		}}
 	}
 
@@ -218,10 +218,10 @@ func defaultThemeSettings() ThemeSettings {
 }
 
 func (s *Service) fallbackConfig() Config {
-	rate := int64(8_150_000)
+	rate := pricing.PPMScale
 	return Config{
 		DefaultLocale:   s.defaultLocale,
-		DefaultCurrency: s.defaultCurrency,
+		DefaultCurrency: "CNY",
 		Locales: []Locale{
 			{Code: s.defaultLocale, Label: "简体中文", IsDefault: true},
 		},

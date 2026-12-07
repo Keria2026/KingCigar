@@ -128,8 +128,7 @@ export function SiteHeader({
     router.push(target);
   };
 
-  const currencyCodes =
-    currencies.length > 0 ? currencies.map((c) => c.code) : ["CNY", "CHF", "USD", "EUR", "HKD"];
+  const currencyCodes = currencies.length > 0 ? currencies.map((c) => c.code) : ["CNY"];
 
   const searchLayers = useMemo<GlassSearchLayer[]>(
     () => [
@@ -217,15 +216,21 @@ export function SiteHeader({
               {copy.haitaoGuide}
             </Link>
 
-            <Select
-              ariaLabel="Currency selector"
-              tone="dark"
-              size="sm"
-              value={currency}
-              onValueChange={setCurrency}
-              options={currencyCodes.map((code) => ({ value: code, label: code }))}
-              className="w-[82px] font-semibold text-[#dcba83]"
-            />
+            {currencyCodes.length > 1 ? (
+              <Select
+                ariaLabel="Currency selector"
+                tone="dark"
+                size="sm"
+                value={currency}
+                onValueChange={setCurrency}
+                options={currencyCodes.map((code) => ({ value: code, label: code }))}
+                className="w-[82px] font-semibold text-[#dcba83]"
+              />
+            ) : (
+              <span className="inline-flex h-7 items-center rounded-md border border-white/15 bg-white/5 px-2 text-xs font-semibold text-[#dcba83]">
+                ¥ CNY
+              </span>
+            )}
 
             <LanguageMenu
               label="Language"

@@ -24,7 +24,7 @@ var adminPermissionCatalog = []PermissionDefinition{
 	{Key: "orders:write", GroupKey: "orders", GroupLabel: "订单与售后", Label: "处理订单与退换", Description: "流转订单履约状态、录入运单号及审批/拒绝退换货"},
 	{Key: "products:read", GroupKey: "catalog", GroupLabel: "商品与系列", Label: "查看商品与系列", Description: "查看商品主档、上下架状态及手动/智能系列"},
 	{Key: "products:write", GroupKey: "catalog", GroupLabel: "商品与系列", Label: "编辑商品与系列", Description: "新建/修改商品主档、批量操作及配置商品系列"},
-	{Key: "skus:read", GroupKey: "catalog", GroupLabel: "商品与系列", Label: "查看 SKU 与库存预警", Description: "查看 SKU 规格、CHF 定价、成本及库存预警"},
+	{Key: "skus:read", GroupKey: "catalog", GroupLabel: "商品与系列", Label: "查看 SKU 与库存预警", Description: "查看 SKU 规格、人民币定价、成本及库存预警"},
 	{Key: "skus:write", GroupKey: "catalog", GroupLabel: "商品与系列", Label: "管理 SKU 与调库存", Description: "新建/编辑/删除 SKU、上传图片及增减可用库存"},
 	{Key: "inventory:read", GroupKey: "inventory", GroupLabel: "采购与仓库", Label: "查看仓库与台账", Description: "查看各保税仓余额、采购单、调拨单及库存流水"},
 	{Key: "inventory:write", GroupKey: "inventory", GroupLabel: "采购与仓库", Label: "入库、调拨与盘点", Description: "创建并验收采购单、仓间调拨及实盘调整库存"},

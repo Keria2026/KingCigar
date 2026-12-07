@@ -9,18 +9,18 @@ const (
 	// BPSScale represents 100% in basis points for percentage discounts.
 	BPSScale int64 = 10_000
 
-	// FreeShippingThresholdCHFCents is CHF 185.00 in CHF cents (~¥1,508) for complimentary Swiss Registered Air Mail.
-	FreeShippingThresholdCHFCents int64 = 18_500
-	// StandardShippingCHFCents is CHF 28.00 flat Swiss Post Priority / EMS insured shipping below the threshold.
-	StandardShippingCHFCents int64 = 2_800
+	// FreeShippingThresholdCHFCents is ¥1,500.00 in CNY minor units for complimentary Swiss Registered Air Mail.
+	FreeShippingThresholdCHFCents int64 = 150_000
+	// StandardShippingCHFCents is ¥228.00 flat Swiss Post Priority / EMS insured shipping below the threshold.
+	StandardShippingCHFCents int64 = 22_800
 
-	// Tier1ThresholdCHFCents is CHF 300.00 in CHF cents (~¥2,445) for the 5% automatic Haitao order discount.
-	Tier1ThresholdCHFCents int64 = 30_000
+	// Tier1ThresholdCHFCents is ¥2,400.00 in CNY minor units for the 5% automatic Haitao order discount.
+	Tier1ThresholdCHFCents int64 = 240_000
 	// Tier1DiscountBPS is 5% (500 bps).
 	Tier1DiscountBPS = 500
 
-	// Tier2ThresholdCHFCents is CHF 600.00 in CHF cents (~¥4,890) for the 10% automatic Haitao order discount.
-	Tier2ThresholdCHFCents int64 = 60_000
+	// Tier2ThresholdCHFCents is ¥4,800.00 in CNY minor units for the 10% automatic Haitao order discount.
+	Tier2ThresholdCHFCents int64 = 480_000
 	// Tier2DiscountBPS is 10% (1000 bps).
 	Tier2DiscountBPS = 1_000
 

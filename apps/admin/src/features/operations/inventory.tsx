@@ -98,7 +98,7 @@ export function InventoryPage() {
           return (
             <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="overflow-x-auto pb-1">
+                <div className="kc-tabs-rail -mx-3 -my-2 max-w-full px-3 py-2">
                   <GlassTabs
                     aria-label={zh ? "库存作业板块" : "Inventory sections"}
                     size="md"

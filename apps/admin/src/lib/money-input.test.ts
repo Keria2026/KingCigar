@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { formatMinorToMajorInput, parseMajorToMinor } from "./money-input";
 
 describe("admin money-input helpers", () => {
-  test("parses major CHF strings strictly into integer minor units", () => {
+  test("parses major CNY strings strictly into integer minor units", () => {
     expect(parseMajorToMinor("814.00")).toBe(81400);
     expect(parseMajorToMinor("19.9")).toBe(1990);
     expect(parseMajorToMinor("44")).toBe(4400);

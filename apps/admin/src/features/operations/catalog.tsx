@@ -1,7 +1,8 @@
+import { toast } from "@repo/liquid-glass";
 import { Button, Checkbox, Switch } from "@repo/ui";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Package, Plus, Trash2 } from "lucide-react";
+import { Package, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ActionDialog } from "../../components/ui/admin-dialog";
 import { AdminSelect } from "../../components/ui/admin-select";
@@ -22,14 +23,14 @@ import { CreateProduct } from "./create-product";
 import { QueryResult } from "./query-result";
 import { WorkspaceTable } from "./table";
 
-const bulkActions = [
-  "publish",
-  "draft",
-  "archive",
-  "add_tag",
-  "remove_tag",
-  "edit_metadata",
-] as const;
+const catalogMetaBulkActions = ["add_tag", "remove_tag", "edit_metadata", "archive"] as const;
+type ProductBulkAction =
+  | "publish"
+  | "draft"
+  | "archive"
+  | "add_tag"
+  | "remove_tag"
+  | "edit_metadata";
 
 export function CatalogPage() {
   const { lang } = useAdminLang();
@@ -37,7 +38,9 @@ export function CatalogPage() {
   const zh = lang === "zh";
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<number[]>([]);
-  const [bulkAction, setBulkAction] = useState<(typeof bulkActions)[number]>("publish");
+  const [metaBulkAction, setMetaBulkAction] =
+    useState<(typeof catalogMetaBulkActions)[number]>("add_tag");
+  const [pendingProductId, setPendingProductId] = useState<number | null>(null);
 
   useEffect(() => {
     if (target?.layer === "products") {
@@ -58,6 +61,58 @@ export function CatalogPage() {
     },
   });
 
+  const statusMutation = useMutation({
+    mutationFn: async ({
+      ids,
+      action,
+      clearAfter,
+    }: {
+      ids: number[];
+      action: ProductBulkAction;
+      clearAfter?: boolean;
+    }) => {
+      if (ids.length === 1) {
+        setPendingProductId(ids[0] ?? null);
+      }
+      requireSuccess(
+        await adminApiClient.POST("/v1/admin/products/bulk", {
+          body: {
+            product_ids: ids,
+            action,
+            tag: "",
+            brand: "",
+            manufacturer: "",
+            vitola: "",
+          },
+        }),
+      );
+      return { count: ids.length, action, clearAfter };
+    },
+    onSuccess: ({ count, action, clearAfter }) => {
+      void products.refetch();
+      if (clearAfter) {
+        setSelected([]);
+      }
+      toast.success(
+        zh
+          ? `${actionLabel(action, lang)}成功（${count} 件商品）`
+          : `${actionLabel(action, lang)} applied (${count})`,
+      );
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : zh ? "操作失败" : "Action failed");
+    },
+    onSettled: () => {
+      setPendingProductId(null);
+    },
+  });
+
+  const rows = products.data ?? [];
+  const selectableIds = rows.slice(0, 100).map((r) => r.id);
+  const allVisibleSelected =
+    selectableIds.length > 0 && selectableIds.every((id) => selected.includes(id));
+  const hasSelection = selected.length > 0;
+
   return (
     <section className="space-y-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
@@ -74,24 +129,91 @@ export function CatalogPage() {
         </div>
       </header>
 
-      <div className="admin-filter-bar flex flex-wrap items-center justify-between gap-3">
-        <Input
-          type="search"
-          aria-label={zh ? "搜索商品" : "Search products"}
-          placeholder={zh ? "搜索雪茄名称、品牌或标签…" : "Search product title, brand, or tag…"}
-          className="sm:max-w-xs"
-          value={search}
-          onChange={(event) => {
-            setSearch(event.target.value);
-            setSelected([]);
-          }}
-        />
+      {/* Fixed-height table header toolbar: right-side batch actions stay mounted in place and gently fade in on selection with zero layout shift. */}
+      <div className="admin-filter-bar flex min-h-14 flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <Input
+            type="search"
+            aria-label={zh ? "搜索商品" : "Search products"}
+            placeholder={zh ? "搜索雪茄名称、品牌或标签…" : "Search product title, brand, or tag…"}
+            className="w-full sm:max-w-xs"
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setSelected([]);
+            }}
+          />
+        </div>
 
-        {selected.length > 0 ? (
+        <div
+          aria-hidden={!hasSelection}
+          inert={!hasSelection}
+          className={`flex flex-wrap items-center justify-end gap-2 transition-[opacity,transform] duration-200 ease-out ${
+            hasSelection
+              ? "pointer-events-auto translate-y-0 opacity-100"
+              : "pointer-events-none translate-y-0.5 opacity-0 select-none"
+          }`}
+        >
+          <span className="rounded-full border border-[#dfd8ca] bg-white px-2.5 py-1 text-xs font-semibold text-[#0f2140] tabular-nums">
+            {zh ? `已选 ${selected.length} 项` : `${selected.length} selected`}
+          </span>
+
+          {/* Batch Shelf Group: Publish / Unpublish / Archive */}
+          <fieldset
+            aria-label={zh ? "批量上下架分组" : "Batch shelf actions"}
+            className="m-0 inline-flex items-center rounded-lg border border-[#d9d2c5] bg-white p-0.5 shadow-2xs"
+          >
+            <button
+              type="button"
+              tabIndex={hasSelection ? 0 : -1}
+              disabled={!hasSelection || statusMutation.isPending}
+              onClick={() =>
+                statusMutation.mutate({ ids: selected, action: "publish", clearAfter: true })
+              }
+              className="cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {zh ? "批量上架" : "Publish"}
+            </button>
+            <span className="h-3.5 w-px bg-[#e2ddd2]" aria-hidden="true" />
+            <button
+              type="button"
+              tabIndex={hasSelection ? 0 : -1}
+              disabled={!hasSelection || statusMutation.isPending}
+              onClick={() =>
+                statusMutation.mutate({ ids: selected, action: "draft", clearAfter: true })
+              }
+              className="cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-semibold text-[#0f2140] transition hover:bg-[#f6f3ee] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {zh ? "批量下架" : "Unpublish"}
+            </button>
+            <span className="h-3.5 w-px bg-[#e2ddd2]" aria-hidden="true" />
+            <button
+              type="button"
+              tabIndex={hasSelection ? 0 : -1}
+              disabled={!hasSelection || statusMutation.isPending}
+              onClick={() =>
+                statusMutation.mutate({ ids: selected, action: "archive", clearAfter: true })
+              }
+              className="cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {zh ? "归档" : "Archive"}
+            </button>
+          </fieldset>
+
+          {/* Batch Attributes / Tags Group */}
           <ActionDialog
-            title={zh ? "批量编辑商品" : "Bulk edit products"}
-            label={zh ? `批量操作（已选 ${selected.length} 项）` : `Bulk edit (${selected.length})`}
-            variant="primary"
+            title={
+              zh
+                ? `批量编辑属性与标签（${selected.length} 项）`
+                : `Edit attributes (${selected.length})`
+            }
+            label={
+              <>
+                <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{zh ? "标签/属性" : "Tags & meta"}</span>
+              </>
+            }
+            variant="secondary"
             buttonSize="sm"
           >
             {(close) => (
@@ -100,10 +222,10 @@ export function CatalogPage() {
                   close();
                   setSelected([]);
                 }}
-                label={`${actionLabel(bulkAction, lang)}（${selected.length}）`}
+                label={`${actionLabel(metaBulkAction, lang)}（${selected.length}）`}
                 refresh={products.refetch}
                 action={async (form) => {
-                  const action = bulkAction;
+                  const action = metaBulkAction;
                   const tag = formText(form, "tag");
                   if ((action === "add_tag" || action === "remove_tag") && !tag)
                     throw new Error(zh ? "请输入标签。" : "Enter a tag.");
@@ -123,15 +245,15 @@ export function CatalogPage() {
               >
                 <SelectField
                   name="action"
-                  label={zh ? "批量操作" : "Action"}
-                  items={bulkActions}
-                  value={bulkAction}
-                  onChange={setBulkAction}
+                  label={zh ? "操作类型" : "Action"}
+                  items={catalogMetaBulkActions}
+                  value={metaBulkAction}
+                  onChange={setMetaBulkAction}
                 />
-                {(bulkAction === "add_tag" || bulkAction === "remove_tag") && (
+                {(metaBulkAction === "add_tag" || metaBulkAction === "remove_tag") && (
                   <TextField name="tag" label={zh ? "标签" : "Tag"} required />
                 )}
-                {bulkAction === "edit_metadata" && (
+                {metaBulkAction === "edit_metadata" && (
                   <>
                     <TextField name="brand" label={zh ? "新品牌" : "New brand"} />
                     <TextField name="manufacturer" label={zh ? "新制造商" : "New manufacturer"} />
@@ -141,17 +263,36 @@ export function CatalogPage() {
               </ActionForm>
             )}
           </ActionDialog>
-        ) : null}
+
+          <button
+            type="button"
+            tabIndex={hasSelection ? 0 : -1}
+            disabled={!hasSelection}
+            onClick={() => setSelected([])}
+            className="cursor-pointer rounded-md px-2 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-stone-200/70 hover:text-[#0f2140]"
+          >
+            {zh ? "取消" : "Clear"}
+          </button>
+        </div>
       </div>
 
       <QueryResult query={products} transitionKey={search}>
-        {(rows) => (
+        {(tableRows) => (
           <WorkspaceTable
-            rows={rows}
+            rows={tableRows}
             rowKey={(r) => r.id}
             columns={[
               {
                 label: zh ? "选择" : "Select",
+                header: (
+                  <Checkbox
+                    aria-label={zh ? "全选当前商品" : "Select all products"}
+                    checked={allVisibleSelected}
+                    onCheckedChange={(checked) => {
+                      setSelected(checked ? selectableIds : []);
+                    }}
+                  />
+                ),
                 cell: (r) => (
                   <Checkbox
                     aria-label={`${zh ? "选择" : "Select"} ${r.title}`}
@@ -181,7 +322,15 @@ export function CatalogPage() {
                 label: zh ? "状态" : "Status",
                 sortValue: (r) => r.status,
                 cell: (r) => (
-                  <Badge className="border-stone-200 bg-stone-50 text-slate-700">
+                  <Badge
+                    className={
+                      r.status === "active"
+                        ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+                        : r.status === "archived"
+                          ? "border-slate-300 bg-slate-100 text-slate-600"
+                          : "border-amber-300 bg-amber-50 text-amber-900"
+                    }
+                  >
                     {statusLabel(r.status, lang)}
                   </Badge>
                 ),
@@ -207,11 +356,137 @@ export function CatalogPage() {
                     "—"
                   ),
               },
+              {
+                label: zh ? "常用操作" : "Actions",
+                align: "right",
+                cell: (r) => {
+                  const isActive = r.status === "active";
+                  const isDraft = r.status === "draft";
+                  const rowBusy = statusMutation.isPending && pendingProductId === r.id;
+                  return (
+                    <div className="flex items-center justify-end gap-2 whitespace-nowrap">
+                      {/* Grouped Shelf Controls (上架 / 下架) */}
+                      <fieldset
+                        aria-label={`${r.title} ${zh ? "上下架控制" : "shelf controls"}`}
+                        className="m-0 inline-flex items-center rounded-lg border border-[#e2ddd2] bg-[#faf8f4] p-0.5"
+                      >
+                        <button
+                          type="button"
+                          aria-pressed={isActive}
+                          disabled={isActive || rowBusy}
+                          onClick={() => statusMutation.mutate({ ids: [r.id], action: "publish" })}
+                          className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+                            isActive
+                              ? "bg-emerald-700 text-white shadow-2xs"
+                              : "cursor-pointer text-slate-600 hover:bg-white hover:text-emerald-800 disabled:opacity-50"
+                          }`}
+                        >
+                          {zh ? "上架" : "On"}
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={isDraft}
+                          disabled={isDraft || rowBusy}
+                          onClick={() => statusMutation.mutate({ ids: [r.id], action: "draft" })}
+                          className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+                            isDraft
+                              ? "bg-[#0f2140] text-white shadow-2xs"
+                              : "cursor-pointer text-slate-600 hover:bg-white hover:text-[#0f2140] disabled:opacity-50"
+                          }`}
+                        >
+                          {zh ? "下架" : "Off"}
+                        </button>
+                      </fieldset>
+
+                      <span className="h-4 w-px bg-[#e2ddd2]" aria-hidden="true" />
+
+                      {/* Secondary Quick Management Group */}
+                      <fieldset
+                        aria-label={`${r.title} ${zh ? "商品快捷管理" : "product actions"}`}
+                        className="m-0 inline-flex items-center gap-1.5 border-0 p-0"
+                      >
+                        <Link
+                          to="/skus"
+                          className="inline-flex h-7 items-center rounded-md border border-[#d9d2c5] bg-white px-2.5 text-xs font-semibold text-[#0f2140] transition hover:border-[#0f2140]/40 hover:bg-[#f6f3ee]"
+                        >
+                          {zh ? "规格 SKU" : "SKUs"}
+                        </Link>
+                        <RowProductActionsDialog product={r} refresh={products.refetch} />
+                      </fieldset>
+                    </div>
+                  );
+                },
+              },
             ]}
           />
         )}
       </QueryResult>
     </section>
+  );
+}
+
+function RowProductActionsDialog({
+  product,
+  refresh,
+}: {
+  product: CatalogProductSummary;
+  refresh: () => unknown;
+}) {
+  const { lang } = useAdminLang();
+  const zh = lang === "zh";
+  const [action, setAction] = useState<(typeof catalogMetaBulkActions)[number]>("add_tag");
+
+  return (
+    <ActionDialog
+      title={`${zh ? "维护商品" : "Edit product"} · ${product.title}`}
+      label={zh ? "编辑" : "Edit"}
+      variant="secondary"
+      buttonSize="sm"
+    >
+      {(close) => (
+        <ActionForm
+          onSuccess={close}
+          label={actionLabel(action, lang)}
+          refresh={refresh}
+          action={async (form) => {
+            const tag = formText(form, "tag");
+            if ((action === "add_tag" || action === "remove_tag") && !tag) {
+              throw new Error(zh ? "请输入标签。" : "Enter a tag.");
+            }
+            requireSuccess(
+              await adminApiClient.POST("/v1/admin/products/bulk", {
+                body: {
+                  product_ids: [product.id],
+                  action,
+                  tag,
+                  brand: formText(form, "brand"),
+                  manufacturer: formText(form, "manufacturer"),
+                  vitola: formText(form, "vitola"),
+                },
+              }),
+            );
+          }}
+        >
+          <SelectField
+            name="action"
+            label={zh ? "操作类型" : "Action"}
+            items={catalogMetaBulkActions}
+            value={action}
+            onChange={setAction}
+          />
+          {(action === "add_tag" || action === "remove_tag") && (
+            <TextField name="tag" label={zh ? "标签名称" : "Tag"} required />
+          )}
+          {action === "edit_metadata" && (
+            <>
+              <TextField name="brand" label={zh ? "品牌" : "Brand"} value={product.brand} />
+              <TextField name="manufacturer" label={zh ? "制造商" : "Manufacturer"} />
+              <TextField name="vitola" label={zh ? "型号 (Vitola)" : "Vitola"} />
+            </>
+          )}
+        </ActionForm>
+      )}
+    </ActionDialog>
   );
 }
 
@@ -349,7 +624,7 @@ const ruleFields = [
   { value: "brand", labelZh: "品牌", labelEn: "Brand" },
   { value: "tag", labelZh: "标签", labelEn: "Tag" },
   { value: "min_aficionado_score", labelZh: "品鉴评分", labelEn: "Aficionado score" },
-  { value: "max_price_chf_cents", labelZh: "价格上限（瑞郎分）", labelEn: "Max price (CHF cents)" },
+  { value: "max_price_chf_cents", labelZh: "价格上限（人民币分）", labelEn: "Max price (CNY fen)" },
   { value: "on_sale", labelZh: "参与促销", labelEn: "On sale" },
   { value: "is_new_arrival", labelZh: "新品", labelEn: "New arrival" },
   { value: "is_featured", labelZh: "精选商品", labelEn: "Featured" },

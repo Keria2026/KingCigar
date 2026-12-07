@@ -32,7 +32,7 @@ export async function generateMetadata({
   if (!isSupportedLocale(locale)) {
     return {};
   }
-  const detail = await fetchProductDetail(slug, locale, locale === "zh" ? "CNY" : "CHF");
+  const detail = await fetchProductDetail(slug, locale, "CNY");
   return {
     title: detail?.title ?? slug.replaceAll("-", " "),
     description: detail?.short_description ?? "",

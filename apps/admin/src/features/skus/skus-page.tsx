@@ -16,7 +16,7 @@ import { QueryResult } from "../operations/query-result";
 import { WorkspaceTable } from "../operations/table";
 import { SkuEditorDialog } from "./sku-editor-dialog";
 
-/** Cigar SKU catalog, packaging, CHF minor-unit pricing, and real-time stock adjustment page. */
+/** Cigar SKU catalog, packaging, CNY minor-unit pricing, and real-time stock adjustment page. */
 export function SkusPage(): ReactElement {
   const { lang } = useAdminLang();
   const { target, clearTarget } = useAdminSearchTarget();
@@ -190,11 +190,11 @@ export function SkusPage(): ReactElement {
                   cell: (sku) => (
                     <div className="font-mono">
                       <p className="font-bold text-[#0f2140]">
-                        {formatMinorAmount(sku.base_price_chf_cents, "CHF", lang)}
+                        {formatMinorAmount(sku.base_price_chf_cents, "CNY", lang)}
                       </p>
                       {sku.compare_at_chf_cents > sku.base_price_chf_cents ? (
                         <p className="text-xs text-slate-500 line-through">
-                          {formatMinorAmount(sku.compare_at_chf_cents, "CHF", lang)}
+                          {formatMinorAmount(sku.compare_at_chf_cents, "CNY", lang)}
                         </p>
                       ) : null}
                     </div>

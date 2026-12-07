@@ -434,7 +434,7 @@ export function AdminShell({ children }: { children: ReactNode }): ReactElement 
           }}
         >
           <div className="flex min-h-screen flex-col lg:flex-row">
-            <aside className="flex w-full flex-col justify-between bg-[#0f2140] px-4 py-3 text-white lg:sticky lg:top-0 lg:h-dvh lg:w-64 lg:shrink-0 lg:overflow-y-auto lg:p-5">
+            <aside className="kc-no-scrollbar flex w-full flex-col justify-between bg-[#0f2140] px-4 py-3 text-white lg:sticky lg:top-0 lg:h-dvh lg:w-64 lg:shrink-0 lg:overflow-x-hidden lg:overflow-y-auto lg:p-5">
               <div>
                 <div className="flex items-center justify-between gap-3 lg:border-b lg:border-white/10 lg:pb-4">
                   <img
@@ -509,7 +509,7 @@ export function AdminShell({ children }: { children: ReactNode }): ReactElement 
               </div>
             </aside>
 
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 overflow-x-clip">
               <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-[#e2ddd2] bg-white/95 px-5 py-3 text-sm backdrop-blur-xs sm:px-8">
                 <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
                   {admin ? (

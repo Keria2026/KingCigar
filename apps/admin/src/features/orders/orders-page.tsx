@@ -93,7 +93,7 @@ export function OrdersPage(): ReactElement {
       </div>
 
       <Card className="space-y-4">
-        <div className="overflow-x-auto pb-1">
+        <div className="kc-tabs-rail -mx-3 -my-2 px-3 py-2">
           <GlassTabs
             aria-label={zh ? "按订单状态筛选" : "Filter orders by status"}
             size="sm"
