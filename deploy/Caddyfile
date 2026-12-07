@@ -50,13 +50,15 @@
 			respond 404
 		}
 		handle {
-			@adminPage not path /partner /assets/* /brand/* /favicon.ico
-			basic_auth @adminPage {
-				{$ADMIN_USERNAME} {$ADMIN_PASSWORD_HASH}
+			route {
+				@adminPage not path /partner /assets/* /brand/* /favicon.ico
+				basic_auth @adminPage {
+					{$ADMIN_USERNAME} {$ADMIN_PASSWORD_HASH}
+				}
+				root * /srv/admin
+				try_files {path} /index.html
+				file_server
 			}
-			root * /srv/admin
-			try_files {path} /index.html
-			file_server
 		}
 	}
 }
