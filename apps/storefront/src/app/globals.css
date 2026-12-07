@@ -29,6 +29,8 @@
     color: var(--mc-body);
     background-color: var(--mc-surface);
     overflow-x: clip;
+    overflow-y: scroll;
+    scrollbar-gutter: stable;
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -43,6 +45,13 @@
     background-color: var(--mc-surface);
     overflow-x: clip;
     -webkit-font-smoothing: antialiased;
+  }
+
+  html body[data-scroll-locked] {
+    margin-right: 0 !important;
+    padding-right: 0 !important;
+    overflow: visible !important;
+    --removed-body-scroll-bar-size: 0px !important;
   }
 
   h1,

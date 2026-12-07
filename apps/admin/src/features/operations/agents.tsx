@@ -1,11 +1,12 @@
 import { GlassSlideToConfirm, toast } from "@repo/liquid-glass";
 import { Button, formatMinorAmount } from "@repo/ui";
 import { useQuery } from "@tanstack/react-query";
-import { BarChart3, UserPlus } from "lucide-react";
+import { BarChart3, Trash2, UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ActionDialog } from "../../components/ui/admin-dialog";
 import { AdminSelect } from "../../components/ui/admin-select";
 import { Badge } from "../../components/ui/badge";
+import { PageGuideButton } from "../../components/ui/page-guide";
 import { adminApiClient } from "../../lib/api";
 import { statusLabel } from "../../lib/badges";
 import {
@@ -65,9 +66,12 @@ export function AgentsPage() {
   return (
     <section className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-[#0f2140]">
-          {zh ? "代理与佣金核算" : "Partners & Commissions"}
-        </h1>
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-2xl font-bold text-[#0f2140]">
+            {zh ? "代理与佣金核算" : "Partners & Commissions"}
+          </h1>
+          <PageGuideButton page="agents" />
+        </div>
         {canWriteAgents ? (
           <ActionDialog
             title={zh ? "新增代理账号" : "New partner account"}
@@ -309,6 +313,41 @@ export function AgentsPage() {
                               items={["active", "suspended"]}
                               value={r.status}
                             />
+                          </ActionForm>
+                        )}
+                      </ActionDialog>
+                    ) : null}
+                    {canWriteAgents ? (
+                      <ActionDialog
+                        title={`${zh ? "删除代理账号" : "Delete partner"} · ${r.display_name}`}
+                        label={
+                          <>
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>{zh ? "删除" : "Delete"}</span>
+                          </>
+                        }
+                        variant="danger"
+                      >
+                        {(close) => (
+                          <ActionForm
+                            onSuccess={close}
+                            label={zh ? "确认删除代理" : "Confirm delete"}
+                            submitVariant="danger"
+                            successMessage={zh ? "代理账号已删除" : "Partner account deleted"}
+                            refresh={() => Promise.all([agents.refetch(), ledger.refetch()])}
+                            action={async () => {
+                              requireSuccess(
+                                await adminApiClient.DELETE("/v1/admin/agents/{id}", {
+                                  params: { path: { id: r.id } },
+                                }),
+                              );
+                            }}
+                          >
+                            <p className="col-span-full text-sm text-slate-700">
+                              {zh
+                                ? `确定永久删除代理「${r.display_name}（${r.agent_code}）」吗？若该代理名下仍有二级子代理、归因订单或佣金流水，系统将自动拦截删除并建议改为停用。`
+                                : `Permanently delete partner "${r.display_name} (${r.agent_code})"? Partners with sub-agents, attributed orders, or commission history are protected and should be suspended instead.`}
+                            </p>
                           </ActionForm>
                         )}
                       </ActionDialog>

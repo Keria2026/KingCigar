@@ -484,7 +484,7 @@ func normalizeCurrencies(in []string) []string {
 		out = append(out, code)
 	}
 	if len(out) == 0 {
-		return []string{"CNY", "CHF", "USD"}
+		return []string{"CNY"}
 	}
 	return out
 }

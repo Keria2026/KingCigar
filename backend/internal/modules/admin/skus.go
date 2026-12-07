@@ -683,7 +683,7 @@ func (s *Service) DeleteSKU(ctx context.Context, skuID int64) error {
 		return fmt.Errorf("lock sku %d: %w", skuID, err)
 	}
 	if curr.IsDefault {
-		return fmt.Errorf("%w: default SKU cannot be deleted", ErrConflict)
+		return fmt.Errorf("%w: 默认 SKU 不可直接删除，请先切换默认规格或改为下架", ErrConflict)
 	}
 
 	refs, err := qtx.CountOrderItemsBySKUID(ctx, skuID)
@@ -691,7 +691,7 @@ func (s *Service) DeleteSKU(ctx context.Context, skuID int64) error {
 		return fmt.Errorf("count sku order references: %w", err)
 	}
 	if refs > 0 {
-		return fmt.Errorf("%w: SKU is referenced by historical orders; disable it instead", ErrConflict)
+		return fmt.Errorf("%w: 该 SKU 存在历史订单明细，为保障售后追溯不可删除，请改为下架", ErrConflict)
 	}
 
 	if err := qtx.DeleteAdminSKU(ctx, skuID); err != nil {

@@ -27,19 +27,6 @@ SELECT
 FROM admin_roles
 WHERE id = @id;
 
--- name: GetAdminRoleByCode :one
-SELECT
-    id,
-    code,
-    name,
-    description,
-    permissions,
-    is_system,
-    created_at,
-    updated_at
-FROM admin_roles
-WHERE code = LOWER(TRIM(@code::text));
-
 -- name: InsertAdminRole :one
 INSERT INTO admin_roles (code, name, description, permissions, is_system)
 VALUES (
@@ -151,3 +138,7 @@ INNER JOIN admin_roles r ON r.id = u.role_id
 WHERE u.id <> @exclude_id::bigint
   AND u.is_active = TRUE
   AND (u.is_super_admin = TRUE OR r.code = 'super_admin' OR '*' = ANY(r.permissions));
+
+-- name: DeleteAdminStaff :execrows
+DELETE FROM admin_users
+WHERE id = @id;

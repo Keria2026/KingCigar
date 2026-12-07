@@ -5,26 +5,25 @@ import { useAdminLang } from "../layout/admin-shell";
 export function QueryResult<T>({
   query,
   children,
-  transitionKey,
   skeletonRows = 5,
   skeletonColumns = 5,
 }: {
   query: {
     data: T | undefined;
     isPending: boolean;
+    isPlaceholderData?: boolean;
     isError: boolean;
     error: Error | null;
     refetch: () => unknown;
   };
   children: (data: T) => ReactNode;
-  transitionKey?: string;
   skeletonRows?: number;
   skeletonColumns?: number;
 }) {
   const { lang } = useAdminLang();
   const zh = lang === "zh";
 
-  if (query.isPending) {
+  if (query.isPending && query.data === undefined) {
     return (
       <div className="rounded-xl border border-stone-200 bg-white p-5">
         <TableSkeleton rows={skeletonRows} columns={skeletonColumns} />
@@ -45,12 +44,15 @@ export function QueryResult<T>({
     );
   }
   if (query.data === undefined) return null;
-  const content = children(query.data);
-  return transitionKey === undefined ? (
-    content
-  ) : (
-    <div key={transitionKey} className="admin-result">
-      {content}
+  return (
+    <div
+      className={
+        query.isPlaceholderData
+          ? "opacity-70 transition-opacity duration-150"
+          : "transition-opacity duration-150"
+      }
+    >
+      {children(query.data)}
     </div>
   );
 }

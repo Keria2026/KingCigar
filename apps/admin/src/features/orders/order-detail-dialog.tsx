@@ -1,6 +1,7 @@
 import { toast } from "@repo/liquid-glass";
 import { Button, DialogSkeleton, formatMinorAmount } from "@repo/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Trash2 } from "lucide-react";
 import { type FormEvent, type ReactElement, useEffect, useState } from "react";
 import { AdminDialog } from "../../components/ui/admin-dialog";
 import { AdminSelect } from "../../components/ui/admin-select";
@@ -36,6 +37,8 @@ export function OrderDetailDialog({
   const [trackingNumber, setTrackingNumber] = useState("");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const detailQuery = useQuery({
@@ -62,9 +65,37 @@ export function OrderDetailDialog({
       setCarrier(order.tracking_carrier || "Swiss Post International / EMS");
       setTrackingNumber(order.tracking_number);
       setNote("");
+      setConfirmDelete(false);
       setErrorMsg(null);
     }
   }, [order]);
+
+  const handleDeleteCancelled = async (): Promise<void> => {
+    if (order?.status !== "cancelled") {
+      return;
+    }
+    setDeleting(true);
+    setErrorMsg(null);
+    try {
+      const res = await adminApiClient.DELETE("/v1/admin/orders/{order_number}", {
+        params: { path: { order_number: order.order_number } },
+      });
+      if (res.error) {
+        setErrorMsg(res.error.detail ?? (zh ? "删除失败" : "Delete failed"));
+        return;
+      }
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["admin-orders"] }),
+        queryClient.invalidateQueries({ queryKey: ["admin-overview"] }),
+      ]);
+      toast.success(zh ? "已取消订单已删除" : "Cancelled order deleted", {
+        description: order.order_number,
+      });
+      onClose();
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const handleUpdate = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
@@ -165,12 +196,6 @@ export function OrderDetailDialog({
           </ul>
 
           <dl className="space-y-2 border-t border-stone-200 px-1 pt-3 text-sm tabular-nums">
-            {order.display_currency !== "CNY" && (
-              <div className="flex items-center justify-between gap-3 text-slate-600">
-                <dt>{zh ? "原币支付金额" : "Paid amount"}</dt>
-                <dd>{formatMinorAmount(order.total_minor, order.display_currency, lang)}</dd>
-              </div>
-            )}
             <div className="flex items-center justify-between gap-3 font-bold text-[#0f2140]">
               <dt>{zh ? "人民币结算金额" : "Settlement (CNY)"}</dt>
               <dd>{formatMinorAmount(order.settlement_cny_minor, "CNY", lang)}</dd>
@@ -226,13 +251,61 @@ export function OrderDetailDialog({
               </p>
             ) : null}
 
-            <div className="flex justify-end gap-2.5 border-t border-stone-200 pt-3.5">
-              <Button variant="secondary" onClick={onClose} disabled={saving}>
-                {zh ? "取消" : "Cancel"}
-              </Button>
-              <Button type="submit" disabled={saving}>
-                {saving ? (zh ? "保存中…" : "Saving…") : zh ? "保存订单" : "Save order"}
-              </Button>
+            <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-stone-200 pt-3.5">
+              <div>
+                {order.status === "cancelled" ? (
+                  confirmDelete ? (
+                    <div className="inline-flex items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="danger"
+                        size="sm"
+                        disabled={deleting || saving}
+                        onClick={() => void handleDeleteCancelled()}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>
+                          {deleting
+                            ? zh
+                              ? "删除中…"
+                              : "Deleting…"
+                            : zh
+                              ? "确认永久删除"
+                              : "Confirm delete"}
+                        </span>
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={deleting}
+                        onClick={() => setConfirmDelete(false)}
+                      >
+                        {zh ? "算了" : "Back"}
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="danger"
+                      size="sm"
+                      disabled={saving}
+                      onClick={() => setConfirmDelete(true)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{zh ? "删除作废单" : "Delete cancelled"}</span>
+                    </Button>
+                  )
+                ) : null}
+              </div>
+              <div className="flex items-center gap-2.5">
+                <Button variant="secondary" onClick={onClose} disabled={saving || deleting}>
+                  {zh ? "取消" : "Cancel"}
+                </Button>
+                <Button type="submit" disabled={saving || deleting}>
+                  {saving ? (zh ? "保存中…" : "Saving…") : zh ? "保存订单" : "Save order"}
+                </Button>
+              </div>
             </div>
           </form>
         </div>

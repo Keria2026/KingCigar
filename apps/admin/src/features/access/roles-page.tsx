@@ -7,6 +7,7 @@ import { AdminDialog } from "../../components/ui/admin-dialog";
 import { AdminSelect } from "../../components/ui/admin-select";
 import { Badge } from "../../components/ui/badge";
 import { Input } from "../../components/ui/input";
+import { PageGuideButton } from "../../components/ui/page-guide";
 import {
   adminApiClient,
   type PermissionDefinition,
@@ -56,6 +57,7 @@ export function RolesPage(): ReactElement {
 
   const [staffDialogOpen, setStaffDialogOpen] = useState(false);
   const [editingStaff, setEditingStaff] = useState<StaffItem | null>(null);
+  const [deletingStaff, setDeletingStaff] = useState<StaffItem | null>(null);
 
   useEffect(() => {
     if (tab === "roles" && !canManageRoles && canManageStaff) setTab("staff");
@@ -109,13 +111,38 @@ export function RolesPage(): ReactElement {
     },
   });
 
+  const deleteStaffMutation = useMutation({
+    mutationFn: async (staffId: number) => {
+      const result = await adminApiClient.DELETE("/v1/admin/staff/{id}", {
+        params: { path: { id: staffId } },
+      });
+      requireSuccess(result);
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["admin-rbac", "staff"] }),
+        queryClient.invalidateQueries({ queryKey: ["admin-rbac", "roles"] }),
+      ]);
+      toast.success(zh ? "管理员账号已删除" : "Staff account deleted");
+      setDeletingStaff(null);
+    },
+    onError: (err) => {
+      toast.error(
+        err instanceof Error ? err.message : zh ? "删除管理员账号失败" : "Failed to delete staff",
+      );
+    },
+  });
+
   return (
     <section className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-[#0f2140]">
-            {zh ? "角色与权限管理" : "Roles & Access Control"}
-          </h1>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-2xl font-bold text-[#0f2140]">
+              {zh ? "角色与权限管理" : "Roles & Access Control"}
+            </h1>
+            <PageGuideButton page="roles" />
+          </div>
           <p className="mt-1 text-sm text-slate-600">
             {zh
               ? "自定义运营、财务或客服等管理角色，精准分配可操作模块，并创建对应管理员登录账号。"
@@ -338,17 +365,36 @@ export function RolesPage(): ReactElement {
                   label: zh ? "操作" : "Actions",
                   align: "right",
                   cell: (s) => (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      aria-haspopup="dialog"
-                      onClick={() => {
-                        setEditingStaff(s);
-                        setStaffDialogOpen(true);
-                      }}
-                    >
-                      {zh ? "编辑账号" : "Edit"}
-                    </Button>
+                    <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        aria-haspopup="dialog"
+                        onClick={() => {
+                          setEditingStaff(s);
+                          setStaffDialogOpen(true);
+                        }}
+                      >
+                        {zh ? "编辑账号" : "Edit"}
+                      </Button>
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        aria-haspopup="dialog"
+                        disabled={s.id === admin?.id}
+                        title={
+                          s.id === admin?.id
+                            ? zh
+                              ? "不能删除当前登录账号"
+                              : "Cannot delete the currently signed-in account"
+                            : undefined
+                        }
+                        onClick={() => setDeletingStaff(s)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{zh ? "删除" : "Delete"}</span>
+                      </Button>
+                    </div>
                   ),
                 },
               ]}
@@ -419,6 +465,57 @@ export function RolesPage(): ReactElement {
         roles={roles}
         onClose={() => setStaffDialogOpen(false)}
       />
+
+      <AdminDialog
+        open={deletingStaff !== null}
+        title={
+          deletingStaff
+            ? `${zh ? "删除管理员账号" : "Delete staff account"} · ${deletingStaff.display_name}`
+            : zh
+              ? "删除管理员账号"
+              : "Delete staff account"
+        }
+        onClose={() => {
+          deleteStaffMutation.reset();
+          setDeletingStaff(null);
+        }}
+      >
+        {deletingStaff ? (
+          <div className="space-y-4 text-sm">
+            <p className="text-slate-700">
+              {zh ? "确认永久删除管理员账号 " : "Permanently delete staff account "}
+              <strong>{deletingStaff.display_name}</strong>（
+              <span className="font-mono">{deletingStaff.email}</span>）？
+              {zh
+                ? "历史审计操作记录将完整保留；系统至少会保留一位启用中的超级管理员。"
+                : "Audit history will remain intact; at least one active super admin must remain."}
+            </p>
+            {deleteStaffMutation.isError ? (
+              <p role="alert" className="text-sm text-rose-700">
+                {deleteStaffMutation.error.message}
+              </p>
+            ) : null}
+            <div className="flex justify-end gap-2 border-t border-stone-200 pt-3">
+              <Button variant="secondary" onClick={() => setDeletingStaff(null)}>
+                {zh ? "取消" : "Cancel"}
+              </Button>
+              <Button
+                variant="danger"
+                disabled={deleteStaffMutation.isPending}
+                onClick={() => deleteStaffMutation.mutate(deletingStaff.id)}
+              >
+                {deleteStaffMutation.isPending
+                  ? zh
+                    ? "删除中…"
+                    : "Deleting…"
+                  : zh
+                    ? "确认删除"
+                    : "Delete account"}
+              </Button>
+            </div>
+          </div>
+        ) : null}
+      </AdminDialog>
     </section>
   );
 }

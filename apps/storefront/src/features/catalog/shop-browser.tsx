@@ -324,11 +324,13 @@ export function ShopBrowser({
               {/* Quick Boolean Flags */}
               <div className="mt-4 space-y-1 border-t border-[#e8e3d9] pt-4">
                 <Checkbox
+                  className="flex w-full"
                   checked={filters.onSale}
                   onCheckedChange={(checked) => navigateWith({ onSale: checked })}
                   label={copy.shop.onSaleOnly}
                 />
                 <Checkbox
+                  className="flex w-full"
                   checked={filters.newOnly}
                   onCheckedChange={(checked) => navigateWith({ newOnly: checked })}
                   label={copy.shop.newOnlyLabel}
@@ -337,7 +339,10 @@ export function ShopBrowser({
 
               {/* Liquid Glass Budget Cap Slider */}
               {maxCatalogMajor >= 100 ? (
-                <div className="mt-4 border-t border-[#e8e3d9] pt-4">
+                <fieldset
+                  aria-label={zh ? "预算上限" : "Max budget"}
+                  className="m-0 mt-4 min-w-0 border-0 border-t border-[#e8e3d9] px-0 pb-0 pt-4"
+                >
                   <div className="mb-2 flex items-baseline justify-between gap-2">
                     <span className="text-xs font-bold tracking-wider text-[#0f2140]">
                       {zh ? "预算上限" : "Max budget"}
@@ -362,9 +367,9 @@ export function ShopBrowser({
                     size="sm"
                     color="#0f2140"
                     showValue={false}
-                    label={zh ? "预算上限" : "Max budget"}
+                    label=""
                   />
-                </div>
+                </fieldset>
               ) : null}
 
               {/* Origin Facets (Localized Human Names) */}

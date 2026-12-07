@@ -56,34 +56,17 @@ func (q *Queries) DeleteAdminRole(ctx context.Context, id int64) (int64, error) 
 	return result.RowsAffected(), nil
 }
 
-const getAdminRoleByCode = `-- name: GetAdminRoleByCode :one
-SELECT
-    id,
-    code,
-    name,
-    description,
-    permissions,
-    is_system,
-    created_at,
-    updated_at
-FROM admin_roles
-WHERE code = LOWER(TRIM($1::text))
+const deleteAdminStaff = `-- name: DeleteAdminStaff :execrows
+DELETE FROM admin_users
+WHERE id = $1
 `
 
-func (q *Queries) GetAdminRoleByCode(ctx context.Context, code string) (AdminRole, error) {
-	row := q.db.QueryRow(ctx, getAdminRoleByCode, code)
-	var i AdminRole
-	err := row.Scan(
-		&i.ID,
-		&i.Code,
-		&i.Name,
-		&i.Description,
-		&i.Permissions,
-		&i.IsSystem,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-	)
-	return i, err
+func (q *Queries) DeleteAdminStaff(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteAdminStaff, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const getAdminRoleByID = `-- name: GetAdminRoleByID :one

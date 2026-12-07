@@ -1,5 +1,5 @@
 import { toast } from "@repo/liquid-glass";
-import { Button } from "@repo/ui";
+import { Button, type ButtonProps } from "@repo/ui";
 import { useMutation } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useAdminDialogClose } from "../../components/ui/admin-dialog";
@@ -14,6 +14,7 @@ export function ActionForm({
   onSuccess,
   onCancel,
   successMessage,
+  submitVariant = "primary",
 }: {
   children?: ReactNode;
   label?: string;
@@ -22,6 +23,7 @@ export function ActionForm({
   onSuccess?: () => void;
   onCancel?: () => void;
   successMessage?: string;
+  submitVariant?: ButtonProps["variant"];
 }) {
   const { lang } = useAdminLang();
   const zh = lang === "zh";
@@ -61,7 +63,7 @@ export function ActionForm({
             {zh ? "取消" : "Cancel"}
           </Button>
         ) : null}
-        <Button type="submit" disabled={mutation.isPending}>
+        <Button type="submit" variant={submitVariant} disabled={mutation.isPending}>
           {mutation.isPending ? (zh ? "提交中…" : "Saving…") : submitLabel}
         </Button>
       </div>

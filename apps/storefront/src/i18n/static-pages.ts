@@ -18,7 +18,7 @@ export interface StaticPolicyPage {
   sections: { heading: string; body: string }[];
 }
 
-export const JOURNAL_ARTICLES_ZH: JournalArticle[] = [
+const JOURNAL_ARTICLES_ZH: JournalArticle[] = [
   {
     slug: "haitao-customs-clearance-guide-2026",
     title: "2026 瑞士直邮雪茄海淘全攻略：智能分箱与湿度控制解析",
@@ -97,7 +97,7 @@ export const JOURNAL_ARTICLES_ZH: JournalArticle[] = [
   },
 ];
 
-export const JOURNAL_ARTICLES_EN: JournalArticle[] = JOURNAL_ARTICLES_ZH.map((item) => ({
+const JOURNAL_ARTICLES_EN: JournalArticle[] = JOURNAL_ARTICLES_ZH.map((item) => ({
   ...item,
   category:
     item.slug === "haitao-customs-clearance-guide-2026"
@@ -109,7 +109,7 @@ export const JOURNAL_ARTICLES_EN: JournalArticle[] = JOURNAL_ARTICLES_ZH.map((it
           : "Humidor Care",
 }));
 
-export const STATIC_PAGES_ZH: Record<string, StaticPolicyPage> = {
+const STATIC_PAGES_ZH: Record<string, StaticPolicyPage> = {
   "shipping-customs": {
     slug: "shipping-customs",
     title: "海淘直邮与清关发货说明",
@@ -186,7 +186,7 @@ export const STATIC_PAGES_ZH: Record<string, StaticPolicyPage> = {
   },
 };
 
-export const STATIC_PAGES_EN: Record<string, StaticPolicyPage> = {
+const STATIC_PAGES_EN: Record<string, StaticPolicyPage> = {
   "shipping-customs": {
     slug: "shipping-customs",
     title: "Swiss Bonded Dispatch & Customs Guide",

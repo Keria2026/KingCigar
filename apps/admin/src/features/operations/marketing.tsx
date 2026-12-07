@@ -1,10 +1,11 @@
 import type { components } from "@repo/api-client";
 import { formatMinorAmount } from "@repo/ui";
 import { useQuery } from "@tanstack/react-query";
-import { ExternalLink, Plus } from "lucide-react";
+import { ExternalLink, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { ActionDialog } from "../../components/ui/admin-dialog";
 import { Badge } from "../../components/ui/badge";
+import { PageGuideButton } from "../../components/ui/page-guide";
 import { adminApiClient, STOREFRONT_BASE_URL } from "../../lib/api";
 import { statusLabel } from "../../lib/badges";
 import { formatMinorToMajorInput, parseMajorToMinor } from "../../lib/money-input";
@@ -54,9 +55,12 @@ export function MarketingPage() {
 
   return (
     <section className="space-y-7">
-      <h1 className="text-2xl font-bold text-[#0f2140]">
-        {zh ? "营销与折扣" : "Marketing & Discounts"}
-      </h1>
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="text-2xl font-bold text-[#0f2140]">
+          {zh ? "营销与折扣" : "Marketing & Discounts"}
+        </h1>
+        <PageGuideButton page="marketing" />
+      </div>
 
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -119,14 +123,49 @@ export function MarketingPage() {
                   label: zh ? "管理" : "Manage",
                   align: "right",
                   cell: (r) => (
-                    <ActionDialog
-                      title={`${zh ? "编辑优惠码" : "Edit discount"} · ${r.title}`}
-                      label={zh ? "编辑" : "Edit"}
-                    >
-                      {(close) => (
-                        <DiscountEditor onSaved={close} current={r} refresh={coupons.refetch} />
-                      )}
-                    </ActionDialog>
+                    <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                      <ActionDialog
+                        title={`${zh ? "编辑优惠码" : "Edit discount"} · ${r.title}`}
+                        label={zh ? "编辑" : "Edit"}
+                      >
+                        {(close) => (
+                          <DiscountEditor onSaved={close} current={r} refresh={coupons.refetch} />
+                        )}
+                      </ActionDialog>
+                      <ActionDialog
+                        title={`${zh ? "删除优惠码" : "Delete discount"} · ${r.code}`}
+                        label={
+                          <>
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>{zh ? "删除" : "Delete"}</span>
+                          </>
+                        }
+                        variant="danger"
+                      >
+                        {(close) => (
+                          <ActionForm
+                            onSuccess={close}
+                            label={zh ? "确认删除优惠码" : "Confirm delete"}
+                            submitVariant="danger"
+                            successMessage={zh ? "优惠码已删除" : "Discount deleted"}
+                            refresh={coupons.refetch}
+                            action={async () => {
+                              requireSuccess(
+                                await adminApiClient.DELETE("/v1/admin/discounts/{id}", {
+                                  params: { path: { id: r.id } },
+                                }),
+                              );
+                            }}
+                          >
+                            <p className="col-span-full text-sm text-slate-700">
+                              {zh
+                                ? `确定删除优惠码「${r.code}（${r.title}）」吗？删除后前台结账将立即失效，已成交历史订单金额不受影响。`
+                                : `Delete promo code "${r.code} (${r.title})"? It will immediately stop working at checkout without affecting past orders.`}
+                            </p>
+                          </ActionForm>
+                        )}
+                      </ActionDialog>
+                    </div>
                   ),
                 },
               ]}
@@ -224,19 +263,62 @@ export function MarketingPage() {
                   label: zh ? "管理" : "Manage",
                   align: "right",
                   cell: (r) => (
-                    <ActionDialog
-                      title={`${zh ? "编辑活动" : "Edit campaign"} · ${r.name}`}
-                      label={zh ? "编辑" : "Edit"}
-                    >
-                      {(close) => (
-                        <CampaignEditor
-                          onSaved={close}
-                          current={r}
-                          channels={channels.data?.map((c) => c.code) ?? [r.channel_code]}
-                          refresh={campaigns.refetch}
-                        />
-                      )}
-                    </ActionDialog>
+                    <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                      <ActionDialog
+                        title={`${zh ? "编辑活动" : "Edit campaign"} · ${r.name}`}
+                        label={zh ? "编辑" : "Edit"}
+                      >
+                        {(close) => (
+                          <CampaignEditor
+                            onSaved={close}
+                            current={r}
+                            channels={channels.data?.map((c) => c.code) ?? [r.channel_code]}
+                            refresh={campaigns.refetch}
+                          />
+                        )}
+                      </ActionDialog>
+                      <ActionDialog
+                        title={`${zh ? "删除营销活动" : "Delete campaign"} · ${r.name}`}
+                        label={
+                          <>
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>{zh ? "删除" : "Delete"}</span>
+                          </>
+                        }
+                        variant="danger"
+                        disabled={r.attributed_orders > 0}
+                        buttonTitle={
+                          r.attributed_orders > 0
+                            ? zh
+                              ? "该活动已有归因成交订单不可删除，请编辑改为暂停或已结束"
+                              : "Campaigns with attributed orders cannot be deleted; pause or complete instead"
+                            : undefined
+                        }
+                      >
+                        {(close) => (
+                          <ActionForm
+                            onSuccess={close}
+                            label={zh ? "确认删除活动" : "Confirm delete"}
+                            submitVariant="danger"
+                            successMessage={zh ? "营销活动已删除" : "Campaign deleted"}
+                            refresh={campaigns.refetch}
+                            action={async () => {
+                              requireSuccess(
+                                await adminApiClient.DELETE("/v1/admin/campaigns/{id}", {
+                                  params: { path: { id: r.id } },
+                                }),
+                              );
+                            }}
+                          >
+                            <p className="col-span-full text-sm text-slate-700">
+                              {zh
+                                ? `确定删除营销活动「${r.name}」吗？仅允许删除尚无归因订单的活动，此操作不可撤销。`
+                                : `Delete marketing campaign "${r.name}"? Only campaigns without attributed orders can be deleted.`}
+                            </p>
+                          </ActionForm>
+                        )}
+                      </ActionDialog>
+                    </div>
                   ),
                 },
               ]}

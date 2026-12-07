@@ -25,7 +25,6 @@ import {
   Store,
   Tags,
   Users,
-  Warehouse,
   X,
 } from "lucide-react";
 import {
@@ -65,7 +64,7 @@ const AdminSessionContext = createContext<AdminSessionContextValue>({
   canAny: () => false,
 });
 
-export interface AdminSearchTarget {
+interface AdminSearchTarget {
   layer: "orders" | "products" | "skus" | "customers" | "agents";
   value: string;
   label: string;
@@ -186,26 +185,19 @@ export function AdminShell({ children }: { children: ReactNode }): ReactElement 
       },
       {
         id: "catalog",
-        heading: zh ? "商品与库存" : "Catalog & Stock",
+        heading: zh ? "商品与分类" : "Catalog",
         items: [
           {
             to: "/catalog",
-            label: zh ? "商品管理" : "Products",
+            label: zh ? "商品与规格" : "Products & SKUs",
             icon: Boxes,
-            permissions: ["products:read"],
+            permissions: ["products:read", "skus:read"],
           },
-          { to: "/skus", label: copy.nav.skus, icon: Package, permissions: ["skus:read"] },
           {
             to: "/collections",
             label: zh ? "商品系列" : "Collections",
             icon: Folder,
             permissions: ["products:read"],
-          },
-          {
-            to: "/inventory",
-            label: zh ? "库存作业" : "Inventory",
-            icon: Warehouse,
-            permissions: ["inventory:read"],
           },
         ],
       },
@@ -285,7 +277,7 @@ export function AdminShell({ children }: { children: ReactNode }): ReactElement 
 
   const canOrders = checkPermission(admin, "orders:read");
   const canProducts = checkPermission(admin, "products:read");
-  const canSkus = checkAnyPermission(admin, ["skus:read", "inventory:read"]);
+  const canSkus = checkAnyPermission(admin, ["skus:read", "products:read"]);
   const canCustomers = checkPermission(admin, "customers:read");
   const canAgents = checkPermission(admin, "agents:read");
 
@@ -550,7 +542,7 @@ export function AdminShell({ children }: { children: ReactNode }): ReactElement 
                         const routeByLayer: Record<string, string> = {
                           orders: "/orders",
                           products: "/catalog",
-                          skus: "/skus",
+                          skus: "/catalog",
                           customers: "/customers",
                           agents: "/agents",
                         };

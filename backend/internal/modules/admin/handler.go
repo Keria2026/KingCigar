@@ -264,6 +264,16 @@ func (h *Handler) Register(api huma.API) {
 	}, h.updateOrder)
 
 	huma.Register(api, huma.Operation{
+		OperationID:   "delete-admin-order",
+		Method:        http.MethodDelete,
+		Path:          "/v1/admin/orders/{order_number}",
+		DefaultStatus: http.StatusNoContent,
+		Summary:       "Delete cancelled unpaid order",
+		Description:   "Deletes a cancelled unpaid order that has no returns or commission entries.",
+		Tags:          []string{"Admin"},
+	}, h.deleteCancelledOrder)
+
+	huma.Register(api, huma.Operation{
 		OperationID: "list-admin-payment-providers",
 		Method:      http.MethodGet,
 		Path:        "/v1/admin/payment-providers",
@@ -419,6 +429,13 @@ func (h *Handler) updateOrder(ctx context.Context, in *UpdateOrderHTTPInput) (*O
 		return nil, h.mapMutationError(ctx, "update admin order failed", err)
 	}
 	return &OrderResponse{Body: detail}, nil
+}
+
+func (h *Handler) deleteCancelledOrder(ctx context.Context, in *GetOrderInput) (*struct{}, error) {
+	if err := h.svc.DeleteCancelledOrder(ctx, in.OrderNumber); err != nil {
+		return nil, h.mapMutationError(ctx, "delete cancelled order failed", err)
+	}
+	return nil, nil
 }
 
 func (h *Handler) listPaymentChannels(ctx context.Context, _ *struct{}) (*ListPaymentChannelsResponse, error) {

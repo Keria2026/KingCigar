@@ -305,6 +305,16 @@ WHERE sku_id = @sku_id;
 DELETE FROM product_skus
 WHERE id = @id;
 
+-- name: CountOrderDeleteDependencies :one
+SELECT
+    (SELECT COUNT(*)::bigint FROM order_returns r WHERE r.order_id = @order_id) AS return_count,
+    (SELECT COUNT(*)::bigint FROM agent_commissions ac WHERE ac.order_id = @order_id) AS commission_count;
+
+-- name: DeleteAdminCancelledOrder :execrows
+DELETE FROM orders
+WHERE id = @id
+  AND status = 'cancelled';
+
 -- name: ListAdminOrdersFiltered :many
 SELECT
     id,

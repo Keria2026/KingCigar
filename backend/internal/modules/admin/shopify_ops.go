@@ -2,8 +2,6 @@ package admin
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,7 +10,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/king-cigar/backend/internal/modules/order"
 	"github.com/king-cigar/backend/internal/modules/store"
@@ -139,107 +136,6 @@ type UpsertCollectionInput struct {
 	RuleMatch      string           `json:"rule_match" enum:"all,any" default:"all"`
 	Rules          []CollectionRule `json:"rules" nullable:"false"`
 	ProductIDs     []int64          `json:"product_ids" nullable:"false"`
-}
-
-// InventoryLocationItem represents one warehouse / bonded vault node.
-type InventoryLocationItem struct {
-	ID                 int64  `json:"id"`
-	Code               string `json:"code"`
-	Name               string `json:"name"`
-	Country            string `json:"country"`
-	IsPrimary          bool   `json:"is_primary"`
-	ChannelSyncEnabled bool   `json:"channel_sync_enabled"`
-	IsActive           bool   `json:"is_active"`
-}
-
-// InventoryMovementItem logs an immutable stock ledger delta.
-type InventoryMovementItem struct {
-	ID            int64     `json:"id"`
-	SKUID         int64     `json:"sku_id"`
-	SKUCode       string    `json:"sku_code"`
-	LocationCode  string    `json:"location_code"`
-	MovementType  string    `json:"movement_type"`
-	DeltaQty      int32     `json:"delta_qty"`
-	StockAfter    int32     `json:"stock_after"`
-	ReferenceCode string    `json:"reference_code"`
-	Actor         string    `json:"actor"`
-	Reason        string    `json:"reason"`
-	CreatedAt     time.Time `json:"created_at"`
-}
-
-// PurchaseOrderLine represents one SKU line inside a supplier PO.
-type PurchaseOrderLine struct {
-	ID               int64  `json:"id"`
-	SKUID            int64  `json:"sku_id"`
-	SKUCode          string `json:"sku_code"`
-	ProductTitle     string `json:"product_title"`
-	OrderedQty       int32  `json:"ordered_qty"`
-	ReceivedQty      int32  `json:"received_qty"`
-	UnitCostCHFCents int64  `json:"unit_cost_chf_cents"`
-}
-
-// PurchaseOrderSummary represents one incoming supplier purchase order.
-type PurchaseOrderSummary struct {
-	ID                int64               `json:"id"`
-	PONumber          string              `json:"po_number"`
-	SupplierName      string              `json:"supplier_name"`
-	LocationCode      string              `json:"location_code"`
-	Status            string              `json:"status"`
-	TotalCostCHFCents int64               `json:"total_cost_chf_cents"`
-	ExpectedAt        *time.Time          `json:"expected_at,omitempty"`
-	ReceivedAt        *time.Time          `json:"received_at,omitempty"`
-	Notes             string              `json:"notes"`
-	Items             []PurchaseOrderLine `json:"items" nullable:"false"`
-	CreatedAt         time.Time           `json:"created_at"`
-}
-
-// CreatePOInput creates a supplier purchase order.
-type CreatePOInput struct {
-	SupplierName string `json:"supplier_name" minLength:"2" maxLength:"120"`
-	LocationCode string `json:"location_code" default:"GENEVA_BONDED"`
-	SKUID        int64  `json:"sku_id" minimum:"1"`
-	OrderedQty   int32  `json:"ordered_qty" minimum:"1" maximum:"10000"`
-	Notes        string `json:"notes" maxLength:"300"`
-}
-
-// InventoryTransferItem records a warehouse stock transfer.
-type InventoryTransferItem struct {
-	ID               int64     `json:"id"`
-	TransferNumber   string    `json:"transfer_number"`
-	SKUID            int64     `json:"sku_id"`
-	SKUCode          string    `json:"sku_code"`
-	FromLocationCode string    `json:"from_location_code"`
-	ToLocationCode   string    `json:"to_location_code"`
-	Quantity         int32     `json:"quantity"`
-	Status           string    `json:"status"`
-	Notes            string    `json:"notes"`
-	CreatedAt        time.Time `json:"created_at"`
-}
-
-// CreateTransferInput logs a warehouse allocation transfer.
-type CreateTransferInput struct {
-	SKUID            int64  `json:"sku_id" minimum:"1"`
-	FromLocationCode string `json:"from_location_code" minLength:"2"`
-	ToLocationCode   string `json:"to_location_code" minLength:"2"`
-	Quantity         int32  `json:"quantity" minimum:"1"`
-	Notes            string `json:"notes" maxLength:"240"`
-}
-
-// StocktakeInput sets the physical counted inventory for a SKU and writes a movement audit row.
-type StocktakeInput struct {
-	SKUID        int64  `json:"sku_id" minimum:"1"`
-	LocationCode string `json:"location_code" default:"GENEVA_BONDED"`
-	CountedQty   int32  `json:"counted_qty" minimum:"0"`
-	Reason       string `json:"reason" minLength:"2" maxLength:"240"`
-}
-
-// InventoryOverviewResult aggregates locations, POs, transfers, and movement logs.
-type InventoryOverviewResult struct {
-	Balances  []WarehouseBalance      `json:"balances" nullable:"false"`
-	Locations []InventoryLocationItem `json:"locations" nullable:"false"`
-	Movements []InventoryMovementItem `json:"movements" nullable:"false"`
-	POs       []PurchaseOrderSummary  `json:"purchase_orders" nullable:"false"`
-	Transfers []InventoryTransferItem `json:"transfers" nullable:"false"`
 }
 
 // ReturnItem represents an order RMA refund or exchange ticket.
@@ -790,406 +686,6 @@ func (s *Service) UpsertCollection(ctx context.Context, id int64, in UpsertColle
 	return CollectionItem{ID: targetID, Slug: in.Slug, Title: in.TitleZh}, nil
 }
 
-// GetInventoryOverview returns bonded warehouse locations, ledger movements, POs, and transfers.
-func (s *Service) GetInventoryOverview(ctx context.Context) (InventoryOverviewResult, error) {
-	if s.pool == nil {
-		return InventoryOverviewResult{
-			Locations: make([]InventoryLocationItem, 0),
-			Balances:  make([]WarehouseBalance, 0),
-			Movements: make([]InventoryMovementItem, 0),
-			POs:       make([]PurchaseOrderSummary, 0),
-			Transfers: make([]InventoryTransferItem, 0),
-		}, nil
-	}
-
-	queries := sqlcgen.New(s.pool)
-	locRows, err := queries.ListInventoryLocations(ctx)
-	if err != nil {
-		return InventoryOverviewResult{}, fmt.Errorf("list inventory locations: %w", err)
-	}
-	mvRows, err := queries.ListInventoryMovements(ctx, 80)
-	if err != nil {
-		return InventoryOverviewResult{}, fmt.Errorf("list inventory movements: %w", err)
-	}
-	poRows, err := queries.ListPurchaseOrders(ctx)
-	if err != nil {
-		return InventoryOverviewResult{}, fmt.Errorf("list purchase orders: %w", err)
-	}
-	trRows, err := queries.ListInventoryTransfers(ctx)
-	if err != nil {
-		return InventoryOverviewResult{}, fmt.Errorf("list transfers: %w", err)
-	}
-
-	locs := make([]InventoryLocationItem, 0, len(locRows))
-	for _, l := range locRows {
-		locs = append(locs, InventoryLocationItem{
-			ID:                 l.ID,
-			Code:               l.Code,
-			Name:               l.Name,
-			Country:            strings.TrimSpace(l.Country),
-			IsPrimary:          l.IsPrimary,
-			ChannelSyncEnabled: l.ChannelSyncEnabled,
-			IsActive:           l.IsActive,
-		})
-	}
-
-	mvs := make([]InventoryMovementItem, 0, len(mvRows))
-	for _, m := range mvRows {
-		mvs = append(mvs, InventoryMovementItem{
-			ID:            m.ID,
-			SKUID:         m.SkuID,
-			SKUCode:       m.SkuCode,
-			LocationCode:  m.LocationCode,
-			MovementType:  m.MovementType,
-			DeltaQty:      m.DeltaQty,
-			StockAfter:    m.StockAfter,
-			ReferenceCode: m.ReferenceCode,
-			Actor:         m.Actor,
-			Reason:        m.Reason,
-			CreatedAt:     m.CreatedAt.UTC(),
-		})
-	}
-
-	pos := make([]PurchaseOrderSummary, 0, len(poRows))
-	for _, p := range poRows {
-		itemRows, _ := queries.ListPurchaseOrderItems(ctx, p.ID)
-		lines := make([]PurchaseOrderLine, 0, len(itemRows))
-		for _, it := range itemRows {
-			lines = append(lines, PurchaseOrderLine{
-				ID:               it.ID,
-				SKUID:            it.SkuID,
-				SKUCode:          it.SkuCode,
-				ProductTitle:     it.ProductTitle,
-				OrderedQty:       it.OrderedQty,
-				ReceivedQty:      it.ReceivedQty,
-				UnitCostCHFCents: it.UnitCostChfCents,
-			})
-		}
-		var expPtr, recPtr *time.Time
-		if p.ExpectedAt.Valid {
-			t := p.ExpectedAt.Time.UTC()
-			expPtr = &t
-		}
-		if p.ReceivedAt.Valid {
-			t := p.ReceivedAt.Time.UTC()
-			recPtr = &t
-		}
-		pos = append(pos, PurchaseOrderSummary{
-			ID:                p.ID,
-			PONumber:          p.PoNumber,
-			SupplierName:      p.SupplierName,
-			LocationCode:      p.LocationCode,
-			Status:            p.Status,
-			TotalCostCHFCents: p.TotalCostChfCents,
-			ExpectedAt:        expPtr,
-			ReceivedAt:        recPtr,
-			Notes:             p.Notes,
-			Items:             lines,
-			CreatedAt:         p.CreatedAt.UTC(),
-		})
-	}
-
-	transfers := make([]InventoryTransferItem, 0, len(trRows))
-	for _, t := range trRows {
-		transfers = append(transfers, InventoryTransferItem{
-			ID:               t.ID,
-			TransferNumber:   t.TransferNumber,
-			SKUID:            t.SkuID,
-			SKUCode:          t.SkuCode,
-			FromLocationCode: t.FromLocationCode,
-			ToLocationCode:   t.ToLocationCode,
-			Quantity:         t.Quantity,
-			Status:           t.Status,
-			Notes:            t.Notes,
-			CreatedAt:        t.CreatedAt.UTC(),
-		})
-	}
-
-	balanceRows, err := queries.ListWarehouseSKUQuantity(ctx)
-	if err != nil {
-		return InventoryOverviewResult{}, fmt.Errorf("list warehouse balances: %w", err)
-	}
-	balances := make([]WarehouseBalance, 0, len(balanceRows))
-	for _, row := range balanceRows {
-		balances = append(balances, WarehouseBalance{
-			SKUID: row.SkuID, SKUCode: row.SkuCode, LocationCode: row.LocationCode, Quantity: row.Quantity,
-		})
-	}
-
-	return InventoryOverviewResult{
-		Locations: locs,
-		Balances:  balances,
-		Movements: mvs,
-		POs:       pos,
-		Transfers: transfers,
-	}, nil
-}
-
-// CreatePurchaseOrder records a new supplier procurement order for Geneva/Basel stock replenishment.
-func (s *Service) CreatePurchaseOrder(ctx context.Context, in CreatePOInput) (PurchaseOrderSummary, error) {
-	if s.pool == nil {
-		return PurchaseOrderSummary{}, ErrNotFound
-	}
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return PurchaseOrderSummary{}, fmt.Errorf("begin create po tx: %w", err)
-	}
-	defer func() {
-		_ = tx.Rollback(ctx)
-	}()
-
-	qtx := sqlcgen.New(tx)
-	sku, err := qtx.GetAdminSKUByID(ctx, sqlcgen.GetAdminSKUByIDParams{ID: in.SKUID, Locale: "zh"})
-	if err != nil {
-		return PurchaseOrderSummary{}, ErrNotFound
-	}
-
-	poNum := generateRefCode("PO")
-	unitCost := sku.CostChfCents
-	if unitCost <= 0 {
-		unitCost = (sku.BasePriceChfCents * 6) / 10
-	}
-	totalCost := unitCost * int64(in.OrderedQty)
-	expectedAt := time.Now().UTC().Add(7 * 24 * time.Hour)
-
-	poRow, err := qtx.InsertPurchaseOrder(ctx, sqlcgen.InsertPurchaseOrderParams{
-		PoNumber:          poNum,
-		SupplierName:      strings.TrimSpace(in.SupplierName),
-		LocationCode:      strings.TrimSpace(in.LocationCode),
-		TotalCostChfCents: totalCost,
-		ExpectedAt:        pgtype.Timestamptz{Time: expectedAt, Valid: true},
-		Notes:             strings.TrimSpace(in.Notes),
-	})
-	if err != nil {
-		return PurchaseOrderSummary{}, fmt.Errorf("insert purchase order: %w", err)
-	}
-
-	lineRow, err := qtx.InsertPurchaseOrderItem(ctx, sqlcgen.InsertPurchaseOrderItemParams{
-		PoID:             poRow.ID,
-		SkuID:            sku.SkuID,
-		SkuCode:          sku.SkuCode,
-		ProductTitle:     sku.ProductTitle,
-		OrderedQty:       in.OrderedQty,
-		UnitCostChfCents: unitCost,
-	})
-	if err != nil {
-		return PurchaseOrderSummary{}, fmt.Errorf("insert purchase order item: %w", err)
-	}
-
-	_ = recordAudit(ctx, qtx, "inventory.po_created", "purchase_order", poNum, "Created purchase order "+poNum, map[string]string{"sku_code": sku.SkuCode})
-
-	if err := tx.Commit(ctx); err != nil {
-		return PurchaseOrderSummary{}, fmt.Errorf("commit create po: %w", err)
-	}
-
-	return PurchaseOrderSummary{
-		ID:                poRow.ID,
-		PONumber:          poRow.PoNumber,
-		SupplierName:      poRow.SupplierName,
-		LocationCode:      poRow.LocationCode,
-		Status:            poRow.Status,
-		TotalCostCHFCents: poRow.TotalCostChfCents,
-		Notes:             poRow.Notes,
-		Items: []PurchaseOrderLine{{
-			ID:               lineRow.ID,
-			SKUID:            lineRow.SkuID,
-			SKUCode:          lineRow.SkuCode,
-			ProductTitle:     lineRow.ProductTitle,
-			OrderedQty:       lineRow.OrderedQty,
-			ReceivedQty:      lineRow.ReceivedQty,
-			UnitCostCHFCents: lineRow.UnitCostChfCents,
-		}},
-		CreatedAt: poRow.CreatedAt.UTC(),
-	}, nil
-}
-
-// ReceivePurchaseOrder marks an ordered PO received and atomically increments SKU stock + ledger movements.
-func (s *Service) ReceivePurchaseOrder(ctx context.Context, poID int64) (PurchaseOrderSummary, error) {
-	if s.pool == nil {
-		return PurchaseOrderSummary{}, ErrNotFound
-	}
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return PurchaseOrderSummary{}, fmt.Errorf("begin receive po tx: %w", err)
-	}
-	defer func() {
-		_ = tx.Rollback(ctx)
-	}()
-
-	qtx := sqlcgen.New(tx)
-	po, err := qtx.GetPurchaseOrderForUpdate(ctx, poID)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return PurchaseOrderSummary{}, ErrNotFound
-		}
-		return PurchaseOrderSummary{}, fmt.Errorf("lock po %d: %w", poID, err)
-	}
-	if po.Status == "received" || po.Status == "cancelled" {
-		return PurchaseOrderSummary{}, fmt.Errorf("%w: purchase order already %s", ErrConflict, po.Status)
-	}
-
-	items, err := qtx.ListPurchaseOrderItems(ctx, po.ID)
-	if err != nil {
-		return PurchaseOrderSummary{}, fmt.Errorf("list po items: %w", err)
-	}
-
-	for _, it := range items {
-		sku, err := qtx.GetAdminSKUByIDForUpdate(ctx, it.SkuID)
-		if err != nil {
-			return PurchaseOrderSummary{}, fmt.Errorf("lock purchase SKU: %w", err)
-		}
-		if _, _, err := warehouseChange(ctx, qtx, sku, sqlcgen.InsertInventoryMovementParams{
-			LocationCode: po.LocationCode, MovementType: "po_received", DeltaQty: it.OrderedQty,
-			ReferenceCode: po.PoNumber, Actor: "super_admin", Reason: "Supplier purchase order received",
-		}, nil); err != nil {
-			return PurchaseOrderSummary{}, fmt.Errorf("record purchase receipt: %w", err)
-		}
-		if err := qtx.MarkPurchaseOrderItemReceived(ctx, it.ID); err != nil {
-			return PurchaseOrderSummary{}, fmt.Errorf("mark PO item received: %w", err)
-		}
-	}
-
-	updatedPO, err := qtx.MarkPurchaseOrderReceived(ctx, po.ID)
-	if err != nil {
-		return PurchaseOrderSummary{}, fmt.Errorf("mark po received: %w", err)
-	}
-
-	_ = recordAudit(ctx, qtx, "inventory.po_received", "purchase_order", po.PoNumber, "Received purchase order "+po.PoNumber, map[string]string{"po_number": po.PoNumber})
-
-	if err := tx.Commit(ctx); err != nil {
-		return PurchaseOrderSummary{}, fmt.Errorf("commit receive po: %w", err)
-	}
-
-	res, _ := s.GetInventoryOverview(ctx)
-	for _, p := range res.POs {
-		if p.ID == updatedPO.ID {
-			return p, nil
-		}
-	}
-	return PurchaseOrderSummary{ID: updatedPO.ID, PONumber: updatedPO.PoNumber, Status: updatedPO.Status, Items: make([]PurchaseOrderLine, 0)}, nil
-}
-
-// CreateTransfer records an inter-warehouse inventory transfer plus movement ledger entry.
-func (s *Service) CreateTransfer(ctx context.Context, in CreateTransferInput) (InventoryTransferItem, error) {
-	if s.pool == nil {
-		return InventoryTransferItem{}, ErrNotFound
-	}
-	if strings.EqualFold(strings.TrimSpace(in.FromLocationCode), strings.TrimSpace(in.ToLocationCode)) {
-		return InventoryTransferItem{}, fmt.Errorf("%w: origin and destination warehouse must differ", ErrInvalidInput)
-	}
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return InventoryTransferItem{}, fmt.Errorf("begin transfer tx: %w", err)
-	}
-	defer func() {
-		_ = tx.Rollback(ctx)
-	}()
-
-	qtx := sqlcgen.New(tx)
-	sku, err := qtx.GetAdminSKUByIDForUpdate(ctx, in.SKUID)
-	if err != nil {
-		return InventoryTransferItem{}, ErrNotFound
-	}
-
-	trNum := generateRefCode("TRF")
-	trRow, err := qtx.InsertInventoryTransfer(ctx, sqlcgen.InsertInventoryTransferParams{
-		TransferNumber:   trNum,
-		SkuID:            sku.ID,
-		FromLocationCode: strings.TrimSpace(in.FromLocationCode),
-		ToLocationCode:   strings.TrimSpace(in.ToLocationCode),
-		Quantity:         in.Quantity,
-		Notes:            strings.TrimSpace(in.Notes),
-	})
-	if err != nil {
-		return InventoryTransferItem{}, fmt.Errorf("insert transfer: %w", err)
-	}
-
-	movement := sqlcgen.InsertInventoryMovementParams{
-		LocationCode: trRow.FromLocationCode, MovementType: "transfer", DeltaQty: -in.Quantity,
-		ReferenceCode: trNum, Actor: "super_admin", Reason: "Transfer to " + trRow.ToLocationCode,
-	}
-	if _, _, err := warehouseChange(ctx, qtx, sku, movement, nil); err != nil {
-		return InventoryTransferItem{}, fmt.Errorf("debit origin warehouse: %w", err)
-	}
-	movement.LocationCode = trRow.ToLocationCode
-	movement.DeltaQty = in.Quantity
-	movement.Reason = "Transfer from " + trRow.FromLocationCode
-	if _, _, err := warehouseChange(ctx, qtx, sku, movement, nil); err != nil {
-		return InventoryTransferItem{}, fmt.Errorf("credit destination warehouse: %w", err)
-	}
-
-	_ = recordAudit(ctx, qtx, "inventory.transfer", "inventory_transfer", trNum, trNum, map[string]string{"sku_code": sku.SkuCode})
-
-	if err := tx.Commit(ctx); err != nil {
-		return InventoryTransferItem{}, fmt.Errorf("commit transfer tx: %w", err)
-	}
-
-	return InventoryTransferItem{
-		ID:               trRow.ID,
-		TransferNumber:   trRow.TransferNumber,
-		SKUID:            trRow.SkuID,
-		SKUCode:          sku.SkuCode,
-		FromLocationCode: trRow.FromLocationCode,
-		ToLocationCode:   trRow.ToLocationCode,
-		Quantity:         trRow.Quantity,
-		Status:           trRow.Status,
-		Notes:            trRow.Notes,
-		CreatedAt:        trRow.CreatedAt.UTC(),
-	}, nil
-}
-
-// PerformStocktake reconciles physical warehouse count against database stock and writes a stocktake ledger entry.
-func (s *Service) PerformStocktake(ctx context.Context, in StocktakeInput) (InventoryMovementItem, error) {
-	if s.pool == nil {
-		return InventoryMovementItem{}, ErrNotFound
-	}
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return InventoryMovementItem{}, fmt.Errorf("begin stocktake tx: %w", err)
-	}
-	defer func() {
-		_ = tx.Rollback(ctx)
-	}()
-
-	qtx := sqlcgen.New(tx)
-	curr, err := qtx.GetAdminSKUByIDForUpdate(ctx, in.SKUID)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return InventoryMovementItem{}, ErrNotFound
-		}
-		return InventoryMovementItem{}, fmt.Errorf("lock sku %d: %w", in.SKUID, err)
-	}
-
-	refCode := generateRefCode("CHK")
-	location := strings.TrimSpace(in.LocationCode)
-	afterStock, delta, err := warehouseChange(ctx, qtx, curr, sqlcgen.InsertInventoryMovementParams{
-		LocationCode: location, MovementType: "stocktake", ReferenceCode: refCode,
-		Actor: "super_admin", Reason: strings.TrimSpace(in.Reason),
-	}, &in.CountedQty)
-	if err != nil {
-		return InventoryMovementItem{}, fmt.Errorf("record stocktake: %w", err)
-	}
-
-	_ = recordAudit(ctx, qtx, "inventory.stocktake", "sku", curr.SkuCode, "Physical stocktake "+curr.SkuCode, map[string]string{"delta": fmt.Sprintf("%d", delta), "after": fmt.Sprintf("%d", afterStock)})
-
-	if err := tx.Commit(ctx); err != nil {
-		return InventoryMovementItem{}, fmt.Errorf("commit stocktake tx: %w", err)
-	}
-
-	return InventoryMovementItem{
-		SKUID:         curr.ID,
-		SKUCode:       curr.SkuCode,
-		LocationCode:  in.LocationCode,
-		MovementType:  "stocktake",
-		DeltaQty:      delta,
-		StockAfter:    afterStock,
-		ReferenceCode: refCode,
-		Actor:         "super_admin",
-		Reason:        in.Reason,
-		CreatedAt:     time.Now().UTC(),
-	}, nil
-}
-
 // ListReturns lists all customer and operator RMA return tickets.
 func (s *Service) ListReturns(ctx context.Context) ([]ReturnItem, error) {
 	if s.pool == nil {
@@ -1596,12 +1092,50 @@ func (s *Service) UpsertDiscount(ctx context.Context, id int64, in UpsertDiscoun
 	}, nil
 }
 
-// DeleteDiscount removes a discount rule by ID.
+// DeleteDiscount removes a promotional discount code by ID and records an audit trail.
 func (s *Service) DeleteDiscount(ctx context.Context, id int64) error {
 	if s.pool == nil {
 		return ErrNotFound
 	}
-	return sqlcgen.New(s.pool).DeleteAdminDiscount(ctx, id)
+	if id <= 0 {
+		return fmt.Errorf("%w: invalid discount id", ErrInvalidInput)
+	}
+
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin delete discount tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	qtx := sqlcgen.New(tx)
+	curr, err := qtx.GetAdminDiscountForUpdate(ctx, id)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		return fmt.Errorf("lock discount %d: %w", id, err)
+	}
+
+	if err := qtx.DeleteAdminDiscount(ctx, id); err != nil {
+		return fmt.Errorf("delete discount %d: %w", id, err)
+	}
+
+	if err := recordAudit(
+		ctx,
+		qtx,
+		"discount.deleted",
+		"discount",
+		curr.Code,
+		fmt.Sprintf("删除优惠码 %s (%s)", curr.Code, curr.Title),
+		map[string]string{"code": curr.Code, "title": curr.Title},
+	); err != nil {
+		return err
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit delete discount tx: %w", err)
+	}
+	return nil
 }
 
 // ListCampaigns lists marketing campaigns.
@@ -1815,10 +1349,4 @@ func (s *Service) UpdateChannel(ctx context.Context, code string, in UpdateChann
 		OrdersCount:    r.OrdersCount,
 		UpdatedAt:      r.UpdatedAt.UTC(),
 	}, nil
-}
-
-func generateRefCode(prefix string) string {
-	buf := make([]byte, 3)
-	_, _ = rand.Read(buf)
-	return fmt.Sprintf("%s-%s-%s", prefix, time.Now().UTC().Format("20060102"), strings.ToUpper(hex.EncodeToString(buf)))
 }

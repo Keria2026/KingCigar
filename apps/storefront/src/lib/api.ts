@@ -3,7 +3,7 @@ import { type components, createApiClient } from "@repo/api-client";
 const DEFAULT_API_BASE = "http://localhost:8082";
 
 /** Resolves Go API base URL across SSR server components and browser components. */
-export function getApiBaseUrl(): string {
+function getApiBaseUrl(): string {
   if (typeof window === "undefined") {
     return (
       process.env.INTERNAL_API_BASE_URL ??
@@ -22,7 +22,6 @@ export function getStoreApiClient() {
 }
 
 export type StoreConfigDTO = components["schemas"]["Config"];
-export type CurrencyDTO = components["schemas"]["Currency"];
 export type CollectionSummaryDTO = components["schemas"]["CollectionSummary"];
 export type ProductCardDTO = components["schemas"]["ProductCard"];
 export type FilterFacetsDTO = components["schemas"]["FilterFacets"];

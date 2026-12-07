@@ -5,14 +5,12 @@ describe("admin router", () => {
   test("registers all core operations routes cleanly", () => {
     expect(ADMIN_ROUTE_PATHS).toEqual([
       "/",
-      "/skus",
       "/orders",
       "/payments",
       "/audit",
       "/partner",
       "/catalog",
       "/collections",
-      "/inventory",
       "/customers",
       "/marketing",
       "/storefront",

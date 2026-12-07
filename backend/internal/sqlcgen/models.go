@@ -154,17 +154,6 @@ type Discount struct {
 	UpdatedAt        time.Time
 }
 
-type InventoryLocation struct {
-	ID                 int64
-	Code               string
-	Name               string
-	Country            string
-	IsPrimary          bool
-	ChannelSyncEnabled bool
-	IsActive           bool
-	CreatedAt          time.Time
-}
-
 type InventoryMovement struct {
 	ID            int64
 	SkuID         int64
@@ -176,18 +165,6 @@ type InventoryMovement struct {
 	Actor         string
 	Reason        string
 	CreatedAt     time.Time
-}
-
-type InventoryTransfer struct {
-	ID               int64
-	TransferNumber   string
-	SkuID            int64
-	FromLocationCode string
-	ToLocationCode   string
-	Quantity         int32
-	Status           string
-	Notes            string
-	CreatedAt        time.Time
 }
 
 type MarketingCampaign struct {
@@ -407,31 +384,6 @@ type ProductTranslation struct {
 	TerroirLabel     string
 }
 
-type PurchaseOrder struct {
-	ID                int64
-	PoNumber          string
-	SupplierName      string
-	LocationCode      string
-	Status            string
-	TotalCostChfCents int64
-	ExpectedAt        pgtype.Timestamptz
-	ReceivedAt        pgtype.Timestamptz
-	Notes             string
-	CreatedAt         time.Time
-	UpdatedAt         time.Time
-}
-
-type PurchaseOrderItem struct {
-	ID               int64
-	PoID             int64
-	SkuID            int64
-	SkuCode          string
-	ProductTitle     string
-	OrderedQty       int32
-	ReceivedQty      int32
-	UnitCostChfCents int64
-}
-
 type SalesChannel struct {
 	ID             int64
 	Code           string
@@ -484,10 +436,4 @@ type StorefrontPageOverride struct {
 	Title    string
 	Subtitle string
 	Content  string
-}
-
-type WarehouseSkuStock struct {
-	SkuID        int64
-	LocationCode string
-	Quantity     int32
 }

@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import type { ReactElement } from "react";
 import { WishlistBrowser } from "../../../features/catalog/wishlist-browser";
 import { getDictionary, isSupportedLocale } from "../../../i18n/config";
 import { fetchProducts } from "../../../lib/api";
-import { CURRENCY_COOKIE_NAME, resolvePreferredCurrency } from "../../../lib/currency";
 
 export const dynamic = "force-dynamic";
 
@@ -31,10 +29,8 @@ export default async function WishlistPage({
   if (!isSupportedLocale(locale)) {
     notFound();
   }
-  const cookieStore = await cookies();
-  const currency = resolvePreferredCurrency(cookieStore.get(CURRENCY_COOKIE_NAME)?.value, locale);
   const copy = getDictionary(locale);
-  const catalog = await fetchProducts({ locale, currency });
+  const catalog = await fetchProducts({ locale, currency: "CNY" });
 
   return (
     <div className="mc-container py-10">

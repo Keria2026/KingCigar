@@ -14,15 +14,25 @@
   --admin-control-focus: #806037;
 }
 
-html,
-body {
+html {
   overflow-x: clip;
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
 }
 
 body {
+  overflow-x: clip;
   font-family: "Lato", "Noto Sans SC", system-ui, sans-serif;
   background-color: var(--admin-canvas);
   color: var(--admin-navy);
+}
+
+/* Neutralize Radix Select (react-remove-scroll) body margin/overflow mutation since html reserves a permanent scrollbar gutter. */
+html body[data-scroll-locked] {
+  margin-right: 0 !important;
+  padding-right: 0 !important;
+  overflow: visible !important;
+  --removed-body-scroll-bar-size: 0px !important;
 }
 
 .ops-input {
@@ -381,7 +391,7 @@ body {
   }
 }
 
-html:has(dialog[open] > .admin-dialog-surface),
 .kc-modal:has(> .admin-dialog-surface) {
   overflow: hidden;
+  overscroll-behavior: contain;
 }

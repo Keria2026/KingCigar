@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import type { ReactElement } from "react";
 import { ShopBrowser } from "../../../../features/catalog/shop-browser";
 import { isSupportedLocale } from "../../../../i18n/config";
 import { fetchCollectionDetail, fetchCollections, fetchProducts } from "../../../../lib/api";
-import { CURRENCY_COOKIE_NAME, resolvePreferredCurrency } from "../../../../lib/currency";
 import { buildCanonicalUrl, buildHreflangAlternates } from "../../../../lib/seo";
 
 export const dynamic = "force-dynamic";
@@ -49,13 +47,12 @@ export default async function CollectionPage({
     notFound();
   }
 
-  const [cookieStore, query] = await Promise.all([cookies(), searchParams]);
-  const currency = resolvePreferredCurrency(cookieStore.get(CURRENCY_COOKIE_NAME)?.value, locale);
+  const query = await searchParams;
   const sort = query.sort || "featured";
 
   const [detail, catalog, collections] = await Promise.all([
-    fetchCollectionDetail(slug, locale, currency, sort),
-    fetchProducts({ locale, currency, sort }),
+    fetchCollectionDetail(slug, locale, "CNY", sort),
+    fetchProducts({ locale, currency: "CNY", sort }),
     fetchCollections(locale),
   ]);
 

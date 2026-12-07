@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { ActionDialog } from "../../components/ui/admin-dialog";
 import { Badge } from "../../components/ui/badge";
+import { PageGuideButton } from "../../components/ui/page-guide";
 import { adminApiClient } from "../../lib/api";
 import { useAdminLang } from "../layout/admin-shell";
 import {
@@ -47,9 +48,12 @@ export function StorefrontSettingsPage() {
 
   return (
     <section className="space-y-6">
-      <h1 className="text-2xl font-bold text-[#0f2140]">
-        {zh ? "店铺与销售渠道" : "Storefront & Channels"}
-      </h1>
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="text-2xl font-bold text-[#0f2140]">
+          {zh ? "店铺与销售渠道" : "Storefront & Channels"}
+        </h1>
+        <PageGuideButton page="storefront" />
+      </div>
 
       <div className="ops-panel space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">

@@ -1,9 +1,11 @@
 import { DialogSkeleton, formatMinorAmount, Switch } from "@repo/ui";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ActionDialog } from "../../components/ui/admin-dialog";
 import { Badge } from "../../components/ui/badge";
 import { Input } from "../../components/ui/input";
+import { PageGuideButton } from "../../components/ui/page-guide";
 import { adminApiClient } from "../../lib/api";
 import { ORDER_STATUS_BADGES, statusLabel } from "../../lib/badges";
 import { useAdminLang, useAdminSearchTarget } from "../layout/admin-shell";
@@ -26,6 +28,7 @@ export function CustomersPage() {
 
   const customers = useQuery({
     queryKey: ["operations", "customers", search],
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const result = await adminApiClient.GET("/v1/admin/customers", {
         params: { query: { q: search } },
@@ -38,7 +41,10 @@ export function CustomersPage() {
   return (
     <section className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-[#0f2140]">{zh ? "客户管理" : "Customers"}</h1>
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-2xl font-bold text-[#0f2140]">{zh ? "客户管理" : "Customers"}</h1>
+          <PageGuideButton page="customers" />
+        </div>
         <Input
           type="search"
           aria-label={zh ? "搜索客户" : "Search customers"}
@@ -49,7 +55,7 @@ export function CustomersPage() {
         />
       </div>
 
-      <QueryResult query={customers} transitionKey={search} skeletonRows={5} skeletonColumns={6}>
+      <QueryResult query={customers} skeletonRows={5} skeletonColumns={6}>
         {(rows) => (
           <WorkspaceTable
             rows={rows}
@@ -74,7 +80,7 @@ export function CustomersPage() {
               {
                 label: zh ? "邮箱" : "Email",
                 sortValue: (r) => r.email,
-                cell: (r) => <span className="text-slate-700">{r.email}</span>,
+                cell: (r) => <span className="whitespace-nowrap text-slate-700">{r.email}</span>,
               },
               {
                 label: zh ? "订单数" : "Orders",
@@ -110,6 +116,65 @@ export function CustomersPage() {
                   ) : (
                     "—"
                   ),
+              },
+              {
+                label: zh ? "操作" : "Actions",
+                align: "right",
+                cell: (r) => (
+                  <div className="inline-flex items-center justify-end gap-1.5 whitespace-nowrap">
+                    <ActionDialog
+                      title={`${zh ? "客户档案" : "Customer profile"} · ${r.full_name || r.email}`}
+                      label={zh ? "档案" : "Profile"}
+                      variant="secondary"
+                      size="lg"
+                    >
+                      {(close) => (
+                        <CustomerDetail id={r.id} close={close} refresh={customers.refetch} />
+                      )}
+                    </ActionDialog>
+                    <ActionDialog
+                      title={`${zh ? "删除客户" : "Delete customer"} · ${r.full_name || r.email}`}
+                      label={
+                        <>
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{zh ? "删除" : "Delete"}</span>
+                        </>
+                      }
+                      variant="danger"
+                      disabled={r.orders_count > 0}
+                      buttonTitle={
+                        r.orders_count > 0
+                          ? zh
+                            ? "该客户存在历史订单，不可物理删除，请点「档案」改为停用账户"
+                            : "Customers with orders cannot be deleted; disable the account in Profile instead"
+                          : undefined
+                      }
+                    >
+                      {(close) => (
+                        <ActionForm
+                          onSuccess={close}
+                          label={zh ? "确认删除客户" : "Confirm delete"}
+                          submitVariant="danger"
+                          successMessage={zh ? "无单客户账号已删除" : "Customer deleted"}
+                          refresh={customers.refetch}
+                          action={async () => {
+                            requireSuccess(
+                              await adminApiClient.DELETE("/v1/admin/customers/{id}", {
+                                params: { path: { id: r.id } },
+                              }),
+                            );
+                          }}
+                        >
+                          <p className="col-span-full text-sm text-slate-700">
+                            {zh
+                              ? `确定永久删除无历史订单的客户「${r.full_name || r.email}（${r.email}）」吗？此操作不可撤销。`
+                              : `Permanently delete zero-order customer "${r.full_name || r.email} (${r.email})"? This cannot be undone.`}
+                          </p>
+                        </ActionForm>
+                      )}
+                    </ActionDialog>
+                  </div>
+                ),
               },
             ]}
           />
