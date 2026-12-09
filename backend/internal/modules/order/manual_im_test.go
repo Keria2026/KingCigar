@@ -12,6 +12,18 @@ import (
 	"github.com/king-cigar/backend/internal/modules/payment"
 )
 
+type swappingResolver struct {
+	current payment.Provider
+}
+
+func (r *swappingResolver) ActiveProvider(context.Context) (payment.Provider, error) {
+	return r.current, nil
+}
+
+func (r *swappingResolver) ProviderByCode(_ context.Context, _ string) (payment.Provider, error) {
+	return r.current, nil
+}
+
 func TestManualIMOrderExposesContactsAndRejectsWebhooks(t *testing.T) {
 	pool := openIntegrationPool(t)
 
@@ -23,7 +35,8 @@ func TestManualIMOrderExposesContactsAndRejectsWebhooks(t *testing.T) {
 			"whatsapp_number":   "+41 79 123 45 67",
 		},
 	})
-	svc := order.NewService(pool, payment.NewStaticResolver(manual), nil, "zh", "CNY", false, nil)
+	resolver := &swappingResolver{current: manual}
+	svc := order.NewService(pool, resolver, nil, "zh", "CNY", false, nil)
 
 	ctx := t.Context()
 	var productID int64
@@ -89,6 +102,21 @@ func TestManualIMOrderExposesContactsAndRejectsWebhooks(t *testing.T) {
 	if fetched.Status != order.StatusPendingPayment {
 		t.Fatalf("manual order status = %s, want pending_payment until customer service confirms", fetched.Status)
 	}
+
+	// Changing the channel configuration must not redirect an existing pending order.
+	resolver.current = payment.NewManualIMProvider(payment.GatewayConfig{
+		Code:         "personal_im",
+		ProviderType: payment.TypeManualIM,
+		Config: map[string]string{
+			"telegram_username": "other_support",
+			"whatsapp_number":   "+86 139 0000 0000",
+		},
+	})
+	afterChange, err := svc.GetOrder(ctx, created.OrderNumber, email)
+	if err != nil {
+		t.Fatalf("get manual order after channel change: %v", err)
+	}
+	assertManualIMContacts(t, "after channel contact change", afterChange.PaymentContacts)
 
 	body := []byte(`{"event_id":"ev_im_` + uuid.NewString() + `","order_number":"` + created.OrderNumber + `","event_type":"payment.succeeded"}`)
 	if _, err := svc.HandlePaymentWebhook(ctx, "personal_im", "sha256=00", body); !errors.Is(err, payment.ErrInvalidSignature) {

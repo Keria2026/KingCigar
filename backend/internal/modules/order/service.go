@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math/big"
@@ -232,7 +233,7 @@ func (s *Service) CreateOrder(ctx context.Context, idempotencyKey string, in Cre
 		if itemsErr != nil {
 			return Detail{}, fmt.Errorf("list idempotent order items: %w", itemsErr)
 		}
-		return s.withPaymentContacts(ctx, MapOrderDetail(existing, items))
+		return MapOrderDetail(existing, items), nil
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return Detail{}, fmt.Errorf("check idempotency key: %w", err)
@@ -342,6 +343,13 @@ func (s *Service) CreateOrder(ctx context.Context, idempotencyKey string, in Cre
 		shippingPref = "standard_sealed"
 	}
 
+	// Bind the customer service destination to this order so later channel edits cannot redirect pending transfers.
+	contacts := paymentContactsOf(payProvider)
+	contactsJSON, err := json.Marshal(contacts)
+	if err != nil {
+		return Detail{}, fmt.Errorf("marshal payment contacts: %w", err)
+	}
+
 	channelCode, campaignID, err := s.resolveSalesAttribution(ctx, qtx, in, attr)
 	if err != nil {
 		return Detail{}, err
@@ -374,6 +382,7 @@ func (s *Service) CreateOrder(ctx context.Context, idempotencyKey string, in Cre
 		FreeGiftIncluded:     quote.FreeGiftIncluded,
 		PaymentProvider:      session.Provider,
 		PaymentSessionUrl:    session.SessionURL,
+		PaymentContacts:      contactsJSON,
 		TrackingCarrier:      "Swiss Post Priority / EMS 国际特快",
 		TrackingNumber:       "",
 		CustomerID:           attr.customerID,
@@ -438,7 +447,6 @@ func (s *Service) CreateOrder(ctx context.Context, idempotencyKey string, in Cre
 	}
 
 	detail := MapOrderDetail(insertedOrder, insertedItems)
-	detail.PaymentContacts = paymentContactsOf(payProvider)
 	if s.events != nil {
 		s.events.Publish(events.OrderEvent{
 			Type:            "order.created",
@@ -481,22 +489,7 @@ func (s *Service) GetOrder(ctx context.Context, orderNumber, email string) (Deta
 	if err != nil {
 		return Detail{}, fmt.Errorf("list order items %d: %w", ord.ID, err)
 	}
-	return s.withPaymentContacts(ctx, MapOrderDetail(ord, items))
-}
-
-func (s *Service) withPaymentContacts(ctx context.Context, detail Detail) (Detail, error) {
-	if s.pay == nil {
-		return detail, nil
-	}
-	prov, err := s.pay.ProviderByCode(ctx, detail.PaymentProvider)
-	if err != nil {
-		if errors.Is(err, payment.ErrProviderNotFound) {
-			return detail, nil
-		}
-		return Detail{}, fmt.Errorf("resolve payment provider %s: %w", detail.PaymentProvider, err)
-	}
-	detail.PaymentContacts = paymentContactsOf(prov)
-	return detail, nil
+	return MapOrderDetail(ord, items), nil
 }
 
 func paymentContactsOf(p payment.Provider) []payment.Contact {
@@ -836,6 +829,17 @@ func generateOrderNumber(now time.Time) (string, error) {
 	return fmt.Sprintf("KC-%s-%s", now.Format("20060102"), strings.ToUpper(hex.EncodeToString(buf))), nil
 }
 
+func decodePaymentContacts(raw []byte) []payment.Contact {
+	if len(raw) == 0 {
+		return []payment.Contact{}
+	}
+	var contacts []payment.Contact
+	if err := json.Unmarshal(raw, &contacts); err != nil || contacts == nil {
+		return []payment.Contact{}
+	}
+	return contacts
+}
+
 // MapOrderDetail maps persisted sqlcgen.Order and sqlcgen.OrderItem slices into an order Detail DTO.
 func MapOrderDetail(ord sqlcgen.Order, items []sqlcgen.OrderItem) Detail {
 	outItems := make([]ItemDetail, 0, len(items))
@@ -892,7 +896,7 @@ func MapOrderDetail(ord sqlcgen.Order, items []sqlcgen.OrderItem) Detail {
 		FreeGiftIncluded:    ord.FreeGiftIncluded,
 		PaymentProvider:     ord.PaymentProvider,
 		PaymentSessionURL:   ord.PaymentSessionUrl,
-		PaymentContacts:     []payment.Contact{},
+		PaymentContacts:     decodePaymentContacts(ord.PaymentContacts),
 		TrackingCarrier:     ord.TrackingCarrier,
 		TrackingNumber:      ord.TrackingNumber,
 		CustomerID:          custID,

@@ -175,7 +175,8 @@ SELECT
     promo_discount_minor,
     channel_code,
     cny_exchange_rate_ppm,
-    settlement_cny_minor
+    settlement_cny_minor,
+    payment_contacts
 FROM orders
 WHERE idempotency_key = $1::text
 `
@@ -223,6 +224,7 @@ func (q *Queries) GetOrderByIdempotencyKey(ctx context.Context, idempotencyKey s
 		&i.ChannelCode,
 		&i.CnyExchangeRatePpm,
 		&i.SettlementCnyMinor,
+		&i.PaymentContacts,
 	)
 	return i, err
 }
@@ -267,7 +269,8 @@ SELECT
     promo_discount_minor,
     channel_code,
     cny_exchange_rate_ppm,
-    settlement_cny_minor
+    settlement_cny_minor,
+    payment_contacts
 FROM orders
 WHERE order_number = $1::text
   AND LOWER(customer_email) = LOWER($2::text)
@@ -321,6 +324,7 @@ func (q *Queries) GetOrderByNumberAndEmail(ctx context.Context, arg GetOrderByNu
 		&i.ChannelCode,
 		&i.CnyExchangeRatePpm,
 		&i.SettlementCnyMinor,
+		&i.PaymentContacts,
 	)
 	return i, err
 }
@@ -457,6 +461,7 @@ INSERT INTO orders (
     free_gift_included,
     payment_provider,
     payment_session_url,
+    payment_contacts,
     tracking_carrier,
     tracking_number,
     customer_id,
@@ -502,6 +507,7 @@ INSERT INTO orders (
     $32,
     $33,
     $34,
+    $35,
     CASE WHEN $14::char(3) = 'CNY' THEN $16
          ELSE (SELECT exchange_rate_ppm FROM store_currencies WHERE code = 'CNY')
     END
@@ -545,7 +551,8 @@ RETURNING
     promo_discount_minor,
     channel_code,
     cny_exchange_rate_ppm,
-    settlement_cny_minor
+    settlement_cny_minor,
+    payment_contacts
 `
 
 type InsertOrderParams struct {
@@ -574,6 +581,7 @@ type InsertOrderParams struct {
 	FreeGiftIncluded     bool
 	PaymentProvider      string
 	PaymentSessionUrl    string
+	PaymentContacts      []byte
 	TrackingCarrier      string
 	TrackingNumber       string
 	CustomerID           *int64
@@ -612,6 +620,7 @@ func (q *Queries) InsertOrder(ctx context.Context, arg InsertOrderParams) (Order
 		arg.FreeGiftIncluded,
 		arg.PaymentProvider,
 		arg.PaymentSessionUrl,
+		arg.PaymentContacts,
 		arg.TrackingCarrier,
 		arg.TrackingNumber,
 		arg.CustomerID,
@@ -663,6 +672,7 @@ func (q *Queries) InsertOrder(ctx context.Context, arg InsertOrderParams) (Order
 		&i.ChannelCode,
 		&i.CnyExchangeRatePpm,
 		&i.SettlementCnyMinor,
+		&i.PaymentContacts,
 	)
 	return i, err
 }

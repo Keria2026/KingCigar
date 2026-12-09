@@ -436,7 +436,8 @@ SELECT
     promo_discount_minor,
     channel_code,
     cny_exchange_rate_ppm,
-    settlement_cny_minor
+    settlement_cny_minor,
+    payment_contacts
 FROM orders
 WHERE customer_id = $1
    OR LOWER(customer_email) = LOWER($2::text)
@@ -498,6 +499,7 @@ func (q *Queries) ListCustomerOrders(ctx context.Context, arg ListCustomerOrders
 			&i.ChannelCode,
 			&i.CnyExchangeRatePpm,
 			&i.SettlementCnyMinor,
+			&i.PaymentContacts,
 		); err != nil {
 			return nil, err
 		}
