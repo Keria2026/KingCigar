@@ -1,4 +1,4 @@
-// Command api runs the KingCigar HTTP API server.
+// Command api runs the 雪茄码头 HTTP API server.
 package main
 
 import (

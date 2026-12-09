@@ -73,9 +73,9 @@ func (q *Queries) BindOrdersByEmailToCustomer(ctx context.Context, arg BindOrder
 const configurePrimaryAdmin = `-- name: ConfigurePrimaryAdmin :exec
 INSERT INTO admin_users (email, password_hash, display_name, is_super_admin, is_active, role_id)
 VALUES (
-    'admin@kingcigar.ch',
+    'admin@cigarharbor.example',
     $1,
-    'KingCigar 管理员',
+    '雪茄码头 管理员',
     TRUE,
     TRUE,
     (SELECT id FROM admin_roles WHERE code = 'super_admin')

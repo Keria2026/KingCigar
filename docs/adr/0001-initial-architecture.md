@@ -5,7 +5,7 @@
 
 ## Context
 
-`KingCigar` is a cross-border Haitao (海淘) luxury cigar e-commerce platform serving Chinese aficionados, matching the exact locked technology stack of `Indep-Ciga` while faithfully replicating the layout, visual craft, 14-row specification tables, category taxonomy, and catalog richness observed on `https://mistercigar.com/zh/` via REA.
+`雪茄码头` is a cross-border Haitao (海淘) luxury cigar e-commerce platform serving Chinese aficionados, matching the exact locked technology stack of `Indep-Ciga` while faithfully replicating the layout, visual craft, 14-row specification tables, category taxonomy, and catalog richness observed on `https://mistercigar.com/zh/` via REA.
 
 ## Decision
 

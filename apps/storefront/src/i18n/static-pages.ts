@@ -71,7 +71,7 @@ const JOURNAL_ARTICLES_ZH: JournalArticle[] = [
     sections: [
       {
         heading: "第一步：核对 Habanos 绿白封条与紫外防伪码",
-        body: "所有 KingCigar 售出的整盒古巴雪茄（如高希霸世纪六号、Behike BHK 52、帕特加斯 D4）均保留 Habanos S.A. 全息激光防伪贴与十二位可上网查询序列号。",
+        body: "所有 雪茄码头 售出的整盒古巴雪茄（如高希霸世纪六号、Behike BHK 52、帕特加斯 D4）均保留 Habanos S.A. 全息激光防伪贴与十二位可上网查询序列号。",
       },
       {
         heading: "第二步：识别瑞士官方 Intertabak AG 橘标",
@@ -132,7 +132,7 @@ const STATIC_PAGES_ZH: Record<string, StaticPolicyPage> = {
     sections: [
       {
         heading: "古巴雪茄唯一官方总代货源",
-        body: "KingCigar 全线古巴哈伯纳斯雪茄均直采自瑞士官方唯一进口总代理 Intertabak AG（巴塞尔），支持 Habanos 官网防伪码查验，承诺假一赔十。",
+        body: "雪茄码头 全线古巴哈伯纳斯雪茄均直采自瑞士官方唯一进口总代理 Intertabak AG（巴塞尔），支持 Habanos 官网防伪码查验，承诺假一赔十。",
       },
       {
         heading: "非古名茄原厂合作授权",
@@ -153,7 +153,7 @@ const STATIC_PAGES_ZH: Record<string, StaticPolicyPage> = {
   },
   about: {
     slug: "about",
-    title: "关于 KingCigar · 瑞士日内瓦雪茄世家",
+    title: "关于 雪茄码头 · 瑞士日内瓦雪茄世家",
     subtitle: "二十余年瑞士高端雪茄跨境零售与华人私人窖藏顾问",
     sections: [
       {
@@ -226,12 +226,12 @@ const STATIC_PAGES_EN: Record<string, StaticPolicyPage> = {
   },
   about: {
     slug: "about",
-    title: "About KingCigar Genève",
+    title: "About 雪茄码头",
     subtitle: "Independent Swiss luxury cigar purveyor serving global aficionados",
     sections: [
       {
         heading: "Heritage & Cross-Border Focus",
-        body: "Founded in 2005 in Geneva, KingCigar delivers curated Cuban, Dominican, Nicaraguan, and Honduran craftsmanship with clear integer pricing.",
+        body: "Founded in 2005 in Geneva, 雪茄码头 delivers curated Cuban, Dominican, Nicaraguan, and Honduran craftsmanship with clear integer pricing.",
       },
     ],
   },
@@ -242,7 +242,7 @@ const STATIC_PAGES_EN: Record<string, StaticPolicyPage> = {
     sections: [
       {
         heading: "PCI-Minimal Architecture",
-        body: "KingCigar servers never touch raw card numbers or CVV codes. Recipient details are strictly dedicated to bonded dispatch and clearance alerts.",
+        body: "雪茄码头 servers never touch raw card numbers or CVV codes. Recipient details are strictly dedicated to bonded dispatch and clearance alerts.",
       },
     ],
   },

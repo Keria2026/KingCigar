@@ -39,7 +39,7 @@ This document captures the reverse-engineered UX, CSS design tokens, mega-menu t
 
 ### 3-Row Header & Conversion Sections
 1. **Top Bar (`#0a172d`, min-height `30px`)**: Heritage statement + social links + Haitao shipping/FAQ links.
-2. **Main Header (`#222f4c`, height `96px`)**: Centered vintage gentleman crest (`KING CIGAR`) + right-side Currency selector (`CNY ¥` / `CHF ₣` / `USD $` / `EUR €` / `HKD HK$`), Order Lookup, Wishlist count, and white-bordered `[0]` Cart Drawer trigger.
+2. **Main Header (`#222f4c`, height `96px`)**: Centered vintage gentleman crest (`雪茄码头`) + right-side Currency selector (`CNY ¥` / `CHF ₣` / `USD $` / `EUR €` / `HKD HK$`), Order Lookup, Wishlist count, and white-bordered `[0]` Cart Drawer trigger.
 3. **Bottom Navigation (`#19263f`, min-height `36px`)**: `商店`, `新闻 [热门]`, `促销活动`, `品牌` (multi-column mega-menu), `类别` (dropdown), `雪茄志`, Language selector (`zh` / `en` / `fr` / `de`), Search drawer trigger.
 4. **Homepage Flow**: Full-bleed Hero Slider → 3-column Quick Action Strip → Swiss Official Import & Haitao Narrative → 5-col `新品上架` → 5-col `特别优惠` → 5-col `雪茄类别` → 3-col `瑞士品质与海淘服务` → 4-col `雪茄志 · 最新资讯` → Official Partner Crest Strip → 3-col `#222f4c` Footer with Chinese & Global Payment Badges (`银联 UnionPay`, `支付宝 Alipay`, `微信支付 WeChat Pay`, `Visa`, `Mastercard`, `Amex`, `Twint`).
 

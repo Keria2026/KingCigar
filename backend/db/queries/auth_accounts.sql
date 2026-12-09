@@ -311,9 +311,9 @@ SELECT EXISTS (
 -- name: ConfigurePrimaryAdmin :exec
 INSERT INTO admin_users (email, password_hash, display_name, is_super_admin, is_active, role_id)
 VALUES (
-    'admin@kingcigar.ch',
+    'admin@cigarharbor.example',
     @password_hash,
-    'KingCigar 管理员',
+    '雪茄码头 管理员',
     TRUE,
     TRUE,
     (SELECT id FROM admin_roles WHERE code = 'super_admin')

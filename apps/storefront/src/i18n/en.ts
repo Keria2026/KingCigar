@@ -83,7 +83,7 @@ export const EN_COPY: StorefrontCopy = {
     eyebrow: "GENEVA CIGAR HOUSE · EST. 2005",
     title: "Buy Fine Authentic Cigars",
     lead: "Every cigar leaves our Geneva bonded climate vault inspected for wrapper oil, construction, and official tax/import seals.",
-    body: "From official Intertabak AG Habanos allocations to Basel Davidoff releases and limited Chateau de la Fuente runs, KingCigar pairs Swiss storage discipline with seamless direct dispatch and integer minor-unit pricing clarity.",
+    body: "From official Intertabak AG Habanos allocations to Basel Davidoff releases and limited Chateau de la Fuente runs, 雪茄码头 pairs Swiss storage discipline with seamless direct dispatch and integer minor-unit pricing clarity.",
     ctaLabel: "Read Our Authenticity Guarantee",
     ctaHref: "/pages/authenticity",
     guarantees: [
@@ -298,7 +298,7 @@ export const EN_COPY: StorefrontCopy = {
   },
   footer: {
     partnerHeading: "Official Brand Houses & Swiss Distributors",
-    aboutHeading: "KingCigar · Genève",
+    aboutHeading: "雪茄码头",
     aboutBody:
       "Independent Swiss bonded tobacconist serving connoisseurs across China and worldwide with climate-controlled provenance since 2005.",
     exploreHeading: "Collections",
@@ -311,6 +311,6 @@ export const EN_COPY: StorefrontCopy = {
     ageWarning:
       "Tobacco Age Notice: Available strictly to adults aged 18+ in applicable jurisdictions.",
     paymentHeading: "Supported Cross-Border Payment Methods",
-    copyright: "© 2005–2026 KingCigar Genève. All rights reserved.",
+    copyright: "© 2005–2026 雪茄码头. All rights reserved.",
   },
 };

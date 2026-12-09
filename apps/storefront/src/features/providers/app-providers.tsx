@@ -33,7 +33,7 @@ export function AppProviders({
         <GlassToaster
           side="top"
           align="end"
-          title={locale === "zh" ? "购物提醒" : "KingCigar"}
+          title={locale === "zh" ? "购物提醒" : "雪茄码头"}
           labels={
             locale === "zh"
               ? { less: "收起", clear: "清空" }

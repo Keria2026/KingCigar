@@ -255,7 +255,7 @@ export function AccountAuthForm({
               : "Already have an account?"
             : zh
               ? "还没有账户？"
-              : "New to KingCigar?"}{" "}
+              : "New to 雪茄码头?"}{" "}
           <Link
             href={register ? accountPath : `${accountPath}?mode=register`}
             className="inline-block py-2 font-semibold text-[var(--mc-navy)] underline decoration-[#b79663] underline-offset-4 hover:decoration-current"

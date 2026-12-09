@@ -5,13 +5,13 @@ description: Curated UI component & interaction catalog covering 10 proven copy-
 
 # Curated UI Component & Interaction Catalog
 
-Stop reinventing buttons, dropzones, dialogs, or interactive stages from scratch. Pick the right curated copy-paste/primitive system for the specific UI job, adapt source directly into `@repo/ui`, and style strictly with KingCigar tokens (`#0F2140` Geneva Navy, `#F8F7F4` Porcelain, `#DCBA83` Heritage Gold, `#7A9C59` Olive) under `dinggao-ui-motion` restraint rules.
+Stop reinventing buttons, dropzones, dialogs, or interactive stages from scratch. Pick the right curated copy-paste/primitive system for the specific UI job, adapt source directly into `@repo/ui`, and style strictly with 雪茄码头 tokens (`#0F2140` Geneva Navy, `#F8F7F4` Porcelain, `#DCBA83` Heritage Gold, `#7A9C59` Olive) under `dinggao-ui-motion` restraint rules.
 
 ---
 
 ## The 10 Approved Reference Libraries
 
-| # | Library | Core Specialty | Ideal Use in KingCigar |
+| # | Library | Core Specialty | Ideal Use in 雪茄码头 |
 |---|---|---|---|
 | 1 | **[ui.shadcn.com](https://ui.shadcn.com)** | Standard copy-paste core UI primitives owned directly in-repo | Forms, badges, inputs, cards, standard admin controls (`apps/admin/src/components/ui/`) |
 | 2 | **[coss.com/ui](https://coss.com/ui)** | Cal.com open-source Base UI design system | Crisp enterprise settings panels, density-tuned forms, clean focus states |

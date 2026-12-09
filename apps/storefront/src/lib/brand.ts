@@ -1,13 +1,13 @@
-/** Core KingCigar brand constants aligned with the Swiss Geneva bonded cigar house model. */
+/** Core 雪茄码头 brand constants aligned with the Swiss Geneva bonded cigar house model. */
 export const BRAND_CONFIG = {
-  brandName: "KingCigar",
-  chineseTitle: "KingCigar · 瑞士保税雪茄世家",
+  brandName: "雪茄码头",
+  chineseTitle: "雪茄码头 · 瑞士保税雪茄世家",
   heritageSince: "2005",
   siteUrl: (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3002").replace(/\/+$/, ""),
   swissAddress: "Rue du Rhône 42, 1204 Genève, Switzerland",
   bondedWarehouse: "Geneva Freeport · 18°C / 69% RH Humidor Vault",
-  supportEmail: "concierge@kingcigar.ch",
-  wechatSupport: "KingCigarGeneve",
+  supportEmail: "concierge@cigarharbor.example",
+  wechatSupport: "cigarharbor",
   partnerCrests: [
     { id: "intertabak", name: "Intertabak AG", subtitle: "Habanos 官方瑞士独家总代" },
     { id: "davidoff", name: "Oettinger Davidoff", subtitle: "巴塞尔皇室雪茄授权" },

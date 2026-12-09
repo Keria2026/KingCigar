@@ -151,7 +151,7 @@ func TestOperationalDeletesAndSafetyGuards(t *testing.T) {
 	}
 
 	// 4. Customer delete (zero-order customer allowed).
-	custEmail := "del-cust-" + suffix + "@kingcigar.test"
+	custEmail := "del-cust-" + suffix + "@cigarharbor.example"
 	var custID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO customers (email, password_hash, full_name, phone, is_active)
@@ -170,7 +170,7 @@ func TestOperationalDeletesAndSafetyGuards(t *testing.T) {
 	// 5. Agent delete with sub-agent guard.
 	l1, err := svc.CreateAgent(ctx, admin.CreateAdminAgentInput{
 		AgentCode:             "DL1" + strings.ToUpper(suffix[:5]),
-		Email:                 "del-l1-" + suffix + "@kingcigar.test",
+		Email:                 "del-l1-" + suffix + "@cigarharbor.example",
 		Password:              "AgentDel!123",
 		DisplayName:           "一级可删代理",
 		Level:                 1,
@@ -187,7 +187,7 @@ func TestOperationalDeletesAndSafetyGuards(t *testing.T) {
 	parentID := l1.ID
 	l2, err := svc.CreateAgent(ctx, admin.CreateAdminAgentInput{
 		AgentCode:           "DL2" + strings.ToUpper(suffix[:5]),
-		Email:               "del-l2-" + suffix + "@kingcigar.test",
+		Email:               "del-l2-" + suffix + "@cigarharbor.example",
 		Password:            "AgentDel!123",
 		DisplayName:         "二级可删代理",
 		Level:               2,
@@ -228,7 +228,7 @@ func TestOperationalDeletesAndSafetyGuards(t *testing.T) {
 		nonSuperRoleID = roles[0].ID
 	}
 	staff, err := svc.CreateStaff(ctx, admin.CreateStaffInput{
-		Email:       "del-staff-" + suffix + "@kingcigar.test",
+		Email:       "del-staff-" + suffix + "@cigarharbor.example",
 		Password:    "StaffDel!123",
 		DisplayName: "可删员工 " + suffix,
 		RoleID:      nonSuperRoleID,
@@ -266,7 +266,7 @@ func TestOperationalDeletesAndSafetyGuards(t *testing.T) {
 			subtotal_minor, total_minor, payment_provider, payment_session_url, expires_at
 		) VALUES (
 			$1, $2, 'pending_payment',
-			'del-order@kingcigar.test', '作废测试', '13900000000',
+			'del-order@cigarharbor.example', '作废测试', '13900000000',
 			'CN', 'Shanghai', 'Shanghai', 'Test Rd 1', '200000',
 			'standard_sealed', 'CNY', 'CNY', 1000000,
 			1000000,

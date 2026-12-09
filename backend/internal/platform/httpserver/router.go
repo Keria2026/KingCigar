@@ -51,7 +51,7 @@ func NewRouter(deps Dependencies) (chi.Router, huma.API) {
 		r.Get("/v1/admin/orders/stream", adminHandler.ServeOrderStream)
 	}
 
-	humaCfg := huma.DefaultConfig("KingCigar API", "0.2.0")
+	humaCfg := huma.DefaultConfig("雪茄码头 API", "0.2.0")
 	humaCfg.Info.Description = "Chinese Haitao Luxury Cigar E-Commerce, Shopify-Ops Admin & Partner Affiliate Backend API (OpenAPI 3.1)"
 	humaCfg.DocsPath = "/docs"
 	humaCfg.OpenAPIPath = "/openapi"

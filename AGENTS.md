@@ -1,4 +1,4 @@
-# AGENTS.md — KingCigar (Chinese Haitao Luxury Cigar E-Commerce)
+# AGENTS.md — 雪茄码头 (Chinese Haitao Luxury Cigar E-Commerce)
 
 本文件是仓库内所有 AI Coding Agent 的最高工程与编码规范。执行任何初始化、功能开发或重构任务前，必须遵循本文档锁定的技术选型、全球权威编码标准、目录边界、契约生成流程与跨境雪茄电商领域红线。
 

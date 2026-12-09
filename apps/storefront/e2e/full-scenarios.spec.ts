@@ -7,7 +7,7 @@ const MAILPIT_URL = process.env.E2E_MAILPIT_URL ?? "http://localhost:18025";
 const ADMIN_PASSWORD = process.env.PRIMARY_ADMIN_PASSWORD ?? "";
 
 const RUN_ID = Date.now().toString(36);
-const BUYER_EMAIL = `e2e-buyer-${RUN_ID}@kingcigar.test`;
+const BUYER_EMAIL = `e2e-buyer-${RUN_ID}@cigarharbor.example`;
 const BUYER_PASS = `CigarBuyer!${RUN_ID}`;
 const TEST_SKU_CODE = `E2E-TEST-${RUN_ID.toUpperCase()}`;
 
@@ -118,7 +118,7 @@ async function setupPage(page: Page): Promise<ErrorCollector> {
 }
 
 test.describe
-  .serial("KingCigar Full-Scenario Real-User E2E", () => {
+  .serial("雪茄码头 Full-Scenario Real-User E2E", () => {
     let createdOrderNumber = "";
 
     test("1. Storefront homepage, unified CNY pricing, path-preserving language switch, mega-menu & live GlassSearch", async ({
@@ -369,7 +369,7 @@ test.describe
       await expect(page.getByRole("heading", { name: "管理后台登录" })).toBeVisible();
 
       const adminPwd = page.locator('input[name="password"]');
-      await page.locator('input[name="email"]').fill("admin@kingcigar.ch");
+      await page.locator('input[name="email"]').fill("admin@cigarharbor.example");
       await adminPwd.fill(ADMIN_PASSWORD);
       await page.getByRole("button", { name: "显示密码" }).click();
       await expect(adminPwd).toHaveAttribute("type", "text");
@@ -451,7 +451,7 @@ test.describe
 
       // Log in cleanly in this test context.
       await page.goto(`${ADMIN_URL}/`, { waitUntil: "networkidle" });
-      await page.locator('input[name="email"]').fill("admin@kingcigar.ch");
+      await page.locator('input[name="email"]').fill("admin@cigarharbor.example");
       await page.locator('input[name="password"]').fill(ADMIN_PASSWORD);
       await page.getByRole("button", { name: "安全登录" }).click();
       await expect(page.locator("#admin-nav")).toBeVisible();

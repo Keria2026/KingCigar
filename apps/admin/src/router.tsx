@@ -133,7 +133,7 @@ const routeTree = rootRoute.addChildren([
   rolesRoute,
 ]);
 
-/** Creates the isolated TanStack Router instance for KingCigar admin operations. */
+/** Creates the isolated TanStack Router instance for 雪茄码头 admin operations. */
 export function createAdminRouter(useMemory = false) {
   return createRouter({
     routeTree,

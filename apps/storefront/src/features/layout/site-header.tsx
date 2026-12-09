@@ -282,7 +282,7 @@ export function SiteHeader({
           >
             <img
               src={resolveMediaUrl("brand/king-cigar-emblem.svg")}
-              alt="KingCigar Genève"
+              alt="雪茄码头"
               width={210}
               height={60}
               className="h-11 w-auto sm:h-12"
