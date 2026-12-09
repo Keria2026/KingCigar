@@ -123,7 +123,14 @@ export function SiteHeader({
     () => [
       {
         value: "products",
-        label: locale === "zh" ? "雪茄" : "Cigars",
+        label:
+          locale === "zh"
+            ? "雪茄"
+            : locale === "ja"
+              ? "シガー"
+              : locale === "ko"
+                ? "시가"
+                : "Cigars",
         icon: <Flame className="h-4 w-4" aria-hidden="true" />,
         search: async (query, signal) => {
           const data = await fetchStoreSearch(query, locale, currency, signal);
@@ -138,7 +145,14 @@ export function SiteHeader({
       },
       {
         value: "collections",
-        label: locale === "zh" ? "系列" : "Collections",
+        label:
+          locale === "zh"
+            ? "系列"
+            : locale === "ja"
+              ? "コレクション"
+              : locale === "ko"
+                ? "컬렉션"
+                : "Collections",
         icon: <Folder className="h-4 w-4" aria-hidden="true" />,
         search: async (query, signal) => {
           const data = await fetchStoreSearch(query, locale, currency, signal);
@@ -147,14 +161,27 @@ export function SiteHeader({
             value: col.slug,
             label: col.title,
             description:
-              locale === "zh" ? `${col.product_count} 款在售雪茄` : `${col.product_count} items`,
+              locale === "zh"
+                ? `${col.product_count} 款在售雪茄`
+                : locale === "ja"
+                  ? `${col.product_count} 点の商品`
+                  : locale === "ko"
+                    ? `${col.product_count}개 상품`
+                    : `${col.product_count} items`,
             keywords: [col.slug, col.description],
           }));
         },
       },
       {
         value: "origins",
-        label: locale === "zh" ? "产区" : "Origins",
+        label:
+          locale === "zh"
+            ? "产区"
+            : locale === "ja"
+              ? "産地"
+              : locale === "ko"
+                ? "산지"
+                : "Origins",
         icon: <Globe2 className="h-4 w-4" aria-hidden="true" />,
         search: async (query, signal) => {
           const data = await fetchStoreSearch(query, locale, currency, signal);
@@ -165,7 +192,11 @@ export function SiteHeader({
             description:
               locale === "zh"
                 ? `${org.label} · ${org.product_count} 款`
-                : `${org.label} · ${org.product_count} products`,
+                : locale === "ja"
+                  ? `${org.label} · ${org.product_count} 点`
+                  : locale === "ko"
+                    ? `${org.label} · ${org.product_count}개`
+                    : `${org.label} · ${org.product_count} products`,
             keywords: [org.code, org.label, org.collection_slug],
           }));
         },
@@ -189,7 +220,13 @@ export function SiteHeader({
               href={`/${locale}/account`}
               className="rounded px-1.5 py-1 text-slate-200 hover:bg-white/10 hover:text-[#dcba83]"
             >
-              {locale === "zh" ? "我的账户" : "My account"}
+              {locale === "zh"
+                ? "我的账户"
+                : locale === "ja"
+                  ? "マイアカウント"
+                  : locale === "ko"
+                    ? "내 계정"
+                    : "My account"}
             </Link>
             <Link
               href={`/${locale}/orders/track`}
@@ -228,7 +265,13 @@ export function SiteHeader({
               layers={searchLayers}
               label={copy.searchPlaceholder}
               placeholder={
-                locale === "zh" ? "搜索品牌、品型或产区…" : "Search brand, vitola, origin…"
+                locale === "zh"
+                  ? "搜索品牌、品型或产区…"
+                  : locale === "ja"
+                    ? "ブランド・ビトラ・産地を検索…"
+                    : locale === "ko"
+                      ? "브랜드, 비톨라, 산지 검색…"
+                      : "Search brand, vitola, origin…"
               }
               material="tinted"
               tempo="quick"
@@ -237,7 +280,11 @@ export function SiteHeader({
                 <p className="px-4 py-5 text-center text-xs text-slate-300">
                   {locale === "zh"
                     ? "未找到匹配雪茄，按回车浏览全部目录"
-                    : "No matching cigars found"}
+                    : locale === "ja"
+                      ? "該当するシガーが見つかりません。Enter で全商品を見る"
+                      : locale === "ko"
+                        ? "일치하는 시가가 없습니다. Enter를 눌러 전체 목록 보기"
+                        : "No matching cigars found"}
                 </p>
               }
               className="w-full [&_[data-glass-host]]:border [&_[data-glass-host]]:border-white/20 [&_[data-glass-host]]:bg-[#19263f] [&_[data-glass-host]]:text-white"
@@ -282,7 +329,7 @@ export function SiteHeader({
           >
             <img
               src={resolveMediaUrl("brand/king-cigar-emblem.svg")}
-              alt="KingCigar Genève"
+              alt="雪茄码头"
               width={210}
               height={60}
               className="h-11 w-auto sm:h-12"

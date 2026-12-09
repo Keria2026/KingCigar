@@ -14,7 +14,7 @@ import (
 // PageKey identifies one localized storefront information page.
 type PageKey struct {
 	Slug   string `path:"slug" minLength:"2" maxLength:"80" pattern:"^[a-z0-9]+(-[a-z0-9]+)*$"`
-	Locale string `path:"locale" enum:"zh,en,fr,de"`
+	Locale string `path:"locale" enum:"zh,en,ja,ko,fr,de"`
 }
 
 // PageContent is the published plain-text content of a storefront information page.

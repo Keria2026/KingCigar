@@ -83,7 +83,7 @@ export const ZH_COPY: StorefrontCopy = {
     eyebrow: "GENEVA CIGAR HOUSE · 始于 2005 年",
     title: "购买优质正宗雪茄",
     lead: "每一支雪茄都诞生于日内瓦保税恒湿金库，历经原产地总代直采、批次湿度核验与手工封箱，为您跨越洲际稳妥送达。",
-    body: "KingCigar 面向全球华人雪茄客提供透明海淘体验。我们的古巴雪茄全部来源于瑞士官方独家总代 Intertabak AG，非古名茄直采自大卫杜夫巴塞尔总部与阿图罗·富恩特家族庄园。无论您偏好高希霸的蜂蜜豆蔻芬芳，还是富恩特马杜罗的浓郁黑巧层次，订单均可选择整盒不拆封直邮或智能分箱寄递，附带中文清关指引与全程物流追踪。",
+    body: "雪茄码头 面向全球华人雪茄客提供透明海淘体验。我们的古巴雪茄全部来源于瑞士官方独家总代 Intertabak AG，非古名茄直采自大卫杜夫巴塞尔总部与阿图罗·富恩特家族庄园。无论您偏好高希霸的蜂蜜豆蔻芬芳，还是富恩特马杜罗的浓郁黑巧层次，订单均可选择整盒不拆封直邮或智能分箱寄递，附带中文清关指引与全程物流追踪。",
     ctaLabel: "阅读日内瓦行货鉴真承诺",
     ctaHref: "/pages/authenticity",
     guarantees: [
@@ -267,7 +267,7 @@ export const ZH_COPY: StorefrontCopy = {
   },
   tracker: {
     title: "订单状态与国际物流追踪",
-    subtitle: "输入您的 KingCigar 订单号与下单邮箱，实时查询瑞士邮政/EMS 出库进展",
+    subtitle: "输入您的 雪茄码头 订单号与下单邮箱，实时查询瑞士邮政/EMS 出库进展",
     orderNumberLabel: "订单号 (例如 KC-20261206-XXXXXX)",
     emailLabel: "下单电子邮箱",
     lookupButton: "查询订单状态",
@@ -295,7 +295,7 @@ export const ZH_COPY: StorefrontCopy = {
   },
   footer: {
     partnerHeading: "官方品牌与瑞士原产地合作背书",
-    aboutHeading: "KingCigar · 瑞士日内瓦雪茄世家",
+    aboutHeading: "雪茄码头 · 瑞士日内瓦雪茄世家",
     aboutBody:
       "自 2005 年起立足瑞士日内瓦自由港，专注于为华人雪茄客提供 100% 源自官方总代渠道的正品古巴、多米尼加、尼加拉瓜及洪都拉斯手工雪茄。",
     exploreHeading: "核心频道",
@@ -307,6 +307,6 @@ export const ZH_COPY: StorefrontCopy = {
     wechatLabel: "专属客服微信",
     ageWarning: "法律警示：未满 18 周岁禁止访问购买烟草制品 · 吸烟有害健康，请适度品味雪茄。",
     paymentHeading: "支持跨境支付与安全认证",
-    copyright: "© 2005–2026 KingCigar Genève. 瑞士正规注册雪茄商，全链路整数计价保障。",
+    copyright: "© 2005–2026 雪茄码头. 瑞士正规注册雪茄商，全链路整数计价保障。",
   },
 };

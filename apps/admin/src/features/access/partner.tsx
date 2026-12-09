@@ -94,7 +94,7 @@ function PartnerWorkspace({ token, signOut }: { token: string; signOut: () => vo
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <span className="rounded-lg bg-[#0f2140] px-2.5 py-1.5">
-              <img src="/brand/king-cigar-emblem.svg" alt="KingCigar" className="h-6 w-auto" />
+              <img src="/brand/king-cigar-emblem.svg" alt="雪茄码头" className="h-6 w-auto" />
             </span>
             <div>
               <div className="flex flex-wrap items-center gap-2.5">

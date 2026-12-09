@@ -23,7 +23,7 @@ Modern frontier models can write shader and animation code effortlessly, yet def
   - Zero rainbow/dopamine multi-accent badges on the same surface.
   - Zero glowing neon outer halos or muddy frosted CSS `backdrop-filter: blur()` slaps when a crisp panel or real WebGL2 glass control belongs there.
 - **Palette discipline**:
-  - Anchor surfaces on crisp monochrome/porcelain or obsidian/navy stages (`#FFFFFF` / `#F8F7F4` / `#0A172D` / `#050608`) paired with **at most 1–2 calibrated chromatic accents** (such as KingCigar Geneva Gold `#DCBA83` / Heritage Olive `#7A9C59`, or Dinggao Studio Ice-Blue `#38BDF8 → #2563EB`).
+  - Anchor surfaces on crisp monochrome/porcelain or obsidian/navy stages (`#FFFFFF` / `#F8F7F4` / `#0A172D` / `#050608`) paired with **at most 1–2 calibrated chromatic accents** (such as 雪茄码头 Geneva Gold `#DCBA83` / Heritage Olive `#7A9C59`, or Dinggao Studio Ice-Blue `#38BDF8 → #2563EB`).
   - Let luminance contrast, crisp `1px` architectural borders, and subtle two-layer shadows establish hierarchy.
 
 ## 3. Hierarchy Through Rhythm, Not Extra Boxes

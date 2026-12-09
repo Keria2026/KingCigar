@@ -7,6 +7,10 @@ describe("seo helpers", () => {
     const alternates = buildHreflangAlternates("products/cohiba-siglo-vi");
     expect(alternates.zh?.endsWith("/zh/products/cohiba-siglo-vi")).toBe(true);
     expect(alternates.en?.endsWith("/en/products/cohiba-siglo-vi")).toBe(true);
+    expect(alternates.ja?.endsWith("/ja/products/cohiba-siglo-vi")).toBe(true);
+    expect(alternates.ko?.endsWith("/ko/products/cohiba-siglo-vi")).toBe(true);
+    expect(alternates.fr).toBeUndefined();
+    expect(alternates.de).toBeUndefined();
     expect(alternates["x-default"]?.endsWith("/zh/products/cohiba-siglo-vi")).toBe(true);
   });
 
@@ -18,7 +22,7 @@ describe("seo helpers", () => {
       description: "瑞士官方授权正宗古巴雪茄",
       brand: "Cohiba",
       skuCode: "COH-S6-25",
-      imageUrl: "https://kingcigar.ch/media/products/cohiba-siglo-vi.svg",
+      imageUrl: "https://cigarharbor.example/media/products/cohiba-siglo-vi.svg",
       priceMinor: 1996750,
       currency: "CNY",
       inStock: true,

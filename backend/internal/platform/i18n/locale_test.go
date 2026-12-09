@@ -20,7 +20,9 @@ func TestNormalizeLocale(t *testing.T) {
 		{"fr-FR", "fr"},
 		{"de-CH", "de"},
 		{"", "zh"},
-		{"ja-JP", "zh"},
+		{"ja-JP", "ja"},
+		{"ko-KR", "ko"},
+		{"es-ES", "zh"},
 	}
 
 	for _, tc := range cases {

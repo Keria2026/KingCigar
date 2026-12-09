@@ -429,11 +429,7 @@ export function AdminShell({ children }: { children: ReactNode }): ReactElement 
             <aside className="kc-no-scrollbar flex w-full flex-col justify-between bg-[#0f2140] px-4 py-3 text-white lg:sticky lg:top-0 lg:h-dvh lg:w-64 lg:shrink-0 lg:overflow-x-hidden lg:overflow-y-auto lg:p-5">
               <div>
                 <div className="flex items-center justify-between gap-3 lg:border-b lg:border-white/10 lg:pb-4">
-                  <img
-                    src="/brand/king-cigar-emblem.svg"
-                    alt="KingCigar Genève"
-                    className="h-10 w-auto"
-                  />
+                  <img src="/brand/king-cigar-emblem.svg" alt="雪茄码头" className="h-10 w-auto" />
                   <button
                     type="button"
                     className="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm hover:bg-white/10 lg:hidden"

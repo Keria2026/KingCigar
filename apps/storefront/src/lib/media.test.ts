@@ -14,9 +14,9 @@ describe("media helpers", () => {
   });
 
   test("resolves absolute URLs for SEO and formats tenths", () => {
-    expect(resolveAbsoluteMediaUrl("products/cohiba-siglo-vi.svg", "https://kingcigar.ch/")).toBe(
-      "https://kingcigar.ch/media/products/cohiba-siglo-vi.svg",
-    );
+    expect(
+      resolveAbsoluteMediaUrl("products/cohiba-siglo-vi.svg", "https://cigarharbor.example/"),
+    ).toBe("https://cigarharbor.example/media/products/cohiba-siglo-vi.svg");
     expect(formatTenths(198)).toBe("19.8");
     expect(formatTenths(49)).toBe("4.9");
   });

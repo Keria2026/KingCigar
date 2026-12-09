@@ -53,7 +53,7 @@ func TestAdminRBACMiddlewareEnforcement(t *testing.T) {
 
 	staffPassword := "StaffPass!2026"
 	staff, err := adminSvc.CreateStaff(ctx, admin.CreateStaffInput{
-		Email:       "viewer-" + suffix + "@kingcigar.ch",
+		Email:       "viewer-" + suffix + "@cigarharbor.example",
 		Password:    staffPassword,
 		DisplayName: "测试订单只读员工",
 		RoleID:      role.ID,

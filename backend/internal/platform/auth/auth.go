@@ -41,7 +41,7 @@ var (
 	ErrForbidden = errors.New("insufficient role permissions")
 )
 
-// Claims describes the authenticated identity encoded inside a signed KingCigar bearer token.
+// Claims describes the authenticated identity encoded inside a signed 雪茄码头 bearer token.
 type Claims struct {
 	Subject      int64    `json:"sub"`
 	Role         string   `json:"role"`

@@ -86,7 +86,7 @@ func Load() (Config, error) {
 		MediaUploads:         mediaUploads,
 		SMTPHost:             envOrDefault("SMTP_HOST", "localhost"),
 		SMTPPort:             smtpPort,
-		SMTPFrom:             envOrDefault("SMTP_FROM", "concierge@kingcigar.example"),
+		SMTPFrom:             envOrDefault("SMTP_FROM", "concierge@cigarharbor.example"),
 		DefaultLocale:        envOrDefault("DEFAULT_LOCALE", "zh"),
 		DefaultCurrency:      strings.ToUpper(envOrDefault("DEFAULT_CURRENCY", "CNY")),
 		WebhookSecret:        envOrDefault("WEBHOOK_SECRET", "dev_king_cigar_webhook_secret_change_me"),

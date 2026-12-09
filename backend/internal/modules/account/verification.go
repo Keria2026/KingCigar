@@ -1,9 +1,12 @@
 package account
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"mime"
+	"mime/quotedprintable"
 	"net"
 	"net/mail"
 	"net/smtp"
@@ -89,6 +92,11 @@ func (m *verificationMailer) send(ctx context.Context, to, token string) error {
 	if err != nil {
 		return err
 	}
-	_, writeErr := fmt.Fprintf(writer, "From: %s\r\nTo: %s\r\nSubject: KingCigar email verification\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\nPaste this verification token into your KingCigar registration form within 15 minutes:\r\n\r\n%s\r\n", m.from, to, token)
-	return errors.Join(writeErr, writer.Close())
+	var body bytes.Buffer
+	qp := quotedprintable.NewWriter(&body)
+	_, qpErr := fmt.Fprintf(qp, "Paste this verification token into your 雪茄码头 registration form within 15 minutes:\r\n\r\n%s\r\n", token)
+	qpErr = errors.Join(qpErr, qp.Close())
+	subject := mime.QEncoding.Encode("utf-8", "雪茄码头 email verification")
+	_, writeErr := fmt.Fprintf(writer, "From: %s\r\nTo: %s\r\nSubject: %s\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n%s", m.from, to, subject, body.String())
+	return errors.Join(qpErr, writeErr, writer.Close())
 }
