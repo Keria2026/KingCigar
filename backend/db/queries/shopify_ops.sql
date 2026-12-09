@@ -419,10 +419,6 @@ FROM orders
 WHERE customer_id = @customer_id::bigint
    OR LOWER(customer_email) = LOWER(@email::text);
 
--- name: DeleteCustomerVerificationThrottleByEmail :exec
-DELETE FROM customer_verification_throttle
-WHERE LOWER(email) = LOWER(@email::text);
-
 -- name: DeleteAdminCustomer :execrows
 DELETE FROM customers
 WHERE id = @id;

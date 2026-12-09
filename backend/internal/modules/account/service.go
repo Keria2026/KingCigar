@@ -55,12 +55,12 @@ type AuthResult struct {
 
 // RegisterInput carries customer sign-up fields and optional partner referral tracking code.
 type RegisterInput struct {
-	VerificationToken string `json:"verification_token" minLength:"1" maxLength:"1024"`
-	Email             string `json:"email" format:"email" doc:"Login email"`
-	Password          string `json:"password" minLength:"6" maxLength:"72" doc:"Account password"`
-	FullName          string `json:"full_name" minLength:"2" maxLength:"120" doc:"Customer name"`
-	Phone             string `json:"phone" maxLength:"32" doc:"Mobile phone (+86 ...)"`
-	ReferralCode      string `json:"referral_code" maxLength:"40" doc:"Optional partner ?ref= code for permanent attribution"`
+	VerificationCode string `json:"verification_code" minLength:"6" maxLength:"6" pattern:"^[0-9]{6}$" doc:"Six-digit code from the verification email"`
+	Email            string `json:"email" format:"email" doc:"Login email"`
+	Password         string `json:"password" minLength:"6" maxLength:"72" doc:"Account password"`
+	FullName         string `json:"full_name" minLength:"2" maxLength:"120" doc:"Customer name"`
+	Phone            string `json:"phone" maxLength:"32" doc:"Mobile phone (+86 ...)"`
+	ReferralCode     string `json:"referral_code" maxLength:"40" doc:"Optional partner ?ref= code for permanent attribution"`
 }
 
 // LoginInput carries email and password credentials.
@@ -132,9 +132,8 @@ func (s *Service) Register(ctx context.Context, in RegisterInput) (AuthResult, e
 		return AuthResult{}, ErrInvalidInput
 	}
 
-	claims, err := s.authMgr.VerifyToken(in.VerificationToken)
-	if err != nil || claims.Role != registrationRole || claims.Email != email {
-		return AuthResult{}, fmt.Errorf("%w: invalid or expired email verification", ErrInvalidInput)
+	if err := s.checkVerificationCode(ctx, email, in.VerificationCode); err != nil {
+		return AuthResult{}, err
 	}
 
 	hash, err := auth.HashPassword(in.Password)
@@ -189,6 +188,10 @@ func (s *Service) Register(ctx context.Context, in RegisterInput) (AuthResult, e
 		Email:      cust.Email,
 	}); err != nil {
 		return AuthResult{}, fmt.Errorf("link historical orders: %w", err)
+	}
+
+	if err := qtx.DeleteEmailVerification(ctx, email); err != nil {
+		return AuthResult{}, fmt.Errorf("consume verification code: %w", err)
 	}
 
 	if err := tx.Commit(ctx); err != nil {

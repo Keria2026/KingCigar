@@ -157,8 +157,8 @@ func (s *Service) DeleteCustomer(ctx context.Context, customerID int64) error {
 		return fmt.Errorf("%w: 该客户名下存在历史订单记录，不可删除，请改为停用客户账户", ErrConflict)
 	}
 
-	if err := qtx.DeleteCustomerVerificationThrottleByEmail(ctx, curr.Email); err != nil {
-		return fmt.Errorf("clear customer verification throttle: %w", err)
+	if err := qtx.DeleteEmailVerification(ctx, curr.Email); err != nil {
+		return fmt.Errorf("clear customer verification code: %w", err)
 	}
 
 	affected, err := qtx.DeleteAdminCustomer(ctx, customerID)

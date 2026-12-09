@@ -20,6 +20,7 @@ type Querier interface {
 	BulkUpdateProductStatus(ctx context.Context, arg BulkUpdateProductStatusParams) error
 	ClearCollectionProducts(ctx context.Context, collectionID int64) error
 	ConfigurePrimaryAdmin(ctx context.Context, passwordHash string) error
+	ConsumeEmailVerificationAttempt(ctx context.Context, arg ConsumeEmailVerificationAttemptParams) (string, error)
 	CountActiveSuperAdminsExcluding(ctx context.Context, excludeID int64) (int64, error)
 	CountAgentDeleteDependencies(ctx context.Context, agentID int64) (CountAgentDeleteDependenciesRow, error)
 	CountCampaignAttributedOrders(ctx context.Context, campaignID int64) (int64, error)
@@ -40,7 +41,7 @@ type Querier interface {
 	DeleteAdminRole(ctx context.Context, id int64) (int64, error)
 	DeleteAdminSKU(ctx context.Context, id int64) error
 	DeleteAdminStaff(ctx context.Context, id int64) (int64, error)
-	DeleteCustomerVerificationThrottleByEmail(ctx context.Context, email string) error
+	DeleteEmailVerification(ctx context.Context, email string) error
 	DeletePaymentProviderByCode(ctx context.Context, code string) error
 	GetActiveDiscountByCode(ctx context.Context, code string) (GetActiveDiscountByCodeRow, error)
 	GetActivePaymentProvider(ctx context.Context) (PaymentProvider, error)
@@ -100,6 +101,7 @@ type Querier interface {
 	InsertOrderReturn(ctx context.Context, arg InsertOrderReturnParams) (OrderReturn, error)
 	InsertPaymentProvider(ctx context.Context, arg InsertPaymentProviderParams) (PaymentProvider, error)
 	InsertPaymentWebhookEvent(ctx context.Context, arg InsertPaymentWebhookEventParams) (int64, error)
+	IssueEmailVerificationCode(ctx context.Context, arg IssueEmailVerificationCodeParams) (string, error)
 	ListActiveCurrencies(ctx context.Context) ([]ListActiveCurrenciesRow, error)
 	ListActiveLocales(ctx context.Context) ([]ListActiveLocalesRow, error)
 	ListAdminAgentReportOrders(ctx context.Context, agentID int64) ([]ListAdminAgentReportOrdersRow, error)
@@ -140,7 +142,6 @@ type Querier interface {
 	ProductExists(ctx context.Context, id int64) (bool, error)
 	RecordOrderCampaign(ctx context.Context, arg RecordOrderCampaignParams) error
 	RemoveStorefrontPageOverride(ctx context.Context, arg RemoveStorefrontPageOverrideParams) error
-	ReserveCustomerVerification(ctx context.Context, email string) (string, error)
 	RestoreSKUStock(ctx context.Context, arg RestoreSKUStockParams) error
 	RestoreSKUStockReturning(ctx context.Context, arg RestoreSKUStockReturningParams) (int32, error)
 	SaveStorefrontPageOverride(ctx context.Context, arg SaveStorefrontPageOverrideParams) error

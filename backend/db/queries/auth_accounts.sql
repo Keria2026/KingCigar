@@ -286,13 +286,6 @@ FROM order_returns
 WHERE order_id = ANY(@order_ids::bigint[])
 ORDER BY created_at DESC;
 
--- name: ReserveCustomerVerification :one
-INSERT INTO customer_verification_throttle (email, last_sent_at)
-VALUES (@email, NOW())
-ON CONFLICT (email) DO UPDATE SET last_sent_at = EXCLUDED.last_sent_at
-WHERE customer_verification_throttle.last_sent_at < NOW() - INTERVAL '1 minute'
-RETURNING email;
-
 -- name: LockCustomerRegistration :exec
 SELECT pg_advisory_xact_lock(hashtextextended(@email::text, 51941));
 

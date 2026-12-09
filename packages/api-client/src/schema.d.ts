@@ -4372,7 +4372,8 @@ export interface components {
             phone: string;
             /** @description Optional partner ?ref= code for permanent attribution */
             referral_code: string;
-            verification_token: string;
+            /** @description Six-digit code from the verification email */
+            verification_code: string;
         };
         ReturnItem: {
             /**
@@ -5421,6 +5422,8 @@ export interface components {
              * @example https://example.com/schemas/VerificationHTTPInputBody.json
              */
             readonly $schema?: string;
+            /** @description Challenge widget token; required when human verification is enabled */
+            captcha_token: string;
             /** Format: email */
             email: string;
         };

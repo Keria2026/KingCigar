@@ -28,3 +28,21 @@ func TestLoadValidation(t *testing.T) {
 		t.Fatalf("unexpected ListenAddr: %s", cfg.ListenAddr())
 	}
 }
+
+func TestTurnstileSecretRequiredOutsideDevelopment(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://king_cigar:king_cigar_dev@localhost:15432/king_cigar?sslmode=disable")
+	t.Setenv("APP_ENV", "staging")
+	t.Setenv("TURNSTILE_SECRET_KEY", "")
+	if _, err := config.Load(); err == nil {
+		t.Fatal("expected error when TURNSTILE_SECRET_KEY is missing in staging")
+	}
+
+	t.Setenv("TURNSTILE_SECRET_KEY", "  secret-key  ")
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatalf("unexpected Load error: %v", err)
+	}
+	if cfg.TurnstileSecretKey != "secret-key" {
+		t.Fatalf("TurnstileSecretKey = %q", cfg.TurnstileSecretKey)
+	}
+}

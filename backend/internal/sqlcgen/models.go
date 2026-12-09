@@ -132,8 +132,11 @@ type Customer struct {
 	UpdatedAt           time.Time
 }
 
-type CustomerVerificationThrottle struct {
+type CustomerEmailVerification struct {
 	Email      string
+	CodeDigest string
+	ExpiresAt  time.Time
+	Attempts   int32
 	LastSentAt time.Time
 }
 

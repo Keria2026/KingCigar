@@ -226,16 +226,6 @@ func (q *Queries) DeleteAdminProduct(ctx context.Context, id int64) (int64, erro
 	return result.RowsAffected(), nil
 }
 
-const deleteCustomerVerificationThrottleByEmail = `-- name: DeleteCustomerVerificationThrottleByEmail :exec
-DELETE FROM customer_verification_throttle
-WHERE LOWER(email) = LOWER($1::text)
-`
-
-func (q *Queries) DeleteCustomerVerificationThrottleByEmail(ctx context.Context, email string) error {
-	_, err := q.db.Exec(ctx, deleteCustomerVerificationThrottleByEmail, email)
-	return err
-}
-
 const getAdminCampaignForUpdate = `-- name: GetAdminCampaignForUpdate :one
 SELECT
     id,

@@ -4,14 +4,17 @@ import { Button } from "@repo/ui";
 import { useMutation } from "@tanstack/react-query";
 import { Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import type { StoreLocale } from "../../i18n/config";
 import { getStoreApiClient } from "../../lib/api";
 import { readReferral } from "./session";
+import { TurnstileWidget } from "./turnstile-widget";
 
 const inputClass =
   "h-11 w-full rounded-md border border-[var(--mc-border)] bg-white px-3.5 text-base text-[var(--mc-ink)] placeholder:text-[#8c8276] focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[var(--mc-navy)]";
 const labelClass = "block text-sm font-medium text-[var(--mc-ink)]";
+const CODE_COOLDOWN_MS = 60_000;
+const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
 
 const AUTH_COPY: Record<
   StoreLocale,
@@ -27,8 +30,9 @@ const AUTH_COPY: Record<
     emailLabel: string;
     sending: string;
     resendEmail: string;
+    resendIn: string;
     sendVerificationEmail: string;
-    verificationTokenLabel: string;
+    verificationCodeLabel: string;
     verificationSentHelp: string;
     verificationDefaultHelp: string;
     passwordLabel: string;
@@ -43,7 +47,7 @@ const AUTH_COPY: Record<
   }
 > = {
   zh: {
-    verificationSendFailed: "验证邮件发送失败，请重试。",
+    verificationSendFailed: "验证码发送失败，请重试。",
     createAccountFailed: "无法创建账户，请检查填写的信息。",
     signInFailed: "无法登录，请检查邮箱和密码。",
     createAccountTitle: "创建账户",
@@ -53,11 +57,12 @@ const AUTH_COPY: Record<
     nameLabel: "姓名",
     emailLabel: "邮箱",
     sending: "发送中…",
-    resendEmail: "重新发送",
-    sendVerificationEmail: "发送验证邮件",
-    verificationTokenLabel: "邮件验证凭证",
-    verificationSentHelp: "验证邮件已发送，请粘贴邮件中的完整凭证。",
-    verificationDefaultHelp: "请粘贴验证邮件中的完整凭证。",
+    resendEmail: "重新发送验证码",
+    resendIn: "{seconds} 秒后可重发",
+    sendVerificationEmail: "发送验证码",
+    verificationCodeLabel: "邮箱验证码",
+    verificationSentHelp: "验证码已发送至邮箱，15 分钟内有效。",
+    verificationDefaultHelp: "获取 6 位数字验证码，每 60 秒可获取一次。",
     passwordLabel: "密码",
     hidePassword: "隐藏密码",
     showPassword: "显示密码",
@@ -69,7 +74,7 @@ const AUTH_COPY: Record<
     createAccountLink: "创建账户",
   },
   en: {
-    verificationSendFailed: "Could not send the verification email. Try again.",
+    verificationSendFailed: "Could not send the code. Try again.",
     createAccountFailed: "Could not create your account. Check your details.",
     signInFailed: "Could not sign in. Check your email and password.",
     createAccountTitle: "Create an account",
@@ -79,11 +84,13 @@ const AUTH_COPY: Record<
     nameLabel: "Name",
     emailLabel: "Email",
     sending: "Sending…",
-    resendEmail: "Resend email",
-    sendVerificationEmail: "Send verification email",
-    verificationTokenLabel: "Email verification token",
-    verificationSentHelp: "Email sent. Paste the full token from the message.",
-    verificationDefaultHelp: "Paste the full token from your verification email.",
+    resendEmail: "Resend code",
+    resendIn: "Resend in {seconds}s",
+    sendVerificationEmail: "Send code",
+    verificationCodeLabel: "Email verification code",
+    verificationSentHelp: "Code sent. It is valid for 15 minutes.",
+    verificationDefaultHelp:
+      "We'll email a 6-digit code. You can request a new one every 60 seconds.",
     passwordLabel: "Password",
     hidePassword: "Hide password",
     showPassword: "Show password",
@@ -95,7 +102,7 @@ const AUTH_COPY: Record<
     createAccountLink: "Create an account",
   },
   ja: {
-    verificationSendFailed: "確認メールを送信できませんでした。もう一度お試しください。",
+    verificationSendFailed: "確認コードを送信できませんでした。もう一度お試しください。",
     createAccountFailed: "アカウントを作成できませんでした。入力内容をご確認ください。",
     signInFailed: "ログインできませんでした。メールアドレスとパスワードをご確認ください。",
     createAccountTitle: "アカウント作成",
@@ -105,11 +112,12 @@ const AUTH_COPY: Record<
     nameLabel: "お名前",
     emailLabel: "メールアドレス",
     sending: "送信中…",
-    resendEmail: "再送信する",
-    sendVerificationEmail: "確認メールを送信",
-    verificationTokenLabel: "メール認証トークン",
-    verificationSentHelp: "確認メールを送信しました。記載されたトークンを貼り付けてください。",
-    verificationDefaultHelp: "確認メールに記載されたトークンを貼り付けてください。",
+    resendEmail: "コードを再送信する",
+    resendIn: "{seconds} 秒後に再送信",
+    sendVerificationEmail: "確認コードを送信",
+    verificationCodeLabel: "メール確認コード",
+    verificationSentHelp: "確認コードをメールで送信しました。有効期限は15分です。",
+    verificationDefaultHelp: "6桁の数字コードをメールでお送りします。60秒ごとに再取得できます。",
     passwordLabel: "パスワード",
     hidePassword: "パスワードを隠す",
     showPassword: "パスワードを表示",
@@ -121,7 +129,7 @@ const AUTH_COPY: Record<
     createAccountLink: "アカウント作成",
   },
   ko: {
-    verificationSendFailed: "인증 메일을 발송하지 못했습니다. 다시 시도해 주세요.",
+    verificationSendFailed: "인증 코드를 발송하지 못했습니다. 다시 시도해 주세요.",
     createAccountFailed: "계정을 생성할 수 없습니다. 입력 내용을 확인해 주세요.",
     signInFailed: "로그인할 수 없습니다. 이메일과 비밀번호를 확인해 주세요.",
     createAccountTitle: "계정 만들기",
@@ -131,11 +139,13 @@ const AUTH_COPY: Record<
     nameLabel: "이름",
     emailLabel: "이메일",
     sending: "발송 중…",
-    resendEmail: "다시 보내기",
-    sendVerificationEmail: "인증 메일 발송",
-    verificationTokenLabel: "이메일 인증 토큰",
-    verificationSentHelp: "이메일이 발송되었습니다. 메일의 전체 토큰을 붙여넣으세요.",
-    verificationDefaultHelp: "인증 메일에 포함된 전체 토큰을 붙여넣으세요.",
+    resendEmail: "코드 다시 보내기",
+    resendIn: "{seconds}초 후 재전송",
+    sendVerificationEmail: "인증 코드 발송",
+    verificationCodeLabel: "이메일 인증 코드",
+    verificationSentHelp: "인증 코드를 이메일로 보냈습니다. 15분간 유효합니다.",
+    verificationDefaultHelp:
+      "6자리 숫자 인증 코드를 이메일로 보내드립니다. 60초마다 재요청할 수 있습니다.",
     passwordLabel: "비밀번호",
     hidePassword: "비밀번호 숨기기",
     showPassword: "비밀번호 표시",
@@ -161,14 +171,48 @@ export function AccountAuthForm({
   const [showPassword, setShowPassword] = useState(false);
   const emailInput = useRef<HTMLInputElement>(null);
   const verificationInput = useRef<HTMLInputElement>(null);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaReset, setCaptchaReset] = useState(0);
+  const [cooldownUntil, setCooldownUntil] = useState(0);
+  const [now, setNow] = useState(0);
   const client = getStoreApiClient();
 
+  const secondsLeft = Math.max(0, Math.ceil((cooldownUntil - now) / 1000));
+
+  useEffect(() => {
+    if (cooldownUntil <= Date.now()) return;
+    const timer = window.setInterval(() => {
+      const current = Date.now();
+      setNow(current);
+      if (current >= cooldownUntil) window.clearInterval(timer);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [cooldownUntil]);
+
+  function startCooldown() {
+    const current = Date.now();
+    setNow(current);
+    setCooldownUntil(current + CODE_COOLDOWN_MS);
+  }
+
   const verification = useMutation({
-    mutationFn: async (email: string) => {
-      const result = await client.POST("/v1/auth/customer/verification", { body: { email } });
+    mutationFn: async ({ email, captcha }: { email: string; captcha: string | null }) => {
+      const result = await client.POST("/v1/auth/customer/verification", {
+        body: { email, captcha_token: captcha ?? "" },
+      });
       if (!result.response.ok) {
-        throw new Error(result.error?.detail ?? t.verificationSendFailed);
+        throw Object.assign(new Error(result.error?.detail ?? t.verificationSendFailed), {
+          status: result.response.status,
+        });
       }
+    },
+    onSuccess: startCooldown,
+    onError: (error) => {
+      if ((error as Error & { status?: number }).status === 429) startCooldown();
+    },
+    onSettled: () => {
+      setCaptchaToken(null);
+      setCaptchaReset((count) => count + 1);
     },
   });
 
@@ -185,7 +229,7 @@ export function AccountAuthForm({
               full_name: String(form.get("name") ?? "").trim(),
               phone: "",
               referral_code: readReferral(),
-              verification_token: String(form.get("verification") ?? "").trim(),
+              verification_code: String(form.get("verification_code") ?? "").trim(),
             },
           })
         : await client.POST("/v1/auth/customer/login", { body: credentials });
@@ -244,6 +288,7 @@ export function AccountAuthForm({
                 required
                 onChange={() => {
                   verification.reset();
+                  setCooldownUntil(0);
                   if (verificationInput.current) verificationInput.current.value = "";
                 }}
                 className={`mt-1.5 ${inputClass}`}
@@ -253,37 +298,54 @@ export function AccountAuthForm({
               <Button
                 variant="secondary"
                 className="h-11 rounded-md px-3.5"
-                disabled={verification.isPending || session.isPending}
+                disabled={
+                  verification.isPending ||
+                  session.isPending ||
+                  secondsLeft > 0 ||
+                  (Boolean(TURNSTILE_SITE_KEY) && !captchaToken)
+                }
                 onClick={() => {
                   const field = emailInput.current;
-                  if (field?.reportValidity()) verification.mutate(field.value.trim());
+                  if (field?.reportValidity())
+                    verification.mutate({ email: field.value.trim(), captcha: captchaToken });
                 }}
               >
                 {verification.isPending
                   ? t.sending
-                  : verification.isSuccess
-                    ? t.resendEmail
-                    : t.sendVerificationEmail}
+                  : secondsLeft > 0
+                    ? t.resendIn.replace("{seconds}", String(secondsLeft))
+                    : verification.isSuccess
+                      ? t.resendEmail
+                      : t.sendVerificationEmail}
               </Button>
             )}
           </div>
 
+          {register && TURNSTILE_SITE_KEY && (
+            <TurnstileWidget
+              siteKey={TURNSTILE_SITE_KEY}
+              resetKey={captchaReset}
+              onToken={setCaptchaToken}
+            />
+          )}
+
           {register && (
             <div>
-              <label className={labelClass} htmlFor="account-verification">
-                {t.verificationTokenLabel}
+              <label className={labelClass} htmlFor="account-verification-code">
+                {t.verificationCodeLabel}
               </label>
               <input
                 ref={verificationInput}
-                id="account-verification"
-                name="verification"
-                autoComplete="off"
-                autoCapitalize="none"
-                spellCheck={false}
+                id="account-verification-code"
+                name="verification_code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]{6}"
                 aria-describedby="account-verification-help"
                 required
-                maxLength={1024}
-                className={`mt-1.5 ${inputClass}`}
+                minLength={6}
+                maxLength={6}
+                className={`mt-1.5 tracking-[0.3em] ${inputClass}`}
               />
               <p
                 id="account-verification-help"
