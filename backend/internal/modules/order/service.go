@@ -95,44 +95,45 @@ type ItemDetail struct {
 
 // Detail is the full order record with frozen pricing snapshot and line items.
 type Detail struct {
-	ID                  int64        `json:"id" doc:"Internal order ID"`
-	OrderNumber         string       `json:"order_number" doc:"Public order reference (e.g. KC-20261206-A1B2C3)"`
-	Status              string       `json:"status" doc:"Current order state"`
-	CustomerEmail       string       `json:"customer_email" doc:"Customer email"`
-	CustomerName        string       `json:"customer_name" doc:"Recipient name"`
-	CustomerPhone       string       `json:"customer_phone" doc:"Recipient mobile phone"`
-	ShippingCountry     string       `json:"shipping_country" doc:"ISO-3166-1 alpha-2 country"`
-	ShippingState       string       `json:"shipping_state" doc:"Province or state"`
-	ShippingCity        string       `json:"shipping_city" doc:"City"`
-	ShippingAddress     string       `json:"shipping_address_line1" doc:"Street address"`
-	ShippingPostalCode  string       `json:"shipping_postal_code" doc:"Postal code"`
-	ShippingPreference  string       `json:"shipping_preference" doc:"Haitao packing & clearance mode"`
-	OrderNote           string       `json:"order_note" doc:"Customer order remarks"`
-	DisplayCurrency     string       `json:"display_currency" doc:"ISO-4217 currency code"`
-	SettlementCurrency  string       `json:"settlement_currency" doc:"ISO-4217 settlement currency code"`
-	ExchangeRatePPM     int64        `json:"exchange_rate_ppm" doc:"Exchange rate snapshot in ppm"`
-	SubtotalMinor       int64        `json:"subtotal_minor" doc:"Gross subtotal in minor units"`
-	BundleDiscountMinor int64        `json:"bundle_discount_minor" doc:"Bundle savings in minor units"`
-	TierDiscountMinor   int64        `json:"tier_discount_minor" doc:"Automatic cart tier discount in minor units"`
-	ShippingMinor       int64        `json:"shipping_minor" doc:"Shipping fee in minor units"`
-	TaxMinor            int64        `json:"tax_minor" doc:"Tax amount in minor units"`
-	TotalMinor          int64        `json:"total_minor" doc:"Payable total in minor units"`
-	SettlementCNYMinor  int64        `json:"settlement_cny_minor" doc:"Amount in CNY fen"`
-	FreeGiftIncluded    bool         `json:"free_gift_included" doc:"Whether complimentary humidor gift pack is included"`
-	PaymentProvider     string       `json:"payment_provider" doc:"Assigned payment provider"`
-	PaymentSessionURL   string       `json:"payment_session_url" doc:"Hosted payment or order tracking URL"`
-	TrackingCarrier     string       `json:"tracking_carrier" doc:"Shipping carrier"`
-	TrackingNumber      string       `json:"tracking_number" doc:"Carrier tracking code when shipped"`
-	CustomerID          int64        `json:"customer_id" doc:"Linked customer account ID (0 when guest)"`
-	AgentID             int64        `json:"agent_id" doc:"Attributed affiliate agent ID (0 when organic)"`
-	ReferralCode        string       `json:"referral_code" doc:"Attributed partner referral code"`
-	DiscountCode        string       `json:"discount_code" doc:"Applied promotional coupon code"`
-	PromoDiscountMinor  int64        `json:"promo_discount_minor" doc:"Coupon discount deducted in minor units"`
-	ChannelCode         string       `json:"channel_code" doc:"Originating sales channel"`
-	ExpiresAt           time.Time    `json:"expires_at" doc:"Pending payment reservation expiration UTC timestamp"`
-	CreatedAt           time.Time    `json:"created_at" doc:"Order creation UTC timestamp"`
-	UpdatedAt           time.Time    `json:"updated_at" doc:"Order last update UTC timestamp"`
-	Items               []ItemDetail `json:"items" nullable:"false" doc:"Snapshotted order items"`
+	ID                  int64             `json:"id" doc:"Internal order ID"`
+	OrderNumber         string            `json:"order_number" doc:"Public order reference (e.g. KC-20261206-A1B2C3)"`
+	Status              string            `json:"status" doc:"Current order state"`
+	CustomerEmail       string            `json:"customer_email" doc:"Customer email"`
+	CustomerName        string            `json:"customer_name" doc:"Recipient name"`
+	CustomerPhone       string            `json:"customer_phone" doc:"Recipient mobile phone"`
+	ShippingCountry     string            `json:"shipping_country" doc:"ISO-3166-1 alpha-2 country"`
+	ShippingState       string            `json:"shipping_state" doc:"Province or state"`
+	ShippingCity        string            `json:"shipping_city" doc:"City"`
+	ShippingAddress     string            `json:"shipping_address_line1" doc:"Street address"`
+	ShippingPostalCode  string            `json:"shipping_postal_code" doc:"Postal code"`
+	ShippingPreference  string            `json:"shipping_preference" doc:"Haitao packing & clearance mode"`
+	OrderNote           string            `json:"order_note" doc:"Customer order remarks"`
+	DisplayCurrency     string            `json:"display_currency" doc:"ISO-4217 currency code"`
+	SettlementCurrency  string            `json:"settlement_currency" doc:"ISO-4217 settlement currency code"`
+	ExchangeRatePPM     int64             `json:"exchange_rate_ppm" doc:"Exchange rate snapshot in ppm"`
+	SubtotalMinor       int64             `json:"subtotal_minor" doc:"Gross subtotal in minor units"`
+	BundleDiscountMinor int64             `json:"bundle_discount_minor" doc:"Bundle savings in minor units"`
+	TierDiscountMinor   int64             `json:"tier_discount_minor" doc:"Automatic cart tier discount in minor units"`
+	ShippingMinor       int64             `json:"shipping_minor" doc:"Shipping fee in minor units"`
+	TaxMinor            int64             `json:"tax_minor" doc:"Tax amount in minor units"`
+	TotalMinor          int64             `json:"total_minor" doc:"Payable total in minor units"`
+	SettlementCNYMinor  int64             `json:"settlement_cny_minor" doc:"Amount in CNY fen"`
+	FreeGiftIncluded    bool              `json:"free_gift_included" doc:"Whether complimentary humidor gift pack is included"`
+	PaymentProvider     string            `json:"payment_provider" doc:"Assigned payment provider"`
+	PaymentSessionURL   string            `json:"payment_session_url" doc:"Hosted payment or order tracking URL"`
+	PaymentContacts     []payment.Contact `json:"payment_contacts" nullable:"false" doc:"Customer service IM entry points for manual payment channels (empty otherwise)"`
+	TrackingCarrier     string            `json:"tracking_carrier" doc:"Shipping carrier"`
+	TrackingNumber      string            `json:"tracking_number" doc:"Carrier tracking code when shipped"`
+	CustomerID          int64             `json:"customer_id" doc:"Linked customer account ID (0 when guest)"`
+	AgentID             int64             `json:"agent_id" doc:"Attributed affiliate agent ID (0 when organic)"`
+	ReferralCode        string            `json:"referral_code" doc:"Attributed partner referral code"`
+	DiscountCode        string            `json:"discount_code" doc:"Applied promotional coupon code"`
+	PromoDiscountMinor  int64             `json:"promo_discount_minor" doc:"Coupon discount deducted in minor units"`
+	ChannelCode         string            `json:"channel_code" doc:"Originating sales channel"`
+	ExpiresAt           time.Time         `json:"expires_at" doc:"Pending payment reservation expiration UTC timestamp"`
+	CreatedAt           time.Time         `json:"created_at" doc:"Order creation UTC timestamp"`
+	UpdatedAt           time.Time         `json:"updated_at" doc:"Order last update UTC timestamp"`
+	Items               []ItemDetail      `json:"items" nullable:"false" doc:"Snapshotted order items"`
 }
 
 // Service orchestrates cart pricing, order creation, payment webhooks, and demo settlement.
@@ -231,7 +232,7 @@ func (s *Service) CreateOrder(ctx context.Context, idempotencyKey string, in Cre
 		if itemsErr != nil {
 			return Detail{}, fmt.Errorf("list idempotent order items: %w", itemsErr)
 		}
-		return MapOrderDetail(existing, items), nil
+		return s.withPaymentContacts(ctx, MapOrderDetail(existing, items))
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return Detail{}, fmt.Errorf("check idempotency key: %w", err)
@@ -437,6 +438,7 @@ func (s *Service) CreateOrder(ctx context.Context, idempotencyKey string, in Cre
 	}
 
 	detail := MapOrderDetail(insertedOrder, insertedItems)
+	detail.PaymentContacts = paymentContactsOf(payProvider)
 	if s.events != nil {
 		s.events.Publish(events.OrderEvent{
 			Type:            "order.created",
@@ -479,7 +481,29 @@ func (s *Service) GetOrder(ctx context.Context, orderNumber, email string) (Deta
 	if err != nil {
 		return Detail{}, fmt.Errorf("list order items %d: %w", ord.ID, err)
 	}
-	return MapOrderDetail(ord, items), nil
+	return s.withPaymentContacts(ctx, MapOrderDetail(ord, items))
+}
+
+func (s *Service) withPaymentContacts(ctx context.Context, detail Detail) (Detail, error) {
+	if s.pay == nil {
+		return detail, nil
+	}
+	prov, err := s.pay.ProviderByCode(ctx, detail.PaymentProvider)
+	if err != nil {
+		if errors.Is(err, payment.ErrProviderNotFound) {
+			return detail, nil
+		}
+		return Detail{}, fmt.Errorf("resolve payment provider %s: %w", detail.PaymentProvider, err)
+	}
+	detail.PaymentContacts = paymentContactsOf(prov)
+	return detail, nil
+}
+
+func paymentContactsOf(p payment.Provider) []payment.Contact {
+	if cp, ok := p.(payment.ContactProvider); ok {
+		return cp.PaymentContacts()
+	}
+	return []payment.Contact{}
 }
 
 // HandlePaymentWebhook verifies cryptographic signatures, deduplicates (provider, event_id), and transitions paid orders.
@@ -868,6 +892,7 @@ func MapOrderDetail(ord sqlcgen.Order, items []sqlcgen.OrderItem) Detail {
 		FreeGiftIncluded:    ord.FreeGiftIncluded,
 		PaymentProvider:     ord.PaymentProvider,
 		PaymentSessionURL:   ord.PaymentSessionUrl,
+		PaymentContacts:     []payment.Contact{},
 		TrackingCarrier:     ord.TrackingCarrier,
 		TrackingNumber:      ord.TrackingNumber,
 		CustomerID:          custID,

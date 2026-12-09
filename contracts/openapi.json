@@ -1721,6 +1721,33 @@
         ],
         "type": "object"
       },
+      "Contact": {
+        "additionalProperties": false,
+        "properties": {
+          "channel": {
+            "description": "Instant messaging platform",
+            "enum": [
+              "telegram",
+              "whatsapp"
+            ],
+            "type": "string"
+          },
+          "handle": {
+            "description": "Customer service handle shown to the customer",
+            "type": "string"
+          },
+          "url": {
+            "description": "Chat deep link without a prefilled message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "channel",
+          "handle",
+          "url"
+        ],
+        "type": "object"
+      },
       "CreateAdminAgentInput": {
         "additionalProperties": false,
         "properties": {
@@ -2010,7 +2037,8 @@
               "wechat_global",
               "stripe",
               "paypal",
-              "custom_hosted"
+              "custom_hosted",
+              "manual_im"
             ],
             "type": "string"
           },
@@ -3115,6 +3143,13 @@
             "description": "Public order reference (e.g. KC-20261206-A1B2C3)",
             "type": "string"
           },
+          "payment_contacts": {
+            "description": "Customer service IM entry points for manual payment channels (empty otherwise)",
+            "items": {
+              "$ref": "#/components/schemas/Contact"
+            },
+            "type": "array"
+          },
           "payment_provider": {
             "description": "Assigned payment provider",
             "type": "string"
@@ -3235,6 +3270,7 @@
           "free_gift_included",
           "payment_provider",
           "payment_session_url",
+          "payment_contacts",
           "tracking_carrier",
           "tracking_number",
           "customer_id",
@@ -4480,6 +4516,13 @@
             "description": "Public order reference (e.g. KC-20261206-A1B2C3)",
             "type": "string"
           },
+          "payment_contacts": {
+            "description": "Customer service IM entry points for manual payment channels (empty otherwise)",
+            "items": {
+              "$ref": "#/components/schemas/Contact"
+            },
+            "type": "array"
+          },
           "payment_provider": {
             "description": "Assigned payment provider",
             "type": "string"
@@ -4601,6 +4644,7 @@
           "free_gift_included",
           "payment_provider",
           "payment_session_url",
+          "payment_contacts",
           "tracking_carrier",
           "tracking_number",
           "customer_id",
@@ -7895,7 +7939,8 @@
               "wechat_global",
               "stripe",
               "paypal",
-              "custom_hosted"
+              "custom_hosted",
+              "manual_im"
             ],
             "type": "string"
           },

@@ -27,6 +27,8 @@ const (
 	TypePayPal = "paypal"
 	// TypeCustomHosted identifies any custom external hosted payment gateway.
 	TypeCustomHosted = "custom_hosted"
+	// TypeManualIM identifies a personal account settled by customer service over Telegram or WhatsApp.
+	TypeManualIM = "manual_im"
 
 	// ModeSandbox indicates test/sandbox credentials are active.
 	ModeSandbox = "sandbox"
@@ -157,6 +159,8 @@ func BuildProvider(cfg GatewayConfig, fallbackWebhookSecret string) (Provider, e
 		return NewHostedDemoProvider(secret), nil
 	case TypeAlipayGlobal, TypeWechatGlobal, TypeStripe, TypePayPal, TypeCustomHosted:
 		return NewHostedGatewayProvider(cfg), nil
+	case TypeManualIM:
+		return NewManualIMProvider(cfg), nil
 	default:
 		return nil, fmt.Errorf("%w: unknown provider type %q", ErrProviderNotFound, cfg.ProviderType)
 	}
@@ -186,7 +190,7 @@ func TestProviderConfig(ctx context.Context, cfg GatewayConfig, fallbackWebhookS
 	}
 
 	switch cfg.ProviderType {
-	case TypeHostedDemo, TypeAlipayGlobal, TypeWechatGlobal, TypeStripe, TypePayPal, TypeCustomHosted:
+	case TypeHostedDemo, TypeAlipayGlobal, TypeWechatGlobal, TypeStripe, TypePayPal, TypeCustomHosted, TypeManualIM:
 		addCheck("provider_type", "pass", "Supported gateway type: "+cfg.ProviderType)
 	default:
 		addCheck("provider_type", "fail", "Unsupported provider type: "+cfg.ProviderType)
@@ -213,7 +217,7 @@ func TestProviderConfig(ctx context.Context, cfg GatewayConfig, fallbackWebhookS
 		addCheck("endpoints", "pass", "Endpoint URL format is valid")
 	}
 
-	if cfg.ProviderType != TypeHostedDemo {
+	if cfg.ProviderType != TypeHostedDemo && cfg.ProviderType != TypeManualIM {
 		hasSecret := strings.TrimSpace(cfg.SecretKey) != ""
 		hasWebhook := strings.TrimSpace(cfg.WebhookSecret) != ""
 		switch {
@@ -223,6 +227,14 @@ func TestProviderConfig(ctx context.Context, cfg GatewayConfig, fallbackWebhookS
 			addCheck("credentials", "fail", "Live mode requires both an API secret key and webhook signing secret")
 		default:
 			addCheck("credentials", "warning", "Sandbox mode active without full secrets; local fallback tracking flow will be used until configured")
+		}
+	}
+
+	if cfg.ProviderType == TypeManualIM {
+		if issue := ManualIMConfigIssue(cfg); issue != "" {
+			addCheck("contacts", "fail", issue)
+		} else {
+			addCheck("contacts", "pass", "Customer service contacts: "+joinContactHandles(ManualIMContacts(cfg)))
 		}
 	}
 

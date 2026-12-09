@@ -289,6 +289,16 @@ export const EN_COPY: StorefrontCopy = {
     trackingCodeLabel: "Tracking Number",
     packingLabel: "Packing Mode",
     demoConfirmHint: "This demo order is awaiting payment confirmation:",
+    imPayment: {
+      hint: "This order is paid by hand. Tap a button below to chat with customer service; your order details are pre-filled, so just press send. The order is marked as paid once the team confirms the transfer.",
+      telegramButton: "Chat on Telegram",
+      whatsappButton: "Chat on WhatsApp",
+      confirmNote:
+        "If the app does not open, search for the handle above and send your order number.",
+      messageTemplate:
+        "Hello, I would like to pay for order {order}.\nAmount: {amount}\nRecipient: {recipient}\nItems:\n{items}\nPlease help me confirm the payment details. Thank you!",
+      moreItems: "...and {count} more item(s)",
+    },
   },
   wishlist: {
     title: "Saved Cigars Wishlist",
