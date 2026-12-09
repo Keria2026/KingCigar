@@ -121,13 +121,29 @@ export function CartProvider({
           entryIndex === idx ? { ...entry, quantity: entry.quantity + incoming.quantity } : entry,
         );
       });
-      toast.success(locale === "zh" ? "已加入购物袋" : "Added to bag", {
-        description: `${incoming.title} · ${incoming.packagingLabel}`,
-        action: {
-          label: locale === "zh" ? "查看购物袋" : "View bag",
-          onAction: () => setDrawerOpen(true),
+      toast.success(
+        locale === "zh"
+          ? "已加入购物袋"
+          : locale === "ja"
+            ? "バッグに追加しました"
+            : locale === "ko"
+              ? "장바구니에 담았습니다"
+              : "Added to bag",
+        {
+          description: `${incoming.title} · ${incoming.packagingLabel}`,
+          action: {
+            label:
+              locale === "zh"
+                ? "查看购物袋"
+                : locale === "ja"
+                  ? "バッグを見る"
+                  : locale === "ko"
+                    ? "장바구니 보기"
+                    : "View bag",
+            onAction: () => setDrawerOpen(true),
+          },
         },
-      });
+      );
     },
     [locale],
   );
@@ -163,10 +179,18 @@ export function CartProvider({
         removing
           ? locale === "zh"
             ? "已从心愿单移除"
-            : "Removed from wishlist"
+            : locale === "ja"
+              ? "お気に入りから削除しました"
+              : locale === "ko"
+                ? "위시리스트에서 삭제했습니다"
+                : "Removed from wishlist"
           : locale === "zh"
             ? "已收藏到心愿单"
-            : "Saved to wishlist",
+            : locale === "ja"
+              ? "お気に入りに保存しました"
+              : locale === "ko"
+                ? "위시리스트에 저장했습니다"
+                : "Saved to wishlist",
       );
     },
     [locale, wishlistSlugs],

@@ -244,7 +244,15 @@ export function ProductBuyBox({
           resetKey={`${activeSku.id}-${selectedBundleQty}`}
           onAction={handleAddToCart}
           icon={<ShoppingBag className="h-4 w-4" aria-hidden="true" />}
-          pendingLabel={locale === "zh" ? "封装中…" : "Adding…"}
+          pendingLabel={
+            locale === "zh"
+              ? "封装中…"
+              : locale === "ja"
+                ? "追加中…"
+                : locale === "ko"
+                  ? "담는 중…"
+                  : "Adding…"
+          }
           successLabel={copy.pdp.addedFeedback}
           className="flex-1 rounded-xl bg-[#19263f] text-sm font-semibold tracking-wide text-white"
         >

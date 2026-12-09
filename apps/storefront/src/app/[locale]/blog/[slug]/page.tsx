@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactElement } from "react";
-import { getDictionary, isSupportedLocale } from "../../../../i18n/config";
+import { formatStoreDate, getDictionary, isSupportedLocale } from "../../../../i18n/config";
 import { getJournalArticleBySlug } from "../../../../i18n/static-pages";
 import { resolveMediaUrl } from "../../../../lib/media";
 
@@ -50,7 +50,7 @@ export default async function BlogArticlePage({
         </Link>
 
         <p className="mt-6 text-xs font-bold uppercase tracking-widest text-[#a58852]">
-          {article.category} · {article.publishedAt} · {article.readTime}
+          {article.category} · {formatStoreDate(article.publishedAt, locale)} · {article.readTime}
         </p>
         <h1 className="mt-2 font-serif text-3xl font-semibold text-[#0f2140] sm:text-4xl">
           {article.title}

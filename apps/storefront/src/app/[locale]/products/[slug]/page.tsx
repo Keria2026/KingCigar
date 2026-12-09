@@ -265,7 +265,13 @@ export default async function ProductDetailPage({
                           ))}
                         </span>
                         <span className="font-semibold text-[#5f7d41]">
-                          {locale === "zh" ? "已认证海淘评价" : "Verified Haitao"}
+                          {locale === "zh"
+                            ? "已认证海淘评价"
+                            : locale === "ja"
+                              ? "認証済レビュー"
+                              : locale === "ko"
+                                ? "인증된 리뷰"
+                                : "Verified Haitao"}
                         </span>
                       </div>
                       <h3 className="mt-2 font-serif text-base font-semibold text-[#0f2140]">

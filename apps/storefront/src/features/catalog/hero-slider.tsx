@@ -63,7 +63,14 @@ export function HeroSlider({
     return <div />;
   }
 
-  const originTag = locale === "zh" ? "日内瓦保税恒湿仓" : "GENÈVE VAULT";
+  const originTag =
+    locale === "zh"
+      ? "日内瓦保税恒湿仓"
+      : locale === "ja"
+        ? "ジュネーブ保税恒湿庫"
+        : locale === "ko"
+          ? "제네바 보세 항습 금고"
+          : "GENÈVE VAULT";
 
   return (
     <section className="relative overflow-hidden bg-[#0a172d] text-white">
@@ -134,7 +141,15 @@ export function HeroSlider({
               material="clear"
               size="md"
               tempo="quick"
-              aria-label={locale === "zh" ? "幻灯片切换" : "Slide navigation"}
+              aria-label={
+                locale === "zh"
+                  ? "幻灯片切换"
+                  : locale === "ja"
+                    ? "スライド切り替え"
+                    : locale === "ko"
+                      ? "슬라이드 전환"
+                      : "Slide navigation"
+              }
             >
               <GlassButtonGroupItem
                 aria-label="Previous slide"

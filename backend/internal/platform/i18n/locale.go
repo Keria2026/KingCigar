@@ -10,6 +10,10 @@ func NormalizeLocale(raw string) string {
 	switch language {
 	case "en":
 		return "en"
+	case "ja":
+		return "ja"
+	case "ko":
+		return "ko"
 	case "fr":
 		return "fr"
 	case "de":
