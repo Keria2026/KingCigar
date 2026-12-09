@@ -56,43 +56,43 @@ const FAQ_COPY: Record<
       },
     ],
   },
-  fr: {
-    heading: "Garantie Genève & Conservation",
+  ja: {
+    heading: "ジュネーブ保税発送・品質保証",
     items: [
       {
         value: "humidity",
-        title: "Hydrométrie Boveda 69 % RH",
-        body: "Expédition depuis nos caves climatisées à Genève sous sachet barrière scellé avec régulateur Boveda 69 %.",
+        title: "69% Boveda 恒湿シーリング梱包",
+        body: "すべての発送はジュネーブ 18°C / 69% RH のスペイン杉保税庫から、高遮断防湿バッグと 69% Boveda 双方向調湿パックを同梱して出荷されます。",
       },
       {
         value: "customs",
-        title: "Boîte scellée ou expédition fractionnée",
-        body: "Choisissez l'envoi en boîte d'origine scellée ou le colisage fractionné optimisé dès le passage en caisse.",
+        title: "純正木箱未開封 / スマート分割梱包",
+        body: "チェックアウト時に未開封オリジナル木箱または通関しやすい複数小包へのスマート分割梱包を選択でき、国際追跡番号が付与されます。",
       },
       {
         value: "authenticity",
-        title: "Authenticité officielle Intertabak AG",
-        body: "Habanos sourcés exclusivement via l'importateur officiel suisse Intertabak AG avec numéros de série vérifiables.",
+        title: "Intertabak AG スイス正規総代理店ルート",
+        body: "すべてのハバノス製品はスイス唯一の公式総代理店 Intertabak AG 経由で仕入れられ、照合可能な正規バーコード封印が付帯します。",
       },
     ],
   },
-  de: {
-    heading: "Genfer Lagerung & Versandgarantie",
+  ko: {
+    heading: "제네바 보세 직배송 및 품질 보증",
     items: [
       {
         value: "humidity",
-        title: "69 % rF Boveda Klimaversand",
-        body: "Jede Lieferung verlässt unser Genfer Zedernholzlager im Aromaschutzbeutel mit 69 % Boveda-Feuchtigkeitsregler.",
+        title: "69% Boveda 항습 밀봉 포장",
+        body: "모든 시가는 제네바 18°C / 69% RH 스페인 삼나무 보세 금고에서 고차단 방습 파우치와 69% Boveda 양방향 보습팩을 함께 밀봉하여 발송됩니다.",
       },
       {
         value: "customs",
-        title: "Originalversiegelt oder aufgeteilter Versand",
-        body: "Wählen Sie beim Checkout zwischen versiegelter Originalkiste und zolloptimiertem Teilsendungs-Service.",
+        title: "원박스 밀봉 / 스마트 분할 발송 선택",
+        body: "결제 시 원박스 미개봉 직배송 또는 통관에 유리한 스마트 분할 소포 발송을 선택할 수 있으며 국제 등기 추적 번호가 제공됩니다.",
       },
       {
         value: "authenticity",
-        title: "Zertifizierte Intertabak-AG-Herkunft",
-        body: "Alle Habanos stammen direkt vom exklusiven Schweizer Importeur Intertabak AG inklusive prüfbarer Seriennummern.",
+        title: "Intertabak AG 스위스 공식 총판 정품 출처",
+        body: "모든 하바노스 시가는 스위스 공식 총판 Intertabak AG를 통해서만 공급되며 온라인 검증 가능한 정품 바코드 실링이 유지됩니다.",
       },
     ],
   },

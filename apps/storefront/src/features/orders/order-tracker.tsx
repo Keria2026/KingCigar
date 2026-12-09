@@ -8,6 +8,51 @@ import { getDictionary, type StoreLocale } from "../../i18n/config";
 import { getStoreApiClient, type OrderDetailDTO } from "../../lib/api";
 import { ImPaymentPanel } from "./im-payment-panel";
 
+const TRACKER_EXTRA: Record<
+  StoreLocale,
+  {
+    notFound: string;
+    paymentFailed: string;
+    refundedBanner: string;
+    cancelledBanner: string;
+    slideError: string;
+    pendingDispatch: string;
+  }
+> = {
+  zh: {
+    notFound: "未找到对应订单",
+    paymentFailed: "支付确认失败",
+    refundedBanner: "该订单已完成退款，资金将按原支付路径退回。",
+    cancelledBanner: "该订单已取消，锁定的雪茄库存已自动释放。",
+    slideError: "确认失败，请右滑重试",
+    pendingDispatch: "待瑞士仓封装发出",
+  },
+  en: {
+    notFound: "Order not found",
+    paymentFailed: "Payment confirmation failed",
+    refundedBanner: "This order has been refunded to the original payment method.",
+    cancelledBanner: "This order was cancelled and reserved inventory has been released.",
+    slideError: "Failed — slide to retry",
+    pendingDispatch: "Pending dispatch",
+  },
+  ja: {
+    notFound: "該当する注文が見つかりません",
+    paymentFailed: "お支払いの確認に失敗しました",
+    refundedBanner: "この注文は返金済みです。元の決済方法へ返金されます。",
+    cancelledBanner: "この注文はキャンセルされ、確保されていた在庫は解放されました。",
+    slideError: "確認に失敗しました。スライドして再試行",
+    pendingDispatch: "ジュネーブ倉庫にて発送準備中",
+  },
+  ko: {
+    notFound: "해당 주문을 찾을 수 없습니다",
+    paymentFailed: "결제 확인에 실패했습니다",
+    refundedBanner: "이 주문은 환불이 완료되어 원래 결제 수단으로 반환됩니다.",
+    cancelledBanner: "이 주문은 취소되었으며 예약된 재고가 해제되었습니다.",
+    slideError: "확인 실패 — 밀어서 다시 시도",
+    pendingDispatch: "제네바 창고 발송 준비 중",
+  },
+};
+
 /** Interactive Haitao order tracker with connected timeline, terminal status framing, and GlassSlideToConfirm payment. */
 export function OrderTracker({
   locale,
@@ -19,7 +64,7 @@ export function OrderTracker({
   initialEmail: string;
 }): ReactElement {
   const copy = getDictionary(locale);
-  const zh = locale === "zh";
+  const extra = TRACKER_EXTRA[locale];
   const [orderNumber, setOrderNumber] = useState(initialOrderNumber);
   const [email, setEmail] = useState(initialEmail);
   const [order, setOrder] = useState<OrderDetailDTO | null>(null);
@@ -43,7 +88,7 @@ export function OrderTracker({
         });
         if (res.error || !res.data) {
           setOrder(null);
-          setErrorMessage(res.error?.detail ?? (zh ? "未找到对应订单" : "Order not found"));
+          setErrorMessage(res.error?.detail ?? extra.notFound);
           return;
         }
         setOrder(res.data);
@@ -53,7 +98,7 @@ export function OrderTracker({
         setLoading(false);
       }
     },
-    [zh],
+    [extra.notFound],
   );
 
   useEffect(() => {
@@ -78,7 +123,7 @@ export function OrderTracker({
       body: { email: order.customer_email },
     });
     if (res.error || !res.data) {
-      const msg = res.error?.detail ?? (zh ? "支付确认失败" : "Payment confirmation failed");
+      const msg = res.error?.detail ?? extra.paymentFailed;
       setErrorMessage(msg);
       toast.error(msg);
       throw new Error(msg);
@@ -173,13 +218,7 @@ export function OrderTracker({
               <div className="flex items-center gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3.5 text-sm text-rose-900">
                 <AlertCircle className="h-5 w-5 shrink-0 text-rose-700" aria-hidden="true" />
                 <span>
-                  {order.status === "refunded"
-                    ? zh
-                      ? "该订单已完成退款，资金将按原支付路径退回。"
-                      : "This order has been refunded to the original payment method."
-                    : zh
-                      ? "该订单已取消，锁定的雪茄库存已自动释放。"
-                      : "This order was cancelled and reserved inventory has been released."}
+                  {order.status === "refunded" ? extra.refundedBanner : extra.cancelledBanner}
                 </span>
               </div>
             ) : (
@@ -238,7 +277,7 @@ export function OrderTracker({
                   fillClassName="bg-[#0f2140] text-[#dcba83]"
                   pendingLabel={copy.checkout.confirmingPayment}
                   successLabel={copy.checkout.orderPaidTitle}
-                  errorLabel={zh ? "确认失败，请右滑重试" : "Failed — slide to retry"}
+                  errorLabel={extra.slideError}
                   onConfirm={handleDemoConfirm}
                   className="w-full sm:w-72 shrink-0"
                 >
@@ -264,7 +303,7 @@ export function OrderTracker({
               <div>
                 <dt className="text-xs text-slate-600">{copy.tracker.trackingCodeLabel}</dt>
                 <dd className="mt-1 font-mono font-bold text-[#0f2140]">
-                  {order.tracking_number || (zh ? "待瑞士仓封装发出" : "Pending dispatch")}
+                  {order.tracking_number || extra.pendingDispatch}
                 </dd>
               </div>
             </dl>

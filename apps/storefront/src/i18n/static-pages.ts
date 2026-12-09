@@ -109,6 +109,164 @@ const JOURNAL_ARTICLES_EN: JournalArticle[] = JOURNAL_ARTICLES_ZH.map((item) => 
           : "Humidor Care",
 }));
 
+const JOURNAL_ARTICLES_JA: JournalArticle[] = [
+  {
+    slug: "haitao-customs-clearance-guide-2026",
+    title: "2026 スイス直送シガー個人輸入ガイド：スマート分割梱包と湿度管理",
+    excerpt:
+      "なぜ多くのシガー愛好家がジュネーブ保税直送を選ぶのか？書留国際航空便の分割梱包の目安、Boveda 69% 保湿封入、通関時の注意点を解説します。",
+    publishedAt: "2026-11-28",
+    readTime: "約6分",
+    category: "配送・通関ガイド",
+    imageKey: "hero/swiss-bonded-vault.svg",
+    sections: [
+      {
+        heading: "1. スイス・フリーポート恒温恒湿出庫基準",
+        body: "高級キューバ産・ドミニカ産シガーはすべてジュネーブの 18°C / 相対湿度 69% のスペイン杉恒湿金庫で保管されています。出荷時は高遮断アルミ防湿袋に Boveda 69% 双方向調湿パックを同梱して密封します。",
+      },
+      {
+        heading: "2. 純正木箱未開封 vs スマート分割梱包",
+        body: "木箱の封印シールと Intertabak AG オレンジラベルの完全保存を重視されるコレクターの方は「純正木箱未開封・真空保湿パック発送」をお選びください。2箱以上のデイリーシガーをご注文の場合は「スマート分割梱包発送」で1梱包あたりの重量と本数を最適化できます。",
+      },
+    ],
+  },
+  {
+    slug: "sangre-de-toro-don-carlos-story",
+    title: "新着テイスティング：アルトゥーロ・フエンテ ドン・カルロス サングレ・デ・トロ",
+    excerpt:
+      "メキシコ産サン・アンドレス・マデューロラッパーとドミニカ長期熟成フィラーを初融合。Robusto、Bestia、Raging Bull の3サイズを比較します。",
+    publishedAt: "2026-11-18",
+    readTime: "約5分",
+    category: "新着テイスティング",
+    imageKey: "products/fuente-sangre-de-toro-robusto.svg",
+    sections: [
+      {
+        heading: "カルロス・フエンテ家がスペイン闘牛精神へ捧げる一作",
+        body: "Sangre de Toro（雄牛の血）は、艶やかな San Andrés Maduro ラッパーでシャトー・デ・ラ・フエンテ秘蔵のドミニカ葉を包み、甘美なローストダークチョコレート、エスプレッソ、ピンクペッパーの余韻をもたらします。",
+      },
+      {
+        heading: "推奨エイジング湿度とペアリング",
+        body: "到着後は 65%–68% RH のヒュミドールで 7〜10 日ほど休ませてから着火することをおすすめします。シェリー樽熟成シングルモルトや深煎りブラックコーヒーと好相性です。",
+      },
+    ],
+  },
+  {
+    slug: "habanos-intertabak-verification-checklist",
+    title: "キューバ産シガー真贋鑑定：Intertabak AG ラベルと微細ホログラム確認法",
+    excerpt:
+      "スイス正規総代理店 Intertabak AG オレンジシールと Habanos 純正グリーン封印バーコードの見分け方を3ステップで解説します。",
+    publishedAt: "2026-10-30",
+    readTime: "約4分",
+    category: "正規品鑑定",
+    imageKey: "products/cohiba-siglo-vi.svg",
+    sections: [
+      {
+        heading: "ステップ1：Habanos 緑白封印シールとUVシリアル確認",
+        body: "雪茄码头で販売するすべてのキューバ産木箱（Cohiba Siglo VI、Behike BHK 52、Partagás D4 等）には Habanos S.A. ホログラム封印とオンライン照合可能な12桁のシリアルコードが付帯します。",
+      },
+      {
+        heading: "ステップ2：スイス公式 Intertabak AG オレンジシール",
+        body: "スイス正規流通のキューバ産シガー木箱の右下には、スイス唯一の公式総代理店である Intertabak AG の専用輸入証明シールが貼付されています。",
+      },
+    ],
+  },
+  {
+    slug: "aging-cigars-with-spanish-cedar",
+    title: "到着後のシガー熟成術：65%–69% 湿度管理とスペイン杉の香りバランス",
+    excerpt:
+      "長距離空輸の気圧・温度変化を経たシガーをなぜ2週間ヒュミドールで休ませるべきなのか？保存の黄金律と Elie Bleu ヒュミドール選びを解説します。",
+    publishedAt: "2026-10-12",
+    readTime: "約5分",
+    category: "ヒュミドール管理",
+    imageKey: "products/elie-bleu-humidor-60.svg",
+    sections: [
+      {
+        heading: "到着後14日間のレスト（静置）ルール",
+        body: "スイスからの航空輸送後はラッパー表面とフィラー内部でわずかな湿度勾配が生じるため、同梱の Boveda 69% パックとともに 18°C / 67% RH のスペイン杉ヒュミドールで2週間ほど休ませてから愉しむのが理想です。",
+      },
+    ],
+  },
+];
+
+const JOURNAL_ARTICLES_KO: JournalArticle[] = [
+  {
+    slug: "haitao-customs-clearance-guide-2026",
+    title: "2026 스위스 직배송 시가 가이드: 스마트 분할 포장과 습도 제어",
+    excerpt:
+      "왜 많은 시가 애호가들이 제네바 보세 직배송을 선택할까요? 국제 등기 소포 분할 기준, Boveda 69% 보습 밀봉 및 통관 유의사항을 정리했습니다.",
+    publishedAt: "2026-11-28",
+    readTime: "6분 소요",
+    category: "배송·통관 가이드",
+    imageKey: "hero/swiss-bonded-vault.svg",
+    sections: [
+      {
+        heading: "1. 스위스 프리포트 항온항습 출고 기준",
+        body: "모든 프리미엄 쿠바 및 도미니카 시가는 제네바의 18°C, 상대습도 69% 스페인 삼나무 항온항습 금고에서 보관됩니다. 출고 시 고차단 알루미늄 방습 파우치에 Boveda 69% 양방향 습도 조절 팩을 동봉하여 밀봉합니다.",
+      },
+      {
+        heading: "2. 원박스 밀봉 vs 스마트 분할 포장 선택법",
+        body: "우드 박스 봉인 씰과 Intertabak AG 오렌지 라벨을 원형 그대로 보존하려는 컬렉터라면 '공장 원박스 밀봉 & 진공 보습 포장'을 추천합니다. 2박스 이상 데일리 시가를 주문하실 때는 '스마트 분할 소포 발송'으로 무게와 부피를 균형 있게 나눌 수 있습니다.",
+      },
+    ],
+  },
+  {
+    slug: "sangre-de-toro-don-carlos-story",
+    title: "신제품 테이스팅: 아르투로 푸엔테 돈 카를로스 상그레 데 토로",
+    excerpt:
+      "멕시코 산 안드레스 마두로 래퍼와 도미니카 숙성 필러의 첫 만남. Robusto, Bestia, Raging Bull 세 가지 비톨라의 풍미 차이를 분석합니다.",
+    publishedAt: "2026-11-18",
+    readTime: "5분 소요",
+    category: "신제품 테이스팅",
+    imageKey: "products/fuente-sangre-de-toro-robusto.svg",
+    sections: [
+      {
+        heading: "스페인 투우 정신에 바치는 푸엔테 가문의 헌사",
+        body: "Sangre de Toro(황소의 피)는 윤기 흐르는 San Andrés Maduro 래퍼로 샤토 드 라 푸엔테의 숙성 도미니카 잎을 감싸 달콤한 다크 초콜릿, 에스프레소, 레드 페퍼의 복합적인 여운을 선사합니다.",
+      },
+      {
+        heading: "권장 안정화 습도와 페어링",
+        body: "스위스 소포 수령 후 65%–68% RH 휴미더에서 7–10일간 안정화한 뒤 셰리 캐스크 싱글몰트 위스키 또는 다크 로스트 블랙커피와 곁들이면 더욱 뛰어납니다.",
+      },
+    ],
+  },
+  {
+    slug: "habanos-intertabak-verification-checklist",
+    title: "쿠바 시가 정품 감별: Intertabak AG 오렌지 라벨과 홀로그램 바코드",
+    excerpt:
+      "스위스 공식 총판 Intertabak AG 오렌지 인증 라벨과 Habanos 정품 녹색 보안 바코드를 3단계로 검증하는 방법을 알아봅니다.",
+    publishedAt: "2026-10-30",
+    readTime: "4분 소요",
+    category: "정품 감별",
+    imageKey: "products/cohiba-siglo-vi.svg",
+    sections: [
+      {
+        heading: "1단계: Habanos 녹백 봉인 씰과 UV 보안 코드 확인",
+        body: "雪茄码头에서 판매하는 모든 쿠바 시가 박스(Cohiba Siglo VI, Behike BHK 52, Partagás D4 등)는 Habanos S.A. 홀로그램 스티커와 공식 사이트에서 조회 가능한 12자리 시리얼 번호를 유지합니다.",
+      },
+      {
+        heading: "2단계: 스위스 공식 Intertabak AG 오렌지 라벨 확인",
+        body: "스위스 정식 통관 쿠바 목재 박스 우측 하단에는 스위스 유일의 공식 수입 총판인 Intertabak AG 전용 오렌지 라벨이 부착되어 있습니다.",
+      },
+    ],
+  },
+  {
+    slug: "aging-cigars-with-spanish-cedar",
+    title: "수령 후 시가 숙성법: 65%–69% 습도 관리와 스페인 삼나무 밸런스",
+    excerpt:
+      "장거리 항공 운송 후 애호가들이 2주간 휴미더에서 시가를 쉬게 하는 이유는 무엇일까요? 안정화 황금 법칙과 Elie Bleu 휴미더 선택법을 소개합니다.",
+    publishedAt: "2026-10-12",
+    readTime: "5분 소요",
+    category: "휴미더 관리",
+    imageKey: "products/elie-bleu-humidor-60.svg",
+    sections: [
+      {
+        heading: "수령 후 14일 안정화(Rest) 법칙",
+        body: "항공 운송 중 기압과 온도 변화를 겪은 시가는 겉잎과 속잎 간 미세한 습도 차이가 발생할 수 있습니다. 동봉된 Boveda 69% 팩과 함께 18°C / 67% RH 스페인 삼나무 휴미더에서 2주간 안정화한 후 즐기시길 권장합니다.",
+      },
+    ],
+  },
+];
+
 const STATIC_PAGES_ZH: Record<string, StaticPolicyPage> = {
   "shipping-customs": {
     slug: "shipping-customs",
@@ -259,9 +417,164 @@ const STATIC_PAGES_EN: Record<string, StaticPolicyPage> = {
   },
 };
 
+const STATIC_PAGES_JA: Record<string, StaticPolicyPage> = {
+  "shipping-customs": {
+    slug: "shipping-customs",
+    title: "保税直送・通関発送のご案内",
+    subtitle: "ジュネーブ保税庫より直送 · スイス郵便（Swiss Post）全行程追跡対応",
+    sections: [
+      {
+        heading: "国際配送料と送料無料ライン",
+        body: "基準額以上の人民元（CNY）ご注文は Swiss Post International 書留航空便の送料が自動無料となります。基準額未満の場合は一律定額送料が適用されます。",
+      },
+      {
+        heading: "3種類の保税梱包モード",
+        body: "チェックアウト時に「純正木箱未開封・真空保湿パック発送」「スマート分割梱包発送」「スペイン杉ギフト保湿仕様」から選択できます。ご希望は注文備考欄にご記入ください。",
+      },
+    ],
+  },
+  authenticity: {
+    slug: "authenticity",
+    title: "スイス正規品保証と Intertabak AG トレーサビリティ",
+    subtitle: "2005年創業以来 100% 公式総代理店アロケーションを堅持",
+    sections: [
+      {
+        heading: "Intertabak AG キューバ産シガー正規ルート",
+        body: "すべてのハバノス木箱はスイス公式総代理店 Intertabak AG 経由で調達され、オンラインで照合可能な純正シリアルバーコードを保持しています。",
+      },
+    ],
+  },
+  "humidity-guarantee": {
+    slug: "humidity-guarantee",
+    title: "69% RH ヒュミドール保管保証",
+    subtitle: "18°C / 69% RH ウォークイン保管庫 + Boveda 保湿パック無料同梱",
+    sections: [
+      {
+        heading: "輸送中の二重湿度プロテクション",
+        body: "出荷前の全木箱に対してラッパー検品を実施し、69% Boveda パックを封入した高遮断アルミ防湿バッグで真空保護します。",
+      },
+    ],
+  },
+  about: {
+    slug: "about",
+    title: "雪茄码头について · ジュネーブ老舗シガーハウス",
+    subtitle: "世界中のシガー愛好家へ届ける独立系スイス保税シガー商",
+    sections: [
+      {
+        heading: "創業の歩みとクロスボーダー専門性",
+        body: "2005年にジュネーブで設立された雪茄码头は、キューバ・ドミニカ・ニカラグア・ホンジュラスの厳選銘柄を明朗な整数価格と徹底した湿度管理でお届けしています。",
+      },
+    ],
+  },
+  privacy: {
+    slug: "privacy",
+    title: "プライバシー・データ保護方針",
+    subtitle: "通関に必要な最小限のデータ管理・カード番号非保持原則",
+    sections: [
+      {
+        heading: "PCI ミニマル・アーキテクチャ",
+        body: "雪茄码头のサーバーはクレジットカード番号や CVV を一切保存しません。受取人情報は保税発送および通関通知にのみ使用されます。",
+      },
+    ],
+  },
+  terms: {
+    slug: "terms",
+    title: "利用規約・成人年齢確認",
+    subtitle: "18歳以上の年齢制限・注文後30分間の在庫確保ルール",
+    sections: [
+      {
+        heading: "在庫確保と自動キャンセル規定",
+        body: "注文確定後、ジュネーブ保税庫の在庫を30分間独占確保します。期限内にお支払いが完了しない場合、在庫は自動的に解放されます。",
+      },
+    ],
+  },
+};
+
+const STATIC_PAGES_KO: Record<string, StaticPolicyPage> = {
+  "shipping-customs": {
+    slug: "shipping-customs",
+    title: "스위스 보세 직배송 및 통관 안내",
+    subtitle: "제네바 프리포트 직발송 · 스위스 포스트(Swiss Post) 전 구간 추적",
+    sections: [
+      {
+        heading: "국제 배송비 및 무료배송 기준",
+        body: "기준 금액 이상의 위안화(CNY) 주문은 Swiss Post International 등기 항공우편 배송비가 자동으로 무료 적용됩니다.",
+      },
+      {
+        heading: "3가지 보세 포장 모드",
+        body: "결제 시 '공장 원박스 밀봉 & 진공 보습 포장', '스마트 분할 소포 발송', '스페인 삼나무 선물용 보습 패키지' 중 선택할 수 있습니다.",
+      },
+    ],
+  },
+  authenticity: {
+    slug: "authenticity",
+    title: "스위스 정품 출처 및 Intertabak AG 인증 보증",
+    subtitle: "2005년부터 이어온 100% 공식 총판 정품 배정",
+    sections: [
+      {
+        heading: "Intertabak AG 쿠바 시가 공식 배정",
+        body: "모든 하바노스 목재 박스는 스위스 공식 총판 Intertabak AG를 통해 공급되며 온라인에서 검증 가능한 정품 바코드를 유지합니다.",
+      },
+    ],
+  },
+  "humidity-guarantee": {
+    slug: "humidity-guarantee",
+    title: "69% RH 휴미더 금고 보관 보증",
+    subtitle: "18°C / 69% RH 워크인 금고 보관 + Boveda 보습팩 무료 동봉",
+    sections: [
+      {
+        heading: "이중 보습 운송 케어",
+        body: "출고되는 모든 박스는 수작업 래퍼 검수 후 69% Boveda 팩과 함께 방습 진공 밀봉 포장됩니다.",
+      },
+    ],
+  },
+  about: {
+    slug: "about",
+    title: "雪茄码头 소개 · 제네바 스위스 시가 하우스",
+    subtitle: "전 세계 애호가들을 위한 독립 스위스 프리미엄 시가 전문점",
+    sections: [
+      {
+        heading: "헤리티지와 글로벌 직배송",
+        body: "2005년 제네바에서 설립된 雪茄码头는 엄선된 쿠바, 도미니카, 니카라과, 온두라스 시가를 투명한 정수 가격과 함께 제공합니다.",
+      },
+    ],
+  },
+  privacy: {
+    slug: "privacy",
+    title: "개인정보 및 데이터 보호 정책",
+    subtitle: "최소한의 통관 정보 처리 및 카드 번호 비저장 원칙",
+    sections: [
+      {
+        heading: "PCI 최소화 아키텍처",
+        body: "雪茄码头 서버는 원본 카드 번호나 CVV를 절대 저장하지 않으며, 수령인 정보는 보세 발송 및 통관 안내 목적으로만 사용됩니다.",
+      },
+    ],
+  },
+  terms: {
+    slug: "terms",
+    title: "이용약관 및 성인 연령 확인",
+    subtitle: "만 18세 이상 구매 제한 및 30분 재고 예약 규정",
+    sections: [
+      {
+        heading: "주문 재고 예약",
+        body: "접수된 주문은 결제 완료 전까지 스위스 보세 창고 재고를 30분간 단독 예약하며, 기한 초과 시 자동으로 해제됩니다.",
+      },
+    ],
+  },
+};
+
 /** Retrieves localized journal articles. */
 export function getJournalArticles(locale: StoreLocale): JournalArticle[] {
-  return locale === "zh" ? JOURNAL_ARTICLES_ZH : JOURNAL_ARTICLES_EN;
+  switch (locale) {
+    case "zh":
+      return JOURNAL_ARTICLES_ZH;
+    case "ja":
+      return JOURNAL_ARTICLES_JA;
+    case "ko":
+      return JOURNAL_ARTICLES_KO;
+    case "en":
+      return JOURNAL_ARTICLES_EN;
+  }
 }
 
 /** Retrieves a single journal article by slug if present. */
@@ -277,5 +590,14 @@ export function getStaticPageBySlug(
   slug: string,
   locale: StoreLocale,
 ): StaticPolicyPage | undefined {
-  return locale === "zh" ? STATIC_PAGES_ZH[slug] : STATIC_PAGES_EN[slug];
+  switch (locale) {
+    case "zh":
+      return STATIC_PAGES_ZH[slug];
+    case "ja":
+      return STATIC_PAGES_JA[slug];
+    case "ko":
+      return STATIC_PAGES_KO[slug];
+    case "en":
+      return STATIC_PAGES_EN[slug];
+  }
 }

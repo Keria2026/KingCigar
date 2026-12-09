@@ -7,6 +7,10 @@ describe("seo helpers", () => {
     const alternates = buildHreflangAlternates("products/cohiba-siglo-vi");
     expect(alternates.zh?.endsWith("/zh/products/cohiba-siglo-vi")).toBe(true);
     expect(alternates.en?.endsWith("/en/products/cohiba-siglo-vi")).toBe(true);
+    expect(alternates.ja?.endsWith("/ja/products/cohiba-siglo-vi")).toBe(true);
+    expect(alternates.ko?.endsWith("/ko/products/cohiba-siglo-vi")).toBe(true);
+    expect(alternates.fr).toBeUndefined();
+    expect(alternates.de).toBeUndefined();
     expect(alternates["x-default"]?.endsWith("/zh/products/cohiba-siglo-vi")).toBe(true);
   });
 

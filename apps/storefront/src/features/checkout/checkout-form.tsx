@@ -24,6 +24,111 @@ const SHIPPING_COUNTRIES = [
 const INPUT_CLASS =
   "mt-1.5 min-h-10 w-full rounded-lg border border-[#d6d0c4] bg-white px-3 py-2 text-sm text-[#0f2140] placeholder:text-slate-400 focus:border-[#0f2140] focus:outline-none";
 
+const CHECKOUT_EXTRA: Record<
+  StoreLocale,
+  {
+    discountCalcFailed: string;
+    applyCodeFirst: string;
+    orderCreateFailed: string;
+    paymentConfirmFailed: string;
+    orderStatus: string;
+    slideError: string;
+    namePlaceholder: string;
+    statePlaceholder: string;
+    cityPlaceholder: string;
+    postalPlaceholder: string;
+    addressPlaceholder: string;
+    discountLabel: string;
+    discountPlaceholder: string;
+    applyBtn: string;
+    calculatingDiscount: string;
+    codeApplied: (code: string) => string;
+    codeInvalid: string;
+    codeDiscount: string;
+  }
+> = {
+  zh: {
+    discountCalcFailed: "无法核算优惠。",
+    applyCodeFirst: "请先点击「应用」核算优惠码，或清空后继续。",
+    orderCreateFailed: "下单失败，请重试",
+    paymentConfirmFailed: "支付确认失败",
+    orderStatus: "订单状态",
+    slideError: "确认失败，请右滑重试",
+    namePlaceholder: "收件人真实姓名",
+    statePlaceholder: "例如：上海市 / 广东省",
+    cityPlaceholder: "例如：静安区 / 深圳市",
+    postalPlaceholder: "例如：200040",
+    addressPlaceholder: "街道、门牌号、楼层/房间号",
+    discountLabel: "优惠码（选填）",
+    discountPlaceholder: "输入优惠码",
+    applyBtn: "应用",
+    calculatingDiscount: "正在核算优惠…",
+    codeApplied: (code) => `优惠码 ${code} 已生效`,
+    codeInvalid: "优惠码无效或未达到使用门槛。",
+    codeDiscount: "优惠码折扣",
+  },
+  en: {
+    discountCalcFailed: "Unable to calculate the discount.",
+    applyCodeFirst: "Apply the discount code or clear it before continuing.",
+    orderCreateFailed: "Order creation failed",
+    paymentConfirmFailed: "Payment confirmation failed",
+    orderStatus: "Order status",
+    slideError: "Failed — slide to retry",
+    namePlaceholder: "Recipient full name",
+    statePlaceholder: "State or Province",
+    cityPlaceholder: "City or District",
+    postalPlaceholder: "Postal code",
+    addressPlaceholder: "Street address, apartment",
+    discountLabel: "Discount code (optional)",
+    discountPlaceholder: "Enter code",
+    applyBtn: "Apply",
+    calculatingDiscount: "Calculating discount…",
+    codeApplied: (code) => `Code ${code} applied`,
+    codeInvalid: "The code is inactive or the order minimum was not met.",
+    codeDiscount: "Code discount",
+  },
+  ja: {
+    discountCalcFailed: "割引を計算できませんでした。",
+    applyCodeFirst: "続行する前にクーポンコードを適用するか、空欄にしてください。",
+    orderCreateFailed: "注文の作成に失敗しました",
+    paymentConfirmFailed: "お支払いの確認に失敗しました",
+    orderStatus: "注文ステータス",
+    slideError: "確認に失敗しました。スライドして再試行",
+    namePlaceholder: "受取人フルネーム",
+    statePlaceholder: "例：東京都 / 大阪府",
+    cityPlaceholder: "例：港区 / 中央区",
+    postalPlaceholder: "例：106-0032",
+    addressPlaceholder: "番地・建物名・部屋番号",
+    discountLabel: "クーポンコード（任意）",
+    discountPlaceholder: "コードを入力",
+    applyBtn: "適用",
+    calculatingDiscount: "割引を計算中…",
+    codeApplied: (code) => `コード ${code} が適用されました`,
+    codeInvalid: "コードが無効か、最低注文金額に達していません。",
+    codeDiscount: "クーポン割引",
+  },
+  ko: {
+    discountCalcFailed: "할인을 계산할 수 없습니다.",
+    applyCodeFirst: "계속하기 전에 할인 코드를 적용하거나 입력란을 비워 주세요.",
+    orderCreateFailed: "주문 생성에 실패했습니다",
+    paymentConfirmFailed: "결제 확인에 실패했습니다",
+    orderStatus: "주문 상태",
+    slideError: "확인 실패 — 밀어서 다시 시도",
+    namePlaceholder: "수령인 성명",
+    statePlaceholder: "예: 서울특별시 / 경기도",
+    cityPlaceholder: "예: 강남구 / 분당구",
+    postalPlaceholder: "예: 06000",
+    addressPlaceholder: "도로명 주소, 동/호수",
+    discountLabel: "할인 코드 (선택)",
+    discountPlaceholder: "코드 입력",
+    applyBtn: "적용",
+    calculatingDiscount: "할인 계산 중…",
+    codeApplied: (code) => `코드 ${code} 적용됨`,
+    codeInvalid: "유효하지 않은 코드이거나 최소 주문 금액을 충족하지 않습니다.",
+    codeDiscount: "할인 코드 적용",
+  },
+};
+
 /**
  * Chinese Haitao checkout flow with clean Radix country select, tactile RadioCard packing options,
  * inline promo code inside the order summary card, idempotent ordering, and GlassSlideToConfirm payment.
@@ -31,7 +136,7 @@ const INPUT_CLASS =
 export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement {
   const { currency, items, quote: baseQuote, clearCart } = useCart();
   const copy = getDictionary(locale);
-  const zh = locale === "zh";
+  const extra = CHECKOUT_EXTRA[locale];
 
   const [customerName, setCustomerName] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
@@ -96,10 +201,7 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
           })),
         },
       });
-      if (!result.data)
-        throw new Error(
-          result.error?.detail ?? (zh ? "无法核算优惠。" : "Unable to calculate the discount."),
-        );
+      if (!result.data) throw new Error(result.error?.detail ?? extra.discountCalcFailed);
       return result.data;
     },
   });
@@ -118,11 +220,7 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
       discountCode.trim() !== appliedCode ||
       (appliedCode && !discounted.data?.applied_discount_code)
     ) {
-      setErrorMessage(
-        zh
-          ? "请先点击「应用」核算优惠码，或清空后继续。"
-          : "Apply the discount code or clear it before continuing.",
-      );
+      setErrorMessage(extra.applyCodeFirst);
       return;
     }
     setSubmitting(true);
@@ -162,7 +260,7 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
         },
       });
       if (res.error || !res.data) {
-        setErrorMessage(res.error?.detail ?? (zh ? "下单失败，请重试" : "Order creation failed"));
+        setErrorMessage(res.error?.detail ?? extra.orderCreateFailed);
         return;
       }
       setCreatedOrder(res.data);
@@ -189,7 +287,7 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
       body: { email: createdOrder.customer_email },
     });
     if (res.error || !res.data) {
-      const msg = res.error?.detail ?? (zh ? "支付确认失败" : "Payment confirmation failed");
+      const msg = res.error?.detail ?? extra.paymentConfirmFailed;
       setErrorMessage(msg);
       toast.error(msg);
       throw new Error(msg);
@@ -238,7 +336,7 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-slate-600">{zh ? "订单状态" : "Order status"}</dt>
+              <dt className="text-xs text-slate-600">{extra.orderStatus}</dt>
               <dd className="mt-1 font-bold text-[#0f2140]">
                 {copy.tracker.statusLabels[createdOrder.status] ?? createdOrder.status}
               </dd>
@@ -265,7 +363,7 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
                 fillClassName="bg-[#0f2140] text-[#dcba83]"
                 pendingLabel={copy.checkout.confirmingPayment}
                 successLabel={copy.checkout.orderPaidTitle}
-                errorLabel={zh ? "确认失败，请右滑重试" : "Failed — slide to retry"}
+                errorLabel={extra.slideError}
                 onConfirm={handleDemoConfirm}
                 className="w-full sm:max-w-sm"
               >
@@ -316,7 +414,7 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
                   <input
                     required
                     value={customerName}
-                    placeholder={zh ? "收件人真实姓名" : "Recipient full name"}
+                    placeholder={extra.namePlaceholder}
                     onChange={(event) => setCustomerName(event.target.value)}
                     className={INPUT_CLASS}
                   />
@@ -369,7 +467,7 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
                   <input
                     required
                     value={shippingState}
-                    placeholder={zh ? "例如：上海市 / 广东省" : "State or Province"}
+                    placeholder={extra.statePlaceholder}
                     onChange={(event) => setShippingState(event.target.value)}
                     className={INPUT_CLASS}
                   />
@@ -379,7 +477,7 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
                   <input
                     required
                     value={shippingCity}
-                    placeholder={zh ? "例如：静安区 / 深圳市" : "City or District"}
+                    placeholder={extra.cityPlaceholder}
                     onChange={(event) => setShippingCity(event.target.value)}
                     className={INPUT_CLASS}
                   />
@@ -391,7 +489,7 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
                   <input
                     required
                     value={shippingPostalCode}
-                    placeholder={zh ? "例如：200040" : "Postal code"}
+                    placeholder={extra.postalPlaceholder}
                     onChange={(event) => setShippingPostalCode(event.target.value)}
                     className={INPUT_CLASS}
                   />
@@ -403,7 +501,7 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
                   <input
                     required
                     value={shippingAddressLine1}
-                    placeholder={zh ? "街道、门牌号、楼层/房间号" : "Street address, apartment"}
+                    placeholder={extra.addressPlaceholder}
                     onChange={(event) => setShippingAddressLine1(event.target.value)}
                     className={INPUT_CLASS}
                   />
@@ -481,13 +579,13 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
                 <label className="block text-xs font-semibold text-[#0f2140]">
                   <span className="inline-flex items-center gap-1.5">
                     <Tag className="h-3.5 w-3.5 text-[#7c6131]" aria-hidden="true" />
-                    {zh ? "优惠码（选填）" : "Discount code (optional)"}
+                    {extra.discountLabel}
                   </span>
                   <div className="mt-2 flex gap-2">
                     <input
                       className="min-h-10 flex-1 rounded-lg border border-[#d6d0c4] bg-white px-3 text-sm font-mono uppercase text-[#0f2140] placeholder:font-sans placeholder:normal-case placeholder:text-slate-400 focus:border-[#0f2140] focus:outline-none"
                       maxLength={40}
-                      placeholder={zh ? "输入优惠码" : "Enter code"}
+                      placeholder={extra.discountPlaceholder}
                       value={discountCode}
                       onChange={(event) => {
                         setDiscountCode(event.target.value);
@@ -502,13 +600,13 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
                         else setAppliedCode(code);
                       }}
                     >
-                      {zh ? "应用" : "Apply"}
+                      {extra.applyBtn}
                     </Button>
                   </div>
                 </label>
                 {discounted.isFetching ? (
                   <p role="status" className="mt-2 text-xs text-slate-600">
-                    {zh ? "正在核算优惠…" : "Calculating discount…"}
+                    {extra.calculatingDiscount}
                   </p>
                 ) : null}
                 {discounted.isError ? (
@@ -524,12 +622,8 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
                     }`}
                   >
                     {discounted.data.applied_discount_code
-                      ? zh
-                        ? `优惠码 ${discounted.data.applied_discount_code} 已生效`
-                        : `Code ${discounted.data.applied_discount_code} applied`
-                      : zh
-                        ? "优惠码无效或未达到使用门槛。"
-                        : "The code is inactive or the order minimum was not met."}
+                      ? extra.codeApplied(discounted.data.applied_discount_code)
+                      : extra.codeInvalid}
                   </p>
                 ) : null}
               </div>
@@ -542,7 +636,7 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
                   </div>
                   {quote.promo_discount_minor > 0 ? (
                     <div className="flex items-center justify-between font-medium text-[#4e722d]">
-                      <dt>{zh ? "优惠码折扣" : "Code discount"}</dt>
+                      <dt>{extra.codeDiscount}</dt>
                       <dd>
                         -{formatMinorAmount(quote.promo_discount_minor, quote.currency, locale)}
                       </dd>
