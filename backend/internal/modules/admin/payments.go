@@ -261,6 +261,15 @@ func (s *Service) UpdatePaymentChannel(ctx context.Context, code string, in Upda
 		cfgBytes = encoded
 	}
 
+	if providerType == payment.TypeManualIM && curr.IsActive {
+		cfg := payment.ConfigFromRow(curr)
+		cfg.ProviderType = providerType
+		cfg.Config = payment.ParseStringMapJSON(cfgBytes)
+		if issue := payment.ManualIMConfigIssue(cfg); issue != "" {
+			return PaymentChannel{}, fmt.Errorf("%w: %s", ErrInvalidInput, issue)
+		}
+	}
+
 	sortOrder := curr.SortOrder
 	if in.SortOrder != nil {
 		sortOrder = *in.SortOrder
