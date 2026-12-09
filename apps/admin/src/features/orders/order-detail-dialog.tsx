@@ -161,6 +161,14 @@ export function OrderDetailDialog({
             </Badge>
           </div>
 
+          {order.status === "pending_payment" ? (
+            <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">
+              {zh
+                ? "待付款：客户通过 Telegram / WhatsApp 完成付款且与客服核实到账后，将订单状态改为「已付款」并保存。未付款订单在 30 分钟后自动释放库存。"
+                : "Awaiting payment: after the customer's transfer is verified over Telegram or WhatsApp, set the status to Paid and save. Unpaid orders release their stock after 30 minutes."}
+            </p>
+          ) : null}
+
           <div className="rounded-xl border border-[#e2ddd2] p-4">
             <p className="text-xs font-bold text-slate-600">
               {zh ? "收货地址" : "Shipping address"}

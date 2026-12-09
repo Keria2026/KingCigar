@@ -194,6 +194,14 @@ export interface StorefrontCopy {
     trackingCodeLabel: string;
     packingLabel: string;
     demoConfirmHint: string;
+    imPayment: {
+      hint: string;
+      telegramButton: string;
+      whatsappButton: string;
+      confirmNote: string;
+      messageTemplate: string;
+      moreItems: string;
+    };
   };
   wishlist: {
     title: string;

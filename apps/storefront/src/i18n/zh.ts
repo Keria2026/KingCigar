@@ -286,6 +286,15 @@ export const ZH_COPY: StorefrontCopy = {
     trackingCodeLabel: "国际追踪单号",
     packingLabel: "打包方案",
     demoConfirmHint: "该订单目前处于待付款演示状态，您可以点击下方按钮即时完成支付体验：",
+    imPayment: {
+      hint: "本订单采用个人版人工收款。点击下方任一按钮联系客服，对话框会自动预填订单号与订单信息，发送即可；客服与您核实到账后，订单将更新为已付款。",
+      telegramButton: "Telegram 联系客服",
+      whatsappButton: "WhatsApp 联系客服",
+      confirmNote: "若应用未自动打开，请手动搜索上方客服账号，并发送订单号。",
+      messageTemplate:
+        "您好，我想支付雪茄码头订单 {order}。\n订单金额：{amount}\n收件人：{recipient}\n商品明细：\n{items}\n请协助确认付款方式，谢谢！",
+      moreItems: "…另有 {count} 件商品",
+    },
   },
   wishlist: {
     title: "我的雪茄心愿单",

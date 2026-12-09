@@ -6,6 +6,7 @@ import { AlertCircle, CheckCircle2, PackageSearch, Truck } from "lucide-react";
 import { type FormEvent, type ReactElement, useCallback, useEffect, useState } from "react";
 import { getDictionary, type StoreLocale } from "../../i18n/config";
 import { getStoreApiClient, type OrderDetailDTO } from "../../lib/api";
+import { ImPaymentPanel } from "./im-payment-panel";
 
 const TRACKER_EXTRA: Record<
   StoreLocale,
@@ -264,7 +265,11 @@ export function OrderTracker({
               </div>
             )}
 
-            {order.status === "pending_payment" ? (
+            {order.status === "pending_payment" && order.payment_contacts.length > 0 ? (
+              <ImPaymentPanel order={order} locale={locale} />
+            ) : null}
+
+            {order.status === "pending_payment" && order.payment_contacts.length === 0 ? (
               <div className="flex flex-col gap-3 rounded-xl border border-[#dcba83]/70 bg-[#fffaf0] p-4 sm:flex-row sm:items-center sm:justify-between">
                 <span className="text-sm text-[#0f2140]">{copy.tracker.demoConfirmHint}</span>
                 <GlassSlideToConfirm

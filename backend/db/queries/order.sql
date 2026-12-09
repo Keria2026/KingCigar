@@ -38,7 +38,8 @@ SELECT
     promo_discount_minor,
     channel_code,
     cny_exchange_rate_ppm,
-    settlement_cny_minor
+    settlement_cny_minor,
+    payment_contacts
 FROM orders
 WHERE idempotency_key = @idempotency_key::text;
 
@@ -82,7 +83,8 @@ SELECT
     promo_discount_minor,
     channel_code,
     cny_exchange_rate_ppm,
-    settlement_cny_minor
+    settlement_cny_minor,
+    payment_contacts
 FROM orders
 WHERE order_number = @order_number::text
   AND LOWER(customer_email) = LOWER(@customer_email::text);
@@ -229,6 +231,7 @@ INSERT INTO orders (
     free_gift_included,
     payment_provider,
     payment_session_url,
+    payment_contacts,
     tracking_carrier,
     tracking_number,
     customer_id,
@@ -265,6 +268,7 @@ INSERT INTO orders (
     @free_gift_included,
     @payment_provider,
     @payment_session_url,
+    @payment_contacts,
     @tracking_carrier,
     @tracking_number,
     @customer_id,
@@ -317,7 +321,8 @@ RETURNING
     promo_discount_minor,
     channel_code,
     cny_exchange_rate_ppm,
-    settlement_cny_minor;
+    settlement_cny_minor,
+    payment_contacts;
 
 -- name: InsertOrderItem :one
 INSERT INTO order_items (

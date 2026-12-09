@@ -45,7 +45,7 @@ type PaymentChannel struct {
 type CreatePaymentChannelInput struct {
 	Code                string            `json:"code" minLength:"2" maxLength:"40" doc:"Unique lowercase gateway code"`
 	DisplayName         string            `json:"display_name" minLength:"2" maxLength:"100" doc:"Gateway display name"`
-	ProviderType        string            `json:"provider_type" enum:"hosted_demo,alipay_global,wechat_global,stripe,paypal,custom_hosted" doc:"Provider driver"`
+	ProviderType        string            `json:"provider_type" enum:"hosted_demo,alipay_global,wechat_global,stripe,paypal,custom_hosted,manual_im" doc:"Provider driver"`
 	Mode                string            `json:"mode" default:"sandbox" enum:"sandbox,live" doc:"Operating mode"`
 	IsEnabled           bool              `json:"is_enabled" default:"true" doc:"Enable channel after creation"`
 	CheckoutBaseURL     string            `json:"checkout_base_url" maxLength:"500" doc:"Optional external hosted checkout URL"`
@@ -61,7 +61,7 @@ type CreatePaymentChannelInput struct {
 // UpdatePaymentChannelInput selectively updates payment channel credentials, endpoints, and flags.
 type UpdatePaymentChannelInput struct {
 	DisplayName         *string            `json:"display_name,omitempty" minLength:"2" maxLength:"100" doc:"Updated display name"`
-	ProviderType        *string            `json:"provider_type,omitempty" enum:"hosted_demo,alipay_global,wechat_global,stripe,paypal,custom_hosted" doc:"Updated driver"`
+	ProviderType        *string            `json:"provider_type,omitempty" enum:"hosted_demo,alipay_global,wechat_global,stripe,paypal,custom_hosted,manual_im" doc:"Updated driver"`
 	Mode                *string            `json:"mode,omitempty" enum:"sandbox,live" doc:"Updated operating mode"`
 	IsEnabled           *bool              `json:"is_enabled,omitempty" doc:"Toggle channel availability"`
 	CheckoutBaseURL     *string            `json:"checkout_base_url,omitempty" maxLength:"500" doc:"Updated hosted checkout URL"`
@@ -261,6 +261,15 @@ func (s *Service) UpdatePaymentChannel(ctx context.Context, code string, in Upda
 		cfgBytes = encoded
 	}
 
+	if providerType == payment.TypeManualIM && curr.IsActive {
+		cfg := payment.ConfigFromRow(curr)
+		cfg.ProviderType = providerType
+		cfg.Config = payment.ParseStringMapJSON(cfgBytes)
+		if issue := payment.ManualIMConfigIssue(cfg); issue != "" {
+			return PaymentChannel{}, fmt.Errorf("%w: %s", ErrInvalidInput, issue)
+		}
+	}
+
 	sortOrder := curr.SortOrder
 	if in.SortOrder != nil {
 		sortOrder = *in.SortOrder
@@ -337,7 +346,12 @@ func (s *Service) ActivatePaymentChannel(ctx context.Context, code string) (Paym
 	if !target.IsEnabled {
 		return PaymentChannel{}, fmt.Errorf("%w: enable channel %q before activating it", ErrConflict, cleanedCode)
 	}
-	if target.Mode == payment.ModeLive && target.ProviderType != payment.TypeHostedDemo {
+	if target.ProviderType == payment.TypeManualIM {
+		if issue := payment.ManualIMConfigIssue(payment.ConfigFromRow(target)); issue != "" {
+			return PaymentChannel{}, fmt.Errorf("%w: %s", ErrInvalidInput, issue)
+		}
+	}
+	if target.Mode == payment.ModeLive && target.ProviderType != payment.TypeHostedDemo && target.ProviderType != payment.TypeManualIM {
 		if strings.TrimSpace(target.SecretKey) == "" || strings.TrimSpace(target.WebhookSecret) == "" {
 			return PaymentChannel{}, fmt.Errorf("%w: live mode requires secret_key and webhook_secret before activation", ErrInvalidInput)
 		}

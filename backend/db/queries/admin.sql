@@ -395,7 +395,8 @@ SELECT
     promo_discount_minor,
     channel_code,
     cny_exchange_rate_ppm,
-    settlement_cny_minor
+    settlement_cny_minor,
+    payment_contacts
 FROM orders
 WHERE order_number = @order_number::text;
 
@@ -463,7 +464,8 @@ RETURNING
     promo_discount_minor,
     channel_code,
     cny_exchange_rate_ppm,
-    settlement_cny_minor;
+    settlement_cny_minor,
+    payment_contacts;
 
 -- name: InsertAuditLog :exec
 INSERT INTO audit_logs (

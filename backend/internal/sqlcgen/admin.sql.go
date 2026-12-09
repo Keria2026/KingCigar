@@ -126,7 +126,8 @@ SELECT
     promo_discount_minor,
     channel_code,
     cny_exchange_rate_ppm,
-    settlement_cny_minor
+    settlement_cny_minor,
+    payment_contacts
 FROM orders
 WHERE order_number = $1::text
 `
@@ -174,6 +175,7 @@ func (q *Queries) GetAdminOrderByNumber(ctx context.Context, orderNumber string)
 		&i.ChannelCode,
 		&i.CnyExchangeRatePpm,
 		&i.SettlementCnyMinor,
+		&i.PaymentContacts,
 	)
 	return i, err
 }
@@ -1220,7 +1222,8 @@ RETURNING
     promo_discount_minor,
     channel_code,
     cny_exchange_rate_ppm,
-    settlement_cny_minor
+    settlement_cny_minor,
+    payment_contacts
 `
 
 type UpdateAdminOrderFulfillmentParams struct {
@@ -1278,6 +1281,7 @@ func (q *Queries) UpdateAdminOrderFulfillment(ctx context.Context, arg UpdateAdm
 		&i.ChannelCode,
 		&i.CnyExchangeRatePpm,
 		&i.SettlementCnyMinor,
+		&i.PaymentContacts,
 	)
 	return i, err
 }

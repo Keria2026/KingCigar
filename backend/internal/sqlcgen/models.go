@@ -233,6 +233,7 @@ type Order struct {
 	ChannelCode          string
 	CnyExchangeRatePpm   int64
 	SettlementCnyMinor   int64
+	PaymentContacts      []byte
 }
 
 type OrderCampaign struct {

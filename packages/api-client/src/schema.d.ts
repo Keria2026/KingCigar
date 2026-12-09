@@ -2113,6 +2113,17 @@ export interface components {
             /** @description Storefront theme preset, announcements, and section visibility */
             theme: components["schemas"]["ThemeSettings"];
         };
+        Contact: {
+            /**
+             * @description Instant messaging platform
+             * @enum {string}
+             */
+            channel: "telegram" | "whatsapp";
+            /** @description Customer service handle shown to the customer */
+            handle: string;
+            /** @description Chat deep link without a prefilled message */
+            url: string;
+        };
         CreateAdminAgentInput: {
             /**
              * Format: uri
@@ -2243,7 +2254,7 @@ export interface components {
              * @description Provider driver
              * @enum {string}
              */
-            provider_type: "hosted_demo" | "alipay_global" | "wechat_global" | "stripe" | "paypal" | "custom_hosted";
+            provider_type: "hosted_demo" | "alipay_global" | "wechat_global" | "stripe" | "paypal" | "custom_hosted" | "manual_im";
             /** @description Publishable key or Client ID */
             public_key: string;
             /** @description Encrypted/stored API secret key */
@@ -2750,6 +2761,8 @@ export interface components {
             order_note: string;
             /** @description Public order reference (e.g. KC-20261206-A1B2C3) */
             order_number: string;
+            /** @description Customer service IM entry points for manual payment channels (empty otherwise) */
+            payment_contacts: components["schemas"]["Contact"][];
             /** @description Assigned payment provider */
             payment_provider: string;
             /** @description Hosted payment or order tracking URL */
@@ -3409,6 +3422,8 @@ export interface components {
             order_note: string;
             /** @description Public order reference (e.g. KC-20261206-A1B2C3) */
             order_number: string;
+            /** @description Customer service IM entry points for manual payment channels (empty otherwise) */
+            payment_contacts: components["schemas"]["Contact"][];
             /** @description Assigned payment provider */
             payment_provider: string;
             /** @description Hosted payment or order tracking URL */
@@ -5128,7 +5143,7 @@ export interface components {
              * @description Updated driver
              * @enum {string}
              */
-            provider_type?: "hosted_demo" | "alipay_global" | "wechat_global" | "stripe" | "paypal" | "custom_hosted";
+            provider_type?: "hosted_demo" | "alipay_global" | "wechat_global" | "stripe" | "paypal" | "custom_hosted" | "manual_im";
             /** @description Updated publishable key or Client ID */
             public_key?: string;
             /** @description New secret key (omit or blank to keep existing) */

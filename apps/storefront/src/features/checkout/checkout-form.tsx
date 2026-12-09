@@ -10,6 +10,7 @@ import { getDictionary, type StoreLocale } from "../../i18n/config";
 import { getStoreApiClient, type OrderDetailDTO } from "../../lib/api";
 import { customerTokenKey, readCampaign, readReferral } from "../account/session";
 import { useCart } from "../cart/cart-context";
+import { ImPaymentPanel } from "../orders/im-payment-panel";
 
 const SHIPPING_COUNTRIES = [
   { value: "CN", label: "中国大陆 (CN · Swiss Post / EMS)" },
@@ -348,8 +349,15 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
             </p>
           ) : null}
 
+          {createdOrder.status === "pending_payment" && createdOrder.payment_contacts.length > 0 ? (
+            <div className="mt-6">
+              <ImPaymentPanel order={createdOrder} locale={locale} />
+            </div>
+          ) : null}
+
           <div className="mt-6 flex flex-wrap items-center gap-3">
-            {createdOrder.status === "pending_payment" ? (
+            {createdOrder.status === "pending_payment" &&
+            createdOrder.payment_contacts.length === 0 ? (
               <GlassSlideToConfirm
                 size="lg"
                 fillClassName="bg-[#0f2140] text-[#dcba83]"

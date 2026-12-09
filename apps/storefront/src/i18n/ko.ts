@@ -286,6 +286,16 @@ export const KO_COPY: StorefrontCopy = {
     trackingCodeLabel: "운송장 번호",
     packingLabel: "포장 방식",
     demoConfirmHint: "이 데모 주문은 결제 확인을 기다리고 있습니다:",
+    imPayment: {
+      hint: "이 주문은 개인 계정을 통한 수동 결제입니다. 아래 버튼을 눌러 고객센터와 채팅하세요. 주문 정보가 자동으로 입력되므로 전송만 누르면 됩니다. 고객센터가 입금을 확인하면 주문이 결제 완료로 바뀝니다.",
+      telegramButton: "Telegram으로 문의",
+      whatsappButton: "WhatsApp으로 문의",
+      confirmNote:
+        "앱이 자동으로 열리지 않으면 위의 고객센터 계정을 검색한 뒤 주문번호를 보내 주세요.",
+      messageTemplate:
+        "안녕하세요, 주문 {order} 결제를 진행하고 싶습니다.\n결제 금액: {amount}\n수령인: {recipient}\n상품 내역:\n{items}\n결제 방법을 확인해 주시겠어요? 감사합니다.",
+      moreItems: "…외 {count}개 상품",
+    },
   },
   wishlist: {
     title: "저장된 시가 위시리스트",

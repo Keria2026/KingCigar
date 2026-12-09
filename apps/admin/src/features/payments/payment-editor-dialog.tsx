@@ -13,6 +13,7 @@ const PROVIDER_TYPES = [
   "stripe",
   "paypal",
   "custom_hosted",
+  "manual_im",
 ] as const;
 
 /** Dialog editor for configuring payment gateways (`alipay_global`, `wechat_global`, `stripe`, etc.). */
@@ -39,9 +40,12 @@ export function PaymentEditorDialog({
   const [secretKey, setSecretKey] = useState("");
   const [webhookSecret, setWebhookSecret] = useState("");
   const [currenciesText, setCurrenciesText] = useState("CNY");
+  const [telegramUsername, setTelegramUsername] = useState("");
+  const [whatsappNumber, setWhatsappNumber] = useState("");
   const [isEnabled, setIsEnabled] = useState(true);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const isManualIM = providerType === "manual_im";
 
   useEffect(() => {
     if (!open) {
@@ -62,6 +66,8 @@ export function PaymentEditorDialog({
       setSecretKey("");
       setWebhookSecret("");
       setCurrenciesText(channel.supported_currencies.join(", "));
+      setTelegramUsername(channel.config.telegram_username ?? "");
+      setWhatsappNumber(channel.config.whatsapp_number ?? "");
       setIsEnabled(channel.is_enabled);
     } else {
       setCode("");
@@ -74,6 +80,8 @@ export function PaymentEditorDialog({
       setSecretKey("");
       setWebhookSecret("");
       setCurrenciesText("CNY");
+      setTelegramUsername("");
+      setWhatsappNumber("");
       setIsEnabled(true);
     }
     setErrorMsg(null);
@@ -85,6 +93,10 @@ export function PaymentEditorDialog({
       .split(",")
       .map((item) => item.trim().toUpperCase())
       .filter((item) => item.length === 3);
+    const manualConfig = {
+      telegram_username: telegramUsername.trim(),
+      whatsapp_number: whatsappNumber.trim(),
+    };
 
     setSaving(true);
     setErrorMsg(null);
@@ -101,6 +113,7 @@ export function PaymentEditorDialog({
             public_key: publicKey.trim(),
             ...(secretKey.trim() ? { secret_key: secretKey.trim() } : {}),
             ...(webhookSecret.trim() ? { webhook_secret: webhookSecret.trim() } : {}),
+            ...(isManualIM ? { config: manualConfig } : {}),
             supported_currencies: currencies,
             is_enabled: isEnabled,
           },
@@ -122,7 +135,7 @@ export function PaymentEditorDialog({
             secret_key: secretKey.trim(),
             webhook_secret: webhookSecret.trim(),
             supported_currencies: currencies,
-            config: {},
+            config: isManualIM ? manualConfig : {},
             is_enabled: isEnabled,
             sort_order: 20,
           },
@@ -188,62 +201,92 @@ export function PaymentEditorDialog({
           />
         </div>
 
-        <label className="block">
-          <span className="font-semibold text-[#0f2140]">API 地址</span>
-          <input
-            value={apiBaseUrl}
-            onChange={(event) => setApiBaseUrl(event.target.value)}
-            className={`${ADMIN_INPUT_CLASS} mt-1 font-mono`}
-          />
-        </label>
+        {isManualIM ? (
+          <>
+            <label className="block">
+              <span className="font-semibold text-[#0f2140]">Telegram 客服用户名</span>
+              <input
+                value={telegramUsername}
+                onChange={(event) => setTelegramUsername(event.target.value)}
+                placeholder="kingcigar_cs"
+                className={`${ADMIN_INPUT_CLASS} mt-1 font-mono`}
+              />
+            </label>
 
-        <label className="block">
-          <span className="font-semibold text-[#0f2140]">Hosted Checkout URL</span>
-          <input
-            value={checkoutBaseUrl}
-            onChange={(event) => setCheckoutBaseUrl(event.target.value)}
-            className={`${ADMIN_INPUT_CLASS} mt-1 font-mono`}
-          />
-        </label>
+            <label className="block">
+              <span className="font-semibold text-[#0f2140]">WhatsApp 客服号码（含国际区号）</span>
+              <input
+                value={whatsappNumber}
+                onChange={(event) => setWhatsappNumber(event.target.value)}
+                placeholder="+41 79 000 00 00"
+                className={`${ADMIN_INPUT_CLASS} mt-1 font-mono`}
+              />
+            </label>
 
-        <label className="block">
-          <span className="font-semibold text-[#0f2140]">Merchant / Public Key</span>
-          <input
-            value={publicKey}
-            onChange={(event) => setPublicKey(event.target.value)}
-            className={`${ADMIN_INPUT_CLASS} mt-1 font-mono`}
-          />
-        </label>
+            <p className="text-[11px] leading-relaxed text-slate-600">
+              个人版无需网关密钥。客户下单后会看到上述客服入口并自动预填订单信息，由客服人工核实到账后，在订单详情中改为「已付款」。
+            </p>
+          </>
+        ) : (
+          <>
+            <label className="block">
+              <span className="font-semibold text-[#0f2140]">API 地址</span>
+              <input
+                value={apiBaseUrl}
+                onChange={(event) => setApiBaseUrl(event.target.value)}
+                className={`${ADMIN_INPUT_CLASS} mt-1 font-mono`}
+              />
+            </label>
 
-        <div className="grid grid-cols-2 gap-3">
-          <label className="block">
-            <span className="font-semibold text-[#0f2140]">
-              API Secret {channel?.has_secret_key ? `(${channel.secret_key_masked})` : ""}
-            </span>
-            <input
-              type="password"
-              value={secretKey}
-              onChange={(event) => setSecretKey(event.target.value)}
-              placeholder={channel?.has_secret_key ? "留空保持现有密钥" : "输入 Secret Key"}
-              className={`${ADMIN_INPUT_CLASS} mt-1 font-mono`}
-            />
-          </label>
-          <label className="block">
-            <span className="font-semibold text-[#0f2140]">
-              Webhook Secret{" "}
-              {channel?.has_webhook_secret ? `(${channel.webhook_secret_masked})` : ""}
-            </span>
-            <input
-              type="password"
-              value={webhookSecret}
-              onChange={(event) => setWebhookSecret(event.target.value)}
-              placeholder={
-                channel?.has_webhook_secret ? "留空保持现有签名密钥" : "输入 Webhook Secret"
-              }
-              className={`${ADMIN_INPUT_CLASS} mt-1 font-mono`}
-            />
-          </label>
-        </div>
+            <label className="block">
+              <span className="font-semibold text-[#0f2140]">Hosted Checkout URL</span>
+              <input
+                value={checkoutBaseUrl}
+                onChange={(event) => setCheckoutBaseUrl(event.target.value)}
+                className={`${ADMIN_INPUT_CLASS} mt-1 font-mono`}
+              />
+            </label>
+
+            <label className="block">
+              <span className="font-semibold text-[#0f2140]">Merchant / Public Key</span>
+              <input
+                value={publicKey}
+                onChange={(event) => setPublicKey(event.target.value)}
+                className={`${ADMIN_INPUT_CLASS} mt-1 font-mono`}
+              />
+            </label>
+
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block">
+                <span className="font-semibold text-[#0f2140]">
+                  API Secret {channel?.has_secret_key ? `(${channel.secret_key_masked})` : ""}
+                </span>
+                <input
+                  type="password"
+                  value={secretKey}
+                  onChange={(event) => setSecretKey(event.target.value)}
+                  placeholder={channel?.has_secret_key ? "留空保持现有密钥" : "输入 Secret Key"}
+                  className={`${ADMIN_INPUT_CLASS} mt-1 font-mono`}
+                />
+              </label>
+              <label className="block">
+                <span className="font-semibold text-[#0f2140]">
+                  Webhook Secret{" "}
+                  {channel?.has_webhook_secret ? `(${channel.webhook_secret_masked})` : ""}
+                </span>
+                <input
+                  type="password"
+                  value={webhookSecret}
+                  onChange={(event) => setWebhookSecret(event.target.value)}
+                  placeholder={
+                    channel?.has_webhook_secret ? "留空保持现有签名密钥" : "输入 Webhook Secret"
+                  }
+                  className={`${ADMIN_INPUT_CLASS} mt-1 font-mono`}
+                />
+              </label>
+            </div>
+          </>
+        )}
 
         <label className="block">
           <span className="font-semibold text-[#0f2140]">支持付款币种</span>

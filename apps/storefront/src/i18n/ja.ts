@@ -286,6 +286,16 @@ export const JA_COPY: StorefrontCopy = {
     trackingCodeLabel: "追跡番号",
     packingLabel: "梱包モード",
     demoConfirmHint: "このデモ注文はお支払い確認待ちです：",
+    imPayment: {
+      hint: "この注文は個人版の手動決済です。下のいずれかのボタンからカスタマーサポートにご連絡ください。チャットには注文情報が自動入力されるので、送信するだけで完了します。入金をサポートが確認すると、注文は支払い済みに更新されます。",
+      telegramButton: "Telegramで問い合わせ",
+      whatsappButton: "WhatsAppで問い合わせ",
+      confirmNote:
+        "アプリが自動で開かない場合は、上記のサポートアカウントを検索し、注文番号を送信してください。",
+      messageTemplate:
+        "こんにちは。注文 {order} の支払いをしたいです。\n注文金額：{amount}\n受取人：{recipient}\n商品明細：\n{items}\n支払い方法をご確認いただけますか。よろしくお願いします。",
+      moreItems: "...他 {count} 点",
+    },
   },
   wishlist: {
     title: "お気に入りシガーリスト",
