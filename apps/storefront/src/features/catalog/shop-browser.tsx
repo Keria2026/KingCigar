@@ -50,10 +50,44 @@ const ORIGIN_LABELS_EN: Record<string, string> = {
   IT: "Italy",
 };
 
+const ORIGIN_LABELS_JA: Record<string, string> = {
+  CU: "キューバ",
+  DO: "ドミニカ共和国",
+  NI: "ニカラグア",
+  HN: "ホンジュラス",
+  FR: "フランス",
+  CH: "スイス",
+  MX: "メキシコ",
+  EC: "エクアドル",
+  CR: "コスタリカ",
+  US: "アメリカ",
+  IT: "イタリア",
+};
+
+const ORIGIN_LABELS_KO: Record<string, string> = {
+  CU: "쿠바",
+  DO: "도미니카 공화국",
+  NI: "니카라과",
+  HN: "온두라스",
+  FR: "프랑스",
+  CH: "스위스",
+  MX: "멕시코",
+  EC: "에콰도르",
+  CR: "코스타리카",
+  US: "미국",
+  IT: "이탈리아",
+};
+
 function formatOriginName(code: string, locale: StoreLocale): string {
   const upper = code.trim().toUpperCase();
   if (locale === "zh") {
     return ORIGIN_LABELS_ZH[upper] ?? code;
+  }
+  if (locale === "ja") {
+    return ORIGIN_LABELS_JA[upper] ?? code;
+  }
+  if (locale === "ko") {
+    return ORIGIN_LABELS_KO[upper] ?? code;
   }
   return ORIGIN_LABELS_EN[upper] ?? code;
 }
@@ -83,7 +117,26 @@ export function ShopBrowser({
 }): ReactElement {
   const router = useRouter();
   const copy = getDictionary(locale);
-  const zh = locale === "zh";
+  const maxBudgetLabel =
+    locale === "zh"
+      ? "预算上限"
+      : locale === "ja"
+        ? "予算上限"
+        : locale === "ko"
+          ? "최대 예산"
+          : "Max budget";
+  const maxShortLabel =
+    locale === "zh" ? "预算上限" : locale === "ja" ? "上限" : locale === "ko" ? "상한" : "Max";
+  const anyLabel =
+    locale === "zh" ? "不限" : locale === "ja" ? "指定なし" : locale === "ko" ? "제한 없음" : "Any";
+  const updatingLabel =
+    locale === "zh"
+      ? "正在更新目录…"
+      : locale === "ja"
+        ? "カタログを更新中…"
+        : locale === "ko"
+          ? "목록 업데이트 중…"
+          : "Updating…";
   const searchInputId = useId();
   const [searchInput, setSearchInput] = useState(filters.q);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
@@ -217,7 +270,7 @@ export function ShopBrowser({
   if (effectiveBudgetCap !== null) {
     activeChips.push({
       id: "budget",
-      label: `${zh ? "预算上限" : "Max"}: ${formatMinorAmount(effectiveBudgetCap * 100, displayCurrency, locale)}`,
+      label: `${maxShortLabel}: ${formatMinorAmount(effectiveBudgetCap * 100, displayCurrency, locale)}`,
       onRemove: () => setBudgetCapMajor(null),
     });
   }
@@ -340,19 +393,17 @@ export function ShopBrowser({
               {/* Liquid Glass Budget Cap Slider */}
               {maxCatalogMajor >= 100 ? (
                 <fieldset
-                  aria-label={zh ? "预算上限" : "Max budget"}
+                  aria-label={maxBudgetLabel}
                   className="m-0 mt-4 min-w-0 border-0 border-t border-[#e8e3d9] px-0 pb-0 pt-4"
                 >
                   <div className="mb-2 flex items-baseline justify-between gap-2">
                     <span className="text-xs font-bold tracking-wider text-[#0f2140]">
-                      {zh ? "预算上限" : "Max budget"}
+                      {maxBudgetLabel}
                     </span>
                     <span className="text-xs font-semibold text-[#7c6131] tabular-nums">
                       {effectiveBudgetCap !== null
                         ? formatMinorAmount(effectiveBudgetCap * 100, displayCurrency, locale)
-                        : zh
-                          ? "不限"
-                          : "Any"}
+                        : anyLabel}
                     </span>
                   </div>
                   <RangeSlider
@@ -518,7 +569,7 @@ export function ShopBrowser({
                     className="inline-flex items-center gap-1.5 rounded-full bg-[#faf8f4] px-2.5 py-0.5 text-xs font-medium text-[#7c6131]"
                   >
                     <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#7c6131]" />
-                    {zh ? "正在更新目录…" : "Updating…"}
+                    {updatingLabel}
                   </span>
                 ) : null}
               </div>

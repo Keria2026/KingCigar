@@ -33,11 +33,23 @@ export function AppProviders({
         <GlassToaster
           side="top"
           align="end"
-          title={locale === "zh" ? "购物提醒" : "雪茄码头"}
+          title={
+            locale === "zh"
+              ? "购物提醒"
+              : locale === "ja"
+                ? "ショッピング通知"
+                : locale === "ko"
+                  ? "쇼핑 알림"
+                  : "雪茄码头"
+          }
           labels={
             locale === "zh"
               ? { less: "收起", clear: "清空" }
-              : { less: "Show less", clear: "Clear" }
+              : locale === "ja"
+                ? { less: "閉じる", clear: "すべて消去" }
+                : locale === "ko"
+                  ? { less: "접기", clear: "모두 지우기" }
+                  : { less: "Show less", clear: "Clear" }
           }
         />
       </CartProvider>

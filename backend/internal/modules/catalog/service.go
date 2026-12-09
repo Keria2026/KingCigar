@@ -464,6 +464,8 @@ var originCatalog = []originDescriptor{
 		labels: map[string]string{
 			"zh": "古巴产区",
 			"en": "Cuba (Habanos)",
+			"ja": "キューバ（ハバノス）",
+			"ko": "쿠바 (하바노스)",
 			"fr": "Cuba (Habanos)",
 			"de": "Kuba (Habanos)",
 		},
@@ -475,6 +477,8 @@ var originCatalog = []originDescriptor{
 		labels: map[string]string{
 			"zh": "多米尼加产区",
 			"en": "Dominican Republic",
+			"ja": "ドミニカ共和国",
+			"ko": "도미니카 공화국",
 			"fr": "République dominicaine",
 			"de": "Dominikanische Republik",
 		},
@@ -486,6 +490,8 @@ var originCatalog = []originDescriptor{
 		labels: map[string]string{
 			"zh": "尼加拉瓜产区",
 			"en": "Nicaragua",
+			"ja": "ニカラグア",
+			"ko": "니카라과",
 			"fr": "Nicaragua",
 			"de": "Nicaragua",
 		},
@@ -497,6 +503,8 @@ var originCatalog = []originDescriptor{
 		labels: map[string]string{
 			"zh": "洪都拉斯产区",
 			"en": "Honduras",
+			"ja": "ホンジュラス",
+			"ko": "온두라스",
 			"fr": "Honduras",
 			"de": "Honduras",
 		},
@@ -508,6 +516,8 @@ var originCatalog = []originDescriptor{
 		labels: map[string]string{
 			"zh": "法国工坊配件",
 			"en": "France Atelier",
+			"ja": "フランス・アトリエ",
+			"ko": "프랑스 아틀리에",
 			"fr": "Atelier France",
 			"de": "Frankreich Atelier",
 		},

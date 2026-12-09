@@ -37,19 +37,19 @@ const FOOTER_POLICY_LABELS: Record<
     track: "Track Order & Parcel",
     terms: "Terms of Sale · 18+ Policy",
   },
-  fr: {
-    shipping: "Expédition & Douanes",
-    authenticity: "Authenticité Suisse Officielle",
-    humidity: "Garantie Cave 69% HR",
-    track: "Suivi de commande",
-    terms: "Conditions générales · 18+",
+  ja: {
+    shipping: "配送・通関ガイド",
+    authenticity: "スイス正規総代理店保証",
+    humidity: "69% 恒温恒湿保証",
+    track: "注文・配送追跡",
+    terms: "利用規約 · 18歳以上",
   },
-  de: {
-    shipping: "Versand & Zollhinweise",
-    authenticity: "Offizielle Schweizer Echtheit",
-    humidity: "69% Humidor-Garantie",
-    track: "Sendungsverfolgung",
-    terms: "AGB · Ab 18 Jahren",
+  ko: {
+    shipping: "배송·통관 안내",
+    authenticity: "스위스 공식 총판 보증",
+    humidity: "69% 항온항습 보증",
+    track: "주문 및 배송 추적",
+    terms: "이용약관 · 만 18세 이상",
   },
 };
 

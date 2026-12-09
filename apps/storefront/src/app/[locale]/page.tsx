@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import type { ReactElement } from "react";
 import { HeroSlider } from "../../features/catalog/hero-slider";
 import { ProductCard } from "../../features/catalog/product-card";
-import { getDictionary, isSupportedLocale } from "../../i18n/config";
+import { formatStoreDate, getDictionary, isSupportedLocale } from "../../i18n/config";
 import { getJournalArticles } from "../../i18n/static-pages";
 import {
   fetchCollectionDetail,
@@ -324,7 +324,7 @@ export default async function HomePage({
                       </p>
                     </div>
                     <p className="mt-3.5 text-xs text-slate-600">
-                      {article.publishedAt} · {article.readTime}
+                      {formatStoreDate(article.publishedAt, locale)} · {article.readTime}
                     </p>
                   </div>
                 </Link>
