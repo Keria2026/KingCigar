@@ -57,6 +57,47 @@ func TestCatalogQueriesAndFilters(t *testing.T) {
 	if pdp.RingGauge != 50 || pdp.LengthMM != 127 || len(pdp.SKUs) < 2 || len(pdp.RelatedProducts) == 0 {
 		t.Fatalf("incomplete PDP data: %+v", pdp)
 	}
+
+	enPDP, err := svc.GetProduct(t.Context(), "arturo-fuente-don-carlos-sangre-de-toro-robusto", "en", "CNY")
+	if err != nil {
+		t.Fatalf("GetProduct(en) error: %v", err)
+	}
+	enCols, err := svc.ListCollections(t.Context(), "en")
+	if err != nil {
+		t.Fatalf("ListCollections(en) error: %v", err)
+	}
+	for _, locale := range []string{"ja", "ko"} {
+		localizedPDP, getErr := svc.GetProduct(t.Context(), "arturo-fuente-don-carlos-sangre-de-toro-robusto", locale, "CNY")
+		if getErr != nil {
+			t.Fatalf("GetProduct(%s) error: %v", locale, getErr)
+		}
+		if localizedPDP.Locale != locale || localizedPDP.Title != enPDP.Title {
+			t.Fatalf("%s product should preserve its locale and fall back to English: got locale=%s title=%q, want %q", locale, localizedPDP.Locale, localizedPDP.Title, enPDP.Title)
+		}
+		localizedCols, listErr := svc.ListCollections(t.Context(), locale)
+		if listErr != nil {
+			t.Fatalf("ListCollections(%s) error: %v", locale, listErr)
+		}
+		if len(localizedCols) != len(enCols) {
+			t.Fatalf("%s collections count=%d, want %d", locale, len(localizedCols), len(enCols))
+		}
+		for i := range enCols {
+			if localizedCols[i].Slug != enCols[i].Slug || localizedCols[i].Title != enCols[i].Title {
+				t.Fatalf("%s collection %d = %+v, want English fallback %+v", locale, i, localizedCols[i], enCols[i])
+			}
+		}
+	}
+}
+
+func TestLocalizePackagingUsesEnglishForNonChineseLocales(t *testing.T) {
+	for _, locale := range []string{"en", "ja", "ko", "fr", "de"} {
+		if got := catalog.LocalizePackaging(locale, "中文包装", "English packaging", "Emballage", "Verpackung"); got != "English packaging" {
+			t.Fatalf("LocalizePackaging(%q) = %q, want English fallback", locale, got)
+		}
+	}
+	if got := catalog.LocalizePackaging("zh", "中文包装", "English packaging", "Emballage", "Verpackung"); got != "中文包装" {
+		t.Fatalf("LocalizePackaging(zh) = %q", got)
+	}
 }
 
 func TestSearchStoreMultiLayer(t *testing.T) {

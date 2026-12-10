@@ -239,21 +239,11 @@ func NewService(repo Repository, defaultLocale, defaultCurrency string) *Service
 	}
 }
 
-// LocalizePackaging returns the requested SKU packaging label with Simplified Chinese/English fallback.
-func LocalizePackaging(locale, zh, en, fr, de string) string {
-	switch locale {
-	case "zh":
-		if strings.TrimSpace(zh) != "" {
-			return zh
-		}
-	case "fr":
-		if strings.TrimSpace(fr) != "" {
-			return fr
-		}
-	case "de":
-		if strings.TrimSpace(de) != "" {
-			return de
-		}
+// LocalizePackaging returns Chinese packaging for zh and English packaging for the other supported locales, with Chinese as the final fallback.
+// The last two parameters retain the legacy database shape; French and German are no longer storefront locales.
+func LocalizePackaging(locale, zh, en, _, _ string) string {
+	if locale == "zh" && strings.TrimSpace(zh) != "" {
+		return zh
 	}
 	if strings.TrimSpace(en) != "" {
 		return en
@@ -466,8 +456,6 @@ var originCatalog = []originDescriptor{
 			"en": "Cuba (Habanos)",
 			"ja": "キューバ（ハバノス）",
 			"ko": "쿠바 (하바노스)",
-			"fr": "Cuba (Habanos)",
-			"de": "Kuba (Habanos)",
 		},
 		keywords: "cu cuba habanos 古巴 哈瓦那",
 	},
@@ -479,8 +467,6 @@ var originCatalog = []originDescriptor{
 			"en": "Dominican Republic",
 			"ja": "ドミニカ共和国",
 			"ko": "도미니카 공화국",
-			"fr": "République dominicaine",
-			"de": "Dominikanische Republik",
 		},
 		keywords: "do dominican santiago 多米尼加",
 	},
@@ -492,8 +478,6 @@ var originCatalog = []originDescriptor{
 			"en": "Nicaragua",
 			"ja": "ニカラグア",
 			"ko": "니카라과",
-			"fr": "Nicaragua",
-			"de": "Nicaragua",
 		},
 		keywords: "ni nicaragua esteli 尼加拉瓜",
 	},
@@ -505,8 +489,6 @@ var originCatalog = []originDescriptor{
 			"en": "Honduras",
 			"ja": "ホンジュラス",
 			"ko": "온두라스",
-			"fr": "Honduras",
-			"de": "Honduras",
 		},
 		keywords: "hn honduras danli 洪都拉斯",
 	},
@@ -518,8 +500,6 @@ var originCatalog = []originDescriptor{
 			"en": "France Atelier",
 			"ja": "フランス・アトリエ",
 			"ko": "프랑스 아틀리에",
-			"fr": "Atelier France",
-			"de": "Frankreich Atelier",
 		},
 		keywords: "fr france elie bleu 法国 配件 保湿盒",
 	},

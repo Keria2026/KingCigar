@@ -30,7 +30,7 @@ SELECT
     p.origin_country,
     p.status,
     p.is_active,
-    COALESCE(pt_req.title, pt_zh.title, pt_en.title, p.slug)::text AS title
+    COALESCE(pt_req.title, pt_en.title, pt_zh.title, p.slug)::text AS title
 FROM products p
 LEFT JOIN product_translations pt_req
     ON pt_req.product_id = p.id AND pt_req.locale = @locale::text
@@ -55,7 +55,7 @@ SELECT
     s.id,
     s.sku_code,
     s.product_id,
-    COALESCE(pt_req.title, pt_zh.title, pt_en.title, p.slug)::text AS product_title,
+    COALESCE(pt_req.title, pt_en.title, pt_zh.title, p.slug)::text AS product_title,
     CASE @locale::text
         WHEN 'en' THEN s.packaging_label_en
         WHEN 'fr' THEN s.packaging_label_fr

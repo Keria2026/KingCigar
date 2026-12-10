@@ -313,7 +313,7 @@ SELECT
     s.id AS sku_id,
     s.product_id,
     p.slug AS product_slug,
-    COALESCE(pt_req.title, pt_zh.title, pt_en.title, p.slug) AS product_title,
+    COALESCE(pt_req.title, pt_en.title, pt_zh.title, p.slug) AS product_title,
     p.brand AS product_brand,
     p.primary_image_key AS product_image_key,
     s.image_key,
@@ -743,7 +743,7 @@ SELECT
     p.vitola,
     p.ring_gauge,
     p.strength_level,
-    COALESCE(pt_req.title, pt_zh.title, pt_en.title, p.slug) AS title,
+    COALESCE(pt_req.title, pt_en.title, pt_zh.title, p.slug) AS title,
     p.primary_image_key,
     p.is_active,
     COUNT(s.id)::bigint AS sku_count
@@ -755,7 +755,7 @@ LEFT JOIN product_translations pt_zh
 LEFT JOIN product_translations pt_en
     ON pt_en.product_id = p.id AND pt_en.locale = 'en'
 LEFT JOIN product_skus s ON s.product_id = p.id
-GROUP BY p.id, p.slug, p.brand, p.origin_country, p.vitola, p.ring_gauge, p.strength_level, pt_req.title, pt_zh.title, pt_en.title, p.primary_image_key, p.is_active
+GROUP BY p.id, p.slug, p.brand, p.origin_country, p.vitola, p.ring_gauge, p.strength_level, pt_req.title, pt_en.title, pt_zh.title, p.primary_image_key, p.is_active
 ORDER BY p.id ASC
 `
 
@@ -883,7 +883,7 @@ SELECT
     s.id AS sku_id,
     s.sku_code,
     p.slug AS product_slug,
-    COALESCE(pt_req.title, pt_zh.title, pt_en.title, p.slug) AS product_title,
+    COALESCE(pt_req.title, pt_en.title, pt_zh.title, p.slug) AS product_title,
     s.packaging_label_zh,
     s.packaging_label_en,
     s.packaging_label_fr,
@@ -956,7 +956,7 @@ SELECT
     s.id AS sku_id,
     s.product_id,
     p.slug AS product_slug,
-    COALESCE(pt_req.title, pt_zh.title, pt_en.title, p.slug) AS product_title,
+    COALESCE(pt_req.title, pt_en.title, pt_zh.title, p.slug) AS product_title,
     p.brand AS product_brand,
     p.primary_image_key AS product_image_key,
     s.image_key,

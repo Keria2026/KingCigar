@@ -2,8 +2,8 @@
 SELECT
     c.id,
     c.slug,
-    COALESCE(ct_req.title, ct_zh.title, ct_en.title, c.slug) AS title,
-    COALESCE(ct_req.description, ct_zh.description, ct_en.description, '') AS description,
+    COALESCE(ct_req.title, ct_en.title, ct_zh.title, c.slug) AS title,
+    COALESCE(ct_req.description, ct_en.description, ct_zh.description, '') AS description,
     COUNT(p.id)::bigint AS product_count
 FROM collections c
 LEFT JOIN collection_translations ct_req
@@ -15,15 +15,15 @@ LEFT JOIN collection_translations ct_en
 LEFT JOIN collection_membership cp ON cp.collection_id = c.id
 LEFT JOIN products p ON p.id = cp.product_id AND p.is_active = TRUE AND p.status = 'active'
 WHERE c.is_active = TRUE
-GROUP BY c.id, c.slug, c.sort_order, ct_req.title, ct_zh.title, ct_en.title, ct_req.description, ct_zh.description, ct_en.description
+GROUP BY c.id, c.slug, c.sort_order, ct_req.title, ct_en.title, ct_zh.title, ct_req.description, ct_en.description, ct_zh.description
 ORDER BY c.sort_order ASC, c.id ASC;
 
 -- name: GetCollectionBySlug :one
 SELECT
     c.id,
     c.slug,
-    COALESCE(ct_req.title, ct_zh.title, ct_en.title, c.slug) AS title,
-    COALESCE(ct_req.description, ct_zh.description, ct_en.description, '') AS description
+    COALESCE(ct_req.title, ct_en.title, ct_zh.title, c.slug) AS title,
+    COALESCE(ct_req.description, ct_en.description, ct_zh.description, '') AS description
 FROM collections c
 LEFT JOIN collection_translations ct_req
     ON ct_req.collection_id = c.id AND ct_req.locale = @locale::text
@@ -57,9 +57,9 @@ SELECT
     p.is_new_arrival,
     p.created_at,
     cp.position,
-    COALESCE(pt_req.title, pt_zh.title, pt_en.title, p.slug) AS title,
-    COALESCE(pt_req.short_description, pt_zh.short_description, pt_en.short_description, '') AS short_description,
-    COALESCE(pt_req.origin_label, pt_zh.origin_label, pt_en.origin_label, '') AS origin_label,
+    COALESCE(pt_req.title, pt_en.title, pt_zh.title, p.slug) AS title,
+    COALESCE(pt_req.short_description, pt_en.short_description, pt_zh.short_description, '') AS short_description,
+    COALESCE(pt_req.origin_label, pt_en.origin_label, pt_zh.origin_label, '') AS origin_label,
     sku.id AS default_sku_id,
     sku.sticks_count,
     sku.base_price_chf_cents,
@@ -106,9 +106,9 @@ SELECT
     p.is_featured,
     p.is_new_arrival,
     p.created_at,
-    COALESCE(pt_req.title, pt_zh.title, pt_en.title, p.slug) AS title,
-    COALESCE(pt_req.short_description, pt_zh.short_description, pt_en.short_description, '') AS short_description,
-    COALESCE(pt_req.origin_label, pt_zh.origin_label, pt_en.origin_label, '') AS origin_label,
+    COALESCE(pt_req.title, pt_en.title, pt_zh.title, p.slug) AS title,
+    COALESCE(pt_req.short_description, pt_en.short_description, pt_zh.short_description, '') AS short_description,
+    COALESCE(pt_req.origin_label, pt_en.origin_label, pt_zh.origin_label, '') AS origin_label,
     sku.id AS default_sku_id,
     sku.sticks_count,
     sku.base_price_chf_cents,
@@ -138,7 +138,7 @@ WHERE p.is_active = TRUE
   AND (@strength::smallint = 0 OR p.strength_level = @strength::smallint)
   AND (
       @query::text = ''
-      OR COALESCE(pt_req.title, pt_zh.title, pt_en.title, p.slug) ILIKE '%' || @query::text || '%'
+      OR COALESCE(pt_req.title, pt_en.title, pt_zh.title, p.slug) ILIKE '%' || @query::text || '%'
       OR COALESCE(pt_en.title, '') ILIKE '%' || @query::text || '%'
       OR p.brand ILIKE '%' || @query::text || '%'
       OR p.vitola ILIKE '%' || @query::text || '%'
@@ -173,11 +173,11 @@ SELECT
     p.is_featured,
     p.is_new_arrival,
     p.created_at,
-    COALESCE(pt_req.title, pt_zh.title, pt_en.title, p.slug) AS title,
-    COALESCE(pt_req.short_description, pt_zh.short_description, pt_en.short_description, '') AS short_description,
-    COALESCE(pt_req.description, pt_zh.description, pt_en.description, '') AS description,
-    COALESCE(pt_req.origin_label, pt_zh.origin_label, pt_en.origin_label, '') AS origin_label,
-    COALESCE(pt_req.terroir_label, pt_zh.terroir_label, pt_en.terroir_label, '') AS terroir_label
+    COALESCE(pt_req.title, pt_en.title, pt_zh.title, p.slug) AS title,
+    COALESCE(pt_req.short_description, pt_en.short_description, pt_zh.short_description, '') AS short_description,
+    COALESCE(pt_req.description, pt_en.description, pt_zh.description, '') AS description,
+    COALESCE(pt_req.origin_label, pt_en.origin_label, pt_zh.origin_label, '') AS origin_label,
+    COALESCE(pt_req.terroir_label, pt_en.terroir_label, pt_zh.terroir_label, '') AS terroir_label
 FROM products p
 LEFT JOIN product_translations pt_req
     ON pt_req.product_id = p.id AND pt_req.locale = @locale::text
@@ -210,9 +210,9 @@ SELECT
     p.is_featured,
     p.is_new_arrival,
     p.created_at,
-    COALESCE(pt_req.title, pt_zh.title, pt_en.title, p.slug) AS title,
-    COALESCE(pt_req.short_description, pt_zh.short_description, pt_en.short_description, '') AS short_description,
-    COALESCE(pt_req.origin_label, pt_zh.origin_label, pt_en.origin_label, '') AS origin_label,
+    COALESCE(pt_req.title, pt_en.title, pt_zh.title, p.slug) AS title,
+    COALESCE(pt_req.short_description, pt_en.short_description, pt_zh.short_description, '') AS short_description,
+    COALESCE(pt_req.origin_label, pt_en.origin_label, pt_zh.origin_label, '') AS origin_label,
     sku.id AS default_sku_id,
     sku.sticks_count,
     sku.base_price_chf_cents,
@@ -277,7 +277,7 @@ SELECT
     s.available_stock,
     p.slug AS product_slug,
     COALESCE(NULLIF(s.image_key, ''), p.primary_image_key)::text AS primary_image_key,
-    COALESCE(pt_req.title, pt_zh.title, pt_en.title, p.slug) AS product_title
+    COALESCE(pt_req.title, pt_en.title, pt_zh.title, p.slug) AS product_title
 FROM product_skus s
 INNER JOIN products p ON p.id = s.product_id AND p.is_active = TRUE AND p.status = 'active'
 LEFT JOIN product_translations pt_req
@@ -314,7 +314,7 @@ SELECT
     r.created_at,
     p.slug AS product_slug,
     p.primary_image_key AS product_image_key,
-    COALESCE(pt_req.title, pt_zh.title, pt_en.title, p.slug) AS product_title
+    COALESCE(pt_req.title, pt_en.title, pt_zh.title, p.slug) AS product_title
 FROM product_reviews r
 INNER JOIN products p ON p.id = r.product_id AND p.is_active = TRUE
 LEFT JOIN product_translations pt_req

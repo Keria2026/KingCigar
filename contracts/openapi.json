@@ -11479,9 +11479,7 @@
                 "zh",
                 "en",
                 "ja",
-                "ko",
-                "fr",
-                "de"
+                "ko"
               ],
               "type": "string"
             }
@@ -11530,9 +11528,7 @@
                 "zh",
                 "en",
                 "ja",
-                "ko",
-                "fr",
-                "de"
+                "ko"
               ],
               "type": "string"
             }
@@ -11588,9 +11584,7 @@
                 "zh",
                 "en",
                 "ja",
-                "ko",
-                "fr",
-                "de"
+                "ko"
               ],
               "type": "string"
             }
@@ -13187,9 +13181,7 @@
                 "zh",
                 "en",
                 "ja",
-                "ko",
-                "fr",
-                "de"
+                "ko"
               ],
               "type": "string"
             }

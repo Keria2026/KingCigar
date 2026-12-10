@@ -7464,7 +7464,7 @@ export interface operations {
             header?: never;
             path: {
                 slug: string;
-                locale: "zh" | "en" | "ja" | "ko" | "fr" | "de";
+                locale: "zh" | "en" | "ja" | "ko";
             };
             cookie?: never;
         };
@@ -7496,7 +7496,7 @@ export interface operations {
             header?: never;
             path: {
                 slug: string;
-                locale: "zh" | "en" | "ja" | "ko" | "fr" | "de";
+                locale: "zh" | "en" | "ja" | "ko";
             };
             cookie?: never;
         };
@@ -7530,7 +7530,7 @@ export interface operations {
             header?: never;
             path: {
                 slug: string;
-                locale: "zh" | "en" | "ja" | "ko" | "fr" | "de";
+                locale: "zh" | "en" | "ja" | "ko";
             };
             cookie?: never;
         };
@@ -8557,7 +8557,7 @@ export interface operations {
             header?: never;
             path: {
                 slug: string;
-                locale: "zh" | "en" | "ja" | "ko" | "fr" | "de";
+                locale: "zh" | "en" | "ja" | "ko";
             };
             cookie?: never;
         };
