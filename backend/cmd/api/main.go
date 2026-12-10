@@ -25,6 +25,7 @@ import (
 	"github.com/king-cigar/backend/internal/modules/payment"
 	"github.com/king-cigar/backend/internal/modules/store"
 	"github.com/king-cigar/backend/internal/platform/auth"
+	"github.com/king-cigar/backend/internal/platform/captcha"
 	"github.com/king-cigar/backend/internal/platform/db"
 	"github.com/king-cigar/backend/internal/platform/events"
 	"github.com/king-cigar/backend/internal/platform/httpserver"
@@ -116,6 +117,13 @@ func run() error {
 	}
 	agentSvc := agent.NewService(pool, authMgr)
 
+	var humanVerifier captcha.Verifier = captcha.Disabled{}
+	if cfg.TurnstileSecretKey != "" {
+		humanVerifier = captcha.NewTurnstile(cfg.TurnstileSecretKey)
+	} else {
+		log.Warn("human verification disabled: TURNSTILE_SECRET_KEY is not set", slog.String("env", cfg.AppEnv))
+	}
+
 	router, _ := httpserver.NewRouter(httpserver.Dependencies{
 		Logger:             log,
 		CORSAllowedOrigins: cfg.CORSAllowedOrigins,
@@ -127,6 +135,7 @@ func run() error {
 		MediaService:       mediaSvc,
 		AccountService:     accountSvc,
 		AgentService:       agentSvc,
+		CaptchaVerifier:    humanVerifier,
 	})
 
 	srv := &http.Server{

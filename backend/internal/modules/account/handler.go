@@ -9,6 +9,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/king-cigar/backend/internal/platform/auth"
+	"github.com/king-cigar/backend/internal/platform/captcha"
 )
 
 // RegisterHTTPInput binds sign-up JSON payload.
@@ -16,10 +17,11 @@ type RegisterHTTPInput struct {
 	Body RegisterInput
 }
 
-// VerificationHTTPInput binds the registration email address.
+// VerificationHTTPInput binds the registration email address and the human-verification token.
 type VerificationHTTPInput struct {
 	Body struct {
-		Email string `json:"email" format:"email" maxLength:"254"`
+		Email        string `json:"email" format:"email" maxLength:"254"`
+		CaptchaToken string `json:"captcha_token" maxLength:"2048" doc:"Challenge widget token; required when human verification is enabled"`
 	}
 }
 
@@ -70,14 +72,16 @@ type ReturnResponse struct {
 type Handler struct {
 	svc     *Service
 	authMgr *auth.Manager
+	captcha captcha.Verifier
 	log     *slog.Logger
 }
 
 // NewHandler constructs a customer account Handler.
-func NewHandler(svc *Service, authMgr *auth.Manager, log *slog.Logger) *Handler {
+func NewHandler(svc *Service, authMgr *auth.Manager, human captcha.Verifier, log *slog.Logger) *Handler {
 	return &Handler{
 		svc:     svc,
 		authMgr: authMgr,
+		captcha: human,
 		log:     log,
 	}
 }
@@ -142,6 +146,15 @@ func (h *Handler) Register(api huma.API) {
 }
 
 func (h *Handler) sendVerification(ctx context.Context, in *VerificationHTTPInput) (*struct{}, error) {
+	if err := h.captcha.Verify(ctx, in.Body.CaptchaToken); err != nil {
+		if errors.Is(err, captcha.ErrRejected) {
+			return nil, huma.Error422UnprocessableEntity("human verification failed, please try again")
+		}
+		if h.log != nil {
+			h.log.ErrorContext(ctx, "captcha verification unavailable", slog.String("module", "account"), slog.Any("err", err))
+		}
+		return nil, huma.Error503ServiceUnavailable("human verification is temporarily unavailable")
+	}
 	if err := h.svc.SendVerification(ctx, in.Body.Email); err != nil {
 		if errors.Is(err, ErrVerificationRate) {
 			return nil, huma.Error429TooManyRequests(err.Error())
@@ -219,7 +232,7 @@ func (h *Handler) mapError(ctx context.Context, msg string, err error) error {
 	switch {
 	case errors.Is(err, ErrInvalidCredentials):
 		return huma.Error401Unauthorized("invalid email or password")
-	case errors.Is(err, ErrInvalidInput):
+	case errors.Is(err, ErrInvalidInput), errors.Is(err, ErrInvalidVerificationCode):
 		return huma.Error422UnprocessableEntity(err.Error())
 	case errors.Is(err, ErrEmailTaken), errors.Is(err, ErrConflict):
 		return huma.Error409Conflict(err.Error())

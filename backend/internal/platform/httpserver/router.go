@@ -21,6 +21,7 @@ import (
 	"github.com/king-cigar/backend/internal/modules/order"
 	"github.com/king-cigar/backend/internal/modules/store"
 	"github.com/king-cigar/backend/internal/platform/auth"
+	"github.com/king-cigar/backend/internal/platform/captcha"
 )
 
 // Dependencies holds the module services required to mount HTTP routes.
@@ -35,6 +36,7 @@ type Dependencies struct {
 	MediaService       *media.Service
 	AccountService     *account.Service
 	AgentService       *agent.Service
+	CaptchaVerifier    captcha.Verifier
 }
 
 // NewRouter constructs the Chi router and its Huma OpenAPI 3.1 API specification.
@@ -117,7 +119,7 @@ func NewRouter(deps Dependencies) (chi.Router, huma.API) {
 			media.NewHandler(deps.MediaService, deps.Logger).Register(api)
 		}
 		if deps.AccountService != nil {
-			account.NewHandler(deps.AccountService, deps.AuthManager, deps.Logger).Register(api)
+			account.NewHandler(deps.AccountService, deps.AuthManager, deps.CaptchaVerifier, deps.Logger).Register(api)
 		}
 		if deps.AgentService != nil {
 			agent.NewHandler(deps.AgentService, deps.AuthManager, deps.Logger).Register(api)

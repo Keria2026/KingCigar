@@ -226,16 +226,6 @@ func (q *Queries) DeleteAdminProduct(ctx context.Context, id int64) (int64, erro
 	return result.RowsAffected(), nil
 }
 
-const deleteCustomerVerificationThrottleByEmail = `-- name: DeleteCustomerVerificationThrottleByEmail :exec
-DELETE FROM customer_verification_throttle
-WHERE LOWER(email) = LOWER($1::text)
-`
-
-func (q *Queries) DeleteCustomerVerificationThrottleByEmail(ctx context.Context, email string) error {
-	_, err := q.db.Exec(ctx, deleteCustomerVerificationThrottleByEmail, email)
-	return err
-}
-
 const getAdminCampaignForUpdate = `-- name: GetAdminCampaignForUpdate :one
 SELECT
     id,
@@ -746,8 +736,8 @@ SELECT
     c.collection_type,
     c.rule_match,
     c.rules_json,
-    COALESCE(ct_req.title, ct_zh.title, ct_en.title, c.slug) AS title,
-    COALESCE(ct_req.description, ct_zh.description, ct_en.description, '') AS description,
+    COALESCE(ct_req.title, ct_en.title, ct_zh.title, c.slug) AS title,
+    COALESCE(ct_req.description, ct_en.description, ct_zh.description, '') AS description,
     COUNT(cp.product_id)::bigint AS product_count
 FROM collections c
 LEFT JOIN collection_translations ct_req
@@ -757,7 +747,7 @@ LEFT JOIN collection_translations ct_zh
 LEFT JOIN collection_translations ct_en
     ON ct_en.collection_id = c.id AND ct_en.locale = 'en'
 LEFT JOIN collection_membership cp ON cp.collection_id = c.id
-GROUP BY c.id, ct_req.title, ct_zh.title, ct_en.title, ct_req.description, ct_zh.description, ct_en.description
+GROUP BY c.id, ct_req.title, ct_en.title, ct_zh.title, ct_req.description, ct_en.description, ct_zh.description
 ORDER BY c.sort_order ASC, c.id ASC
 `
 
@@ -1086,8 +1076,8 @@ SELECT
     p.strength_level,
     p.aficionado_score,
     p.journal_score,
-    COALESCE(pt_req.title, pt_zh.title, pt_en.title, p.slug) AS title,
-    COALESCE(pt_req.short_description, pt_zh.short_description, pt_en.short_description, '') AS short_description,
+    COALESCE(pt_req.title, pt_en.title, pt_zh.title, p.slug) AS title,
+    COALESCE(pt_req.short_description, pt_en.short_description, pt_zh.short_description, '') AS short_description,
     p.primary_image_key,
     p.is_active,
     p.status,
@@ -1108,11 +1098,11 @@ LEFT JOIN product_skus s ON s.product_id = p.id
 WHERE ($2::text = '' OR p.status = $2::text)
   AND (
       $3::text = ''
-      OR COALESCE(pt_req.title, pt_zh.title, pt_en.title, p.slug) ILIKE '%' || $3::text || '%'
+      OR COALESCE(pt_req.title, pt_en.title, pt_zh.title, p.slug) ILIKE '%' || $3::text || '%'
       OR p.brand ILIKE '%' || $3::text || '%'
       OR p.slug ILIKE '%' || $3::text || '%'
   )
-GROUP BY p.id, pt_req.title, pt_zh.title, pt_en.title, pt_req.short_description, pt_zh.short_description, pt_en.short_description
+GROUP BY p.id, pt_req.title, pt_en.title, pt_zh.title, pt_req.short_description, pt_en.short_description, pt_zh.short_description
 ORDER BY p.id ASC
 `
 

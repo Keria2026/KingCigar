@@ -10,8 +10,8 @@ SELECT
     p.strength_level,
     p.aficionado_score,
     p.journal_score,
-    COALESCE(pt_req.title, pt_zh.title, pt_en.title, p.slug) AS title,
-    COALESCE(pt_req.short_description, pt_zh.short_description, pt_en.short_description, '') AS short_description,
+    COALESCE(pt_req.title, pt_en.title, pt_zh.title, p.slug) AS title,
+    COALESCE(pt_req.short_description, pt_en.short_description, pt_zh.short_description, '') AS short_description,
     p.primary_image_key,
     p.is_active,
     p.status,
@@ -32,11 +32,11 @@ LEFT JOIN product_skus s ON s.product_id = p.id
 WHERE (@status::text = '' OR p.status = @status::text)
   AND (
       @query::text = ''
-      OR COALESCE(pt_req.title, pt_zh.title, pt_en.title, p.slug) ILIKE '%' || @query::text || '%'
+      OR COALESCE(pt_req.title, pt_en.title, pt_zh.title, p.slug) ILIKE '%' || @query::text || '%'
       OR p.brand ILIKE '%' || @query::text || '%'
       OR p.slug ILIKE '%' || @query::text || '%'
   )
-GROUP BY p.id, pt_req.title, pt_zh.title, pt_en.title, pt_req.short_description, pt_zh.short_description, pt_en.short_description
+GROUP BY p.id, pt_req.title, pt_en.title, pt_zh.title, pt_req.short_description, pt_en.short_description, pt_zh.short_description
 ORDER BY p.id ASC;
 
 -- name: InsertAdminProduct :one
@@ -120,8 +120,8 @@ SELECT
     c.collection_type,
     c.rule_match,
     c.rules_json,
-    COALESCE(ct_req.title, ct_zh.title, ct_en.title, c.slug) AS title,
-    COALESCE(ct_req.description, ct_zh.description, ct_en.description, '') AS description,
+    COALESCE(ct_req.title, ct_en.title, ct_zh.title, c.slug) AS title,
+    COALESCE(ct_req.description, ct_en.description, ct_zh.description, '') AS description,
     COUNT(cp.product_id)::bigint AS product_count
 FROM collections c
 LEFT JOIN collection_translations ct_req
@@ -131,7 +131,7 @@ LEFT JOIN collection_translations ct_zh
 LEFT JOIN collection_translations ct_en
     ON ct_en.collection_id = c.id AND ct_en.locale = 'en'
 LEFT JOIN collection_membership cp ON cp.collection_id = c.id
-GROUP BY c.id, ct_req.title, ct_zh.title, ct_en.title, ct_req.description, ct_zh.description, ct_en.description
+GROUP BY c.id, ct_req.title, ct_en.title, ct_zh.title, ct_req.description, ct_en.description, ct_zh.description
 ORDER BY c.sort_order ASC, c.id ASC;
 
 -- name: InsertAdminCollection :one
@@ -418,10 +418,6 @@ SELECT COUNT(*)::bigint
 FROM orders
 WHERE customer_id = @customer_id::bigint
    OR LOWER(customer_email) = LOWER(@email::text);
-
--- name: DeleteCustomerVerificationThrottleByEmail :exec
-DELETE FROM customer_verification_throttle
-WHERE LOWER(email) = LOWER(@email::text);
 
 -- name: DeleteAdminCustomer :execrows
 DELETE FROM customers

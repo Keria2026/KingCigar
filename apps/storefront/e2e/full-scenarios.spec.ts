@@ -28,7 +28,8 @@ function attachErrorGuards(page: Page): ErrorCollector {
   });
   page.on("console", (msg) => {
     if (msg.type() === "error") {
-      consoleErrors.push(msg.text());
+      const url = msg.location().url;
+      consoleErrors.push(url ? `${msg.text()} (${url})` : msg.text());
     }
   });
   page.on("response", (res) => {
@@ -74,8 +75,8 @@ async function slideToConfirm(page: Page, slider: Locator): Promise<void> {
   await page.mouse.up();
 }
 
-/** Polls Mailpit REST API for the latest verification email sent to a specific address. */
-async function fetchVerificationTokenFromMailpit(recipientEmail: string): Promise<string> {
+/** Polls Mailpit REST API for the latest verification email sent to a specific address and returns its six-digit code. */
+async function fetchVerificationCodeFromMailpit(recipientEmail: string): Promise<string> {
   const deadline = Date.now() + 12_000;
   while (Date.now() < deadline) {
     const listRes = await fetch(`${MAILPIT_URL}/api/v1/messages?limit=20`);
@@ -90,20 +91,16 @@ async function fetchVerificationTokenFromMailpit(recipientEmail: string): Promis
         const msgRes = await fetch(`${MAILPIT_URL}/api/v1/message/${match.ID}`);
         if (msgRes.ok) {
           const msgData = (await msgRes.json()) as { Text?: string };
-          const lines = (msgData.Text ?? "")
-            .split(/\r?\n/)
-            .map((line) => line.trim())
-            .filter(Boolean);
-          const token = lines.at(-1) ?? "";
-          if (token.length >= 12) {
-            return token;
+          const code = /验证码：(\d{6})/.exec(msgData.Text ?? "")?.[1];
+          if (code) {
+            return code;
           }
         }
       }
     }
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
-  throw new Error(`Timed out waiting for Mailpit verification email for ${recipientEmail}`);
+  throw new Error(`Timed out waiting for Mailpit verification code email for ${recipientEmail}`);
 }
 
 async function setupPage(page: Page): Promise<ErrorCollector> {
@@ -235,15 +232,21 @@ test.describe
     }) => {
       const guard = await setupPage(page);
 
-      // A. Register a brand-new buyer via real Mailpit verification email.
-      await page.goto(`${STOREFRONT_URL}/zh/account?mode=register`, { waitUntil: "networkidle" });
+      // A. Register a brand-new buyer via a six-digit code delivered to Mailpit after the human-verification challenge.
+      // Turnstile keeps a network channel open, so networkidle never settles on this page.
+      await page.goto(`${STOREFRONT_URL}/zh/account?mode=register`, {
+        waitUntil: "domcontentloaded",
+      });
+      await expect(page.locator('input[name="name"]')).toBeVisible({ timeout: 20_000 });
       await page.locator('input[name="name"]').fill("林致远测试买家");
       await page.locator('input[name="email"]').fill(BUYER_EMAIL);
-      await page.getByRole("button", { name: "发送验证邮件" }).click();
-      await expect(page.locator("#account-verification-help")).toContainText("验证邮件已发送");
+      const sendCodeButton = page.getByRole("button", { name: "发送验证码" });
+      await expect(sendCodeButton).toBeEnabled({ timeout: 20_000 });
+      await sendCodeButton.click();
+      await expect(page.locator("#account-verification-help")).toContainText("验证码已发送");
 
-      const verificationToken = await fetchVerificationTokenFromMailpit(BUYER_EMAIL);
-      await page.locator('input[name="verification"]').fill(verificationToken);
+      const verificationCode = await fetchVerificationCodeFromMailpit(BUYER_EMAIL);
+      await page.locator('input[name="verification_code"]').fill(verificationCode);
 
       // Toggle password visibility on registration form.
       const pwdInput = page.locator("#account-password");

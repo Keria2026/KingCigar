@@ -576,21 +576,6 @@ func (q *Queries) LockCustomerRegistration(ctx context.Context, email string) er
 	return err
 }
 
-const reserveCustomerVerification = `-- name: ReserveCustomerVerification :one
-INSERT INTO customer_verification_throttle (email, last_sent_at)
-VALUES ($1, NOW())
-ON CONFLICT (email) DO UPDATE SET last_sent_at = EXCLUDED.last_sent_at
-WHERE customer_verification_throttle.last_sent_at < NOW() - INTERVAL '1 minute'
-RETURNING email
-`
-
-func (q *Queries) ReserveCustomerVerification(ctx context.Context, email string) (string, error) {
-	row := q.db.QueryRow(ctx, reserveCustomerVerification, email)
-	var email_2 string
-	err := row.Scan(&email_2)
-	return email_2, err
-}
-
 const touchAdminLastLogin = `-- name: TouchAdminLastLogin :exec
 UPDATE admin_users
 SET last_login_at = NOW(),

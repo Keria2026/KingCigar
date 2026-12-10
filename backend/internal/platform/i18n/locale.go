@@ -3,7 +3,7 @@ package i18n
 
 import "strings"
 
-// NormalizeLocale maps BCP-47 tags such as "zh-CN" or "fr-FR" onto supported storefront locale keys.
+// NormalizeLocale maps BCP-47 tags onto the storefront's supported zh, en, ja, and ko locale keys.
 func NormalizeLocale(raw string) string {
 	cleaned := strings.ToLower(strings.TrimSpace(raw))
 	language, _, _ := strings.Cut(cleaned, "-")
@@ -14,10 +14,6 @@ func NormalizeLocale(raw string) string {
 		return "ja"
 	case "ko":
 		return "ko"
-	case "fr":
-		return "fr"
-	case "de":
-		return "de"
 	case "zh", "":
 		return "zh"
 	default:

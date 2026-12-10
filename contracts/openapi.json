@@ -6304,14 +6304,16 @@
             "maxLength": 40,
             "type": "string"
           },
-          "verification_token": {
-            "maxLength": 1024,
-            "minLength": 1,
+          "verification_code": {
+            "description": "Six-digit code from the verification email",
+            "maxLength": 6,
+            "minLength": 6,
+            "pattern": "^[0-9]{6}$",
             "type": "string"
           }
         },
         "required": [
-          "verification_token",
+          "verification_code",
           "email",
           "password",
           "full_name",
@@ -8629,6 +8631,11 @@
             "readOnly": true,
             "type": "string"
           },
+          "captcha_token": {
+            "description": "Challenge widget token; required when human verification is enabled",
+            "maxLength": 2048,
+            "type": "string"
+          },
           "email": {
             "format": "email",
             "maxLength": 254,
@@ -8636,7 +8643,8 @@
           }
         },
         "required": [
-          "email"
+          "email",
+          "captcha_token"
         ],
         "type": "object"
       },
@@ -11471,9 +11479,7 @@
                 "zh",
                 "en",
                 "ja",
-                "ko",
-                "fr",
-                "de"
+                "ko"
               ],
               "type": "string"
             }
@@ -11522,9 +11528,7 @@
                 "zh",
                 "en",
                 "ja",
-                "ko",
-                "fr",
-                "de"
+                "ko"
               ],
               "type": "string"
             }
@@ -11580,9 +11584,7 @@
                 "zh",
                 "en",
                 "ja",
-                "ko",
-                "fr",
-                "de"
+                "ko"
               ],
               "type": "string"
             }
@@ -13179,9 +13181,7 @@
                 "zh",
                 "en",
                 "ja",
-                "ko",
-                "fr",
-                "de"
+                "ko"
               ],
               "type": "string"
             }

@@ -243,3 +243,8 @@ func (m *Manager) sign(encodedPayload string) []byte {
 	_, _ = mac.Write([]byte(encodedPayload))
 	return mac.Sum(nil)
 }
+
+// Digest returns a hex HMAC-SHA256 of message keyed by the server secret, for storing low-entropy secrets such as one-time codes.
+func (m *Manager) Digest(message string) string {
+	return hex.EncodeToString(m.sign(message))
+}

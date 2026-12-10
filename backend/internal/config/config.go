@@ -33,6 +33,7 @@ type Config struct {
 	WebhookSecret        string
 	AuthSecret           string
 	PrimaryAdminPassword string
+	TurnstileSecretKey   string
 }
 
 // ListenAddr returns the host:port address for the HTTP server.
@@ -92,6 +93,7 @@ func Load() (Config, error) {
 		WebhookSecret:        envOrDefault("WEBHOOK_SECRET", "dev_king_cigar_webhook_secret_change_me"),
 		AuthSecret:           envOrDefault("AUTH_SECRET", "dev_king_cigar_auth_secret_change_me"),
 		PrimaryAdminPassword: os.Getenv("PRIMARY_ADMIN_PASSWORD"),
+		TurnstileSecretKey:   strings.TrimSpace(os.Getenv("TURNSTILE_SECRET_KEY")),
 	}
 
 	if err := cfg.validate(); err != nil {
@@ -129,6 +131,10 @@ func (c Config) validate() error {
 	}
 	if c.AppEnv == "production" && (c.AuthSecret == "" || c.AuthSecret == "dev_king_cigar_auth_secret_change_me") {
 		return errors.New("AUTH_SECRET must be set to a unique secret in production")
+	}
+
+	if c.AppEnv != "development" && c.TurnstileSecretKey == "" {
+		return fmt.Errorf("TURNSTILE_SECRET_KEY is required when APP_ENV is %s", c.AppEnv)
 	}
 
 	return nil

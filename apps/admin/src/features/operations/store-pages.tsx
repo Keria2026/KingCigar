@@ -11,8 +11,8 @@ import { QueryResult } from "./query-result";
 const locales = [
   { value: "zh", label: "中文" },
   { value: "en", label: "English" },
-  { value: "fr", label: "Français" },
-  { value: "de", label: "Deutsch" },
+  { value: "ja", label: "日本語" },
+  { value: "ko", label: "한국어" },
 ] as const;
 
 const pages = [

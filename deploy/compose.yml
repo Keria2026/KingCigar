@@ -16,6 +16,7 @@ x-backend: &backend
     SMTP_HOST: ${SMTP_HOST:-localhost}
     SMTP_PORT: ${SMTP_PORT:-25}
     SMTP_FROM: ${SMTP_FROM:-concierge@cigarharbor.example}
+    TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:?required}
     MEDIA_UPLOADS_ENABLED: ${MEDIA_UPLOADS_ENABLED:-true}
     S3_ENDPOINT: ${S3_ENDPOINT:-}
     S3_REGION: ${S3_REGION:-auto}
@@ -99,6 +100,7 @@ services:
       args:
         SHOP_ORIGIN: ${SHOP_ORIGIN:?required}
         MEDIA_CDN_BASE_URL: ${MEDIA_CDN_BASE_URL:-}
+        TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:?required}
     environment:
       INTERNAL_API_BASE_URL: http://api:8082
     restart: unless-stopped
