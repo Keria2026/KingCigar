@@ -3,7 +3,8 @@ import { NAVIGATION_TEXT } from "@repo/api-client/navigation";
 import type { StorefrontCopy } from "./types";
 
 export const ZH_COPY: StorefrontCopy = {
-  brandTagline: "日内瓦保税雪茄世家 · 始于 2005",
+  seoDescription: "按品牌和产地选购雪茄，查看每款雪茄的规格、价格与库存。",
+  accountLabel: "我的账户",
   topbarLeft: "自 2005 年起传承瑞士雪茄世家 · 保税直邮中国",
   trackOrder: "订单追踪",
   haitaoGuide: "海淘直邮指南",

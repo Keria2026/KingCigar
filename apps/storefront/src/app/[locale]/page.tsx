@@ -4,6 +4,7 @@ import { HomepageRenderer } from "../../features/layout/homepage-renderer";
 import { getDictionary, isSupportedLocale } from "../../i18n/config";
 import { getJournalArticles } from "../../i18n/static-pages";
 import { fetchBrands, fetchProducts, fetchReviews } from "../../lib/api";
+import { buildWebsiteJsonLd, serializeJsonLd } from "../../lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -26,14 +27,21 @@ export default async function HomePage({
   ]);
 
   return (
-    <HomepageRenderer
-      locale={locale}
-      copy={getDictionary(locale)}
-      newProducts={newProducts.products}
-      promotions={promotions.products}
-      brands={brands}
-      reviews={reviews}
-      journalArticles={getJournalArticles(locale).slice(0, 4)}
-    />
+    <>
+      <script
+        type="application/ld+json"
+        // biome-ignore lint/security/noDangerouslySetInnerHtml: serializeJsonLd escapes HTML delimiters.
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(buildWebsiteJsonLd(locale)) }}
+      />
+      <HomepageRenderer
+        locale={locale}
+        copy={getDictionary(locale)}
+        newProducts={newProducts.products}
+        promotions={promotions.products}
+        brands={brands}
+        reviews={reviews}
+        journalArticles={getJournalArticles(locale).slice(0, 4)}
+      />
+    </>
   );
 }

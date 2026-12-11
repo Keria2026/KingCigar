@@ -4,6 +4,7 @@ import type { ReactElement } from "react";
 import { WishlistBrowser } from "../../../features/catalog/wishlist-browser";
 import { getDictionary, isSupportedLocale } from "../../../i18n/config";
 import { fetchProducts } from "../../../lib/api";
+import { buildStorefrontMetadata } from "../../../lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,10 @@ export async function generateMetadata({
     return {};
   }
   const copy = getDictionary(locale);
-  return { title: copy.wishlist.title };
+  return buildStorefrontMetadata(locale, "wishlist", {
+    title: copy.wishlist.title,
+    description: copy.wishlist.subtitle,
+  });
 }
 
 export default async function WishlistPage({

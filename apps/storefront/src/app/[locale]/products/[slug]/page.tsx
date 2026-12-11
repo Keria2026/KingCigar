@@ -11,12 +11,7 @@ import { getDictionary, isSupportedLocale } from "../../../../i18n/config";
 import { fetchProductDetail } from "../../../../lib/api";
 import { BRAND_CONFIG } from "../../../../lib/brand";
 import { formatTenths, resolveAbsoluteMediaUrl } from "../../../../lib/media";
-import {
-  buildCanonicalUrl,
-  buildHreflangAlternates,
-  buildProductJsonLd,
-  serializeJsonLd,
-} from "../../../../lib/seo";
+import { buildProductJsonLd, buildStorefrontMetadata, serializeJsonLd } from "../../../../lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -30,14 +25,11 @@ export async function generateMetadata({
     return {};
   }
   const detail = await fetchProductDetail(slug, locale, "CNY");
-  return {
+  return buildStorefrontMetadata(locale, `products/${slug}`, {
     title: detail?.title ?? slug.replaceAll("-", " "),
-    description: detail?.short_description ?? "",
-    alternates: {
-      canonical: buildCanonicalUrl(locale, `products/${slug}`),
-      languages: buildHreflangAlternates(`products/${slug}`),
-    },
-  };
+    description: detail?.short_description,
+    imageKey: detail?.skus[0]?.image_key || detail?.primary_image_key,
+  });
 }
 
 export default async function ProductDetailPage({

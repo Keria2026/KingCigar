@@ -3,7 +3,9 @@ import { NAVIGATION_TEXT } from "@repo/api-client/navigation";
 import type { StorefrontCopy } from "./types";
 
 export const EN_COPY: StorefrontCopy = {
-  brandTagline: "Swiss Bonded Cigar House · Est. 2005",
+  seoDescription:
+    "Browse cigars by brand and origin. Compare sizes and prices and check availability.",
+  accountLabel: "My account",
   topbarLeft: "Swiss Cigar Heritage Since 2005 · Bonded Dispatch to China",
   trackOrder: "Track Order",
   haitaoGuide: "Shipping & Customs Guide",

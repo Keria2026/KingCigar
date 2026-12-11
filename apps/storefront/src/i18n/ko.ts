@@ -3,7 +3,8 @@ import { NAVIGATION_TEXT } from "@repo/api-client/navigation";
 import type { StorefrontCopy } from "./types";
 
 export const KO_COPY: StorefrontCopy = {
-  brandTagline: "제네바 보세 시가 하우스 · 2005년 설립",
+  seoDescription: "브랜드와 원산지별로 시가를 찾아보고 규격, 가격, 재고를 확인하세요.",
+  accountLabel: "내 계정",
   topbarLeft: "2005년 설립 스위스 시가 명가 · 보세 창고 직배송",
   trackOrder: "주문 조회",
   haitaoGuide: "배송·통관 안내",

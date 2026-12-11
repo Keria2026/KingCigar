@@ -5,7 +5,7 @@ import { ShopBrowser } from "../../../features/catalog/shop-browser";
 import { getDictionary, isSupportedLocale } from "../../../i18n/config";
 import { fetchBrands, fetchProducts } from "../../../lib/api";
 import { defaultCatalogSort } from "../../../lib/discovery";
-import { buildCanonicalUrl, buildHreflangAlternates } from "../../../lib/seo";
+import { buildStorefrontMetadata } from "../../../lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -19,14 +19,10 @@ export async function generateMetadata({
     return {};
   }
   const copy = getDictionary(locale);
-  return {
+  return buildStorefrontMetadata(locale, "shop", {
     title: copy.shop.title,
     description: copy.shop.subtitle,
-    alternates: {
-      canonical: buildCanonicalUrl(locale, "shop"),
-      languages: buildHreflangAlternates("shop"),
-    },
-  };
+  });
 }
 
 export default async function ShopPage({

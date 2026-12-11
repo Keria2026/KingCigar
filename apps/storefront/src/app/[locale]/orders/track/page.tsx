@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import type { ReactElement } from "react";
 import { OrderTracker } from "../../../../features/orders/order-tracker";
 import { getDictionary, isSupportedLocale } from "../../../../i18n/config";
+import { buildStorefrontMetadata } from "../../../../lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -16,9 +17,10 @@ export async function generateMetadata({
     return {};
   }
   const copy = getDictionary(locale);
-  return {
+  return buildStorefrontMetadata(locale, "orders/track", {
     title: copy.tracker.title,
-  };
+    description: copy.tracker.subtitle,
+  });
 }
 
 export default async function TrackOrderPage({

@@ -11,7 +11,8 @@ export interface HeroSlideCopy {
 }
 
 export interface StorefrontCopy {
-  brandTagline: string;
+  seoDescription: string;
+  accountLabel: string;
   topbarLeft: string;
   trackOrder: string;
   haitaoGuide: string;

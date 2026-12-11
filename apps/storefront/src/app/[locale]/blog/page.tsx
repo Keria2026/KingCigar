@@ -7,6 +7,7 @@ import { MediaImage } from "@/components/media-image";
 import { getDictionary, isSupportedLocale } from "../../../i18n/config";
 import { getJournalArticles } from "../../../i18n/static-pages";
 import { resolveMediaUrl } from "../../../lib/media";
+import { buildStorefrontMetadata } from "../../../lib/seo";
 
 export async function generateMetadata({
   params,
@@ -18,10 +19,10 @@ export async function generateMetadata({
     return {};
   }
   const copy = getDictionary(locale);
-  return {
+  return buildStorefrontMetadata(locale, "blog", {
     title: copy.home.journalTitle,
     description: copy.home.journalSubtitle,
-  };
+  });
 }
 
 export default async function BlogIndexPage({

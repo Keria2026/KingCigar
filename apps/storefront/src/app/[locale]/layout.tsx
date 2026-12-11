@@ -8,10 +8,9 @@ import { SiteFooter } from "../../features/layout/site-footer";
 import { SiteHeader } from "../../features/layout/site-header";
 import { PreviewRegion, VisualPreviewProvider } from "../../features/preview/visual-preview";
 import { AppProviders } from "../../features/providers/app-providers";
-import { getDictionary, isSupportedLocale, LOCALES } from "../../i18n/config";
+import { isSupportedLocale, LOCALES } from "../../i18n/config";
 import { fetchBrands, fetchStoreConfig } from "../../lib/api";
-import { BRAND_CONFIG } from "../../lib/brand";
-import { buildCanonicalUrl, buildHreflangAlternates } from "../../lib/seo";
+import { buildStorefrontMetadata } from "../../lib/seo";
 import "../globals.css";
 
 const ebGaramond = EB_Garamond({
@@ -57,18 +56,7 @@ export async function generateMetadata({
   if (!isSupportedLocale(locale)) {
     return {};
   }
-  const copy = getDictionary(locale);
-  return {
-    title: {
-      default: `${BRAND_CONFIG.brandName} · ${copy.brandTagline}`,
-      template: `%s | ${BRAND_CONFIG.brandName}`,
-    },
-    description: copy.editorial.lead,
-    alternates: {
-      canonical: buildCanonicalUrl(locale),
-      languages: buildHreflangAlternates(),
-    },
-  };
+  return buildStorefrontMetadata(locale);
 }
 
 export default async function LocaleLayout({

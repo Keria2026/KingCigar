@@ -7,6 +7,7 @@ import { MediaImage } from "@/components/media-image";
 import { formatStoreDate, getDictionary, isSupportedLocale } from "../../../../i18n/config";
 import { getJournalArticleBySlug } from "../../../../i18n/static-pages";
 import { resolveMediaUrl } from "../../../../lib/media";
+import { buildStorefrontMetadata } from "../../../../lib/seo";
 
 export async function generateMetadata({
   params,
@@ -18,10 +19,12 @@ export async function generateMetadata({
     return {};
   }
   const article = getJournalArticleBySlug(slug, locale);
-  return {
+  return buildStorefrontMetadata(locale, `blog/${slug}`, {
     title: article?.title ?? slug,
-    description: article?.excerpt ?? "",
-  };
+    description: article?.excerpt,
+    imageKey: article?.imageKey,
+    type: "article",
+  });
 }
 
 export default async function BlogArticlePage({

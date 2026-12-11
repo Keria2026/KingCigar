@@ -5,6 +5,7 @@ import { isSupportedLocale, type StoreLocale } from "../../../../i18n/config";
 import { getStaticPageBySlug } from "../../../../i18n/static-pages";
 
 import { getStoreApiClient } from "../../../../lib/api";
+import { buildStorefrontMetadata } from "../../../../lib/seo";
 
 const resolvePage = cache(async (slug: string, locale: StoreLocale) => {
   try {
@@ -34,10 +35,10 @@ export async function generateMetadata({
     return {};
   }
   const page = await resolvePage(slug, locale);
-  return {
+  return buildStorefrontMetadata(locale, `pages/${slug}`, {
     title: page?.title ?? slug,
-    description: page?.subtitle ?? "",
-  };
+    description: page?.subtitle,
+  });
 }
 
 export default async function StaticInfoPage({

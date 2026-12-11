@@ -3,7 +3,8 @@ import { NAVIGATION_TEXT } from "@repo/api-client/navigation";
 import type { StorefrontCopy } from "./types";
 
 export const JA_COPY: StorefrontCopy = {
-  brandTagline: "ジュネーブ保税シガーメゾン · 2005年創業",
+  seoDescription: "ブランドや産地から葉巻を探し、サイズや価格、在庫を確認できます。",
+  accountLabel: "マイアカウント",
   topbarLeft: "2005年創業 スイス老舗シガーメゾン · 保税庫より国際直送",
   trackOrder: "注文追跡",
   haitaoGuide: "配送・通関ガイド",

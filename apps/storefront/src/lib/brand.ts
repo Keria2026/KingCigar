@@ -1,7 +1,7 @@
 /** Core 雪茄码头 brand constants aligned with the Swiss Geneva bonded cigar house model. */
 export const BRAND_CONFIG = {
-  brandName: "CIGAR WHARF · 雪茄码头",
-  chineseTitle: "雪茄码头 · 瑞士保税雪茄世家",
+  chineseName: "雪茄码头",
+  englishName: "CIGAR WHARF",
   heritageSince: "2005",
   siteUrl: (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3002").replace(/\/+$/, ""),
   categoryStrip: [

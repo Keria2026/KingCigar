@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import type { ReactElement } from "react";
 import { CheckoutForm } from "../../../features/checkout/checkout-form";
 import { getDictionary, isSupportedLocale } from "../../../i18n/config";
+import { buildStorefrontMetadata } from "../../../lib/seo";
 
 export async function generateMetadata({
   params,
@@ -15,7 +16,10 @@ export async function generateMetadata({
   }
   const copy = getDictionary(locale);
   return {
-    title: copy.checkout.title,
+    ...buildStorefrontMetadata(locale, "checkout", {
+      title: copy.checkout.title,
+      description: copy.checkout.subtitle,
+    }),
     robots: { index: false, follow: false },
   };
 }

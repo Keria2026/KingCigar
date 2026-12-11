@@ -67,9 +67,6 @@ export function SiteHeader({
   const text = (key: Exclude<FieldKey<"header">, "logo_key">, fallback: string) => (
     <InlineText field={{ scope: "header", key }} value={label(key, fallback)} label={fallback} />
   );
-  const accountLabel = { zh: "我的账户", en: "My account", ja: "マイアカウント", ko: "내 계정" }[
-    locale
-  ];
   const logo = (
     <MediaImage
       sizes="(min-width: 640px) 175px, 150px"
@@ -235,7 +232,7 @@ export function SiteHeader({
                 href={`/${locale}/account`}
                 className="rounded px-1.5 py-1 text-slate-200 hover:bg-white/10 hover:text-[#dcba83]"
               >
-                {text("account", accountLabel)}
+                {text("account", copy.accountLabel)}
               </Link>
             ) : null}
             {header.show_order_tracking ? (
