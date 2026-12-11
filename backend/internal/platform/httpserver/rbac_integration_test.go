@@ -108,6 +108,14 @@ func TestAdminRBACMiddlewareEnforcement(t *testing.T) {
 		t.Fatalf("GET /v1/admin/orders status = %d, want 200", ordersRec.Code)
 	}
 
+	reportReq := httptest.NewRequestWithContext(ctx, http.MethodGet, "/v1/admin/reports/operations", nil)
+	reportReq.Header.Set("Authorization", "Bearer "+session.Token)
+	reportRec := httptest.NewRecorder()
+	router.ServeHTTP(reportRec, reportReq)
+	if reportRec.Code != http.StatusForbidden {
+		t.Fatalf("order-only role may access financial reports: status %d", reportRec.Code)
+	}
+
 	// 3. Disallowed write endpoint PATCH /v1/admin/orders/KC-NONE returns 403 Forbidden.
 	patchReq := httptest.NewRequestWithContext(ctx, http.MethodPatch, "/v1/admin/orders/KC-NONE", strings.NewReader(`{"note":"nope"}`))
 	patchReq.Header.Set("Authorization", "Bearer "+session.Token)

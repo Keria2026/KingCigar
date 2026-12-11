@@ -38,9 +38,7 @@ func TestOperationalDeletesAndSafetyGuards(t *testing.T) {
 	newDeleteRoutes := []string{
 		"/v1/admin/orders/{order_number}",
 		"/v1/admin/products/{id}",
-		"/v1/admin/collections/{id}",
 		"/v1/admin/customers/{id}",
-		"/v1/admin/campaigns/{id}",
 		"/v1/admin/agents/{id}",
 		"/v1/admin/staff/{id}",
 	}
@@ -88,28 +86,6 @@ func TestOperationalDeletesAndSafetyGuards(t *testing.T) {
 	}
 	if err := svc.DeleteProduct(ctx, prod.ID); !errors.Is(err, admin.ErrNotFound) {
 		t.Fatalf("second DeleteProduct err = %v, want ErrNotFound", err)
-	}
-
-	// 2. Collection delete (products remain intact).
-	col, err := svc.UpsertCollection(ctx, 0, admin.UpsertCollectionInput{
-		Slug:           "del-col-" + suffix,
-		TitleZh:        "测试可删系列 " + suffix,
-		DescriptionZh:  "desc",
-		SortOrder:      99,
-		IsActive:       false,
-		CollectionType: "manual",
-		RuleMatch:      "all",
-		Rules:          []admin.CollectionRule{},
-		ProductIDs:     []int64{},
-	})
-	if err != nil {
-		t.Fatalf("UpsertCollection error: %v", err)
-	}
-	if err := svc.DeleteCollection(ctx, col.ID); err != nil {
-		t.Fatalf("DeleteCollection error: %v", err)
-	}
-	if err := svc.DeleteCollection(ctx, col.ID); !errors.Is(err, admin.ErrNotFound) {
-		t.Fatalf("second DeleteCollection err = %v, want ErrNotFound", err)
 	}
 
 	// 3. Discount & Campaign delete.
@@ -169,13 +145,12 @@ func TestOperationalDeletesAndSafetyGuards(t *testing.T) {
 
 	// 5. Agent delete with sub-agent guard.
 	l1, err := svc.CreateAgent(ctx, admin.CreateAdminAgentInput{
-		AgentCode:             "DL1" + strings.ToUpper(suffix[:5]),
-		Email:                 "del-l1-" + suffix + "@cigarharbor.example",
-		Password:              "AgentDel!123",
-		DisplayName:           "一级可删代理",
-		Level:                 1,
-		DirectCommissionBPS:   1000,
-		OverrideCommissionBPS: 300,
+		AgentCode:           "DL1" + strings.ToUpper(suffix[:5]),
+		Email:               "del-l1-" + suffix + "@cigarharbor.example",
+		Password:            "AgentDel!123",
+		DisplayName:         "一级可删代理",
+		Level:               1,
+		DirectCommissionBPS: 1000,
 	})
 	if err != nil {
 		t.Fatalf("CreateAgent L1 error: %v", err)

@@ -899,7 +899,7 @@ function StaffEditorDialog({
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               disabled={Boolean(staff)}
-              placeholder="operator@cigarharbor.example"
+              placeholder="operator@cigarwharf.example"
               required={!staff}
             />
           </div>

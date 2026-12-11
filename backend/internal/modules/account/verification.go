@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/rand"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"math/big"
@@ -33,18 +34,27 @@ var ErrVerificationRate = errors.New("wait one minute before requesting another 
 var ErrInvalidVerificationCode = errors.New("invalid or expired verification code")
 
 type verificationMailer struct {
-	host    string
-	address string
-	from    string
+	host        string
+	address     string
+	from        string
+	auth        smtp.Auth
+	implicitTLS bool
 }
 
 // ConfigureVerification configures the application's SMTP relay for customer verification.
-func (s *Service) ConfigureVerification(host string, port int, from string) error {
+func (s *Service) ConfigureVerification(host string, port int, from, username, password string, implicitTLS bool) error {
+	if (username == "") != (password == "") || (username != "" && !implicitTLS) {
+		return errors.New("invalid verification mail authentication configuration")
+	}
 	address, err := mail.ParseAddress(from)
 	if err != nil {
 		return fmt.Errorf("invalid verification sender: %w", err)
 	}
-	s.mailer = &verificationMailer{host: host, address: net.JoinHostPort(host, fmt.Sprint(port)), from: address.Address}
+	m := &verificationMailer{host: host, address: net.JoinHostPort(host, fmt.Sprint(port)), from: address.Address, implicitTLS: implicitTLS}
+	if username != "" {
+		m.auth = smtp.PlainAuth("", username, password, host)
+	}
+	s.mailer = m
 	return nil
 }
 
@@ -118,7 +128,13 @@ func generateVerificationCode() (string, error) {
 func (m *verificationMailer) send(ctx context.Context, to, code string) error {
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
-	conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", m.address)
+	var dialer interface {
+		DialContext(context.Context, string, string) (net.Conn, error)
+	} = &net.Dialer{}
+	if m.implicitTLS {
+		dialer = &tls.Dialer{Config: &tls.Config{ServerName: m.host, MinVersion: tls.VersionTLS12}}
+	}
+	conn, err := dialer.DialContext(ctx, "tcp", m.address)
 	if err != nil {
 		return fmt.Errorf("dial verification relay: %w", err)
 	}
@@ -132,6 +148,11 @@ func (m *verificationMailer) send(ctx context.Context, to, code string) error {
 		return fmt.Errorf("connect verification relay: %w", err)
 	}
 	defer func() { _ = client.Close() }()
+	if m.auth != nil {
+		if err := client.Auth(m.auth); err != nil {
+			return errors.New("verification relay authentication failed")
+		}
+	}
 	if err := client.Mail(m.from); err != nil {
 		return err
 	}
@@ -145,9 +166,14 @@ func (m *verificationMailer) send(ctx context.Context, to, code string) error {
 
 	var body bytes.Buffer
 	qp := quotedprintable.NewWriter(&body)
-	_, qpErr := fmt.Fprintf(qp, "雪茄码头邮箱验证码：%s\r\n15 分钟内有效。若非本人操作，请忽略此邮件。\r\n\r\nYour 雪茄码头 verification code: %s\r\nValid for 15 minutes. If you did not request this, you can ignore this email.\r\n", code, code)
+	_, qpErr := fmt.Fprintf(qp, "雪茄码头邮箱验证码：%s\r\n15 分钟内有效。若非本人操作，请忽略此邮件。\r\n\r\nYour CIGAR WHARF verification code: %s\r\nValid for 15 minutes. If you did not request this, you can ignore this email.\r\n", code, code)
 	qpErr = errors.Join(qpErr, qp.Close())
 	subject := mime.QEncoding.Encode("utf-8", "雪茄码头 邮箱验证码")
 	_, writeErr := fmt.Fprintf(writer, "From: %s\r\nTo: %s\r\nSubject: %s\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n%s", m.from, to, subject, body.String())
-	return errors.Join(qpErr, writeErr, writer.Close())
+	if err := errors.Join(qpErr, writeErr, writer.Close()); err != nil {
+		return err
+	}
+	// DATA success already committed the email; a failed QUIT must not cause a resend.
+	_ = client.Quit()
+	return nil
 }

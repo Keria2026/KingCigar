@@ -6,11 +6,12 @@ describe("admin router", () => {
     expect(ADMIN_ROUTE_PATHS).toEqual([
       "/",
       "/orders",
+      "/reports",
       "/payments",
       "/audit",
       "/partner",
+      "/brands",
       "/catalog",
-      "/collections",
       "/customers",
       "/marketing",
       "/storefront",

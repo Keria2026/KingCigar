@@ -15,7 +15,7 @@ x-backend: &backend
     WEBHOOK_SECRET: ${WEBHOOK_SECRET:?required}
     SMTP_HOST: ${SMTP_HOST:-localhost}
     SMTP_PORT: ${SMTP_PORT:-25}
-    SMTP_FROM: ${SMTP_FROM:-concierge@cigarharbor.example}
+    SMTP_FROM: ${SMTP_FROM:-concierge@cigarwharf.example}
     TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:?required}
     MEDIA_UPLOADS_ENABLED: ${MEDIA_UPLOADS_ENABLED:-true}
     S3_ENDPOINT: ${S3_ENDPOINT:-}
@@ -59,6 +59,9 @@ services:
     <<: *backend
     environment:
       <<: *backend-env
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_IMPLICIT_TLS: ${SMTP_IMPLICIT_TLS:-false}
       PRIMARY_ADMIN_PASSWORD: ${PRIMARY_ADMIN_PASSWORD:?required}
     build:
       context: ..
@@ -102,6 +105,7 @@ services:
         MEDIA_CDN_BASE_URL: ${MEDIA_CDN_BASE_URL:-}
         TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:?required}
     environment:
+      ADMIN_ORIGIN: ${ADMIN_ORIGIN:?required}
       INTERNAL_API_BASE_URL: http://api:8082
     restart: unless-stopped
     depends_on:

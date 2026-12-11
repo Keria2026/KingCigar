@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactElement } from "react";
+import { MediaImage } from "@/components/media-image";
 import { formatStoreDate, getDictionary, isSupportedLocale } from "../../../../i18n/config";
 import { getJournalArticleBySlug } from "../../../../i18n/static-pages";
 import { resolveMediaUrl } from "../../../../lib/media";
@@ -58,7 +59,11 @@ export default async function BlogArticlePage({
         <p className="mt-3 text-base leading-relaxed text-[#5b5b5b]">{article.excerpt}</p>
 
         <div className="mt-6 overflow-hidden rounded border border-[#e5e1d8] bg-[#0a172d]">
-          <img
+          <MediaImage
+            width={960}
+            height={540}
+            sizes="(min-width: 960px) 900px, 100vw"
+            loading="eager"
             src={resolveMediaUrl(article.imageKey)}
             alt={article.title}
             className="max-h-96 w-full object-cover"

@@ -10,44 +10,49 @@ import (
 	"time"
 )
 
-const getCollectionBySlug = `-- name: GetCollectionBySlug :one
-SELECT
-    c.id,
-    c.slug,
-    COALESCE(ct_req.title, ct_en.title, ct_zh.title, c.slug) AS title,
-    COALESCE(ct_req.description, ct_en.description, ct_zh.description, '') AS description
-FROM collections c
-LEFT JOIN collection_translations ct_req
-    ON ct_req.collection_id = c.id AND ct_req.locale = $1::text
-LEFT JOIN collection_translations ct_zh
-    ON ct_zh.collection_id = c.id AND ct_zh.locale = 'zh'
-LEFT JOIN collection_translations ct_en
-    ON ct_en.collection_id = c.id AND ct_en.locale = 'en'
-WHERE c.slug = $2::text AND c.is_active = TRUE
+const countActiveSKUsByOrigin = `-- name: CountActiveSKUsByOrigin :many
+SELECT o.origin_country, coalesce(o.labels ->> $1::text, o.origin_country)::text AS label,
+    count(*) AS sku_count
+FROM products p
+JOIN catalog_brand_origins o ON o.brand = p.brand
+JOIN product_skus s ON s.product_id = p.id AND s.is_active
+WHERE p.is_active AND p.status = 'active' AND o.origin_country <> ''
+GROUP BY o.origin_country, label
+HAVING bool_or(strpos(lower(o.search_terms),lower($2::text)) > 0)
+ORDER BY sku_count DESC, o.origin_country
+LIMIT $3::int
 `
 
-type GetCollectionBySlugParams struct {
-	Locale string
-	Slug   string
+type CountActiveSKUsByOriginParams struct {
+	Locale   string
+	Query    string
+	RowLimit int32
 }
 
-type GetCollectionBySlugRow struct {
-	ID          int64
-	Slug        string
-	Title       string
-	Description string
+type CountActiveSKUsByOriginRow struct {
+	OriginCountry string
+	Label         string
+	SkuCount      int64
 }
 
-func (q *Queries) GetCollectionBySlug(ctx context.Context, arg GetCollectionBySlugParams) (GetCollectionBySlugRow, error) {
-	row := q.db.QueryRow(ctx, getCollectionBySlug, arg.Locale, arg.Slug)
-	var i GetCollectionBySlugRow
-	err := row.Scan(
-		&i.ID,
-		&i.Slug,
-		&i.Title,
-		&i.Description,
-	)
-	return i, err
+func (q *Queries) CountActiveSKUsByOrigin(ctx context.Context, arg CountActiveSKUsByOriginParams) ([]CountActiveSKUsByOriginRow, error) {
+	rows, err := q.db.Query(ctx, countActiveSKUsByOrigin, arg.Locale, arg.Query, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountActiveSKUsByOriginRow{}
+	for rows.Next() {
+		var i CountActiveSKUsByOriginRow
+		if err := rows.Scan(&i.OriginCountry, &i.Label, &i.SkuCount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const getProductBySlug = `-- name: GetProductBySlug :one
@@ -56,7 +61,7 @@ SELECT
     p.slug,
     p.brand,
     p.manufacturer,
-    p.origin_country,
+    o.origin_country,
     p.vitola,
     p.length_mm,
     p.diameter_tenths_mm,
@@ -75,14 +80,13 @@ SELECT
     p.image_width,
     p.image_height,
     p.is_featured,
-    p.is_new_arrival,
-    p.created_at,
     COALESCE(pt_req.title, pt_en.title, pt_zh.title, p.slug) AS title,
     COALESCE(pt_req.short_description, pt_en.short_description, pt_zh.short_description, '') AS short_description,
     COALESCE(pt_req.description, pt_en.description, pt_zh.description, '') AS description,
-    COALESCE(pt_req.origin_label, pt_en.origin_label, pt_zh.origin_label, '') AS origin_label,
+    coalesce(o.labels ->> $1::text, o.origin_country)::text AS origin_label,
     COALESCE(pt_req.terroir_label, pt_en.terroir_label, pt_zh.terroir_label, '') AS terroir_label
 FROM products p
+JOIN catalog_brand_origins o ON o.brand = p.brand
 LEFT JOIN product_translations pt_req
     ON pt_req.product_id = p.id AND pt_req.locale = $1::text
 LEFT JOIN product_translations pt_zh
@@ -121,8 +125,6 @@ type GetProductBySlugRow struct {
 	ImageWidth       int32
 	ImageHeight      int32
 	IsFeatured       bool
-	IsNewArrival     bool
-	CreatedAt        time.Time
 	Title            string
 	ShortDescription string
 	Description      string
@@ -157,8 +159,6 @@ func (q *Queries) GetProductBySlug(ctx context.Context, arg GetProductBySlugPara
 		&i.ImageWidth,
 		&i.ImageHeight,
 		&i.IsFeatured,
-		&i.IsNewArrival,
-		&i.CreatedAt,
 		&i.Title,
 		&i.ShortDescription,
 		&i.Description,
@@ -247,201 +247,6 @@ func (q *Queries) GetSKUsByIDs(ctx context.Context, arg GetSKUsByIDsParams) ([]G
 			&i.ProductSlug,
 			&i.PrimaryImageKey,
 			&i.ProductTitle,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listCollectionProducts = `-- name: ListCollectionProducts :many
-SELECT
-    p.id,
-    p.slug,
-    p.brand,
-    p.manufacturer,
-    p.origin_country,
-    p.vitola,
-    p.length_mm,
-    p.diameter_tenths_mm,
-    p.ring_gauge,
-    p.strength_level,
-    p.smoking_duration,
-    p.aficionado_score,
-    p.journal_score,
-    p.rating_tenths,
-    p.review_count,
-    COALESCE(NULLIF(sku.image_key, ''), p.primary_image_key)::text AS primary_image_key,
-    CASE WHEN sku.image_key <> '' AND sku.image_width > 0 THEN sku.image_width ELSE p.image_width END::int AS image_width,
-    CASE WHEN sku.image_key <> '' AND sku.image_height > 0 THEN sku.image_height ELSE p.image_height END::int AS image_height,
-    p.is_featured,
-    p.is_new_arrival,
-    p.created_at,
-    cp.position,
-    COALESCE(pt_req.title, pt_en.title, pt_zh.title, p.slug) AS title,
-    COALESCE(pt_req.short_description, pt_en.short_description, pt_zh.short_description, '') AS short_description,
-    COALESCE(pt_req.origin_label, pt_en.origin_label, pt_zh.origin_label, '') AS origin_label,
-    sku.id AS default_sku_id,
-    sku.sticks_count,
-    sku.base_price_chf_cents,
-    sku.compare_at_chf_cents,
-    COALESCE((
-        SELECT SUM(s2.available_stock)
-        FROM product_skus s2
-        WHERE s2.product_id = p.id AND s2.is_active = TRUE
-    ), 0)::int AS total_available_stock
-FROM collection_membership cp
-INNER JOIN collections c ON c.id = cp.collection_id AND c.is_active = TRUE
-INNER JOIN products p ON p.id = cp.product_id AND p.is_active = TRUE AND p.status = 'active'
-LEFT JOIN product_translations pt_req
-    ON pt_req.product_id = p.id AND pt_req.locale = $1::text
-LEFT JOIN product_translations pt_zh
-    ON pt_zh.product_id = p.id AND pt_zh.locale = 'zh'
-LEFT JOIN product_translations pt_en
-    ON pt_en.product_id = p.id AND pt_en.locale = 'en'
-INNER JOIN product_skus sku
-    ON sku.product_id = p.id AND sku.is_default = TRUE AND sku.is_active = TRUE
-WHERE c.slug = $2::text
-ORDER BY cp.position ASC, p.id ASC
-`
-
-type ListCollectionProductsParams struct {
-	Locale         string
-	CollectionSlug string
-}
-
-type ListCollectionProductsRow struct {
-	ID                  int64
-	Slug                string
-	Brand               string
-	Manufacturer        string
-	OriginCountry       string
-	Vitola              string
-	LengthMm            int16
-	DiameterTenthsMm    int16
-	RingGauge           int16
-	StrengthLevel       int16
-	SmokingDuration     string
-	AficionadoScore     int16
-	JournalScore        int16
-	RatingTenths        int16
-	ReviewCount         int32
-	PrimaryImageKey     string
-	ImageWidth          int32
-	ImageHeight         int32
-	IsFeatured          bool
-	IsNewArrival        bool
-	CreatedAt           time.Time
-	Position            int32
-	Title               string
-	ShortDescription    string
-	OriginLabel         string
-	DefaultSkuID        int64
-	SticksCount         int16
-	BasePriceChfCents   int64
-	CompareAtChfCents   int64
-	TotalAvailableStock int32
-}
-
-func (q *Queries) ListCollectionProducts(ctx context.Context, arg ListCollectionProductsParams) ([]ListCollectionProductsRow, error) {
-	rows, err := q.db.Query(ctx, listCollectionProducts, arg.Locale, arg.CollectionSlug)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListCollectionProductsRow{}
-	for rows.Next() {
-		var i ListCollectionProductsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Slug,
-			&i.Brand,
-			&i.Manufacturer,
-			&i.OriginCountry,
-			&i.Vitola,
-			&i.LengthMm,
-			&i.DiameterTenthsMm,
-			&i.RingGauge,
-			&i.StrengthLevel,
-			&i.SmokingDuration,
-			&i.AficionadoScore,
-			&i.JournalScore,
-			&i.RatingTenths,
-			&i.ReviewCount,
-			&i.PrimaryImageKey,
-			&i.ImageWidth,
-			&i.ImageHeight,
-			&i.IsFeatured,
-			&i.IsNewArrival,
-			&i.CreatedAt,
-			&i.Position,
-			&i.Title,
-			&i.ShortDescription,
-			&i.OriginLabel,
-			&i.DefaultSkuID,
-			&i.SticksCount,
-			&i.BasePriceChfCents,
-			&i.CompareAtChfCents,
-			&i.TotalAvailableStock,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listCollectionsWithCount = `-- name: ListCollectionsWithCount :many
-SELECT
-    c.id,
-    c.slug,
-    COALESCE(ct_req.title, ct_en.title, ct_zh.title, c.slug) AS title,
-    COALESCE(ct_req.description, ct_en.description, ct_zh.description, '') AS description,
-    COUNT(p.id)::bigint AS product_count
-FROM collections c
-LEFT JOIN collection_translations ct_req
-    ON ct_req.collection_id = c.id AND ct_req.locale = $1::text
-LEFT JOIN collection_translations ct_zh
-    ON ct_zh.collection_id = c.id AND ct_zh.locale = 'zh'
-LEFT JOIN collection_translations ct_en
-    ON ct_en.collection_id = c.id AND ct_en.locale = 'en'
-LEFT JOIN collection_membership cp ON cp.collection_id = c.id
-LEFT JOIN products p ON p.id = cp.product_id AND p.is_active = TRUE AND p.status = 'active'
-WHERE c.is_active = TRUE
-GROUP BY c.id, c.slug, c.sort_order, ct_req.title, ct_en.title, ct_zh.title, ct_req.description, ct_en.description, ct_zh.description
-ORDER BY c.sort_order ASC, c.id ASC
-`
-
-type ListCollectionsWithCountRow struct {
-	ID           int64
-	Slug         string
-	Title        string
-	Description  string
-	ProductCount int64
-}
-
-func (q *Queries) ListCollectionsWithCount(ctx context.Context, locale string) ([]ListCollectionsWithCountRow, error) {
-	rows, err := q.db.Query(ctx, listCollectionsWithCount, locale)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListCollectionsWithCountRow{}
-	for rows.Next() {
-		var i ListCollectionsWithCountRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Slug,
-			&i.Title,
-			&i.Description,
-			&i.ProductCount,
 		); err != nil {
 			return nil, err
 		}
@@ -661,7 +466,7 @@ SELECT
     p.slug,
     p.brand,
     p.manufacturer,
-    p.origin_country,
+    o.origin_country,
     p.vitola,
     p.length_mm,
     p.diameter_tenths_mm,
@@ -676,21 +481,18 @@ SELECT
     CASE WHEN sku.image_key <> '' AND sku.image_width > 0 THEN sku.image_width ELSE p.image_width END::int AS image_width,
     CASE WHEN sku.image_key <> '' AND sku.image_height > 0 THEN sku.image_height ELSE p.image_height END::int AS image_height,
     p.is_featured,
-    p.is_new_arrival,
-    p.created_at,
+    (sku.listed_at BETWEEN now() - interval '168 hours' AND now())::boolean AS is_new_arrival,
+    sku.listed_at,
     COALESCE(pt_req.title, pt_en.title, pt_zh.title, p.slug) AS title,
     COALESCE(pt_req.short_description, pt_en.short_description, pt_zh.short_description, '') AS short_description,
-    COALESCE(pt_req.origin_label, pt_en.origin_label, pt_zh.origin_label, '') AS origin_label,
+    coalesce(o.labels ->> $1::text, o.origin_country)::text AS origin_label,
     sku.id AS default_sku_id,
     sku.sticks_count,
     sku.base_price_chf_cents,
     sku.compare_at_chf_cents,
-    COALESCE((
-        SELECT SUM(s2.available_stock)
-        FROM product_skus s2
-        WHERE s2.product_id = p.id AND s2.is_active = TRUE
-    ), 0)::int AS total_available_stock
+    sku.available_stock AS total_available_stock
 FROM products p
+JOIN catalog_brand_origins o ON o.brand = p.brand
 LEFT JOIN product_translations pt_req
     ON pt_req.product_id = p.id AND pt_req.locale = $1::text
 LEFT JOIN product_translations pt_zh
@@ -698,11 +500,11 @@ LEFT JOIN product_translations pt_zh
 LEFT JOIN product_translations pt_en
     ON pt_en.product_id = p.id AND pt_en.locale = 'en'
 INNER JOIN product_skus sku
-    ON sku.product_id = p.id AND sku.is_default = TRUE AND sku.is_active = TRUE
+    ON sku.product_id = p.id AND sku.is_active = TRUE
 WHERE p.is_active = TRUE
   AND p.status = 'active'
   AND p.id <> $2::bigint
-ORDER BY (p.brand = $3::text) DESC, (p.origin_country = $4::text) DESC, p.rating_tenths DESC, p.id ASC
+ORDER BY (p.brand = $3::text) DESC, (o.origin_country = $4::text) DESC, p.rating_tenths DESC, p.id ASC
 LIMIT $5::int
 `
 
@@ -735,7 +537,7 @@ type ListRelatedProductsRow struct {
 	ImageHeight         int32
 	IsFeatured          bool
 	IsNewArrival        bool
-	CreatedAt           time.Time
+	ListedAt            time.Time
 	Title               string
 	ShortDescription    string
 	OriginLabel         string
@@ -782,7 +584,7 @@ func (q *Queries) ListRelatedProducts(ctx context.Context, arg ListRelatedProduc
 			&i.ImageHeight,
 			&i.IsFeatured,
 			&i.IsNewArrival,
-			&i.CreatedAt,
+			&i.ListedAt,
 			&i.Title,
 			&i.ShortDescription,
 			&i.OriginLabel,
@@ -808,7 +610,7 @@ SELECT
     p.slug,
     p.brand,
     p.manufacturer,
-    p.origin_country,
+    o.origin_country,
     p.vitola,
     p.length_mm,
     p.diameter_tenths_mm,
@@ -823,21 +625,20 @@ SELECT
     CASE WHEN sku.image_key <> '' AND sku.image_width > 0 THEN sku.image_width ELSE p.image_width END::int AS image_width,
     CASE WHEN sku.image_key <> '' AND sku.image_height > 0 THEN sku.image_height ELSE p.image_height END::int AS image_height,
     p.is_featured,
-    p.is_new_arrival,
-    p.created_at,
+    (sku.listed_at BETWEEN now() - interval '168 hours' AND now())::boolean AS is_new_arrival,
+    sku.listed_at,
     COALESCE(pt_req.title, pt_en.title, pt_zh.title, p.slug) AS title,
     COALESCE(pt_req.short_description, pt_en.short_description, pt_zh.short_description, '') AS short_description,
-    COALESCE(pt_req.origin_label, pt_en.origin_label, pt_zh.origin_label, '') AS origin_label,
+    coalesce(o.labels ->> $1::text, o.origin_country)::text AS origin_label,
+    sku.sku_code, sku.packaging_label_zh, sku.packaging_label_en,
     sku.id AS default_sku_id,
     sku.sticks_count,
     sku.base_price_chf_cents,
     sku.compare_at_chf_cents,
-    COALESCE((
-        SELECT SUM(s2.available_stock)
-        FROM product_skus s2
-        WHERE s2.product_id = p.id AND s2.is_active = TRUE
-    ), 0)::int AS total_available_stock
+    sku.available_stock AS total_available_stock
 FROM products p
+JOIN catalog_brand_origins o ON o.brand = p.brand
+JOIN catalog_brands b ON b.name = p.brand
 LEFT JOIN product_translations pt_req
     ON pt_req.product_id = p.id AND pt_req.locale = $1::text
 LEFT JOIN product_translations pt_zh
@@ -845,37 +646,39 @@ LEFT JOIN product_translations pt_zh
 LEFT JOIN product_translations pt_en
     ON pt_en.product_id = p.id AND pt_en.locale = 'en'
 INNER JOIN product_skus sku
-    ON sku.product_id = p.id AND sku.is_default = TRUE AND sku.is_active = TRUE
+    ON sku.product_id = p.id AND sku.is_active = TRUE
 WHERE p.is_active = TRUE
   AND p.status = 'active'
   AND (NOT $2::boolean OR p.is_featured = TRUE)
-  AND (NOT $3::boolean OR p.is_new_arrival = TRUE)
+  AND (NOT $3::boolean OR sku.listed_at BETWEEN now() - interval '168 hours' AND now())
   AND (NOT $4::boolean OR sku.compare_at_chf_cents > sku.base_price_chf_cents)
   AND ($5::text = '' OR LOWER(p.brand) = LOWER($5::text))
-  AND ($6::text = '' OR UPPER(p.origin_country) = UPPER($6::text))
-  AND ($7::text = '' OR LOWER(p.vitola) = LOWER($7::text))
-  AND ($8::smallint = 0 OR p.strength_level = $8::smallint)
-  AND (
-      $9::text = ''
-      OR COALESCE(pt_req.title, pt_en.title, pt_zh.title, p.slug) ILIKE '%' || $9::text || '%'
-      OR COALESCE(pt_en.title, '') ILIKE '%' || $9::text || '%'
-      OR p.brand ILIKE '%' || $9::text || '%'
-      OR p.vitola ILIKE '%' || $9::text || '%'
-      OR p.slug ILIKE '%' || $9::text || '%'
+  AND ($6::text = '' OR LOWER(p.vitola) = LOWER($6::text))
+  AND ($7::smallint = 0 OR p.strength_level = $7::smallint)
+  AND NOT EXISTS (
+      SELECT FROM regexp_split_to_table(lower(trim($8::text)), '[[:space:]]+') AS words(term)
+      WHERE strpos(lower(concat_ws(' ', sku.sku_code, p.slug, p.brand, b.name_zh, b.name_en,
+          o.search_terms, array_to_string(b.tags, ' '), p.vitola,
+          pt_req.title, pt_zh.title, pt_en.title,
+          sku.packaging_label_zh, sku.packaging_label_en)), words.term) = 0
   )
-ORDER BY p.is_featured DESC, p.id ASC
+ORDER BY CASE WHEN $9::boolean THEN
+    (sku.compare_at_chf_cents - sku.base_price_chf_cents)::numeric / NULLIF(sku.compare_at_chf_cents,0)
+    END DESC NULLS LAST,
+    (lower(sku.sku_code) = lower(trim($8::text))) DESC,
+    p.is_featured DESC, p.id ASC, sku.id ASC
 `
 
 type SearchProductsParams struct {
-	Locale        string
-	FeaturedOnly  bool
-	NewOnly       bool
-	OnSaleOnly    bool
-	Brand         string
-	OriginCountry string
-	Vitola        string
-	Strength      int16
-	Query         string
+	Locale       string
+	FeaturedOnly bool
+	NewOnly      bool
+	OnSaleOnly   bool
+	Brand        string
+	Vitola       string
+	Strength     int16
+	Query        string
+	DiscountSort bool
 }
 
 type SearchProductsRow struct {
@@ -899,10 +702,13 @@ type SearchProductsRow struct {
 	ImageHeight         int32
 	IsFeatured          bool
 	IsNewArrival        bool
-	CreatedAt           time.Time
+	ListedAt            time.Time
 	Title               string
 	ShortDescription    string
 	OriginLabel         string
+	SkuCode             string
+	PackagingLabelZh    string
+	PackagingLabelEn    string
 	DefaultSkuID        int64
 	SticksCount         int16
 	BasePriceChfCents   int64
@@ -917,10 +723,10 @@ func (q *Queries) SearchProducts(ctx context.Context, arg SearchProductsParams) 
 		arg.NewOnly,
 		arg.OnSaleOnly,
 		arg.Brand,
-		arg.OriginCountry,
 		arg.Vitola,
 		arg.Strength,
 		arg.Query,
+		arg.DiscountSort,
 	)
 	if err != nil {
 		return nil, err
@@ -950,10 +756,13 @@ func (q *Queries) SearchProducts(ctx context.Context, arg SearchProductsParams) 
 			&i.ImageHeight,
 			&i.IsFeatured,
 			&i.IsNewArrival,
-			&i.CreatedAt,
+			&i.ListedAt,
 			&i.Title,
 			&i.ShortDescription,
 			&i.OriginLabel,
+			&i.SkuCode,
+			&i.PackagingLabelZh,
+			&i.PackagingLabelEn,
 			&i.DefaultSkuID,
 			&i.SticksCount,
 			&i.BasePriceChfCents,

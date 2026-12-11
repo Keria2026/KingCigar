@@ -3,17 +3,17 @@
 
 	@catalog {
 		method GET HEAD
-		path /v1/health /v1/store/config /v1/store/pages/* /v1/store/search /v1/products /v1/products/* /v1/collections /v1/collections/* /v1/reviews /v1/orders/*
+		path /v1/health /v1/store/config /v1/store/pages/* /v1/store/search /v1/products /v1/products/* /v1/brands /v1/reviews /v1/orders/*
 	}
 	handle @catalog {
 		reverse_proxy api:8082
 	}
 
-	@cartQuote {
+	@checkout {
 		method POST
-		path /v1/cart/quote
+		path /v1/cart/quote /v1/orders
 	}
-	handle @cartQuote {
+	handle @checkout {
 		reverse_proxy api:8082
 	}
 
@@ -42,7 +42,7 @@
 		}
 		respond @crossOriginWrite 403
 
-		@adminApi path /v1/admin/* /v1/agent/* /v1/auth/admin/login /v1/auth/agent/login /v1/store/config /v1/store/pages/* /v1/health
+		@adminApi path /v1/admin/* /v1/agent/* /v1/auth/admin/login /v1/auth/agent/login /v1/brands /v1/store/config /v1/store/pages/* /v1/health
 		handle @adminApi {
 			reverse_proxy api:8082
 		}

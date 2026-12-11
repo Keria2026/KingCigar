@@ -1,13 +1,12 @@
 import { Button, formatMinorAmount } from "@repo/ui";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ZoomIn } from "lucide-react";
-import { type ReactElement, useEffect, useState } from "react";
+import { type ReactElement, type ReactNode, useEffect, useState } from "react";
 import { ActionDialog } from "../../components/ui/admin-dialog";
 import { AdminSelect } from "../../components/ui/admin-select";
 import { Badge } from "../../components/ui/badge";
-import { Card } from "../../components/ui/card";
-import { Input } from "../../components/ui/input";
-import { adminApiClient, type ProductSummary, type SKUItem } from "../../lib/api";
+import { FilterSearch, ListPanel } from "../../components/ui/list-panel";
+import { adminApiClient, type SKUItem } from "../../lib/api";
 import { ADMIN_LABELS } from "../../lib/i18n";
 import { resolveAdminMediaUrl } from "../../lib/media";
 import { useAdminLang } from "../layout/admin-shell";
@@ -17,14 +16,16 @@ import { WorkspaceTable } from "../operations/table";
 
 /** Store-wide flat SKU & low-stock screening panel embedded inside the unified Catalog workspace. */
 export function AllSkusPanel({
-  products,
+  brand,
+  brandFilter,
   initialQuery = "",
   initialStockFilter = "all",
   onRefresh,
   onEditSku,
   onPreviewSku,
 }: {
-  products: readonly ProductSummary[];
+  brand: string;
+  brandFilter: ReactNode;
   initialQuery?: string;
   initialStockFilter?: "all" | "low" | "out";
   onRefresh: () => unknown;
@@ -36,14 +37,14 @@ export function AllSkusPanel({
   const zh = lang === "zh";
 
   const [queryText, setQueryText] = useState(initialQuery);
-  const [productFilter, setProductFilter] = useState<number>(0);
+
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all");
   const [stockFilter, setStockFilter] = useState<"all" | "low" | "out">(initialStockFilter);
 
   useEffect(() => {
     if (initialQuery) {
       setQueryText(initialQuery);
-      setProductFilter(0);
+
       setStatusFilter("all");
       setStockFilter("all");
     }
@@ -54,7 +55,7 @@ export function AllSkusPanel({
   }, [initialStockFilter]);
 
   const skusQuery = useQuery({
-    queryKey: ["admin-skus", lang, queryText, productFilter, statusFilter, stockFilter],
+    queryKey: ["admin-skus", lang, queryText, statusFilter, stockFilter],
     placeholderData: keepPreviousData,
     queryFn: async () => {
       const res = await adminApiClient.GET("/v1/admin/skus", {
@@ -62,7 +63,7 @@ export function AllSkusPanel({
           query: {
             locale: lang,
             q: queryText,
-            product_id: productFilter,
+
             status: statusFilter,
             stock: stockFilter,
           },
@@ -74,53 +75,45 @@ export function AllSkusPanel({
   });
 
   return (
-    <Card className="space-y-4">
-      <div className="admin-filter-bar grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
-        <Input
-          type="search"
-          aria-label={zh ? "搜索 SKU" : "Search SKUs"}
-          value={queryText}
-          onChange={(event) => setQueryText(event.target.value)}
-          placeholder={copy.searchPlaceholder}
-        />
-        <AdminSelect
-          label={zh ? "按商品筛选" : "Filter by product"}
-          hideLabel
-          value={productFilter}
-          onValueChange={setProductFilter}
-          options={[
-            { value: 0, label: copy.allProducts },
-            ...products.map((p) => ({ value: p.id, label: p.title })),
-          ]}
-        />
-        <AdminSelect
-          label={zh ? "按 SKU 状态筛选" : "Filter by SKU status"}
-          hideLabel
-          value={statusFilter}
-          onValueChange={setStatusFilter}
-          options={[
-            { value: "all", label: copy.allStatus },
-            { value: "active", label: copy.activeOnly },
-            { value: "inactive", label: copy.inactiveOnly },
-          ]}
-        />
-        <AdminSelect
-          label={zh ? "按库存筛选" : "Filter by stock"}
-          hideLabel
-          value={stockFilter}
-          onValueChange={setStockFilter}
-          options={[
-            { value: "all", label: copy.allStock },
-            { value: "low", label: copy.lowStockOnly },
-            { value: "out", label: copy.outStockOnly },
-          ]}
-        />
-      </div>
-
+    <ListPanel
+      label={zh ? "SKU 筛选" : "SKU filters"}
+      toolbarClassName="sku-filters"
+      filters={
+        <>
+          <FilterSearch
+            label={zh ? "搜索 SKU" : "Search SKUs"}
+            value={queryText}
+            onChange={setQueryText}
+            placeholder={copy.searchPlaceholder}
+          />
+          {brandFilter}
+          <AdminSelect
+            label={zh ? "上架状态" : "Listing status"}
+            value={statusFilter}
+            onValueChange={setStatusFilter}
+            options={[
+              { value: "all", label: copy.allStatus },
+              { value: "active", label: copy.activeOnly },
+              { value: "inactive", label: copy.inactiveOnly },
+            ]}
+          />
+          <AdminSelect
+            label={zh ? "库存" : "Stock"}
+            value={stockFilter}
+            onValueChange={setStockFilter}
+            options={[
+              { value: "all", label: copy.allStock },
+              { value: "low", label: copy.lowStockOnly },
+              { value: "out", label: copy.outStockOnly },
+            ]}
+          />
+        </>
+      }
+    >
       <QueryResult query={skusQuery} skeletonRows={6} skeletonColumns={6}>
         {(skus) => (
           <WorkspaceTable
-            rows={skus}
+            rows={brand ? skus.filter((sku) => sku.product_brand === brand) : skus}
             rowKey={(sku) => sku.id}
             emptyTitle={zh ? "没有匹配的 SKU" : "No matching SKUs"}
             emptyDescription={
@@ -130,7 +123,7 @@ export function AllSkusPanel({
             }
             columns={[
               {
-                label: zh ? "SKU / 雪茄品系" : "SKU / Cigar",
+                label: zh ? "SKU / 名称" : "SKU / Cigar",
                 sortValue: (sku) => sku.sku_code,
                 cell: (sku) => (
                   <div className="flex items-center gap-3">
@@ -145,7 +138,9 @@ export function AllSkusPanel({
                       className="group relative h-11 w-11 shrink-0 cursor-pointer overflow-hidden rounded-lg border border-[#ece8df] bg-[#f8f7f4] p-1 transition hover:border-[#0f2140]/45"
                     >
                       <img
-                        src={resolveAdminMediaUrl(sku.image_key || sku.product_image_key)}
+                        src={resolveAdminMediaUrl(
+                          sku.image_key || sku.product_image_key || "brand/cigar-wharf-logo.png",
+                        )}
                         alt={sku.product_title}
                         className="h-full w-full object-contain transition group-hover:scale-105"
                       />
@@ -156,6 +151,7 @@ export function AllSkusPanel({
                     <div className="min-w-0">
                       <p className="font-mono text-xs font-bold text-[#0f2140]">{sku.sku_code}</p>
                       <p className="truncate font-medium text-slate-700">{sku.product_title}</p>
+                      <p className="text-xs text-slate-500">{sku.product_brand}</p>
                     </div>
                   </div>
                 ),
@@ -167,7 +163,7 @@ export function AllSkusPanel({
                   <div>
                     <p className="font-semibold text-[#0f2140]">{sku.packaging_label}</p>
                     <p className="text-xs text-slate-600 tabular-nums">
-                      {sku.packaging_code} · {sku.sticks_count} {zh ? "支" : "sticks"}
+                      {sku.sticks_count} {zh ? "支" : "sticks"}
                     </p>
                   </div>
                 ),
@@ -287,7 +283,6 @@ export function AllSkusPanel({
                       label={copy.deleteButton}
                       variant="danger"
                       buttonSize="sm"
-                      disabled={sku.is_default}
                     >
                       {(close) => (
                         <ActionForm
@@ -322,6 +317,6 @@ export function AllSkusPanel({
           />
         )}
       </QueryResult>
-    </Card>
+    </ListPanel>
   );
 }

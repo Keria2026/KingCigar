@@ -5,8 +5,7 @@ import { Trash2 } from "lucide-react";
 import { type ReactElement, useEffect, useState } from "react";
 import { ActionDialog } from "../../components/ui/admin-dialog";
 import { Badge } from "../../components/ui/badge";
-import { Card } from "../../components/ui/card";
-import { Input } from "../../components/ui/input";
+import { FilterSearch, ListPanel } from "../../components/ui/list-panel";
 import { PageGuideButton } from "../../components/ui/page-guide";
 import { adminApiClient } from "../../lib/api";
 import { ORDER_STATUS_BADGES, packingPrefLabel, statusLabel } from "../../lib/badges";
@@ -90,176 +89,175 @@ export function OrdersPage(): ReactElement {
           <h1 className="text-2xl font-bold text-[#0f2140]">{copy.title}</h1>
           <PageGuideButton page="orders" />
         </div>
-        <Input
-          type="search"
-          aria-label={zh ? "搜索订单" : "Search orders"}
-          value={queryText}
-          onChange={(event) => setQueryText(event.target.value)}
-          placeholder={copy.searchPlaceholder}
-          className="w-full sm:w-80"
-        />
       </div>
 
-      <Card className="space-y-4">
-        <div className="kc-tabs-rail -mx-3 -my-2 px-3 py-2">
-          <GlassTabs
-            aria-label={zh ? "按订单状态筛选" : "Filter orders by status"}
-            size="sm"
-            value={statusFilter}
-            onValueChange={setStatusFilter}
-            highlightClassName="bg-white shadow-xs ring-1 ring-[#dcba83]/85"
-            className="w-max min-w-full whitespace-nowrap bg-[#eee9dd]"
-            options={statusTabs}
-          />
-        </div>
-
-        <div className={ordersQuery.isPlaceholderData ? "opacity-60 transition-opacity" : ""}>
-          <QueryResult query={ordersQuery} skeletonRows={6} skeletonColumns={6}>
-            {({ orders }) => (
-              <WorkspaceTable
-                rows={orders}
-                rowKey={(ord) => ord.id}
-                emptyTitle={zh ? "没有匹配的订单" : "No matching orders"}
-                emptyDescription={
-                  zh ? "尝试切换状态标签或清空搜索关键字。" : "Switch status tabs or clear search."
-                }
-                columns={[
-                  {
-                    label: zh ? "订单号" : "Order",
-                    sortValue: (ord) => ord.order_number,
-                    cell: (ord) => (
-                      <div>
-                        <button
-                          type="button"
-                          className="cursor-pointer whitespace-nowrap font-mono font-semibold text-[#0f2140] underline decoration-[#dcba83] underline-offset-4 hover:text-[#1e3872]"
-                          aria-haspopup="dialog"
-                          aria-label={`${copy.viewButton} ${ord.order_number}`}
-                          onClick={() => setSelectedOrderNumber(ord.order_number)}
-                        >
-                          {ord.order_number}
-                        </button>
-                        <p className="mt-0.5 text-xs text-slate-600 sm:hidden">
-                          {ord.customer_name}
-                        </p>
-                      </div>
-                    ),
-                  },
-                  {
-                    label: zh ? "收件人" : "Recipient",
-                    sortValue: (ord) => ord.customer_name,
-                    cell: (ord) => (
-                      <div>
-                        <p className="font-semibold text-[#0f2140]">{ord.customer_name}</p>
-                        <p className="text-xs text-slate-600">
-                          {ord.customer_phone} · {ord.shipping_city}
-                        </p>
-                      </div>
-                    ),
-                  },
-                  {
-                    label: zh ? "包装方式" : "Packing",
-                    cell: (ord) => (
-                      <span className="text-xs text-slate-700">
-                        {packingPrefLabel(ord.shipping_preference, lang)}
-                      </span>
-                    ),
-                  },
-                  {
-                    label: zh ? "状态" : "Status",
-                    sortValue: (ord) => ord.status,
-                    cell: (ord) => (
-                      <Badge
-                        className={
-                          ORDER_STATUS_BADGES[ord.status] ??
-                          "border-stone-200 bg-stone-50 text-slate-700"
-                        }
-                      >
-                        {statusLabel(ord.status, lang)}
-                      </Badge>
-                    ),
-                  },
-                  {
-                    label: zh ? "运单号" : "Tracking",
-                    cell: (ord) => (
-                      <span className="font-mono text-xs text-slate-700">
-                        {ord.tracking_number || "—"}
-                      </span>
-                    ),
-                  },
-                  {
-                    label: zh ? "结算金额" : "Settlement",
-                    align: "right",
-                    sortValue: (ord) => ord.settlement_cny_minor,
-                    cell: (ord) => (
-                      <span className="font-semibold text-[#0f2140]">
-                        {formatMinorAmount(ord.settlement_cny_minor, "CNY", lang)}
-                      </span>
-                    ),
-                  },
-                  {
-                    label: zh ? "操作" : "Actions",
-                    align: "right",
-                    cell: (ord) => (
-                      <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          aria-haspopup="dialog"
-                          onClick={() => setSelectedOrderNumber(ord.order_number)}
-                        >
-                          {zh ? "处理" : "Manage"}
-                        </Button>
-                        {ord.status === "cancelled" ? (
-                          <ActionDialog
-                            title={`${zh ? "删除已取消订单" : "Delete cancelled order"} · ${ord.order_number}`}
-                            label={
-                              <>
-                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                                <span>{zh ? "删除" : "Delete"}</span>
-                              </>
-                            }
-                            variant="danger"
-                          >
-                            {(close) => (
-                              <ActionForm
-                                onSuccess={close}
-                                label={zh ? "确认删除作废单" : "Confirm delete"}
-                                submitVariant="danger"
-                                successMessage={
-                                  zh ? "已取消作废订单已删除" : "Cancelled order deleted"
-                                }
-                                refresh={() =>
-                                  Promise.all([
-                                    queryClient.invalidateQueries({ queryKey: ["admin-orders"] }),
-                                    queryClient.invalidateQueries({ queryKey: ["admin-overview"] }),
-                                  ])
-                                }
-                                action={async () => {
-                                  requireSuccess(
-                                    await adminApiClient.DELETE("/v1/admin/orders/{order_number}", {
-                                      params: { path: { order_number: ord.order_number } },
-                                    }),
-                                  );
-                                }}
-                              >
-                                <p className="col-span-full text-sm text-slate-700">
-                                  {zh
-                                    ? `确定永久删除已取消订单「${ord.order_number}」（${ord.customer_name}）吗？仅支持清理未付作废单，此操作不可撤销。`
-                                    : `Permanently delete cancelled order "${ord.order_number}" (${ord.customer_name})? This cannot be undone.`}
-                                </p>
-                              </ActionForm>
-                            )}
-                          </ActionDialog>
-                        ) : null}
-                      </div>
-                    ),
-                  },
-                ]}
+      <ListPanel
+        label={zh ? "订单筛选" : "Order filters"}
+        filters={
+          <>
+            <FilterSearch
+              label={zh ? "搜索订单" : "Search orders"}
+              value={queryText}
+              onChange={setQueryText}
+              placeholder={copy.searchPlaceholder}
+            />
+            <div className="kc-tabs-rail col-span-full min-w-0 -mx-2 -my-1 px-2 py-1">
+              <GlassTabs
+                aria-label={zh ? "按订单状态筛选" : "Filter orders by status"}
+                size="sm"
+                value={statusFilter}
+                onValueChange={setStatusFilter}
+                highlightClassName="bg-white shadow-xs ring-1 ring-[#dcba83]/85"
+                className="w-max min-w-full whitespace-nowrap bg-[#eee9dd]"
+                options={statusTabs}
               />
-            )}
-          </QueryResult>
-        </div>
-      </Card>
+            </div>
+          </>
+        }
+      >
+        <QueryResult query={ordersQuery} skeletonRows={6} skeletonColumns={6}>
+          {({ orders }) => (
+            <WorkspaceTable
+              rows={orders}
+              rowKey={(ord) => ord.id}
+              emptyTitle={zh ? "没有匹配的订单" : "No matching orders"}
+              emptyDescription={
+                zh ? "尝试切换状态标签或清空搜索关键字。" : "Switch status tabs or clear search."
+              }
+              columns={[
+                {
+                  label: zh ? "订单号" : "Order",
+                  sortValue: (ord) => ord.order_number,
+                  cell: (ord) => (
+                    <div>
+                      <button
+                        type="button"
+                        className="cursor-pointer whitespace-nowrap font-mono font-semibold text-[#0f2140] underline decoration-[#dcba83] underline-offset-4 hover:text-[#1e3872]"
+                        aria-haspopup="dialog"
+                        aria-label={`${copy.viewButton} ${ord.order_number}`}
+                        onClick={() => setSelectedOrderNumber(ord.order_number)}
+                      >
+                        {ord.order_number}
+                      </button>
+                      <p className="mt-0.5 text-xs text-slate-600 sm:hidden">{ord.customer_name}</p>
+                    </div>
+                  ),
+                },
+                {
+                  label: zh ? "收件人" : "Recipient",
+                  sortValue: (ord) => ord.customer_name,
+                  cell: (ord) => (
+                    <div>
+                      <p className="font-semibold text-[#0f2140]">{ord.customer_name}</p>
+                      <p className="text-xs text-slate-600">
+                        {ord.customer_phone} · {ord.shipping_city}
+                      </p>
+                    </div>
+                  ),
+                },
+                {
+                  label: zh ? "包装方式" : "Packing",
+                  cell: (ord) => (
+                    <span className="text-xs text-slate-700">
+                      {packingPrefLabel(ord.shipping_preference, lang)}
+                    </span>
+                  ),
+                },
+                {
+                  label: zh ? "状态" : "Status",
+                  sortValue: (ord) => ord.status,
+                  cell: (ord) => (
+                    <Badge
+                      className={
+                        ORDER_STATUS_BADGES[ord.status] ??
+                        "border-stone-200 bg-stone-50 text-slate-700"
+                      }
+                    >
+                      {statusLabel(ord.status, lang)}
+                    </Badge>
+                  ),
+                },
+                {
+                  label: zh ? "运单号" : "Tracking",
+                  cell: (ord) => (
+                    <span className="font-mono text-xs text-slate-700">
+                      {ord.tracking_number || "—"}
+                    </span>
+                  ),
+                },
+                {
+                  label: zh ? "结算金额" : "Settlement",
+                  align: "right",
+                  sortValue: (ord) => ord.settlement_cny_minor,
+                  cell: (ord) => (
+                    <span className="font-semibold text-[#0f2140]">
+                      {formatMinorAmount(ord.settlement_cny_minor, "CNY", lang)}
+                    </span>
+                  ),
+                },
+                {
+                  label: zh ? "操作" : "Actions",
+                  align: "right",
+                  cell: (ord) => (
+                    <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        aria-haspopup="dialog"
+                        onClick={() => setSelectedOrderNumber(ord.order_number)}
+                      >
+                        {zh ? "处理" : "Manage"}
+                      </Button>
+                      {ord.status === "cancelled" ? (
+                        <ActionDialog
+                          title={`${zh ? "删除已取消订单" : "Delete cancelled order"} · ${ord.order_number}`}
+                          label={
+                            <>
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>{zh ? "删除" : "Delete"}</span>
+                            </>
+                          }
+                          variant="danger"
+                        >
+                          {(close) => (
+                            <ActionForm
+                              onSuccess={close}
+                              label={zh ? "确认删除作废单" : "Confirm delete"}
+                              submitVariant="danger"
+                              successMessage={
+                                zh ? "已取消作废订单已删除" : "Cancelled order deleted"
+                              }
+                              refresh={() =>
+                                Promise.all([
+                                  queryClient.invalidateQueries({ queryKey: ["admin-orders"] }),
+                                  queryClient.invalidateQueries({ queryKey: ["admin-overview"] }),
+                                ])
+                              }
+                              action={async () => {
+                                requireSuccess(
+                                  await adminApiClient.DELETE("/v1/admin/orders/{order_number}", {
+                                    params: { path: { order_number: ord.order_number } },
+                                  }),
+                                );
+                              }}
+                            >
+                              <p className="col-span-full text-sm text-slate-700">
+                                {zh
+                                  ? `确定永久删除已取消订单「${ord.order_number}」（${ord.customer_name}）吗？仅支持清理未付作废单，此操作不可撤销。`
+                                  : `Permanently delete cancelled order "${ord.order_number}" (${ord.customer_name})? This cannot be undone.`}
+                              </p>
+                            </ActionForm>
+                          )}
+                        </ActionDialog>
+                      ) : null}
+                    </div>
+                  ),
+                },
+              ]}
+            />
+          )}
+        </QueryResult>
+      </ListPanel>
 
       <OrderDetailDialog
         orderNumber={selectedOrderNumber}

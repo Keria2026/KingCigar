@@ -1,100 +1,38 @@
 "use client";
 
-import { RangeSlider } from "@repo/liquid-glass";
 import { Button, Checkbox, EmptyState, formatMinorAmount, Select } from "@repo/ui";
 import { Filter, RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, type ReactElement, useId, useMemo, useState, useTransition } from "react";
+import {
+  type FormEvent,
+  type ReactElement,
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+  useTransition,
+} from "react";
+import { MediaImage } from "@/components/media-image";
 import { getDictionary, type StoreLocale } from "../../i18n/config";
-import type { FilterFacetsDTO, ProductCardDTO } from "../../lib/api";
+import type { CatalogBrand, FilterFacetsDTO, ProductCardDTO } from "../../lib/api";
+import { brandLabel, defaultCatalogSort, discoveryText } from "../../lib/discovery";
+import { resolveMediaUrl } from "../../lib/media";
 import { ProductCard } from "./product-card";
-import { StrengthDots } from "./strength-dots";
 
 export interface ShopFilterState {
   q: string;
   brand: string;
   origin: string;
   vitola: string;
-  strength: number;
   onSale: boolean;
   newOnly: boolean;
   sort: string;
 }
 
-const ORIGIN_LABELS_ZH: Record<string, string> = {
-  CU: "古巴",
-  DO: "多米尼加",
-  NI: "尼加拉瓜",
-  HN: "洪都拉斯",
-  FR: "法国",
-  CH: "瑞士",
-  MX: "墨西哥",
-  EC: "厄瓜多尔",
-  CR: "哥斯达黎加",
-  US: "美国",
-  IT: "意大利",
-};
-
-const ORIGIN_LABELS_EN: Record<string, string> = {
-  CU: "Cuba",
-  DO: "Dominican Republic",
-  NI: "Nicaragua",
-  HN: "Honduras",
-  FR: "France",
-  CH: "Switzerland",
-  MX: "Mexico",
-  EC: "Ecuador",
-  CR: "Costa Rica",
-  US: "United States",
-  IT: "Italy",
-};
-
-const ORIGIN_LABELS_JA: Record<string, string> = {
-  CU: "キューバ",
-  DO: "ドミニカ共和国",
-  NI: "ニカラグア",
-  HN: "ホンジュラス",
-  FR: "フランス",
-  CH: "スイス",
-  MX: "メキシコ",
-  EC: "エクアドル",
-  CR: "コスタリカ",
-  US: "アメリカ",
-  IT: "イタリア",
-};
-
-const ORIGIN_LABELS_KO: Record<string, string> = {
-  CU: "쿠바",
-  DO: "도미니카 공화국",
-  NI: "니카라과",
-  HN: "온두라스",
-  FR: "프랑스",
-  CH: "스위스",
-  MX: "멕시코",
-  EC: "에콰도르",
-  CR: "코스타리카",
-  US: "미국",
-  IT: "이탈리아",
-};
-
-function formatOriginName(code: string, locale: StoreLocale): string {
-  const upper = code.trim().toUpperCase();
-  if (locale === "zh") {
-    return ORIGIN_LABELS_ZH[upper] ?? code;
-  }
-  if (locale === "ja") {
-    return ORIGIN_LABELS_JA[upper] ?? code;
-  }
-  if (locale === "ko") {
-    return ORIGIN_LABELS_KO[upper] ?? code;
-  }
-  return ORIGIN_LABELS_EN[upper] ?? code;
-}
-
 /**
  * Faceted luxury cigar catalog browser with localized origin labels, Radix Checkbox/Select,
- * removable filter chips, WebGL2 RangeSlider budget filter, mobile filter toggle, and transition feedback.
+ * removable filter chips, budget slider, mobile filter toggle, and transition feedback.
  */
 export function ShopBrowser({
   locale,
@@ -104,7 +42,7 @@ export function ShopBrowser({
   products,
   facets,
   filters,
-  collectionLinks,
+  brands,
 }: {
   locale: StoreLocale;
   title: string;
@@ -113,7 +51,7 @@ export function ShopBrowser({
   products: ProductCardDTO[];
   facets: FilterFacetsDTO;
   filters: ShopFilterState;
-  collectionLinks?: { slug: string; label: string }[];
+  brands: CatalogBrand[];
 }): ReactElement {
   const router = useRouter();
   const copy = getDictionary(locale);
@@ -137,22 +75,30 @@ export function ShopBrowser({
         : locale === "ko"
           ? "목록 업데이트 중…"
           : "Updating…";
+  const text = discoveryText[locale];
+  const selectedOriginLabel =
+    facets.origins.find((origin) => origin.value.toLowerCase() === filters.origin.toLowerCase())
+      ?.label ??
+    (/^[a-z]{2}$/i.test(filters.origin)
+      ? new Intl.DisplayNames([locale], { type: "region" }).of(filters.origin.toUpperCase())
+      : filters.origin) ??
+    filters.origin;
+  const brandByKey = new Map(brands.map((b) => [b.name, b]));
+  const displayBrand = (key: string) => {
+    const b = brandByKey.get(key);
+    return b ? brandLabel(b, locale) : key;
+  };
   const searchInputId = useId();
   const [searchInput, setSearchInput] = useState(filters.q);
+  useEffect(() => setSearchInput(filters.q), [filters.q]);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
 
   // Compute integer budget ceiling from displayed catalog currency (strict zero-float arithmetic).
   const displayCurrency = products[0]?.currency ?? "CNY";
-  const maxCatalogMinor = useMemo(
-    () => products.reduce((highest, item) => Math.max(highest, item.sale_price_minor), 0),
-    [products],
-  );
-  const maxCatalogMajor = useMemo(() => {
-    if (maxCatalogMinor <= 0) return 0;
-    const rawMajor = Math.ceil(maxCatalogMinor / 100);
-    return Math.ceil(rawMajor / 50) * 50;
-  }, [maxCatalogMinor]);
+  const highestPrice = Math.ceil(facets.max_price_minor / 100);
+  const budgetStep = highestPrice >= 100 ? 50 : 1;
+  const maxCatalogMajor = Math.ceil(highestPrice / budgetStep) * budgetStep;
 
   const [budgetCapMajor, setBudgetCapMajor] = useState<number | null>(null);
   const effectiveBudgetCap =
@@ -183,21 +129,20 @@ export function ShopBrowser({
     if (merged.vitola) {
       params.set("vitola", merged.vitola);
     }
-    if (merged.strength > 0) {
-      params.set("strength", String(merged.strength));
-    }
     if (merged.onSale) {
       params.set("on_sale", "1");
     }
     if (merged.newOnly) {
       params.set("new", "1");
     }
-    if (merged.sort && merged.sort !== "featured") {
+    const defaultSort = defaultCatalogSort(merged.onSale, merged.newOnly);
+    const previousDefault = defaultCatalogSort(filters.onSale, filters.newOnly);
+    if (merged.sort !== defaultSort && (next.sort || merged.sort !== previousDefault)) {
       params.set("sort", merged.sort);
     }
     const qs = params.toString();
     startTransition(() => {
-      router.push(qs ? `${basePath}?${qs}` : basePath);
+      router.push(qs ? `${basePath}?${qs}` : basePath, { scroll: false });
     });
   };
 
@@ -214,6 +159,19 @@ export function ShopBrowser({
     navigateWith({ q: searchInput });
   };
 
+  const showOriginCards =
+    effectiveBudgetCap === null &&
+    !filters.origin &&
+    !filters.brand &&
+    !filters.q &&
+    facets.origins.length > 0;
+  const showBrandChoices =
+    effectiveBudgetCap === null && !!filters.origin && !filters.brand && facets.brands.length > 0;
+  const locationTitle = filters.brand
+    ? displayBrand(filters.brand)
+    : filters.origin
+      ? selectedOriginLabel
+      : title;
   const activeChips: Array<{ id: string; label: string; onRemove: () => void }> = [];
   if (filters.q) {
     activeChips.push({
@@ -228,14 +186,14 @@ export function ShopBrowser({
   if (filters.origin) {
     activeChips.push({
       id: "origin",
-      label: `${copy.shop.originLabel}: ${formatOriginName(filters.origin, locale)}`,
+      label: `${copy.shop.originLabel}: ${selectedOriginLabel}`,
       onRemove: () => navigateWith({ origin: "" }),
     });
   }
   if (filters.brand) {
     activeChips.push({
       id: "brand",
-      label: `${copy.shop.brandLabel}: ${filters.brand}`,
+      label: `${copy.shop.brandLabel}: ${displayBrand(filters.brand)}`,
       onRemove: () => navigateWith({ brand: "" }),
     });
   }
@@ -244,13 +202,6 @@ export function ShopBrowser({
       id: "vitola",
       label: `${copy.shop.vitolaLabel}: ${filters.vitola}`,
       onRemove: () => navigateWith({ vitola: "" }),
-    });
-  }
-  if (filters.strength > 0) {
-    activeChips.push({
-      id: "strength",
-      label: `${copy.shop.strengthLabel}: ${filters.strength}+`,
-      onRemove: () => navigateWith({ strength: 0 }),
     });
   }
   if (filters.onSale) {
@@ -288,12 +239,31 @@ export function ShopBrowser({
               {copy.shop.breadcrumbHome}
             </Link>
             <span aria-hidden="true">/</span>
-            <span className="min-w-0 wrap-anywhere text-slate-200">{title}</span>
+            {filters.brand || filters.origin ? (
+              <>
+                <Link className="hover:underline" href={basePath}>
+                  {title}
+                </Link>
+                <span aria-hidden="true">/</span>
+              </>
+            ) : null}
+            {filters.origin && filters.brand ? (
+              <>
+                <Link
+                  className="hover:underline"
+                  href={`${basePath}?origin=${encodeURIComponent(filters.origin)}`}
+                >
+                  {selectedOriginLabel}
+                </Link>
+                <span aria-hidden="true">/</span>
+              </>
+            ) : null}
+            <span className="min-w-0 wrap-anywhere text-slate-200">{locationTitle}</span>
           </nav>
           <h1 className="wrap-anywhere font-serif text-3xl font-semibold tracking-wide text-white sm:text-4xl">
-            {title}
+            {locationTitle}
           </h1>
-          {subtitle ? (
+          {subtitle && !filters.origin && !filters.brand ? (
             <p className="mt-2 max-w-2xl wrap-anywhere text-sm leading-relaxed text-slate-200">
               {subtitle}
             </p>
@@ -360,7 +330,7 @@ export function ShopBrowser({
                     type="search"
                     value={searchInput}
                     onChange={(event) => setSearchInput(event.target.value)}
-                    placeholder={copy.searchPlaceholder}
+                    placeholder={text.search}
                     className="min-h-10 w-full rounded-lg border border-[#d6d0c4] bg-white px-3 text-sm text-[#0f2140] focus:border-[#0f2140] focus:outline-none"
                   />
                   <Button
@@ -373,6 +343,36 @@ export function ShopBrowser({
                   </Button>
                 </div>
               </form>
+
+              {/* Origin Facets (Localized Human Names) */}
+              {facets.origins.length > 0 ? (
+                <fieldset className="mt-4 min-w-0 border-t border-[#e8e3d9] pt-4">
+                  <legend className="float-left mb-2 w-full text-xs font-bold tracking-wider text-[#0f2140]">
+                    {copy.shop.originLabel}
+                  </legend>
+                  <div className="clear-both max-h-52 space-y-1 overflow-y-auto text-sm">
+                    {facets.origins.map((origin) => {
+                      const active = filters.origin.toLowerCase() === origin.value.toLowerCase();
+                      return (
+                        <button
+                          key={origin.value}
+                          aria-pressed={active}
+                          type="button"
+                          onClick={() => navigateWith({ origin: active ? "" : origin.value })}
+                          className={`flex min-h-9 w-full cursor-pointer items-center justify-between rounded-lg px-2.5 text-left transition ${
+                            active
+                              ? "bg-[#19263f] font-semibold text-[#dcba83]"
+                              : "text-slate-700 hover:bg-white hover:text-[#0f2140]"
+                          }`}
+                        >
+                          <span>{origin.label || origin.value}</span>
+                          <span className="text-xs tabular-nums opacity-80">{origin.count}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              ) : null}
 
               {/* Quick Boolean Flags */}
               <div className="mt-4 space-y-1 border-t border-[#e8e3d9] pt-4">
@@ -390,8 +390,8 @@ export function ShopBrowser({
                 />
               </div>
 
-              {/* Liquid Glass Budget Cap Slider */}
-              {maxCatalogMajor >= 100 ? (
+              {/* Budget cap in whole currency units */}
+              {maxCatalogMajor > 0 ? (
                 <fieldset
                   aria-label={maxBudgetLabel}
                   className="m-0 mt-4 min-w-0 border-0 border-t border-[#e8e3d9] px-0 pb-0 pt-4"
@@ -406,54 +406,36 @@ export function ShopBrowser({
                         : anyLabel}
                     </span>
                   </div>
-                  <RangeSlider
-                    value={effectiveBudgetCap ?? maxCatalogMajor}
-                    onChange={(val) => {
-                      const snapped = Math.round(val);
-                      setBudgetCapMajor(snapped >= maxCatalogMajor ? null : snapped);
-                    }}
-                    min={50}
+                  <input
+                    type="range"
+                    aria-label={maxBudgetLabel}
+                    aria-valuetext={
+                      effectiveBudgetCap === null
+                        ? anyLabel
+                        : formatMinorAmount(effectiveBudgetCap * 100, displayCurrency, locale)
+                    }
+                    min={0}
                     max={maxCatalogMajor}
-                    step={50}
-                    size="sm"
-                    color="#0f2140"
-                    showValue={false}
-                    label=""
+                    step={budgetStep}
+                    value={effectiveBudgetCap ?? maxCatalogMajor}
+                    onChange={(event) => {
+                      const limit = event.currentTarget.valueAsNumber;
+                      setBudgetCapMajor(limit >= maxCatalogMajor ? null : limit);
+                    }}
+                    className="block h-8 w-full cursor-pointer appearance-auto accent-[#19263f] focus-visible:outline-2 focus-visible:outline-offset-2"
                   />
+                  <div
+                    aria-hidden="true"
+                    className="flex justify-between text-xs tabular-nums text-stone-600"
+                  >
+                    <span>{formatMinorAmount(0, displayCurrency, locale)}</span>
+                    <span>{formatMinorAmount(maxCatalogMajor * 100, displayCurrency, locale)}</span>
+                  </div>
                 </fieldset>
               ) : null}
 
-              {/* Origin Facets (Localized Human Names) */}
-              {facets.origins.length > 0 ? (
-                <div className="mt-4 border-t border-[#e8e3d9] pt-4">
-                  <p className="mb-2 text-xs font-bold tracking-wider text-[#0f2140]">
-                    {copy.shop.originLabel}
-                  </p>
-                  <div className="space-y-1 text-sm">
-                    {facets.origins.map((origin) => {
-                      const active = filters.origin === origin.value;
-                      return (
-                        <button
-                          key={origin.value}
-                          type="button"
-                          onClick={() => navigateWith({ origin: active ? "" : origin.value })}
-                          className={`flex min-h-9 w-full cursor-pointer items-center justify-between rounded-lg px-2.5 text-left transition ${
-                            active
-                              ? "bg-[#19263f] font-semibold text-[#dcba83]"
-                              : "text-slate-700 hover:bg-white hover:text-[#0f2140]"
-                          }`}
-                        >
-                          <span>{formatOriginName(origin.value, locale)}</span>
-                          <span className="text-xs tabular-nums opacity-80">{origin.count}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ) : null}
-
               {/* Brand Facets */}
-              {facets.brands.length > 0 ? (
+              {!showBrandChoices && facets.brands.length > 0 ? (
                 <div className="mt-4 border-t border-[#e8e3d9] pt-4">
                   <p className="mb-2 text-xs font-bold tracking-wider text-[#0f2140]">
                     {copy.shop.brandLabel}
@@ -461,6 +443,7 @@ export function ShopBrowser({
                   <div className="max-h-52 space-y-1 overflow-y-auto pr-1 text-sm">
                     {facets.brands.map((brand) => {
                       const active = filters.brand === brand.value;
+                      const info = brandByKey.get(brand.value);
                       return (
                         <button
                           key={brand.value}
@@ -472,7 +455,18 @@ export function ShopBrowser({
                               : "text-slate-700 hover:bg-white hover:text-[#0f2140]"
                           }`}
                         >
-                          <span className="truncate">{brand.value}</span>
+                          <span className="text-left">
+                            {displayBrand(brand.value)}
+                            <small className="block">
+                              {[
+                                info?.name_en !== displayBrand(brand.value) && info?.name_en,
+                                info?.origin,
+                                ...(info?.tags ?? []),
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </small>
+                          </span>
                           <span className="text-xs tabular-nums opacity-80">{brand.count}</span>
                         </button>
                       );
@@ -508,56 +502,67 @@ export function ShopBrowser({
                   </div>
                 </div>
               ) : null}
-
-              {/* Strength 1-5 */}
-              <div className="mt-4 border-t border-[#e8e3d9] pt-4">
-                <p className="mb-2 text-xs font-bold tracking-wider text-[#0f2140]">
-                  {copy.shop.strengthLabel}
-                </p>
-                <div className="space-y-1">
-                  {[5, 4, 3, 2].map((lvl) => {
-                    const active = filters.strength === lvl;
-                    return (
-                      <button
-                        key={lvl}
-                        type="button"
-                        onClick={() => navigateWith({ strength: active ? 0 : lvl })}
-                        className={`flex min-h-9 w-full cursor-pointer items-center justify-between rounded-lg px-2.5 text-xs transition ${
-                          active ? "bg-[#e9e3d7] font-bold text-[#0f2140]" : "hover:bg-white"
-                        }`}
-                      >
-                        <StrengthDots level={lvl} label={copy.shop.strengthLabel} />
-                        <span className="text-xs text-slate-600 tabular-nums">{lvl}+</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
             </div>
-
-            {collectionLinks && collectionLinks.length > 0 ? (
-              <div className="rounded-xl border border-[#e5e1d8] bg-white p-4.5">
-                <p className="mb-2.5 text-xs font-bold tracking-wider text-[#0f2140]">
-                  {copy.megaMenu.curatedHeading}
-                </p>
-                <ul className="space-y-2 text-sm">
-                  {collectionLinks.map((col) => (
-                    <li key={col.slug}>
-                      <Link
-                        href={`/${locale}/collections/${col.slug}`}
-                        className="text-[#1e3872] hover:text-[#7c6131]"
-                      >
-                        {col.label}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
           </aside>
 
           {/* Right Product Grid & Sort Controls */}
           <div className="lg:col-span-9">
+            {showOriginCards && (
+              <section aria-label={text.origins} className="mb-6">
+                <h2 className="mb-3 font-serif text-xl font-semibold">{text.origins}</h2>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
+                  {facets.origins.map((origin) => {
+                    const sample = products.find(
+                      (p) => p.origin_country === origin.value && p.primary_image_key,
+                    );
+                    return (
+                      <button
+                        type="button"
+                        key={origin.value}
+                        onClick={() => navigateWith({ origin: origin.value })}
+                        className="group flex min-h-20 items-center gap-2 overflow-hidden rounded-lg border border-[#ded8cc] bg-[#faf8f4] px-2 text-left hover:border-[#947447] focus-visible:outline-2"
+                      >
+                        {sample && (
+                          <MediaImage
+                            src={resolveMediaUrl(sample.primary_image_key)}
+                            alt=""
+                            width={48}
+                            height={64}
+                            className="h-16 w-12 shrink-0 object-contain"
+                          />
+                        )}
+                        <span>
+                          <strong className="block text-sm text-[#19263f]">
+                            {origin.label || origin.value}
+                          </strong>
+                          <small className="text-stone-600">
+                            {origin.count} {copy.shop.resultsCount}
+                          </small>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+            {showBrandChoices && (
+              <section aria-label={text.brands} className="mb-5">
+                <h2 className="mb-3 font-serif text-xl font-semibold">{text.brands}</h2>
+                <div className="flex flex-wrap gap-2">
+                  {facets.brands.map((b) => (
+                    <button
+                      type="button"
+                      key={b.value}
+                      onClick={() => navigateWith({ brand: b.value })}
+                      className="rounded-lg border border-[#d9d2c5] bg-white px-3 py-2 text-sm font-semibold hover:border-[#947447]"
+                    >
+                      {displayBrand(b.value)}{" "}
+                      <span className="ml-1 font-normal text-stone-600">{b.count}</span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#e5e1d8] pb-4">
               <div className="flex items-center gap-3">
                 <p className="text-sm font-semibold text-[#0f2140] tabular-nums">
@@ -630,8 +635,13 @@ export function ShopBrowser({
                 />
               ) : (
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
-                  {visibleProducts.map((product) => (
-                    <ProductCard key={product.id} product={product} locale={locale} />
+                  {visibleProducts.map((product, index) => (
+                    <ProductCard
+                      key={product.id}
+                      product={product}
+                      locale={locale}
+                      eager={index < 4}
+                    />
                   ))}
                 </div>
               )}

@@ -24,6 +24,14 @@
   --mc-border: #e5e1d8;
 }
 
+.store-search-field:has(input:focus-visible) {
+  outline: 2px solid var(--mc-gold);
+  outline-offset: 2px;
+}
+.store-search-field input:focus-visible {
+  outline: none;
+}
+
 @layer base {
   html {
     color: var(--mc-body);
@@ -48,10 +56,10 @@
   }
 
   html body[data-scroll-locked] {
-    margin-right: 0 !important;
-    padding-right: 0 !important;
-    overflow: visible !important;
-    --removed-body-scroll-bar-size: 0px !important;
+    margin-right: 0;
+    padding-right: 0;
+    overflow: visible;
+    --removed-body-scroll-bar-size: 0px;
   }
 
   h1,

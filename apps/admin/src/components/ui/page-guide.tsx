@@ -7,8 +7,8 @@ import { AdminDialog } from "./admin-dialog";
 type PageGuideId =
   | "overview"
   | "orders"
+  | "brands"
   | "catalog"
-  | "collections"
   | "customers"
   | "marketing"
   | "storefront"
@@ -78,63 +78,41 @@ const PAGE_GUIDES: Record<PageGuideId, { zh: GuideCopy; en: GuideCopy }> = {
       ],
     },
   },
-  catalog: {
+  brands: {
     zh: {
-      title: "商品与规格",
-      summary:
-        "一站式管理雪茄商品、各包装规格（SKU）、图片主图与可售库存：系列（分类）→ 商品（款式）→ SKU（包装/价格/库存）。",
-      howTo: [
-        "点击「新增商品」两步即可建好商品和首个包装规格；直接在每行点击「上架 / 下架」控制前台显示。",
-        "点击每行的「N 个规格 ▾」直接展开该雪茄的所有包装规格，在行内完成调库存、换主图、改价或「+ 新增包装规格」。",
-        "切换到「全部规格与低库存」页签可跨商品快速筛查低库存/缺货 SKU。",
-      ],
-      impacts: [
-        "「上架/下架」、售价、主图与库存变动会立即同步到前台商品页与结账报价。",
-        "存在历史订单的商品/规格受保护不可删，可改为「下架/归档」；无历史订单的可直接删除。",
-      ],
+      title: "品牌管理",
+      summary: "维护商城品牌资料。",
+      howTo: ["新增品牌或编辑产地与标签。", "点击「查看 SKU」查看该品牌的商品。"],
+      impacts: ["商城展示有在售 SKU 的品牌。"],
     },
     en: {
-      title: "Products & SKUs",
-      summary:
-        "Manage cigars alongside their packaging SKUs, images, prices, and stock in one unified workspace.",
+      title: "Brand management",
+      summary: "Maintain storefront brand profiles.",
       howTo: [
-        "Click New Product to create a cigar with its default SKU, and toggle On/Off right in the row.",
-        "Click the N SKUs button on any row to expand its packaging variants inline for pricing, media, and stock.",
-        "Switch to All SKUs & Stock to screen low-stock or out-of-stock variants store-wide.",
+        "Create brands and edit their origin and tags.",
+        "Select View SKUs to see the brand’s listings.",
       ],
-      impacts: [
-        "Visibility, prices, primary images, and stock immediately update the storefront and checkout.",
-        "Products/SKUs referenced by historical orders cannot be deleted; unpublish or archive them instead.",
-      ],
+      impacts: ["Brands with active SKUs appear in the storefront."],
     },
   },
-  collections: {
+  catalog: {
     zh: {
-      title: "商品系列",
-      summary:
-        "商品系列就是前台的分类/专题分组（如「古巴雪茄」「特别促销」），用来把商品整理展示给买家。",
+      title: "SKU 管理",
+      summary: "每个 SKU 都有独立的详情页、售价和库存。",
       howTo: [
-        "点击「创建系列」或「编辑系列」，默认直接勾选包含哪些雪茄商品（简单直观）。",
-        "如需按产区、品牌或价格上限动态收录，可将选品方式切到「按条件自动收录（高级）」。",
-        "通过「前台启用显示」控制展示与隐藏，不再需要的系列可直接「删除」。",
+        "选择品牌，点击「新增 SKU」填写名称、编码和售价。",
+        "在 SKU 行里编辑图片、包装和上架状态，或直接调整库存。",
       ],
-      impacts: [
-        "直接控制前台菜单分类与对应 `/collections/{slug}` 专区的商品列表。",
-        "一个商品可同时加入多个系列；删除系列只删分组本身，绝不会删除任何商品。",
-      ],
+      impacts: ["顾客可以按品牌筛选，并直接购买选中的 SKU。"],
     },
     en: {
-      title: "Collections",
-      summary: "Storefront categories and curated themes that group products for shoppers.",
+      title: "SKU management",
+      summary: "Each SKU has its own listing, price and inventory.",
       howTo: [
-        "Create or edit a collection and check the cigars to include using the visual picker.",
-        "Optionally switch to Automated rules (Advanced) for dynamic origin/brand/price matching.",
-        "Toggle visibility or delete unused collections anytime.",
+        "Select a brand and use New SKU to enter a name, code and price.",
+        "Use the row actions to edit a listing or adjust stock.",
       ],
-      impacts: [
-        "Directly controls storefront navigation and collection landing pages.",
-        "Deleting a collection removes only the grouping — never the products inside.",
-      ],
+      impacts: ["Customers can filter by brand and buy the selected SKU."],
     },
   },
   customers: {
@@ -168,77 +146,76 @@ const PAGE_GUIDES: Record<PageGuideId, { zh: GuideCopy; en: GuideCopy }> = {
   },
   marketing: {
     zh: {
-      title: "营销与折扣",
-      summary: "创建前台结账优惠码与 UTM 推广活动，追踪各渠道带来的成交额。",
+      title: "优惠码",
+      summary: "管理顾客可在结账时使用的优惠码。",
       howTo: [
-        "在「优惠码」区创建百分比折扣、人民币固定减免或免运费券，并设置最低消费门槛与次数上限。",
-        "在「营销活动」区绑定推广渠道、优惠码、人民币预算与 UTM 参数，复制推广链接投放。",
-        "可随时停用/删除优惠码；尚无归因订单的营销活动可直接「删除」，有归因订单的活动请改为暂停/已结束。",
+        "创建百分比折扣、人民币固定减免或免运费券，并设置最低消费门槛与次数上限。",
+        "在优惠码列表中编辑、停用或删除优惠码。",
       ],
-      impacts: [
-        "启用中的优惠码可立即在前台结账页输入生效，按人民币精确抵扣订单金额。",
-        "买家通过带 `utm_campaign` 的推广链接下单后，成交单数与归因销售额会自动累计到对应活动。",
-      ],
+      impacts: ["启用的优惠码会立即在商城结账页生效。"],
     },
     en: {
-      title: "Marketing & Discounts",
-      summary: "Manage storefront promo codes and UTM campaigns with live revenue attribution.",
+      title: "Discount codes",
+      summary: "Manage the codes customers can apply at checkout.",
       howTo: [
-        "Create percentage, fixed CNY, or free-shipping codes with min spend and usage caps.",
-        "Set up campaigns with CNY budgets, channels, and UTM tags; share the generated landing link.",
-        "Disable codes or pause campaigns at any time.",
+        "Create percentage, fixed CNY, or free-shipping codes with minimum spend and usage limits.",
+        "Edit, disable, or delete a code from the list.",
       ],
-      impacts: [
-        "Active discount codes immediately work at storefront checkout.",
-        "Orders placed via UTM links attribute revenue and order count to the matching campaign.",
-      ],
+      impacts: ["Active discount codes take effect immediately at checkout."],
     },
   },
   storefront: {
     zh: {
       title: "店铺与渠道",
-      summary: "配置前台主题配色、顶部公告、首页模块显隐、销售渠道同步及静态政策正文。",
+      summary:
+        "通过真实商城预览装修首页页眉、Banner、内容模块与页脚，并管理销售渠道及静态政策正文。",
       howTo: [
-        "点击「编辑商城外观」调整主题风格、中英文顶栏公告、主视觉标题及首页 4 个区块开关。",
-        "在「销售渠道」中控制线上商城、线下 POS 等渠道的启停与库存同步。",
-        "在「服务与保障内容页」按语言自定义海淘清关、正品保证、湿度保障等正文，可随时恢复默认。",
+        "在 Puck 画布上拖动模块调整顺序，或把图文模块拖到插入线处。点击内容区标题可直接改字。",
+        "悬停并点击原文直接输入。图片上的更换按钮可以上传素材，链接图标可修改跳转地址。",
+        "点击「保存草稿」保留工作进度，确认影响范围后点击「发布上线」；需要还原时选择「放弃修改」。",
+        "在「销售渠道」中控制渠道启停与库存同步，在「服务与保障内容页」维护政策正文。",
       ],
-      impacts: ["保存后立即影响前台商城首页布局、公告条、色系及对应 `/pages/{slug}` 政策页展示。"],
+      impacts: [
+        "草稿只影响后台预览；发布后才会修改正式首页布局、Banner、公告、页眉页脚与主题。",
+        "装修保存带版本校验，若其他管理员已先保存，需要加载最新版本后再继续，避免覆盖他人工作。",
+      ],
     },
     en: {
       title: "Store & Channels",
       summary:
-        "Customize storefront theme, announcements, homepage sections, channels, and policy pages.",
+        "Visually decorate the homepage header, hero, sections and footer with a real storefront preview, plus channels and policy pages.",
       howTo: [
-        "Click Edit storefront appearance to toggle homepage sections and update announcements.",
-        "Manage channel activation and stock sync flags under Sales Channels.",
-        "Override localized policy pages (shipping, authenticity, etc.) or reset to built-in copy.",
+        "Drag sections on the Puck canvas or drop a content block at an insertion line. Click text to edit in place. Use the image or link controls on the canvas to replace media and destinations.",
+        "Edit localized copy, carousel media, links and visibility while the live preview updates immediately.",
+        "Save a draft, review the affected regions, then Publish. Discard returns to the published revision.",
+        "Manage sales channels and localized policy pages below the visual editor.",
       ],
       impacts: [
-        "Changes take effect immediately across the storefront layout, banners, and policy pages.",
+        "Drafts only affect the admin preview; publishing updates the public homepage, header, footer and theme.",
+        "Revision checks prevent one operator from silently overwriting another operator's saved work.",
       ],
     },
   },
   agents: {
     zh: {
       title: "代理与佣金",
-      summary: "管理一级/二级分销代理架构、返佣比例、逐单毛利报表及佣金结算。",
+      summary: "管理多级代理关系、返佣比例、逐单毛利报表及佣金结算。",
       howTo: [
-        "点击「新增代理」分配专属推荐码与直推/二级团队提成比例（支持设置上下级关系）。",
+        "点击「新增代理」分配专属推荐码与分佣额度。下级成交时，上级获得与直属下级之间的比例差额。",
         "点击任意代理行的「利润报表」，查看该代理名下逐单营收、商品成本、运费、净利润与提成明细。",
         "订单完成付款后，在「佣金流水」或利润报表内点击「结算佣金」标记打款完成。",
       ],
       impacts: [
-        "无二级下级、无归因订单及佣金流水的误建代理可直接「删除」；已有业绩的代理请改为「停用」。",
+        "无直属下级、无归因订单及佣金流水的误建代理可直接「删除」；已有业绩的代理请改为「停用」。",
         "代理凭自己账号密码可登录 `/partner` 代理工作台查看个人业绩与佣金。",
       ],
     },
     en: {
       title: "Partners & Commissions",
       summary:
-        "Manage two-tier affiliate partners, commission rates, order P&L reports, and payouts.",
+        "Manage multi-level affiliate partners, commission rates, order P&L reports, and payouts.",
       howTo: [
-        "Create Level-1 or Level-2 partners with referral codes and commission basis points.",
+        "Assign a commission budget to each root partner. Each partner can pass part of their rate to a direct child.",
         "Open Profit Report on any partner to audit order revenue, unit cost, net profit, and split.",
         "Mark eligible commissions as settled once paid out.",
       ],
@@ -327,13 +304,13 @@ const PAGE_GUIDES: Record<PageGuideId, { zh: GuideCopy; en: GuideCopy }> = {
   partner: {
     zh: {
       title: "代理分销工作台",
-      summary: "代理个人专属看板，用于复制推广链接、查看直推与二级团队订单及佣金结算进度。",
+      summary: "代理个人专属看板，用于复制推广链接、查看直推与下级团队订单及佣金结算进度。",
       howTo: [
         "在顶部复制您的专属推广链接分享给客户，客户访问下单即自动归因。",
-        "切换「推广订单」「佣金明细」「二级团队」查看实时业绩。",
-        "一级代理可在「二级团队」中发展下级代理。",
+        "切换「推广订单」「佣金明细」「直属下级」查看实时业绩。",
+        "每位代理可在「直属下级」中创建下级并调整其分佣额度。",
       ],
-      impacts: ["新建二级代理后会立即生成其专属推荐码与登录账号；本工作台仅展示您名下数据。"],
+      impacts: ["新建下级代理后会立即生成其专属推荐码与登录账号；本工作台仅展示您名下数据。"],
     },
     en: {
       title: "Partner Portal",
@@ -342,7 +319,7 @@ const PAGE_GUIDES: Record<PageGuideId, { zh: GuideCopy; en: GuideCopy }> = {
       howTo: [
         "Copy your referral link to attribute storefront orders automatically.",
         "Switch tabs to review orders, commission payouts, and your sub-agent team.",
-        "Level-1 partners can invite Level-2 sub-agents directly.",
+        "Each partner can invite direct sub-agents and allocate part of their rate.",
       ],
       impacts: ["Only your own attributed orders and team data are accessible here."],
     },

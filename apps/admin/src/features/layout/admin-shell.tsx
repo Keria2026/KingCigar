@@ -10,10 +10,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   Boxes,
+  ChartNoAxesCombined,
   ClipboardList,
   CreditCard,
   ExternalLink,
-  Folder,
   Handshake,
   History,
   LayoutDashboard,
@@ -132,7 +132,9 @@ export function AdminShell({ children }: { children: ReactNode }): ReactElement 
   const searchWrapRef = useRef<HTMLDivElement>(null);
   const copy = ADMIN_LABELS[lang];
   const zh = lang === "zh";
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const pathname = useRouterState({
+    select: (state) => state.matches.at(-1)?.pathname ?? state.location.pathname,
+  });
 
   useEffect(() => {
     const onGlobalKey = (event: KeyboardEvent): void => {
@@ -181,6 +183,12 @@ export function AdminShell({ children }: { children: ReactNode }): ReactElement 
             icon: ClipboardList,
             permissions: ["orders:read"],
           },
+          {
+            to: "/reports",
+            label: zh ? "经营报表" : "Operating reports",
+            icon: ChartNoAxesCombined,
+            permissions: ["reports:read"],
+          },
         ],
       },
       {
@@ -188,38 +196,32 @@ export function AdminShell({ children }: { children: ReactNode }): ReactElement 
         heading: zh ? "商品与分类" : "Catalog",
         items: [
           {
-            to: "/catalog",
-            label: zh ? "商品与规格" : "Products & SKUs",
-            icon: Boxes,
+            to: "/brands",
+            label: zh ? "品牌管理" : "Brand management",
+            icon: Tags,
             permissions: ["products:read", "skus:read"],
           },
           {
-            to: "/collections",
-            label: zh ? "商品系列" : "Collections",
-            icon: Folder,
-            permissions: ["products:read"],
+            to: "/catalog",
+            label: zh ? "SKU 管理" : "SKU management",
+            icon: Boxes,
+            permissions: ["products:read", "skus:read"],
           },
         ],
       },
       {
         id: "growth",
-        heading: zh ? "客户与分销" : "Customers & Growth",
+        heading: zh ? "营销与分销" : "Marketing & Growth",
         items: [
           {
-            to: "/customers",
-            label: zh ? "客户管理" : "Customers",
-            icon: Users,
-            permissions: ["customers:read"],
-          },
-          {
             to: "/marketing",
-            label: zh ? "营销与折扣" : "Marketing",
+            label: zh ? "优惠码" : "Discount codes",
             icon: Tags,
             permissions: ["marketing:read"],
           },
           {
             to: "/storefront",
-            label: zh ? "店铺与渠道" : "Store & channels",
+            label: zh ? "商城装修" : "Storefront editor",
             icon: Store,
             permissions: ["storefront:read"],
           },
@@ -235,6 +237,12 @@ export function AdminShell({ children }: { children: ReactNode }): ReactElement 
         id: "governance",
         heading: zh ? "系统治理" : "Governance",
         items: [
+          {
+            to: "/customers",
+            label: zh ? "客户管理" : "Customers",
+            icon: Users,
+            permissions: ["customers:read"],
+          },
           {
             to: "/payments",
             label: copy.nav.payments,
@@ -429,7 +437,11 @@ export function AdminShell({ children }: { children: ReactNode }): ReactElement 
             <aside className="kc-no-scrollbar flex w-full flex-col justify-between bg-[#0f2140] px-4 py-3 text-white lg:sticky lg:top-0 lg:h-dvh lg:w-64 lg:shrink-0 lg:overflow-x-hidden lg:overflow-y-auto lg:p-5">
               <div>
                 <div className="flex items-center justify-between gap-3 lg:border-b lg:border-white/10 lg:pb-4">
-                  <img src="/brand/king-cigar-emblem.svg" alt="雪茄码头" className="h-10 w-auto" />
+                  <img
+                    src="/brand/cigar-wharf-logo.png"
+                    alt="CIGAR WHARF · 雪茄码头"
+                    className="h-12 w-auto"
+                  />
                   <button
                     type="button"
                     className="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm hover:bg-white/10 lg:hidden"
@@ -533,7 +545,7 @@ export function AdminShell({ children }: { children: ReactNode }): ReactElement 
                           {zh ? "暂无匹配后台记录" : "No matching admin records"}
                         </p>
                       }
-                      className="w-full [&_[data-glass-host]]:border [&_[data-glass-host]]:border-[#dfd8ca] [&_[data-glass-host]]:bg-[#f6f4ef] [&_[data-glass-host]]:text-[#0f2140]"
+                      className="admin-global-search w-full [&_[data-glass-host]]:border [&_[data-glass-host]]:border-[#dfd8ca] [&_[data-glass-host]]:bg-[#f6f4ef] [&_[data-glass-host]]:text-[#0f2140]"
                       onAction={(item, layer) => {
                         const routeByLayer: Record<string, string> = {
                           orders: "/orders",
@@ -593,7 +605,7 @@ export function AdminShell({ children }: { children: ReactNode }): ReactElement 
                   </Button>
                 </div>
               </header>
-              <main key={pathname} className="admin-view mx-auto max-w-screen-2xl p-5 sm:p-8">
+              <main className="kc-page-outlet mx-auto max-w-screen-2xl overflow-x-clip p-5 sm:p-8">
                 {isRouteAllowed ? (
                   children
                 ) : (

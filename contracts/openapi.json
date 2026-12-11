@@ -118,10 +118,6 @@
             "format": "int64",
             "type": "integer"
           },
-          "override_commission_bps": {
-            "format": "int64",
-            "type": "integer"
-          },
           "paid_commission_cny_minor": {
             "description": "Paid direct + team commissions in CNY fen",
             "format": "int64",
@@ -204,7 +200,6 @@
           "parent_agent_code",
           "parent_agent_name",
           "direct_commission_bps",
-          "override_commission_bps",
           "status",
           "payout_account",
           "customer_count",
@@ -368,6 +363,10 @@
           "agent_commission_type": {
             "type": "string"
           },
+          "agent_paid_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
           "cost_cny_minor": {
             "format": "int64",
             "type": "integer"
@@ -483,6 +482,7 @@
           "agent_commission_id",
           "agent_commission_type",
           "agent_commission_rate_bps",
+          "agent_paid_minor",
           "agent_commission_cny_minor",
           "agent_commission_status",
           "created_at"
@@ -629,7 +629,7 @@
             "type": "string"
           },
           "commission_type": {
-            "description": "direct or tier2_override",
+            "description": "direct, upstream_difference or legacy tier2_override",
             "type": "string"
           },
           "created_at": {
@@ -882,6 +882,49 @@
         ],
         "type": "object"
       },
+      "BrandDetails": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/BrandDetails.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "name_en": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "name_zh": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "origin": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 24,
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name_zh",
+          "name_en"
+        ],
+        "type": "object"
+      },
       "BulkProductActionInput": {
         "additionalProperties": false,
         "properties": {
@@ -1006,78 +1049,6 @@
           "currency",
           "includes_free_gift",
           "is_popular"
-        ],
-        "type": "object"
-      },
-      "CampaignItem": {
-        "additionalProperties": false,
-        "properties": {
-          "$schema": {
-            "description": "A URL to the JSON Schema for this object.",
-            "examples": [
-              "https://example.com/schemas/CampaignItem.json"
-            ],
-            "format": "uri",
-            "readOnly": true,
-            "type": "string"
-          },
-          "attributed_orders": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "attributed_revenue_chf_cents": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "attributed_revenue_cny_minor": {
-            "description": "Amount in CNY fen",
-            "format": "int64",
-            "type": "integer"
-          },
-          "banner_title": {
-            "type": "string"
-          },
-          "budget_chf_cents": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "channel_code": {
-            "type": "string"
-          },
-          "created_at": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "discount_code": {
-            "type": "string"
-          },
-          "id": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "name": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string"
-          },
-          "utm_campaign": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "channel_code",
-          "discount_code",
-          "utm_campaign",
-          "status",
-          "budget_chf_cents",
-          "attributed_orders",
-          "attributed_revenue_chf_cents",
-          "attributed_revenue_cny_minor",
-          "banner_title",
-          "created_at"
         ],
         "type": "object"
       },
@@ -1257,187 +1228,65 @@
         ],
         "type": "object"
       },
-      "CollectionDetail": {
+      "CatalogBrand": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "name_en": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "name_zh": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "origin": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 24,
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "name_zh",
+          "name_en"
+        ],
+        "type": "object"
+      },
+      "CatalogBrandListBody": {
         "additionalProperties": false,
         "properties": {
           "$schema": {
             "description": "A URL to the JSON Schema for this object.",
             "examples": [
-              "https://example.com/schemas/CollectionDetail.json"
+              "https://example.com/schemas/CatalogBrandListBody.json"
             ],
             "format": "uri",
             "readOnly": true,
             "type": "string"
           },
-          "collection": {
-            "$ref": "#/components/schemas/CollectionSummary",
-            "description": "Collection metadata"
-          },
-          "currency": {
-            "description": "Active display ISO-4217 currency",
-            "maxLength": 3,
-            "minLength": 3,
-            "type": "string"
-          },
-          "locale": {
-            "description": "Resolved BCP-47 locale",
-            "type": "string"
-          },
-          "products": {
-            "description": "Sorted products in collection",
+          "brands": {
             "items": {
-              "$ref": "#/components/schemas/ProductCard"
+              "$ref": "#/components/schemas/CatalogBrand"
             },
             "type": "array"
           }
         },
         "required": [
-          "collection",
-          "currency",
-          "locale",
-          "products"
-        ],
-        "type": "object"
-      },
-      "CollectionItem": {
-        "additionalProperties": false,
-        "properties": {
-          "$schema": {
-            "description": "A URL to the JSON Schema for this object.",
-            "examples": [
-              "https://example.com/schemas/CollectionItem.json"
-            ],
-            "format": "uri",
-            "readOnly": true,
-            "type": "string"
-          },
-          "collection_type": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "id": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "is_active": {
-            "type": "boolean"
-          },
-          "product_count": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "product_ids": {
-            "items": {
-              "format": "int64",
-              "type": "integer"
-            },
-            "type": "array"
-          },
-          "rule_match": {
-            "type": "string"
-          },
-          "rules": {
-            "items": {
-              "$ref": "#/components/schemas/CollectionRule"
-            },
-            "type": "array"
-          },
-          "slug": {
-            "type": "string"
-          },
-          "sort_order": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "title": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "slug",
-          "title",
-          "description",
-          "sort_order",
-          "is_active",
-          "collection_type",
-          "rule_match",
-          "rules",
-          "product_ids",
-          "product_count"
-        ],
-        "type": "object"
-      },
-      "CollectionRule": {
-        "additionalProperties": false,
-        "properties": {
-          "field": {
-            "enum": [
-              "origin_country",
-              "brand",
-              "tag",
-              "min_aficionado_score",
-              "max_price_chf_cents",
-              "on_sale",
-              "is_new_arrival",
-              "is_featured"
-            ],
-            "type": "string"
-          },
-          "operator": {
-            "enum": [
-              "equals",
-              "contains",
-              "gte",
-              "lte"
-            ],
-            "type": "string"
-          },
-          "value": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "field",
-          "operator",
-          "value"
-        ],
-        "type": "object"
-      },
-      "CollectionSummary": {
-        "additionalProperties": false,
-        "properties": {
-          "description": {
-            "description": "Localized collection description",
-            "type": "string"
-          },
-          "id": {
-            "description": "Collection identifier",
-            "format": "int64",
-            "type": "integer"
-          },
-          "product_count": {
-            "description": "Number of active products in collection",
-            "format": "int64",
-            "type": "integer"
-          },
-          "slug": {
-            "description": "URL slug",
-            "type": "string"
-          },
-          "title": {
-            "description": "Localized collection title",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "slug",
-          "title",
-          "description",
-          "product_count"
+          "brands"
         ],
         "type": "object"
       },
@@ -1494,6 +1343,10 @@
           "order_number": {
             "type": "string"
           },
+          "paid_cny_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
           "rate_bps": {
             "format": "int64",
             "type": "integer"
@@ -1522,8 +1375,60 @@
           "base_amount_chf_cents",
           "commission_chf_cents",
           "commission_cny_minor",
+          "paid_cny_minor",
           "status",
           "created_at"
+        ],
+        "type": "object"
+      },
+      "CommissionPayment": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/CommissionPayment.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "amount_minor": {
+            "description": "Actual CNY fen paid",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "end_day": {
+            "format": "date",
+            "type": "string"
+          },
+          "expected_balance": {
+            "description": "Period balance seen by the operator",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "paid_day": {
+            "format": "date",
+            "type": "string"
+          },
+          "request_key": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "start_day": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start_day",
+          "end_day",
+          "paid_day",
+          "amount_minor",
+          "expected_balance",
+          "request_key"
         ],
         "type": "object"
       },
@@ -1546,7 +1451,7 @@
             "type": "integer"
           },
           "commission_type": {
-            "description": "direct or tier2_override",
+            "description": "direct, upstream_difference or legacy tier2_override",
             "type": "string"
           },
           "created_at": {
@@ -1567,6 +1472,10 @@
           "order_number": {
             "description": "Order number",
             "type": "string"
+          },
+          "paid_cny_minor": {
+            "format": "int64",
+            "type": "integer"
           },
           "rate_bps": {
             "description": "Commission rate in basis points",
@@ -1597,8 +1506,62 @@
           "base_amount_chf_cents",
           "commission_chf_cents",
           "commission_cny_minor",
+          "paid_cny_minor",
           "status",
           "created_at"
+        ],
+        "type": "object"
+      },
+      "CommissionStatement": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/CommissionStatement.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "end_day": {
+            "type": "string"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/SettlementReceipt"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "Exclusive cursor for older receipts, zero at the last page",
+            "format": "int64",
+            "type": "integer"
+          },
+          "oldest": {
+            "description": "Earliest available day with unpaid balance; empty when clear",
+            "type": "string"
+          },
+          "outstanding": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "period_balance": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "start_day": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "start_day",
+          "end_day",
+          "outstanding",
+          "oldest",
+          "period_balance",
+          "history",
+          "next"
         ],
         "type": "object"
       },
@@ -1700,6 +1663,10 @@
             "description": "Fallback BCP-47 locale code",
             "type": "string"
           },
+          "homepage": {
+            "$ref": "#/components/schemas/HomeLayout",
+            "description": "Published homepage visual layout"
+          },
           "locales": {
             "description": "Enabled storefront locales",
             "items": {
@@ -1717,7 +1684,8 @@
           "default_currency",
           "locales",
           "currencies",
-          "theme"
+          "theme",
+          "homepage"
         ],
         "type": "object"
       },
@@ -1766,9 +1734,8 @@
             "type": "string"
           },
           "direct_commission_bps": {
-            "default": 1000,
             "format": "int64",
-            "maximum": 5000,
+            "maximum": 10000,
             "minimum": 0,
             "type": "integer"
           },
@@ -1784,15 +1751,7 @@
           "level": {
             "default": 1,
             "format": "int64",
-            "maximum": 2,
             "minimum": 1,
-            "type": "integer"
-          },
-          "override_commission_bps": {
-            "default": 300,
-            "format": "int64",
-            "maximum": 3000,
-            "minimum": 0,
             "type": "integer"
           },
           "parent_agent_id": {
@@ -1826,7 +1785,6 @@
           "wechat_id",
           "level",
           "direct_commission_bps",
-          "override_commission_bps",
           "payout_account"
         ],
         "type": "object"
@@ -1944,7 +1902,8 @@
             "type": "string"
           },
           "utm_campaign": {
-            "description": "Campaign URL attribution",
+            "deprecated": true,
+            "description": "Legacy campaign parameter accepted for checkout compatibility and ignored",
             "maxLength": 80,
             "type": "string"
           },
@@ -2168,13 +2127,11 @@
             "type": "string"
           },
           "origin_country": {
-            "description": "ISO country",
-            "maxLength": 2,
-            "minLength": 2,
+            "description": "Legacy input; origin follows the brand",
             "type": "string"
           },
           "origin_label_zh": {
-            "default": "精选产区",
+            "description": "Legacy input; origin follows the brand",
             "type": "string"
           },
           "primary_image_key": {
@@ -2255,7 +2212,6 @@
           "slug",
           "brand",
           "manufacturer",
-          "origin_country",
           "vitola",
           "ring_gauge",
           "strength_level",
@@ -2269,7 +2225,6 @@
           "title_en",
           "short_description_zh",
           "description_zh",
-          "origin_label_zh",
           "terroir_label_zh",
           "primary_image_key",
           "status",
@@ -2391,6 +2346,11 @@
             "minimum": 1,
             "type": "integer"
           },
+          "brand": {
+            "description": "Brand for the new SKU",
+            "maxLength": 80,
+            "type": "string"
+          },
           "compare_at_chf_cents": {
             "description": "Compare-at retail price in CHF cents",
             "format": "int64",
@@ -2439,7 +2399,7 @@
             "type": "boolean"
           },
           "is_default": {
-            "description": "Set as default product SKU",
+            "description": "Legacy compatibility flag; every SKU has its own listing",
             "type": "boolean"
           },
           "low_stock_threshold": {
@@ -2450,9 +2410,8 @@
             "type": "integer"
           },
           "packaging_code": {
-            "description": "Packaging variant code",
+            "description": "Optional packaging code; defaults to standard",
             "maxLength": 40,
-            "minLength": 1,
             "type": "string"
           },
           "packaging_label_de": {
@@ -2477,7 +2436,7 @@
             "type": "string"
           },
           "product_id": {
-            "description": "Target parent product ID",
+            "description": "Optional legacy listing used as a metadata template",
             "format": "int64",
             "minimum": 1,
             "type": "integer"
@@ -2495,6 +2454,10 @@
             "description": "Custom key-value specifications",
             "type": "object"
           },
+          "specifications": {
+            "$ref": "#/components/schemas/SKUSpecifications",
+            "description": "Replace the technical details; omitted preserves existing values"
+          },
           "sticks_count": {
             "default": 1,
             "description": "Cigars included per SKU unit",
@@ -2502,6 +2465,11 @@
             "maximum": 500,
             "minimum": 1,
             "type": "integer"
+          },
+          "title": {
+            "description": "Localized SKU listing title",
+            "maxLength": 160,
+            "type": "string"
           },
           "weight_grams": {
             "default": 320,
@@ -2512,10 +2480,7 @@
           }
         },
         "required": [
-          "product_id",
           "sku_code",
-          "barcode",
-          "packaging_code",
           "sticks_count",
           "packaging_label_zh",
           "packaging_label_en",
@@ -2525,15 +2490,12 @@
           "compare_at_chf_cents",
           "cost_chf_cents",
           "available_stock",
-          "low_stock_threshold",
           "weight_grams",
           "spec_attributes",
           "image_key",
           "gallery_image_keys",
           "image_width",
-          "image_height",
-          "is_default",
-          "is_active"
+          "image_height"
         ],
         "type": "object"
       },
@@ -2606,10 +2568,9 @@
             "type": "string"
           },
           "direct_commission_bps": {
-            "default": 800,
             "description": "Commission bps for sub-agent",
             "format": "int64",
-            "maximum": 3000,
+            "maximum": 10000,
             "minimum": 0,
             "type": "integer"
           },
@@ -3464,7 +3425,7 @@
             "type": "string"
           },
           "origin_country": {
-            "description": "ISO-3166-1 alpha-2 origin country",
+            "description": "Brand origin filter key",
             "type": "string"
           },
           "primary_image_key": {
@@ -3638,6 +3599,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "label": {
+            "description": "Localized display label when different from the filter key",
+            "type": "string"
+          },
           "value": {
             "description": "Filter value",
             "type": "string"
@@ -3670,7 +3635,7 @@
             "type": "integer"
           },
           "origins": {
-            "description": "Available ISO-3166-1 origin countries",
+            "description": "Available brand origins",
             "items": {
               "$ref": "#/components/schemas/FacetCount"
             },
@@ -3690,6 +3655,279 @@
           "vitolas",
           "min_price_minor",
           "max_price_minor"
+        ],
+        "type": "object"
+      },
+      "FooterContact": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "email": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "warehouse": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "wechat": {
+            "maxLength": 500,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "FooterContent": {
+        "additionalProperties": false,
+        "properties": {
+          "aboutHeading": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "addressLabel": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "ageWarning": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "brandHeading": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "contactHeading": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "copyright": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "emailLabel": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "haitaoHeading": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "partnerHeading": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "partners": {
+            "items": {
+              "$ref": "#/components/schemas/FooterPartner"
+            },
+            "maxItems": 24,
+            "type": "array"
+          },
+          "paymentHeading": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "payments": {
+            "items": {
+              "$ref": "#/components/schemas/FooterPayment"
+            },
+            "maxItems": 24,
+            "type": "array"
+          },
+          "policies": {
+            "items": {
+              "$ref": "#/components/schemas/FooterPolicy"
+            },
+            "maxItems": 24,
+            "type": "array"
+          },
+          "vaultLabel": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "wechatLabel": {
+            "maxLength": 500,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "FooterPartner": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "subtitle": {
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "subtitle"
+        ],
+        "type": "object"
+      },
+      "FooterPayment": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "pattern": "^#[0-9A-Fa-f]{6}$",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "color"
+        ],
+        "type": "object"
+      },
+      "FooterPolicy": {
+        "additionalProperties": false,
+        "properties": {
+          "href": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "href"
+        ],
+        "type": "object"
+      },
+      "HeaderCopy": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "announcement": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "cart": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "search": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "tracking": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "wishlist": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "HeaderNavItem": {
+        "additionalProperties": false,
+        "properties": {
+          "brand_name": {
+            "description": "Brand used to filter the shop",
+            "type": "string"
+          },
+          "enabled": {
+            "description": "Show this entrance in the storefront",
+            "type": "boolean"
+          },
+          "href": {
+            "description": "Internal path or HTTPS destination for a link",
+            "type": "string"
+          },
+          "id": {
+            "description": "Stable navigation item identifier",
+            "type": "string"
+          },
+          "kind": {
+            "description": "Destination type",
+            "enum": [
+              "cigar_menu",
+              "brand",
+              "link"
+            ],
+            "type": "string"
+          },
+          "label": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Localized navigation label overrides",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "enabled"
+        ],
+        "type": "object"
+      },
+      "HeaderNavigation": {
+        "additionalProperties": false,
+        "properties": {
+          "catalog_links_configured": {
+            "description": "Navigation has been edited with the sale and new-arrival links available",
+            "type": "boolean"
+          },
+          "items": {
+            "description": "Ordered primary navigation items",
+            "items": {
+              "$ref": "#/components/schemas/HeaderNavItem"
+            },
+            "maxItems": 24,
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -3721,6 +3959,390 @@
         "required": [
           "status",
           "timestamp"
+        ],
+        "type": "object"
+      },
+      "HomeBannerSlide": {
+        "additionalProperties": false,
+        "properties": {
+          "badge": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Localized badge overrides",
+            "type": "object"
+          },
+          "cta_href": {
+            "description": "Optional primary button path",
+            "type": "string"
+          },
+          "cta_label": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Localized primary button overrides",
+            "type": "object"
+          },
+          "enabled": {
+            "description": "Whether this slide is visible",
+            "type": "boolean"
+          },
+          "headline": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Localized headline overrides",
+            "type": "object"
+          },
+          "id": {
+            "description": "Stable slide identifier",
+            "type": "string"
+          },
+          "image_key": {
+            "description": "Optional replacement media object key",
+            "type": "string"
+          },
+          "secondary_cta_href": {
+            "description": "Optional secondary button path",
+            "type": "string"
+          },
+          "secondary_cta_label": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Localized secondary button overrides",
+            "type": "object"
+          },
+          "subheadline": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Localized subheadline overrides",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "enabled"
+        ],
+        "type": "object"
+      },
+      "HomeContentCard": {
+        "additionalProperties": false,
+        "properties": {
+          "badge": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "body": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "href": {
+            "type": "string"
+          },
+          "image_key": {
+            "type": "string"
+          },
+          "title": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "HomeFooterSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "about": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Optional localized footer about override",
+            "type": "object"
+          },
+          "contact": {
+            "$ref": "#/components/schemas/FooterContact"
+          },
+          "content": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FooterContent"
+            },
+            "description": "Footer overrides by storefront locale",
+            "type": "object"
+          },
+          "show_contact": {
+            "description": "Show concierge contact details",
+            "type": "boolean"
+          },
+          "show_partners": {
+            "description": "Show the official partner strip",
+            "type": "boolean"
+          },
+          "show_payments": {
+            "description": "Show payment methods and copyright",
+            "type": "boolean"
+          },
+          "show_policies": {
+            "description": "Show brand and policy navigation",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "show_partners",
+          "show_policies",
+          "show_contact",
+          "show_payments"
+        ],
+        "type": "object"
+      },
+      "HomeHeaderSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "copy": {
+            "$ref": "#/components/schemas/HeaderCopy"
+          },
+          "logo_key": {
+            "description": "Storefront logo media object key",
+            "type": "string"
+          },
+          "navigation": {
+            "$ref": "#/components/schemas/HeaderNavigation",
+            "description": "Optional custom primary navigation"
+          },
+          "show_account": {
+            "description": "Show the account link",
+            "type": "boolean"
+          },
+          "show_language": {
+            "description": "Show the language selector",
+            "type": "boolean"
+          },
+          "show_order_tracking": {
+            "description": "Show the order tracking link",
+            "type": "boolean"
+          },
+          "show_search": {
+            "description": "Show storefront search",
+            "type": "boolean"
+          },
+          "show_topbar": {
+            "description": "Show the announcement utility bar",
+            "type": "boolean"
+          },
+          "show_wishlist": {
+            "description": "Show the wishlist link",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "show_topbar",
+          "show_account",
+          "show_order_tracking",
+          "show_language",
+          "show_search",
+          "show_wishlist"
+        ],
+        "type": "object"
+      },
+      "HomeLayout": {
+        "additionalProperties": false,
+        "properties": {
+          "footer": {
+            "$ref": "#/components/schemas/HomeFooterSettings",
+            "description": "Footer visibility and content settings"
+          },
+          "header": {
+            "$ref": "#/components/schemas/HomeHeaderSettings",
+            "description": "Header visibility settings"
+          },
+          "sections": {
+            "description": "Ordered homepage sections",
+            "items": {
+              "$ref": "#/components/schemas/HomeSection"
+            },
+            "type": "array"
+          },
+          "version": {
+            "description": "Layout schema version",
+            "format": "int64",
+            "maximum": 1,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "header",
+          "sections",
+          "footer"
+        ],
+        "type": "object"
+      },
+      "HomeSection": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Optional localized plain-text body overrides",
+            "type": "object"
+          },
+          "cards": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/HomeContentCard"
+            },
+            "description": "Template card overrides by stable ID",
+            "type": "object"
+          },
+          "cta_href": {
+            "description": "Optional section button path",
+            "type": "string"
+          },
+          "cta_label": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Optional localized button labels",
+            "type": "object"
+          },
+          "enabled": {
+            "description": "Whether this section is visible",
+            "type": "boolean"
+          },
+          "eyebrow": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "id": {
+            "description": "Stable section identifier",
+            "type": "string"
+          },
+          "image_key": {
+            "description": "Optional custom-section media object key",
+            "type": "string"
+          },
+          "kind": {
+            "description": "Homepage renderer type",
+            "enum": [
+              "hero",
+              "quick_strip",
+              "editorial",
+              "new_products",
+              "promotions",
+              "categories",
+              "value_pillars",
+              "reviews",
+              "journal",
+              "custom"
+            ],
+            "type": "string"
+          },
+          "slides": {
+            "description": "Hero carousel slides",
+            "items": {
+              "$ref": "#/components/schemas/HomeBannerSlide"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "subtitle": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Optional localized subtitle overrides",
+            "type": "object"
+          },
+          "title": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Optional localized title overrides",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "enabled"
+        ],
+        "type": "object"
+      },
+      "HomepageRevision": {
+        "additionalProperties": false,
+        "properties": {
+          "layout": {
+            "$ref": "#/components/schemas/HomeLayout",
+            "description": "Homepage structure and content"
+          },
+          "theme": {
+            "$ref": "#/components/schemas/ThemeSettings",
+            "description": "Global visual settings"
+          }
+        },
+        "required": [
+          "theme",
+          "layout"
+        ],
+        "type": "object"
+      },
+      "HomepageWorkspace": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/HomepageWorkspace.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "dirty": {
+            "description": "Whether draft content differs from published content",
+            "type": "boolean"
+          },
+          "draft": {
+            "$ref": "#/components/schemas/HomepageRevision",
+            "description": "Current editable homepage revision"
+          },
+          "draft_updated_at": {
+            "description": "Last draft save timestamp",
+            "format": "date-time",
+            "type": "string"
+          },
+          "published": {
+            "$ref": "#/components/schemas/HomepageRevision",
+            "description": "Revision visible on the public storefront"
+          },
+          "published_at": {
+            "description": "Last publish timestamp",
+            "format": "date-time",
+            "type": "string"
+          },
+          "revision": {
+            "description": "Current optimistic-lock revision",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "draft",
+          "published",
+          "dirty"
         ],
         "type": "object"
       },
@@ -3850,30 +4472,6 @@
         ],
         "type": "object"
       },
-      "ListCampaignsResponseBody": {
-        "additionalProperties": false,
-        "properties": {
-          "$schema": {
-            "description": "A URL to the JSON Schema for this object.",
-            "examples": [
-              "https://example.com/schemas/ListCampaignsResponseBody.json"
-            ],
-            "format": "uri",
-            "readOnly": true,
-            "type": "string"
-          },
-          "campaigns": {
-            "items": {
-              "$ref": "#/components/schemas/CampaignItem"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "campaigns"
-        ],
-        "type": "object"
-      },
       "ListChannelsResponseBody": {
         "additionalProperties": false,
         "properties": {
@@ -3895,55 +4493,6 @@
         },
         "required": [
           "channels"
-        ],
-        "type": "object"
-      },
-      "ListCollectionsResponseBody": {
-        "additionalProperties": false,
-        "properties": {
-          "$schema": {
-            "description": "A URL to the JSON Schema for this object.",
-            "examples": [
-              "https://example.com/schemas/ListCollectionsResponseBody.json"
-            ],
-            "format": "uri",
-            "readOnly": true,
-            "type": "string"
-          },
-          "collections": {
-            "description": "Active collections",
-            "items": {
-              "$ref": "#/components/schemas/CollectionSummary"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "collections"
-        ],
-        "type": "object"
-      },
-      "ListCollectionsResponseBody1": {
-        "additionalProperties": false,
-        "properties": {
-          "$schema": {
-            "description": "A URL to the JSON Schema for this object.",
-            "examples": [
-              "https://example.com/schemas/ListCollectionsResponseBody1.json"
-            ],
-            "format": "uri",
-            "readOnly": true,
-            "type": "string"
-          },
-          "collections": {
-            "items": {
-              "$ref": "#/components/schemas/CollectionItem"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "collections"
         ],
         "type": "object"
       },
@@ -4281,6 +4830,261 @@
         "required": [
           "token",
           "agent"
+        ],
+        "type": "object"
+      },
+      "OperatingAgent": {
+        "additionalProperties": false,
+        "properties": {
+          "agent_code": {
+            "type": "string"
+          },
+          "commission": {
+            "description": "Total distribution commission across the originating agent's orders",
+            "format": "int64",
+            "type": "integer"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "orders": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "sales": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "display_name",
+          "agent_code",
+          "orders",
+          "sales",
+          "commission"
+        ],
+        "type": "object"
+      },
+      "OperatingPoint": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "orders": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "profit": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "sales": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "at",
+          "sales",
+          "profit",
+          "orders"
+        ],
+        "type": "object"
+      },
+      "OperatingReport": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/OperatingReport.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/OperatingAgent"
+            },
+            "type": "array"
+          },
+          "current": {
+            "$ref": "#/components/schemas/OperatingTotals"
+          },
+          "end": {
+            "description": "Exclusive observed end",
+            "format": "date-time",
+            "type": "string"
+          },
+          "prior": {
+            "$ref": "#/components/schemas/OperatingTotals"
+          },
+          "prior_end": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "prior_start": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "prior_trend": {
+            "items": {
+              "$ref": "#/components/schemas/OperatingPoint"
+            },
+            "type": "array"
+          },
+          "start": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "trend": {
+            "items": {
+              "$ref": "#/components/schemas/OperatingPoint"
+            },
+            "type": "array"
+          },
+          "turnover": {
+            "items": {
+              "$ref": "#/components/schemas/OperatingTurnover"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "prior_start",
+          "prior_end",
+          "current",
+          "prior",
+          "trend",
+          "prior_trend",
+          "agents",
+          "turnover"
+        ],
+        "type": "object"
+      },
+      "OperatingTotals": {
+        "additionalProperties": false,
+        "properties": {
+          "active_agents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "agent_orders": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "agent_sales": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "buyers": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "commission": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "new_customers": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "orders": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "placed_orders": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "profit": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "repeat_buyers": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "sales": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sales",
+          "profit",
+          "placed_orders",
+          "orders",
+          "buyers",
+          "repeat_buyers",
+          "new_customers",
+          "agent_orders",
+          "active_agents",
+          "agent_sales",
+          "commission"
+        ],
+        "type": "object"
+      },
+      "OperatingTurnover": {
+        "additionalProperties": false,
+        "properties": {
+          "closing": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "code": {
+            "type": "string"
+          },
+          "estimated": {
+            "type": "boolean"
+          },
+          "high_rank": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "brand",
+              "sku"
+            ],
+            "type": "string"
+          },
+          "low_rank": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "opening": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "rate_bps": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "units": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "code",
+          "title",
+          "units",
+          "opening",
+          "closing",
+          "estimated",
+          "rate_bps",
+          "high_rank",
+          "low_rank"
         ],
         "type": "object"
       },
@@ -4834,7 +5638,7 @@
             "type": "string"
           },
           "orders": {
-            "description": "Direct and tier-2 team orders",
+            "description": "Direct and downstream team orders",
             "items": {
               "$ref": "#/components/schemas/AttributedOrder"
             },
@@ -5104,12 +5908,12 @@
             "type": "integer"
           },
           "sub_agents_count": {
-            "description": "Count of Level-2 sub-agents under this partner",
+            "description": "Count of downstream sub-agents under this partner",
             "format": "int64",
             "type": "integer"
           },
           "team_orders_count": {
-            "description": "Orders generated by Level-2 sub-agents",
+            "description": "Orders generated by downstream sub-agents",
             "format": "int64",
             "type": "integer"
           }
@@ -5255,6 +6059,28 @@
         ],
         "type": "object"
       },
+      "PaymentResponseBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/PaymentResponseBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
       "PaymentSummary": {
         "additionalProperties": false,
         "properties": {
@@ -5334,10 +6160,11 @@
           },
           "scope": {
             "default": "sku",
-            "description": "Target resource directory (sku or product)",
+            "description": "Target resource directory",
             "enum": [
               "sku",
-              "product"
+              "product",
+              "storefront"
             ],
             "type": "string"
           },
@@ -5459,6 +6286,10 @@
             "format": "int32",
             "type": "integer"
           },
+          "is_discounted": {
+            "description": "SKU price is below its compare-at price",
+            "type": "boolean"
+          },
           "is_featured": {
             "description": "Whether product is highlighted in featured sections",
             "type": "boolean"
@@ -5482,11 +6313,14 @@
             "type": "string"
           },
           "origin_country": {
-            "description": "ISO-3166-1 alpha-2 origin country (CU, DO, NI, HN, FR)",
+            "description": "Brand origin filter key (country code or custom origin)",
             "type": "string"
           },
           "origin_label": {
             "description": "Localized category / origin label",
+            "type": "string"
+          },
+          "packaging_label": {
             "type": "string"
           },
           "primary_image_key": {
@@ -5520,6 +6354,9 @@
           },
           "short_description": {
             "description": "Localized short summary / packaging hint",
+            "type": "string"
+          },
+          "sku_code": {
             "type": "string"
           },
           "slug": {
@@ -5580,6 +6417,7 @@
           "sticks_count",
           "sale_price_minor",
           "compare_at_price_minor",
+          "is_discounted",
           "save_amount_minor",
           "discount_percent",
           "currency",
@@ -5674,7 +6512,7 @@
             "type": "string"
           },
           "origin_country": {
-            "description": "ISO-3166-1 alpha-2 origin country",
+            "description": "Brand origin filter key (country code or custom origin)",
             "type": "string"
           },
           "origin_label": {
@@ -5912,7 +6750,7 @@
             "type": "boolean"
           },
           "origin_country": {
-            "description": "ISO-3166-1 origin country",
+            "description": "Brand origin filter key",
             "type": "string"
           },
           "primary_image_key": {
@@ -6002,17 +6840,12 @@
             "type": "integer"
           },
           "level": {
-            "description": "1 (Master Agent) or 2 (Sub-Agent)",
-            "format": "int64",
-            "type": "integer"
-          },
-          "override_commission_bps": {
-            "description": "Tier-2 sub-agent override commission rate in bps",
+            "description": "Depth from root (1)",
             "format": "int64",
             "type": "integer"
           },
           "parent_agent_id": {
-            "description": "Parent Level-1 agent ID (0 for Level-1)",
+            "description": "Parent agent ID (0 for root)",
             "format": "int64",
             "type": "integer"
           },
@@ -6043,7 +6876,6 @@
           "level",
           "parent_agent_id",
           "direct_commission_bps",
-          "override_commission_bps",
           "status",
           "payout_account",
           "created_at"
@@ -6319,6 +7151,30 @@
           "full_name",
           "phone",
           "referral_code"
+        ],
+        "type": "object"
+      },
+      "ResetHomepageLayoutInput": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ResetHomepageLayoutInput.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "expected_revision": {
+            "description": "Revision returned by the last workspace read",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expected_revision"
         ],
         "type": "object"
       },
@@ -6850,6 +7706,9 @@
             "description": "Custom specification key-value attributes",
             "type": "object"
           },
+          "specifications": {
+            "$ref": "#/components/schemas/SKUSpecifications"
+          },
           "sticks_count": {
             "description": "Cigars per unit",
             "format": "int64",
@@ -6867,6 +7726,7 @@
           }
         },
         "required": [
+          "specifications",
           "id",
           "product_id",
           "product_slug",
@@ -6899,6 +7759,70 @@
           "is_active",
           "created_at",
           "updated_at"
+        ],
+        "type": "object"
+      },
+      "SKUSpecifications": {
+        "additionalProperties": false,
+        "properties": {
+          "binder_origin": {
+            "maxLength": 250,
+            "type": "string"
+          },
+          "diameter_tenths_mm": {
+            "format": "int32",
+            "maximum": 32767,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "filler_origin": {
+            "maxLength": 250,
+            "type": "string"
+          },
+          "length_mm": {
+            "format": "int32",
+            "maximum": 32767,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "manufacturer": {
+            "maxLength": 250,
+            "type": "string"
+          },
+          "ring_gauge": {
+            "format": "int32",
+            "maximum": 32767,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "smoking_duration": {
+            "maxLength": 250,
+            "type": "string"
+          },
+          "terroir_label": {
+            "maxLength": 250,
+            "type": "string"
+          },
+          "vitola": {
+            "maxLength": 250,
+            "type": "string"
+          },
+          "wrapper_origin": {
+            "maxLength": 250,
+            "type": "string"
+          }
+        },
+        "required": [
+          "manufacturer",
+          "wrapper_origin",
+          "binder_origin",
+          "filler_origin",
+          "vitola",
+          "length_mm",
+          "diameter_tenths_mm",
+          "ring_gauge",
+          "smoking_duration",
+          "terroir_label"
         ],
         "type": "object"
       },
@@ -6955,6 +7879,35 @@
           "custom_utm_param",
           "orders_count",
           "updated_at"
+        ],
+        "type": "object"
+      },
+      "SaveHomepageLayoutInput": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/SaveHomepageLayoutInput.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "expected_revision": {
+            "description": "Revision returned by the last workspace read",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "revision": {
+            "$ref": "#/components/schemas/HomepageRevision",
+            "description": "Complete homepage revision to save or publish"
+          }
+        },
+        "required": [
+          "expected_revision",
+          "revision"
         ],
         "type": "object"
       },
@@ -7115,7 +8068,7 @@
             "type": "boolean"
           },
           "origin_country": {
-            "description": "ISO-3166-1 alpha-2 origin country",
+            "description": "Brand origin filter key",
             "type": "string"
           },
           "slug": {
@@ -7269,6 +8222,94 @@
         ],
         "type": "object"
       },
+      "Set-sub-agent-allocationRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/Set-sub-agent-allocationRequest.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "direct_commission_bps": {
+            "format": "int32",
+            "maximum": 10000,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "direct_commission_bps"
+        ],
+        "type": "object"
+      },
+      "SettlementHistory": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/SettlementHistory.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/SettlementReceipt"
+            },
+            "type": "array"
+          },
+          "next": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "history",
+          "next"
+        ],
+        "type": "object"
+      },
+      "SettlementReceipt": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "end_day": {
+            "type": "string"
+          },
+          "entries": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "paid_day": {
+            "type": "string"
+          },
+          "start_day": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "start_day",
+          "end_day",
+          "paid_day",
+          "amount_minor",
+          "entries"
+        ],
+        "type": "object"
+      },
       "StaffItem": {
         "additionalProperties": false,
         "properties": {
@@ -7376,11 +8417,7 @@
         "additionalProperties": false,
         "properties": {
           "code": {
-            "description": "ISO-3166-1 alpha-2 origin code",
-            "type": "string"
-          },
-          "collection_slug": {
-            "description": "Primary storefront collection slug",
+            "description": "Brand origin filter key (country code or custom origin)",
             "type": "string"
           },
           "label": {
@@ -7396,7 +8433,6 @@
         "required": [
           "code",
           "label",
-          "collection_slug",
           "product_count"
         ],
         "type": "object"
@@ -7424,11 +8460,14 @@
             "type": "boolean"
           },
           "origin_country": {
-            "description": "ISO-3166-1 alpha-2 origin country",
+            "description": "Brand origin filter key (country code or custom origin)",
             "type": "string"
           },
           "origin_label": {
             "description": "Localized origin label",
+            "type": "string"
+          },
+          "packaging_label": {
             "type": "string"
           },
           "primary_image_key": {
@@ -7444,6 +8483,9 @@
             "description": "Active unit price in requested integer minor units",
             "format": "int64",
             "type": "integer"
+          },
+          "sku_code": {
+            "type": "string"
           },
           "slug": {
             "description": "URL slug",
@@ -7464,6 +8506,8 @@
           }
         },
         "required": [
+          "sku_code",
+          "packaging_label",
           "id",
           "slug",
           "title",
@@ -7491,13 +8535,6 @@
             "format": "uri",
             "readOnly": true,
             "type": "string"
-          },
-          "collections": {
-            "description": "Matching storefront collections",
-            "items": {
-              "$ref": "#/components/schemas/CollectionSummary"
-            },
-            "type": "array"
           },
           "currency": {
             "description": "Resolved ISO-4217 currency",
@@ -7528,7 +8565,6 @@
           "query",
           "currency",
           "products",
-          "collections",
           "origins"
         ],
         "type": "object"
@@ -7574,7 +8610,7 @@
             "type": "integer"
           },
           "override_earned_chf_cents": {
-            "description": "Tier-2 override earned by parent in CHF cents",
+            "description": "Upstream override earned by parent in CHF cents",
             "format": "int64",
             "type": "integer"
           },
@@ -7626,7 +8662,7 @@
             "type": "string"
           },
           "sub_agents": {
-            "description": "Level-2 sub-agents under this master partner",
+            "description": "direct sub-agents under this master partner",
             "items": {
               "$ref": "#/components/schemas/SubAgentSummary"
             },
@@ -7714,7 +8750,7 @@
           },
           "direct_commission_bps": {
             "format": "int64",
-            "maximum": 5000,
+            "maximum": 10000,
             "minimum": 0,
             "type": "integer"
           },
@@ -7726,12 +8762,6 @@
           "new_password": {
             "maxLength": 72,
             "type": "string"
-          },
-          "override_commission_bps": {
-            "format": "int64",
-            "maximum": 3000,
-            "minimum": 0,
-            "type": "integer"
           },
           "payout_account": {
             "maxLength": 160,
@@ -7758,10 +8788,59 @@
           "phone",
           "wechat_id",
           "direct_commission_bps",
-          "override_commission_bps",
           "status",
           "payout_account",
           "new_password"
+        ],
+        "type": "object"
+      },
+      "UpdateBrandDetails": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/UpdateBrandDetails.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "name": {
+            "description": "Stable key of the existing brand",
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "name_en": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "name_zh": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "origin": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 24,
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "name_zh",
+          "name_en"
         ],
         "type": "object"
       },
@@ -8023,8 +9102,6 @@
             "type": "string"
           },
           "origin_country": {
-            "maxLength": 2,
-            "minLength": 2,
             "type": "string"
           },
           "ring_gauge": {
@@ -8073,7 +9150,6 @@
         "required": [
           "brand",
           "manufacturer",
-          "origin_country",
           "vitola",
           "ring_gauge",
           "strength_level",
@@ -8262,6 +9338,11 @@
             "minimum": 1,
             "type": "integer"
           },
+          "brand": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
           "compare_at_chf_cents": {
             "description": "Updated compare-at price in CHF cents",
             "format": "int64",
@@ -8355,12 +9436,21 @@
             "description": "Replacement custom specification map",
             "type": "object"
           },
+          "specifications": {
+            "$ref": "#/components/schemas/SKUSpecifications",
+            "description": "Replace the technical details; omitted preserves existing values"
+          },
           "sticks_count": {
             "description": "Updated cigar sticks count",
             "format": "int64",
             "maximum": 500,
             "minimum": 1,
             "type": "integer"
+          },
+          "title": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
           },
           "weight_grams": {
             "description": "Updated shipping weight in grams",
@@ -8410,143 +9500,6 @@
           "role_id",
           "is_active",
           "new_password"
-        ],
-        "type": "object"
-      },
-      "UpsertCampaignInput": {
-        "additionalProperties": false,
-        "properties": {
-          "$schema": {
-            "description": "A URL to the JSON Schema for this object.",
-            "examples": [
-              "https://example.com/schemas/UpsertCampaignInput.json"
-            ],
-            "format": "uri",
-            "readOnly": true,
-            "type": "string"
-          },
-          "banner_title": {
-            "maxLength": 200,
-            "type": "string"
-          },
-          "budget_chf_cents": {
-            "format": "int64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "channel_code": {
-            "default": "online_store",
-            "type": "string"
-          },
-          "discount_code": {
-            "maxLength": 40,
-            "type": "string"
-          },
-          "name": {
-            "maxLength": 120,
-            "minLength": 2,
-            "type": "string"
-          },
-          "status": {
-            "default": "active",
-            "enum": [
-              "active",
-              "paused",
-              "completed"
-            ],
-            "type": "string"
-          },
-          "utm_campaign": {
-            "maxLength": 80,
-            "type": "string"
-          }
-        },
-        "required": [
-          "name",
-          "channel_code",
-          "discount_code",
-          "utm_campaign",
-          "status",
-          "budget_chf_cents",
-          "banner_title"
-        ],
-        "type": "object"
-      },
-      "UpsertCollectionInput": {
-        "additionalProperties": false,
-        "properties": {
-          "$schema": {
-            "description": "A URL to the JSON Schema for this object.",
-            "examples": [
-              "https://example.com/schemas/UpsertCollectionInput.json"
-            ],
-            "format": "uri",
-            "readOnly": true,
-            "type": "string"
-          },
-          "collection_type": {
-            "default": "manual",
-            "enum": [
-              "manual",
-              "automated"
-            ],
-            "type": "string"
-          },
-          "description_zh": {
-            "maxLength": 500,
-            "type": "string"
-          },
-          "is_active": {
-            "default": true,
-            "type": "boolean"
-          },
-          "product_ids": {
-            "items": {
-              "format": "int64",
-              "type": "integer"
-            },
-            "type": "array"
-          },
-          "rule_match": {
-            "default": "all",
-            "enum": [
-              "all",
-              "any"
-            ],
-            "type": "string"
-          },
-          "rules": {
-            "items": {
-              "$ref": "#/components/schemas/CollectionRule"
-            },
-            "type": "array"
-          },
-          "slug": {
-            "maxLength": 80,
-            "minLength": 2,
-            "type": "string"
-          },
-          "sort_order": {
-            "default": 10,
-            "format": "int64",
-            "type": "integer"
-          },
-          "title_zh": {
-            "maxLength": 120,
-            "minLength": 1,
-            "type": "string"
-          }
-        },
-        "required": [
-          "slug",
-          "title_zh",
-          "description_zh",
-          "sort_order",
-          "is_active",
-          "collection_type",
-          "rule_match",
-          "rules",
-          "product_ids"
         ],
         "type": "object"
       },
@@ -8704,7 +9657,7 @@
             "description": "Error"
           }
         },
-        "summary": "List Level-1 and Level-2 affiliate agents",
+        "summary": "List affiliate agent hierarchy",
         "tags": [
           "Admin Agents"
         ]
@@ -8743,7 +9696,7 @@
             "description": "Error"
           }
         },
-        "summary": "Create Level-1 or Level-2 affiliate agent",
+        "summary": "Create root or child affiliate agent",
         "tags": [
           "Admin Agents"
         ]
@@ -8879,6 +9832,128 @@
         ]
       }
     },
+    "/v1/admin/agents/{id}/settlements": {
+      "get": {
+        "operationId": "get-agent-commission-statement",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "start",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "end",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "before",
+            "schema": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommissionStatement"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Read commission balances and payment receipts",
+        "tags": [
+          "Admin Agents"
+        ]
+      },
+      "post": {
+        "operationId": "record-agent-commission-payment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommissionPayment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentResponseBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Record a full or partial period payout",
+        "tags": [
+          "Admin Agents"
+        ]
+      }
+    },
     "/v1/admin/audit-logs": {
       "get": {
         "description": "Returns chronological audit entries for SKU, order, and payment channel changes.",
@@ -8937,15 +10012,15 @@
         ]
       }
     },
-    "/v1/admin/campaigns": {
+    "/v1/admin/brands": {
       "get": {
-        "operationId": "list-admin-campaigns",
+        "operationId": "list-catalog-brands",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ListCampaignsResponseBody"
+                  "$ref": "#/components/schemas/CatalogBrandListBody"
                 }
               }
             },
@@ -8961,67 +10036,20 @@
             },
             "description": "Error"
           }
-        },
-        "summary": "List marketing campaigns",
-        "tags": [
-          "Admin Marketing"
-        ]
+        }
       },
-      "post": {
-        "operationId": "create-admin-campaign",
+      "patch": {
+        "operationId": "update-catalog-brand-labels",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpsertCampaignInput"
+                "$ref": "#/components/schemas/UpdateBrandDetails"
               }
             }
           },
           "required": true
         },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CampaignItem"
-                }
-              }
-            },
-            "description": "Created"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorModel"
-                }
-              }
-            },
-            "description": "Error"
-          }
-        },
-        "summary": "Create marketing campaign",
-        "tags": [
-          "Admin Marketing"
-        ]
-      }
-    },
-    "/v1/admin/campaigns/{id}": {
-      "delete": {
-        "operationId": "delete-admin-campaign",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "minimum": 1,
-              "type": "integer"
-            }
-          }
-        ],
         "responses": {
           "204": {
             "description": "No Content"
@@ -9036,46 +10064,23 @@
             },
             "description": "Error"
           }
-        },
-        "summary": "Delete marketing campaign with zero attributed orders",
-        "tags": [
-          "Admin Marketing"
-        ]
+        }
       },
-      "patch": {
-        "operationId": "update-admin-campaign",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "minimum": 1,
-              "type": "integer"
-            }
-          }
-        ],
+      "post": {
+        "operationId": "create-catalog-brand",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpsertCampaignInput"
+                "$ref": "#/components/schemas/BrandDetails"
               }
             }
           },
           "required": true
         },
         "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CampaignItem"
-                }
-              }
-            },
-            "description": "OK"
+          "204": {
+            "description": "No Content"
           },
           "default": {
             "content": {
@@ -9087,11 +10092,7 @@
             },
             "description": "Error"
           }
-        },
-        "summary": "Update marketing campaign",
-        "tags": [
-          "Admin Marketing"
-        ]
+        }
       }
     },
     "/v1/admin/channels": {
@@ -9174,176 +10175,6 @@
         "summary": "Configure sales channel status and stock sync",
         "tags": [
           "Admin Channels"
-        ]
-      }
-    },
-    "/v1/admin/collections": {
-      "get": {
-        "operationId": "list-admin-collections",
-        "parameters": [
-          {
-            "description": "Requested BCP-47 locale code",
-            "explode": false,
-            "in": "query",
-            "name": "locale",
-            "schema": {
-              "default": "zh",
-              "description": "Requested BCP-47 locale code",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ListCollectionsResponseBody1"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorModel"
-                }
-              }
-            },
-            "description": "Error"
-          }
-        },
-        "summary": "List manual and smart rule-based collections",
-        "tags": [
-          "Admin Catalog"
-        ]
-      },
-      "post": {
-        "operationId": "create-admin-collection",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpsertCollectionInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CollectionItem"
-                }
-              }
-            },
-            "description": "Created"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorModel"
-                }
-              }
-            },
-            "description": "Error"
-          }
-        },
-        "summary": "Create product collection",
-        "tags": [
-          "Admin Catalog"
-        ]
-      }
-    },
-    "/v1/admin/collections/{id}": {
-      "delete": {
-        "operationId": "delete-admin-collection",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "minimum": 1,
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorModel"
-                }
-              }
-            },
-            "description": "Error"
-          }
-        },
-        "summary": "Delete product collection without deleting products",
-        "tags": [
-          "Admin Catalog"
-        ]
-      },
-      "patch": {
-        "operationId": "update-admin-collection",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "minimum": 1,
-              "type": "integer"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpsertCollectionInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CollectionItem"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorModel"
-                }
-              }
-            },
-            "description": "Error"
-          }
-        },
-        "summary": "Update collection rules or manual product list",
-        "tags": [
-          "Admin Catalog"
         ]
       }
     },
@@ -10659,6 +11490,75 @@
         ]
       }
     },
+    "/v1/admin/reports/operations": {
+      "get": {
+        "operationId": "get-operating-report",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "period",
+            "schema": {
+              "default": "day",
+              "enum": [
+                "day",
+                "week",
+                "month"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "date",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "locale",
+            "schema": {
+              "default": "zh",
+              "enum": [
+                "zh",
+                "en"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingReport"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Read the daily, weekly or monthly operating report",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
     "/v1/admin/returns": {
       "get": {
         "operationId": "list-admin-returns",
@@ -11455,6 +12355,158 @@
         ]
       }
     },
+    "/v1/admin/storefront/homepage": {
+      "get": {
+        "operationId": "get-admin-homepage-layout",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomepageWorkspace"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Get draft and published homepage visual layouts",
+        "tags": [
+          "Admin Storefront"
+        ]
+      },
+      "put": {
+        "operationId": "save-admin-homepage-layout",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveHomepageLayoutInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomepageWorkspace"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Save a homepage visual-layout draft",
+        "tags": [
+          "Admin Storefront"
+        ]
+      }
+    },
+    "/v1/admin/storefront/homepage/publish": {
+      "post": {
+        "operationId": "publish-admin-homepage-layout",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveHomepageLayoutInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomepageWorkspace"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Publish a homepage visual-layout draft",
+        "tags": [
+          "Admin Storefront"
+        ]
+      }
+    },
+    "/v1/admin/storefront/homepage/reset": {
+      "post": {
+        "operationId": "reset-admin-homepage-layout",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetHomepageLayoutInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomepageWorkspace"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Discard homepage draft changes",
+        "tags": [
+          "Admin Storefront"
+        ]
+      }
+    },
     "/v1/admin/storefront/pages/{locale}/{slug}": {
       "delete": {
         "operationId": "reset-storefront-page",
@@ -11728,7 +12780,7 @@
             "description": "Error"
           }
         },
-        "summary": "List direct and tier-2 override commission ledger entries",
+        "summary": "List direct and upstream commission ledger entries",
         "tags": [
           "Partner Agent"
         ]
@@ -11814,7 +12866,7 @@
             "description": "Error"
           }
         },
-        "summary": "List orders placed by direct customers and level-2 team",
+        "summary": "List orders placed by direct customers and downstream team",
         "tags": [
           "Partner Agent"
         ]
@@ -11863,6 +12915,59 @@
         ]
       }
     },
+    "/v1/agent/settlements": {
+      "get": {
+        "operationId": "read-own-settlement-history",
+        "parameters": [
+          {
+            "description": "Partner Bearer JWT",
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "description": "Partner Bearer JWT",
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "before",
+            "schema": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettlementHistory"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Read the signed-in agent's payout receipts",
+        "tags": [
+          "Partner Agent"
+        ]
+      }
+    },
     "/v1/agent/sub-agents": {
       "get": {
         "operationId": "list-agent-sub-agents",
@@ -11900,7 +13005,7 @@
             "description": "Error"
           }
         },
-        "summary": "List level-2 sub-agents under authenticated level-1 partner",
+        "summary": "List direct sub-agents of the authenticated partner",
         "tags": [
           "Partner Agent"
         ]
@@ -11909,12 +13014,12 @@
         "operationId": "create-agent-sub-agent",
         "parameters": [
           {
-            "description": "Level-1 Partner Bearer JWT",
+            "description": "Partner Bearer JWT",
             "in": "header",
             "name": "Authorization",
             "required": true,
             "schema": {
-              "description": "Level-1 Partner Bearer JWT",
+              "description": "Partner Bearer JWT",
               "type": "string"
             }
           }
@@ -11951,7 +13056,63 @@
             "description": "Error"
           }
         },
-        "summary": "Create a level-2 sub-agent under authenticated level-1 master partner",
+        "summary": "Create a direct sub-agent under the authenticated partner",
+        "tags": [
+          "Partner Agent"
+        ]
+      }
+    },
+    "/v1/agent/sub-agents/{id}": {
+      "patch": {
+        "operationId": "set-sub-agent-allocation",
+        "parameters": [
+          {
+            "description": "Partner Bearer JWT",
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "description": "Partner Bearer JWT",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Set-sub-agent-allocationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Allocate a commission rate to a direct sub-agent",
         "tags": [
           "Partner Agent"
         ]
@@ -12155,6 +13316,33 @@
         ]
       }
     },
+    "/v1/brands": {
+      "get": {
+        "operationId": "list-store-brands",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogBrandListBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        }
+      }
+    },
     "/v1/cart/quote": {
       "post": {
         "description": "Computes integer minor-unit pricing, bundle rebates, automatic tier discounts, international shipping, and gift eligibility.",
@@ -12194,140 +13382,6 @@
         "summary": "Calculate authoritative cart quote",
         "tags": [
           "Cart"
-        ]
-      }
-    },
-    "/v1/collections": {
-      "get": {
-        "description": "Returns localized storefront collections with active product counts.",
-        "operationId": "list-collections",
-        "parameters": [
-          {
-            "description": "Requested BCP-47 locale code",
-            "explode": false,
-            "in": "query",
-            "name": "locale",
-            "schema": {
-              "default": "zh",
-              "description": "Requested BCP-47 locale code",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ListCollectionsResponseBody"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorModel"
-                }
-              }
-            },
-            "description": "Error"
-          }
-        },
-        "summary": "List active collections",
-        "tags": [
-          "Catalog"
-        ]
-      }
-    },
-    "/v1/collections/{slug}": {
-      "get": {
-        "description": "Returns a localized collection and its active products converted into the requested currency.",
-        "operationId": "get-collection",
-        "parameters": [
-          {
-            "description": "Collection slug",
-            "in": "path",
-            "name": "slug",
-            "required": true,
-            "schema": {
-              "description": "Collection slug",
-              "minLength": 1,
-              "type": "string"
-            }
-          },
-          {
-            "description": "Requested BCP-47 locale code",
-            "explode": false,
-            "in": "query",
-            "name": "locale",
-            "schema": {
-              "default": "zh",
-              "description": "Requested BCP-47 locale code",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Requested ISO-4217 currency code",
-            "explode": false,
-            "in": "query",
-            "name": "currency",
-            "schema": {
-              "default": "CNY",
-              "description": "Requested ISO-4217 currency code",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Product sort order",
-            "explode": false,
-            "in": "query",
-            "name": "sort",
-            "schema": {
-              "default": "featured",
-              "description": "Product sort order",
-              "enum": [
-                "featured",
-                "best_selling",
-                "rating_desc",
-                "alpha_asc",
-                "alpha_desc",
-                "price_asc",
-                "price_desc",
-                "date_asc",
-                "date_desc"
-              ],
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CollectionDetail"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorModel"
-                }
-              }
-            },
-            "description": "Error"
-          }
-        },
-        "summary": "Get collection with sorted products",
-        "tags": [
-          "Catalog"
         ]
       }
     },
@@ -12856,12 +13910,12 @@
             }
           },
           {
-            "description": "Filter by ISO-3166-1 origin country (CU, DO, NI, HN, FR)",
+            "description": "Filter by brand origin key (country code or custom origin)",
             "explode": false,
             "in": "query",
             "name": "origin",
             "schema": {
-              "description": "Filter by ISO-3166-1 origin country (CU, DO, NI, HN, FR)",
+              "description": "Filter by brand origin key (country code or custom origin)",
               "type": "string"
             }
           },
@@ -12927,13 +13981,13 @@
             }
           },
           {
-            "description": "Filter to newly arrived cigars",
+            "description": "SKUs listed within the past 168 hours",
             "explode": false,
             "in": "query",
             "name": "new_only",
             "schema": {
               "default": false,
-              "description": "Filter to newly arrived cigars",
+              "description": "SKUs listed within the past 168 hours",
               "type": "boolean"
             }
           },
@@ -12954,10 +14008,10 @@
             "in": "query",
             "name": "sort",
             "schema": {
-              "default": "featured",
               "description": "Product sort order",
               "enum": [
                 "featured",
+                "discount_desc",
                 "best_selling",
                 "rating_desc",
                 "alpha_asc",
@@ -13217,16 +14271,16 @@
     },
     "/v1/store/search": {
       "get": {
-        "description": "Returns matching cigars with converted integer pricing alongside curated collections and origin regions.",
+        "description": "Returns matching cigars with converted integer pricing alongside matching origin regions.",
         "operationId": "search-store",
         "parameters": [
           {
-            "description": "Search term for cigars, brands, vitolas, collections, or origins",
+            "description": "Search term for cigars, brands, vitolas, or origins",
             "explode": false,
             "in": "query",
             "name": "q",
             "schema": {
-              "description": "Search term for cigars, brands, vitolas, collections, or origins",
+              "description": "Search term for cigars, brands, vitolas, or origins",
               "maxLength": 100,
               "type": "string"
             }
@@ -13290,7 +14344,7 @@
             "description": "Error"
           }
         },
-        "summary": "Multi-layer storefront search across cigars, collections, and origins",
+        "summary": "Multi-layer storefront search across SKUs and origins",
         "tags": [
           "Catalog"
         ]

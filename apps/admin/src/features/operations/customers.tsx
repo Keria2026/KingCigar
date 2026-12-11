@@ -4,7 +4,7 @@ import { Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ActionDialog } from "../../components/ui/admin-dialog";
 import { Badge } from "../../components/ui/badge";
-import { Input } from "../../components/ui/input";
+import { FilterSearch, ListPanel } from "../../components/ui/list-panel";
 import { PageGuideButton } from "../../components/ui/page-guide";
 import { adminApiClient } from "../../lib/api";
 import { ORDER_STATUS_BADGES, statusLabel } from "../../lib/badges";
@@ -45,141 +45,144 @@ export function CustomersPage() {
           <h1 className="text-2xl font-bold text-[#0f2140]">{zh ? "客户管理" : "Customers"}</h1>
           <PageGuideButton page="customers" />
         </div>
-        <Input
-          type="search"
-          aria-label={zh ? "搜索客户" : "Search customers"}
-          placeholder={zh ? "搜索姓名、邮箱或城市…" : "Search name, email, or city…"}
-          className="w-full sm:w-72"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-        />
       </div>
-
-      <QueryResult query={customers} skeletonRows={5} skeletonColumns={6}>
-        {(rows) => (
-          <WorkspaceTable
-            rows={rows}
-            rowKey={(r) => r.id}
-            columns={[
-              {
-                label: zh ? "客户" : "Customer",
-                sortValue: (r) => r.full_name || r.email,
-                cell: (r) => (
-                  <ActionDialog
-                    title={`${zh ? "客户档案" : "Customer profile"} · ${r.full_name || r.email}`}
-                    label={r.full_name || r.email}
-                    variant="ghost"
-                    size="lg"
-                  >
-                    {(close) => (
-                      <CustomerDetail id={r.id} close={close} refresh={customers.refetch} />
-                    )}
-                  </ActionDialog>
-                ),
-              },
-              {
-                label: zh ? "邮箱" : "Email",
-                sortValue: (r) => r.email,
-                cell: (r) => <span className="whitespace-nowrap text-slate-700">{r.email}</span>,
-              },
-              {
-                label: zh ? "订单数" : "Orders",
-                align: "right",
-                sortValue: (r) => r.orders_count,
-                cell: (r) => <span className="font-semibold">{r.orders_count}</span>,
-              },
-              {
-                label: zh ? "累计消费 (CNY)" : "Lifetime (CNY)",
-                align: "right",
-                sortValue: (r) => r.lifetime_cny_minor,
-                cell: (r) => (
-                  <span className="font-semibold text-[#0f2140]">
-                    {formatMinorAmount(r.lifetime_cny_minor, "CNY", lang)}
-                  </span>
-                ),
-              },
-              {
-                label: zh ? "归属代理" : "Partner",
-                cell: (r) => r.assigned_agent_name || "—",
-              },
-              {
-                label: zh ? "标签" : "Tags",
-                cell: (r) =>
-                  r.tags.length > 0 ? (
-                    <div className="flex flex-wrap gap-1">
-                      {r.tags.map((tag) => (
-                        <Badge key={tag} className="border-[#e2ddd2] bg-[#faf8f4] text-[#6a4c28]">
-                          {tag}
-                        </Badge>
-                      ))}
-                    </div>
-                  ) : (
-                    "—"
-                  ),
-              },
-              {
-                label: zh ? "操作" : "Actions",
-                align: "right",
-                cell: (r) => (
-                  <div className="inline-flex items-center justify-end gap-1.5 whitespace-nowrap">
+      <ListPanel
+        label={zh ? "客户筛选" : "Customer filters"}
+        filters={
+          <FilterSearch
+            label={zh ? "搜索客户" : "Search customers"}
+            placeholder={zh ? "搜索姓名、邮箱或城市…" : "Search name, email, or city…"}
+            value={search}
+            onChange={setSearch}
+          />
+        }
+      >
+        <QueryResult query={customers} skeletonRows={5} skeletonColumns={6}>
+          {(rows) => (
+            <WorkspaceTable
+              rows={rows}
+              rowKey={(r) => r.id}
+              columns={[
+                {
+                  label: zh ? "客户" : "Customer",
+                  sortValue: (r) => r.full_name || r.email,
+                  cell: (r) => (
                     <ActionDialog
                       title={`${zh ? "客户档案" : "Customer profile"} · ${r.full_name || r.email}`}
-                      label={zh ? "档案" : "Profile"}
-                      variant="secondary"
+                      label={r.full_name || r.email}
+                      variant="ghost"
                       size="lg"
                     >
                       {(close) => (
                         <CustomerDetail id={r.id} close={close} refresh={customers.refetch} />
                       )}
                     </ActionDialog>
-                    <ActionDialog
-                      title={`${zh ? "删除客户" : "Delete customer"} · ${r.full_name || r.email}`}
-                      label={
-                        <>
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>{zh ? "删除" : "Delete"}</span>
-                        </>
-                      }
-                      variant="danger"
-                      disabled={r.orders_count > 0}
-                      buttonTitle={
-                        r.orders_count > 0
-                          ? zh
-                            ? "该客户存在历史订单，不可物理删除，请点「档案」改为停用账户"
-                            : "Customers with orders cannot be deleted; disable the account in Profile instead"
-                          : undefined
-                      }
-                    >
-                      {(close) => (
-                        <ActionForm
-                          onSuccess={close}
-                          label={zh ? "确认删除客户" : "Confirm delete"}
-                          submitVariant="danger"
-                          successMessage={zh ? "无单客户账号已删除" : "Customer deleted"}
-                          refresh={customers.refetch}
-                          action={async () => {
-                            requireSuccess(
-                              await adminApiClient.DELETE("/v1/admin/customers/{id}", {
-                                params: { path: { id: r.id } },
-                              }),
-                            );
-                          }}
-                        >
-                          <p className="col-span-full text-sm text-slate-700">
-                            {zh
-                              ? `确定永久删除无历史订单的客户「${r.full_name || r.email}（${r.email}）」吗？此操作不可撤销。`
-                              : `Permanently delete zero-order customer "${r.full_name || r.email} (${r.email})"? This cannot be undone.`}
-                          </p>
-                        </ActionForm>
-                      )}
-                    </ActionDialog>
-                  </div>
-                ),
-              },
-            ]}
-          />
-        )}
-      </QueryResult>
+                  ),
+                },
+                {
+                  label: zh ? "邮箱" : "Email",
+                  sortValue: (r) => r.email,
+                  cell: (r) => <span className="whitespace-nowrap text-slate-700">{r.email}</span>,
+                },
+                {
+                  label: zh ? "订单数" : "Orders",
+                  align: "right",
+                  sortValue: (r) => r.orders_count,
+                  cell: (r) => <span className="font-semibold">{r.orders_count}</span>,
+                },
+                {
+                  label: zh ? "累计消费 (CNY)" : "Lifetime (CNY)",
+                  align: "right",
+                  sortValue: (r) => r.lifetime_cny_minor,
+                  cell: (r) => (
+                    <span className="font-semibold text-[#0f2140]">
+                      {formatMinorAmount(r.lifetime_cny_minor, "CNY", lang)}
+                    </span>
+                  ),
+                },
+                {
+                  label: zh ? "归属代理" : "Partner",
+                  cell: (r) => r.assigned_agent_name || "—",
+                },
+                {
+                  label: zh ? "标签" : "Tags",
+                  cell: (r) =>
+                    r.tags.length > 0 ? (
+                      <div className="flex flex-wrap gap-1">
+                        {r.tags.map((tag) => (
+                          <Badge key={tag} className="border-[#e2ddd2] bg-[#faf8f4] text-[#6a4c28]">
+                            {tag}
+                          </Badge>
+                        ))}
+                      </div>
+                    ) : (
+                      "—"
+                    ),
+                },
+                {
+                  label: zh ? "操作" : "Actions",
+                  align: "right",
+                  cell: (r) => (
+                    <div className="inline-flex items-center justify-end gap-1.5 whitespace-nowrap">
+                      <ActionDialog
+                        title={`${zh ? "客户档案" : "Customer profile"} · ${r.full_name || r.email}`}
+                        label={zh ? "档案" : "Profile"}
+                        variant="secondary"
+                        size="lg"
+                      >
+                        {(close) => (
+                          <CustomerDetail id={r.id} close={close} refresh={customers.refetch} />
+                        )}
+                      </ActionDialog>
+                      <ActionDialog
+                        title={`${zh ? "删除客户" : "Delete customer"} · ${r.full_name || r.email}`}
+                        label={
+                          <>
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>{zh ? "删除" : "Delete"}</span>
+                          </>
+                        }
+                        variant="danger"
+                        disabled={r.orders_count > 0}
+                        buttonTitle={
+                          r.orders_count > 0
+                            ? zh
+                              ? "该客户存在历史订单，不可物理删除，请点「档案」改为停用账户"
+                              : "Customers with orders cannot be deleted; disable the account in Profile instead"
+                            : undefined
+                        }
+                      >
+                        {(close) => (
+                          <ActionForm
+                            onSuccess={close}
+                            label={zh ? "确认删除客户" : "Confirm delete"}
+                            submitVariant="danger"
+                            successMessage={zh ? "无单客户账号已删除" : "Customer deleted"}
+                            refresh={customers.refetch}
+                            action={async () => {
+                              requireSuccess(
+                                await adminApiClient.DELETE("/v1/admin/customers/{id}", {
+                                  params: { path: { id: r.id } },
+                                }),
+                              );
+                            }}
+                          >
+                            <p className="col-span-full text-sm text-slate-700">
+                              {zh
+                                ? `确定永久删除无历史订单的客户「${r.full_name || r.email}（${r.email}）」吗？此操作不可撤销。`
+                                : `Permanently delete zero-order customer "${r.full_name || r.email} (${r.email})"? This cannot be undone.`}
+                            </p>
+                          </ActionForm>
+                        )}
+                      </ActionDialog>
+                    </div>
+                  ),
+                },
+              ]}
+            />
+          )}
+        </QueryResult>
+      </ListPanel>
     </section>
   );
 }

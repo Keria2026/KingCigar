@@ -8,7 +8,7 @@ import Link from "next/link";
 import { type FormEvent, type ReactElement, useEffect, useState } from "react";
 import { getDictionary, type StoreLocale } from "../../i18n/config";
 import { getStoreApiClient, type OrderDetailDTO } from "../../lib/api";
-import { customerTokenKey, readCampaign, readReferral } from "../account/session";
+import { customerTokenKey, readChannelSource, readReferral } from "../account/session";
 import { useCart } from "../cart/cart-context";
 import { ImPaymentPanel } from "../orders/im-payment-panel";
 
@@ -251,7 +251,7 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
           referral_code: readReferral(),
           discount_code: appliedCode,
           channel_code: "online_store",
-          ...readCampaign(),
+          utm_source: readChannelSource(),
           items: items.map((item) => ({
             sku_id: item.skuId,
             bundle_qty: item.bundleQty,

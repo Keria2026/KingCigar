@@ -33,7 +33,7 @@ var (
 )
 
 var validObjectKeyRe = regexp.MustCompile(
-	`^uploads/(sku|product)s/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp|avif)$`,
+	`^uploads/(skus|products|storefront)/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp|avif)$`,
 )
 
 var allowedImageExtensions = map[string]string{
@@ -60,7 +60,7 @@ type Repository interface {
 type PresignInput struct {
 	ContentType string `json:"content_type" doc:"MIME type (image/jpeg, image/png, image/webp, image/avif)"`
 	SizeBytes   int64  `json:"size_bytes" minimum:"1" doc:"Original file byte size (<= 5 MiB)"`
-	Scope       string `json:"scope" default:"sku" enum:"sku,product" doc:"Target resource directory (sku or product)"`
+	Scope       string `json:"scope" default:"sku" enum:"sku,product,storefront" doc:"Target resource directory"`
 }
 
 // PresignResult contains the direct-to-storage PUT URL and required request headers.
@@ -133,15 +133,17 @@ func (s *Service) PresignUpload(ctx context.Context, in PresignInput) (PresignRe
 	if scope == "" {
 		scope = "sku"
 	}
-	if scope != "sku" && scope != "product" {
-		return PresignResult{}, fmt.Errorf("%w: scope must be sku or product", ErrInvalidInput)
+	directories := map[string]string{"sku": "skus", "product": "products", "storefront": "storefront"}
+	directory, ok := directories[scope]
+	if !ok {
+		return PresignResult{}, fmt.Errorf("%w: unknown upload scope", ErrInvalidInput)
 	}
 
 	if err := s.storage.EnsureBucket(ctx); err != nil {
 		return PresignResult{}, fmt.Errorf("%w: %w", ErrStorageUnavailable, err)
 	}
 
-	objectKey := fmt.Sprintf("uploads/%ss/%s%s", scope, uuid.NewString(), ext)
+	objectKey := fmt.Sprintf("uploads/%s/%s%s", directory, uuid.NewString(), ext)
 	put, err := s.storage.PresignPutObject(objectKey, normalizedCT, PresignTTL)
 	if err != nil {
 		return PresignResult{}, fmt.Errorf("presign put %q: %w", objectKey, err)

@@ -97,7 +97,7 @@ const AUTH_COPY: Record<
     passwordHelp: "Use at least 6 characters.",
     pleaseWait: "Please wait…",
     alreadyHaveAccount: "Already have an account?",
-    newToStore: "New to 雪茄码头?",
+    newToStore: "New to CIGAR WHARF?",
     signInLink: "Sign in",
     createAccountLink: "Create an account",
   },

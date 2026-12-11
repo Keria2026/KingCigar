@@ -1,12 +1,14 @@
 "use client";
 
 import { EmptyState, formatMinorAmount, Modal, VernierGauge } from "@repo/ui";
-import { Gift, Minus, Plus, ShieldCheck, ShoppingBag, Trash2, Truck, X } from "lucide-react";
+import { Gift, ShieldCheck, ShoppingBag, Trash2, Truck, X } from "lucide-react";
 import Link from "next/link";
 import type { ReactElement } from "react";
+import { MediaImage } from "@/components/media-image";
 import { getDictionary } from "../../i18n/config";
 import { resolveMediaUrl } from "../../lib/media";
 import { useCart } from "./cart-context";
+import { QuantityStepper } from "./quantity-stepper";
 
 /** 380px slide-over shopping bag drawer backed by live backend integer quotes. */
 export function CartDrawer(): ReactElement | null {
@@ -18,6 +20,7 @@ export function CartDrawer(): ReactElement | null {
     isDrawerOpen,
     closeDrawer,
     updateItemQuantity,
+    remainingQuantity,
     removeItem,
   } = useCart();
   const copy = getDictionary(locale);
@@ -35,7 +38,7 @@ export function CartDrawer(): ReactElement | null {
 
   return (
     <Modal open={isDrawerOpen} label={copy.cart.drawerTitle} onClose={closeDrawer} placement="end">
-      <aside className="kc-modal-surface flex h-full w-full max-w-[380px] flex-col bg-white shadow-2xl">
+      <aside className="flex h-full w-full flex-col bg-white shadow-2xl">
         <header className="flex items-center justify-between border-b border-[#e5e1d8] bg-[#222f4c] px-5 py-4 text-white">
           <div className="flex items-center gap-2.5">
             <ShoppingBag className="h-5 w-5 text-[#dcba83]" aria-hidden="true" />
@@ -128,7 +131,9 @@ export function CartDrawer(): ReactElement | null {
                       onClick={closeDrawer}
                       className="h-20 w-20 shrink-0 overflow-hidden rounded-lg border border-[#e5e1d8] bg-[#f8f7f4]"
                     >
-                      <img
+                      <MediaImage
+                        width={80}
+                        height={80}
                         src={imgSrc}
                         alt={quoted?.product_title ?? item.title}
                         className="h-full w-full object-contain p-1.5"
@@ -159,31 +164,17 @@ export function CartDrawer(): ReactElement | null {
                       </p>
 
                       <div className="mt-2.5 flex items-center justify-between">
-                        <div className="inline-flex items-center overflow-hidden rounded-lg border border-[#d9d4c9] bg-white">
-                          <button
-                            type="button"
-                            aria-label="Decrease quantity"
-                            onClick={() =>
-                              updateItemQuantity(item.skuId, item.bundleQty, item.quantity - 1)
-                            }
-                            className="cursor-pointer px-2.5 py-1.5 text-[#0f2140] hover:bg-[#f8f7f4]"
-                          >
-                            <Minus className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
-                          <span className="min-w-8 text-center text-xs font-bold text-[#0f2140] tabular-nums">
-                            {item.quantity}
-                          </span>
-                          <button
-                            type="button"
-                            aria-label="Increase quantity"
-                            onClick={() =>
-                              updateItemQuantity(item.skuId, item.bundleQty, item.quantity + 1)
-                            }
-                            className="cursor-pointer px-2.5 py-1.5 text-[#0f2140] hover:bg-[#f8f7f4]"
-                          >
-                            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
-                        </div>
+                        <QuantityStepper
+                          locale={locale}
+                          value={item.quantity}
+                          min={0}
+                          max={
+                            item.quantity +
+                            remainingQuantity(item.skuId, item.bundleQty, item.availableStock)
+                          }
+                          compact
+                          onChange={(next) => updateItemQuantity(item.skuId, item.bundleQty, next)}
+                        />
 
                         <div className="text-right tabular-nums">
                           {quoted ? (

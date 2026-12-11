@@ -27,11 +27,12 @@ SELECT
     p.slug,
     p.brand,
     p.vitola,
-    p.origin_country,
+    o.origin_country,
     p.status,
     p.is_active,
     COALESCE(pt_req.title, pt_en.title, pt_zh.title, p.slug)::text AS title
 FROM products p
+JOIN catalog_brand_origins o ON o.brand = p.brand
 LEFT JOIN product_translations pt_req
     ON pt_req.product_id = p.id AND pt_req.locale = @locale::text
 LEFT JOIN product_translations pt_zh

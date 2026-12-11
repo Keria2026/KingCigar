@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import type { ReactElement } from "react";
 import { ShopBrowser } from "../../../features/catalog/shop-browser";
 import { getDictionary, isSupportedLocale } from "../../../i18n/config";
-import { fetchCollections, fetchProducts } from "../../../lib/api";
+import { fetchBrands, fetchProducts } from "../../../lib/api";
+import { defaultCatalogSort } from "../../../lib/discovery";
 import { buildCanonicalUrl, buildHreflangAlternates } from "../../../lib/seo";
 
 export const dynamic = "force-dynamic";
@@ -38,7 +39,6 @@ export default async function ShopPage({
     brand?: string;
     origin?: string;
     vitola?: string;
-    strength?: string;
     on_sale?: string;
     new?: string;
     sort?: string;
@@ -52,13 +52,11 @@ export default async function ShopPage({
   const query = await searchParams;
   const copy = getDictionary(locale);
 
-  const strengthNum = query.strength ? Number.parseInt(query.strength, 10) : 0;
-  const parsedStrength = Number.isFinite(strengthNum) && strengthNum > 0 ? strengthNum : 0;
   const onSale = query.on_sale === "1" || query.on_sale === "true";
   const newOnly = query.new === "1" || query.new === "true";
-  const sort = query.sort || "featured";
+  const sort = query.sort || defaultCatalogSort(onSale, newOnly);
 
-  const [catalog, collections] = await Promise.all([
+  const [catalog, brands] = await Promise.all([
     fetchProducts({
       locale,
       currency: "CNY",
@@ -66,18 +64,17 @@ export default async function ShopPage({
       brand: query.brand,
       origin: query.origin,
       vitola: query.vitola,
-      strength: parsedStrength,
       onSale,
       newOnly,
       sort,
     }),
-    fetchCollections(locale),
+    fetchBrands(),
   ]);
 
   return (
     <ShopBrowser
       locale={locale}
-      title={copy.shop.title}
+      title={onSale ? copy.nav.deals : newOnly ? copy.nav.arrivals : copy.shop.title}
       subtitle={copy.shop.subtitle}
       basePath={`/${locale}/shop`}
       products={catalog.products}
@@ -87,12 +84,11 @@ export default async function ShopPage({
         brand: query.brand ?? "",
         origin: query.origin ?? "",
         vitola: query.vitola ?? "",
-        strength: parsedStrength,
         onSale,
         newOnly,
         sort,
       }}
-      collectionLinks={collections.map((col) => ({ slug: col.slug, label: col.title }))}
+      brands={brands}
     />
   );
 }

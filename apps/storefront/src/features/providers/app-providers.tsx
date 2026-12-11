@@ -40,7 +40,7 @@ export function AppProviders({
                 ? "ショッピング通知"
                 : locale === "ko"
                   ? "쇼핑 알림"
-                  : "雪茄码头"
+                  : "CIGAR WHARF"
           }
           labels={
             locale === "zh"

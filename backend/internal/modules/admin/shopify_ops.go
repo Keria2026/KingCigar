@@ -2,7 +2,6 @@ package admin
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -22,7 +21,7 @@ type EnhancedProductItem struct {
 	Slug            string    `json:"slug" doc:"URL slug"`
 	Brand           string    `json:"brand" doc:"Brand name"`
 	Manufacturer    string    `json:"manufacturer" doc:"Manufacturer"`
-	OriginCountry   string    `json:"origin_country" doc:"ISO-3166-1 alpha-2 origin country"`
+	OriginCountry   string    `json:"origin_country" doc:"Brand origin filter key"`
 	Vitola          string    `json:"vitola" doc:"Cigar vitola"`
 	RingGauge       int       `json:"ring_gauge" doc:"Ring gauge"`
 	StrengthLevel   int       `json:"strength_level" doc:"Strength level 0-5"`
@@ -46,7 +45,7 @@ type CreateProductInput struct {
 	Slug                string   `json:"slug" minLength:"3" maxLength:"120" doc:"Unique URL slug"`
 	Brand               string   `json:"brand" minLength:"1" maxLength:"80" doc:"Brand"`
 	Manufacturer        string   `json:"manufacturer" minLength:"1" maxLength:"100" doc:"Factory/manufacturer"`
-	OriginCountry       string   `json:"origin_country" minLength:"2" maxLength:"2" doc:"ISO country"`
+	OriginCountry       string   `json:"origin_country,omitempty" doc:"Legacy input; origin follows the brand"`
 	Vitola              string   `json:"vitola" minLength:"1" maxLength:"60" doc:"Format"`
 	RingGauge           int      `json:"ring_gauge" minimum:"0" maximum:"90" default:"50"`
 	StrengthLevel       int      `json:"strength_level" minimum:"0" maximum:"5" default:"3"`
@@ -60,7 +59,7 @@ type CreateProductInput struct {
 	TitleEn             string   `json:"title_en" maxLength:"160" doc:"English title"`
 	ShortDescZh         string   `json:"short_description_zh" maxLength:"300"`
 	DescriptionZh       string   `json:"description_zh" maxLength:"2000"`
-	OriginLabelZh       string   `json:"origin_label_zh" default:"精选产区"`
+	OriginLabelZh       string   `json:"origin_label_zh,omitempty" doc:"Legacy input; origin follows the brand"`
 	TerroirLabelZh      string   `json:"terroir_label_zh" default:"多米尼加"`
 	PrimaryImageKey     string   `json:"primary_image_key" default:"products/fuente-sangre-de-toro-robusto.svg"`
 	Status              string   `json:"status" enum:"active,draft,archived" default:"active"`
@@ -76,7 +75,7 @@ type CreateProductInput struct {
 type UpdateProductInput struct {
 	Brand           string   `json:"brand" minLength:"1" maxLength:"80"`
 	Manufacturer    string   `json:"manufacturer" minLength:"1" maxLength:"100"`
-	OriginCountry   string   `json:"origin_country" minLength:"2" maxLength:"2"`
+	OriginCountry   string   `json:"origin_country,omitempty"`
 	Vitola          string   `json:"vitola" minLength:"1" maxLength:"60"`
 	RingGauge       int      `json:"ring_gauge" minimum:"0" maximum:"90"`
 	StrengthLevel   int      `json:"strength_level" minimum:"0" maximum:"5"`
@@ -101,41 +100,6 @@ type BulkProductActionInput struct {
 	Brand        string  `json:"brand,omitempty" maxLength:"80"`
 	Manufacturer string  `json:"manufacturer,omitempty" maxLength:"100"`
 	Vitola       string  `json:"vitola,omitempty" maxLength:"60"`
-}
-
-// CollectionRule defines one automated smart-collection matching condition.
-type CollectionRule struct {
-	Field    string `json:"field" enum:"origin_country,brand,tag,min_aficionado_score,max_price_chf_cents,on_sale,is_new_arrival,is_featured"`
-	Operator string `json:"operator" enum:"equals,contains,gte,lte"`
-	Value    string `json:"value"`
-}
-
-// CollectionItem represents a manual or smart automated Shopify collection.
-type CollectionItem struct {
-	ID             int64            `json:"id"`
-	Slug           string           `json:"slug"`
-	Title          string           `json:"title"`
-	Description    string           `json:"description"`
-	SortOrder      int              `json:"sort_order"`
-	IsActive       bool             `json:"is_active"`
-	CollectionType string           `json:"collection_type"`
-	RuleMatch      string           `json:"rule_match"`
-	Rules          []CollectionRule `json:"rules" nullable:"false"`
-	ProductIDs     []int64          `json:"product_ids" nullable:"false"`
-	ProductCount   int64            `json:"product_count"`
-}
-
-// UpsertCollectionInput creates or updates a collection and syncs either manual product IDs or smart rules.
-type UpsertCollectionInput struct {
-	Slug           string           `json:"slug" minLength:"2" maxLength:"80"`
-	TitleZh        string           `json:"title_zh" minLength:"1" maxLength:"120"`
-	DescriptionZh  string           `json:"description_zh" maxLength:"500"`
-	SortOrder      int              `json:"sort_order" default:"10"`
-	IsActive       bool             `json:"is_active" default:"true"`
-	CollectionType string           `json:"collection_type" enum:"manual,automated" default:"manual"`
-	RuleMatch      string           `json:"rule_match" enum:"all,any" default:"all"`
-	Rules          []CollectionRule `json:"rules" nullable:"false"`
-	ProductIDs     []int64          `json:"product_ids" nullable:"false"`
 }
 
 // ReturnItem represents an order RMA refund or exchange ticket.
@@ -359,7 +323,6 @@ func (s *Service) CreateProduct(ctx context.Context, in CreateProductInput) (Enh
 		Slug:             strings.ToLower(strings.TrimSpace(in.Slug)),
 		Brand:            strings.TrimSpace(in.Brand),
 		Manufacturer:     strings.TrimSpace(in.Manufacturer),
-		OriginCountry:    strings.ToUpper(strings.TrimSpace(in.OriginCountry)),
 		Vitola:           strings.TrimSpace(in.Vitola),
 		LengthMm:         127,
 		DiameterTenthsMm: 198,
@@ -400,7 +363,6 @@ func (s *Service) CreateProduct(ctx context.Context, in CreateProductInput) (Enh
 			Title:            tr.title,
 			ShortDescription: strings.TrimSpace(in.ShortDescZh),
 			Description:      strings.TrimSpace(in.DescriptionZh),
-			OriginLabel:      strings.TrimSpace(in.OriginLabelZh),
 			TerroirLabel:     strings.TrimSpace(in.TerroirLabelZh),
 		}); trErr != nil {
 			return EnhancedProductItem{}, fmt.Errorf("upsert translation %s: %w", tr.locale, trErr)
@@ -471,7 +433,6 @@ func (s *Service) UpdateProduct(ctx context.Context, productID int64, in UpdateP
 	if err := qtx.UpdateAdminProduct(ctx, sqlcgen.UpdateAdminProductParams{
 		Brand:           strings.TrimSpace(in.Brand),
 		Manufacturer:    strings.TrimSpace(in.Manufacturer),
-		OriginCountry:   strings.ToUpper(strings.TrimSpace(in.OriginCountry)),
 		Vitola:          strings.TrimSpace(in.Vitola),
 		RingGauge:       int16(in.RingGauge),
 		StrengthLevel:   int16(in.StrengthLevel),
@@ -549,141 +510,6 @@ func (s *Service) BulkUpdateProducts(ctx context.Context, in BulkProductActionIn
 	default:
 		return ErrInvalidInput
 	}
-}
-
-// ListAdminCollections returns manual and automated rule-based collections with member IDs.
-func (s *Service) ListAdminCollections(ctx context.Context, locale string) ([]CollectionItem, error) {
-	if s.pool == nil {
-		return make([]CollectionItem, 0), nil
-	}
-	queries := sqlcgen.New(s.pool)
-	rows, err := queries.ListAdminCollections(ctx, locale)
-	if err != nil {
-		return nil, fmt.Errorf("list admin collections: %w", err)
-	}
-	out := make([]CollectionItem, 0, len(rows))
-	for _, r := range rows {
-		var rules []CollectionRule
-		if len(r.RulesJson) > 0 {
-			_ = json.Unmarshal(r.RulesJson, &rules)
-		}
-		if rules == nil {
-			rules = make([]CollectionRule, 0)
-		}
-		ids, _ := queries.ListCollectionProductIDs(ctx, r.ID)
-		if ids == nil {
-			ids = make([]int64, 0)
-		}
-		out = append(out, CollectionItem{
-			ID:             r.ID,
-			Slug:           r.Slug,
-			Title:          r.Title,
-			Description:    r.Description,
-			SortOrder:      int(r.SortOrder),
-			IsActive:       r.IsActive,
-			CollectionType: r.CollectionType,
-			RuleMatch:      r.RuleMatch,
-			Rules:          rules,
-			ProductIDs:     ids,
-			ProductCount:   r.ProductCount,
-		})
-	}
-	return out, nil
-}
-
-// UpsertCollection saves a collection (create if id==0, update otherwise) and syncs products manually or via smart rules.
-func (s *Service) UpsertCollection(ctx context.Context, id int64, in UpsertCollectionInput) (CollectionItem, error) {
-	if s.pool == nil {
-		return CollectionItem{}, ErrNotFound
-	}
-	rulesJSON, err := json.Marshal(in.Rules)
-	if err != nil {
-		return CollectionItem{}, ErrInvalidInput
-	}
-
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return CollectionItem{}, fmt.Errorf("begin upsert collection tx: %w", err)
-	}
-	defer func() {
-		_ = tx.Rollback(ctx)
-	}()
-
-	qtx := sqlcgen.New(tx)
-	targetID := id
-	if targetID == 0 {
-		// #nosec G115 -- Bounded sort order.
-		newID, cErr := qtx.InsertAdminCollection(ctx, sqlcgen.InsertAdminCollectionParams{
-			Slug:           strings.ToLower(strings.TrimSpace(in.Slug)),
-			SortOrder:      int32(in.SortOrder),
-			IsActive:       in.IsActive,
-			CollectionType: in.CollectionType,
-			RuleMatch:      in.RuleMatch,
-			RulesJson:      rulesJSON,
-		})
-		if cErr != nil {
-			var pgErr *pgconn.PgError
-			if errors.As(cErr, &pgErr) && pgErr.Code == "23505" {
-				return CollectionItem{}, ErrConflict
-			}
-			return CollectionItem{}, fmt.Errorf("insert collection: %w", cErr)
-		}
-		targetID = newID
-	} else {
-		// #nosec G115 -- Bounded sort order.
-		if uErr := qtx.UpdateAdminCollection(ctx, sqlcgen.UpdateAdminCollectionParams{
-			SortOrder:      int32(in.SortOrder),
-			IsActive:       in.IsActive,
-			CollectionType: in.CollectionType,
-			RuleMatch:      in.RuleMatch,
-			RulesJson:      rulesJSON,
-			ID:             targetID,
-		}); uErr != nil {
-			return CollectionItem{}, fmt.Errorf("update collection %d: %w", targetID, uErr)
-		}
-	}
-
-	for _, loc := range []string{"zh", "en"} {
-		if tErr := qtx.UpsertCollectionTranslation(ctx, sqlcgen.UpsertCollectionTranslationParams{
-			CollectionID: targetID,
-			Locale:       loc,
-			Title:        strings.TrimSpace(in.TitleZh),
-			Description:  strings.TrimSpace(in.DescriptionZh),
-		}); tErr != nil {
-			return CollectionItem{}, fmt.Errorf("upsert collection translation: %w", tErr)
-		}
-	}
-
-	matchedIDs := in.ProductIDs
-	if in.CollectionType == "automated" {
-		matchedIDs = nil
-	}
-
-	if err := qtx.ClearCollectionProducts(ctx, targetID); err != nil {
-		return CollectionItem{}, fmt.Errorf("clear collection products: %w", err)
-	}
-	for idx, pid := range matchedIDs {
-		// #nosec G115 -- Small product position list.
-		if err := qtx.AddCollectionProduct(ctx, sqlcgen.AddCollectionProductParams{
-			CollectionID: targetID,
-			ProductID:    pid,
-			Position:     int32(idx + 1),
-		}); err != nil {
-			return CollectionItem{}, fmt.Errorf("add collection product %d: %w", pid, err)
-		}
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return CollectionItem{}, fmt.Errorf("commit collection tx: %w", err)
-	}
-
-	cols, _ := s.ListAdminCollections(ctx, "zh")
-	for _, c := range cols {
-		if c.ID == targetID {
-			return c, nil
-		}
-	}
-	return CollectionItem{ID: targetID, Slug: in.Slug, Title: in.TitleZh}, nil
 }
 
 // ListReturns lists all customer and operator RMA return tickets.
@@ -1237,14 +1063,7 @@ func (s *Service) UpsertCampaign(ctx context.Context, id int64, in UpsertCampaig
 // GetStorefrontSettings retrieves theme appearance and section toggle configuration.
 func (s *Service) GetStorefrontSettings(ctx context.Context) (store.ThemeSettings, error) {
 	if s.pool == nil {
-		return store.ThemeSettings{
-			ThemePreset:    "classic_navy_gold",
-			AccentGoldHex:  "#dcba83",
-			ShowQuickStrip: true,
-			ShowEditorial:  true,
-			ShowReviews:    true,
-			ShowJournal:    true,
-		}, nil
+		return store.DefaultThemeSettings(), nil
 	}
 	row, err := sqlcgen.New(s.pool).GetStoreThemeSettings(ctx)
 	if err != nil {
@@ -1268,31 +1087,53 @@ func (s *Service) UpdateStorefrontSettings(ctx context.Context, in store.ThemeSe
 	if s.pool == nil {
 		return in, nil
 	}
-	row, err := sqlcgen.New(s.pool).UpdateStoreThemeSettings(ctx, sqlcgen.UpdateStoreThemeSettingsParams{
-		ThemePreset:          strings.TrimSpace(in.ThemePreset),
-		TopbarZh:             strings.TrimSpace(in.TopbarZh),
-		TopbarEn:             strings.TrimSpace(in.TopbarEn),
-		HeroHeadlineOverride: strings.TrimSpace(in.HeroHeadlineOverride),
-		AccentGoldHex:        strings.TrimSpace(in.AccentGoldHex),
-		ShowQuickStrip:       in.ShowQuickStrip,
-		ShowEditorial:        in.ShowEditorial,
-		ShowReviews:          in.ShowReviews,
-		ShowJournal:          in.ShowJournal,
-	})
+	workspace, err := s.GetHomepageWorkspace(ctx)
 	if err != nil {
-		return store.ThemeSettings{}, fmt.Errorf("update store theme settings: %w", err)
+		return store.ThemeSettings{}, err
 	}
-	return store.ThemeSettings{
-		ThemePreset:          row.ThemePreset,
-		TopbarZh:             row.TopbarZh,
-		TopbarEn:             row.TopbarEn,
-		HeroHeadlineOverride: row.HeroHeadlineOverride,
-		AccentGoldHex:        row.AccentGoldHex,
-		ShowQuickStrip:       row.ShowQuickStrip,
-		ShowEditorial:        row.ShowEditorial,
-		ShowReviews:          row.ShowReviews,
-		ShowJournal:          row.ShowJournal,
-	}, nil
+	old := workspace.Published.Theme
+	in.ThemePreset = strings.TrimSpace(in.ThemePreset)
+	in.TopbarZh = strings.TrimSpace(in.TopbarZh)
+	in.TopbarEn = strings.TrimSpace(in.TopbarEn)
+	in.HeroHeadlineOverride = strings.TrimSpace(in.HeroHeadlineOverride)
+	in.AccentGoldHex = strings.TrimSpace(in.AccentGoldHex)
+	applyLegacyTheme(&workspace.Draft, old, in)
+	applyLegacyTheme(&workspace.Published, old, in)
+	saved, err := s.publishHomepageRevisions(ctx, workspace.Revision, workspace.Draft, workspace.Published)
+	return saved.Published.Theme, err
+}
+
+// applyLegacyTheme updates changed settings without publishing unrelated layout edits.
+func applyLegacyTheme(revision *store.HomepageRevision, old, next store.ThemeSettings) {
+	if old.ThemePreset != next.ThemePreset {
+		revision.Theme.ThemePreset = next.ThemePreset
+	}
+	if old.TopbarZh != next.TopbarZh {
+		revision.Theme.TopbarZh = next.TopbarZh
+	}
+	if old.TopbarEn != next.TopbarEn {
+		revision.Theme.TopbarEn = next.TopbarEn
+	}
+	if old.AccentGoldHex != next.AccentGoldHex {
+		revision.Theme.AccentGoldHex = next.AccentGoldHex
+	}
+	if old.HeroHeadlineOverride != next.HeroHeadlineOverride {
+		revision.Theme.HeroHeadlineOverride = next.HeroHeadlineOverride
+	}
+	for i := range revision.Layout.Sections {
+		section := &revision.Layout.Sections[i]
+		switch {
+		case section.Kind == "quick_strip" && old.ShowQuickStrip != next.ShowQuickStrip:
+			section.Enabled = next.ShowQuickStrip
+		case section.Kind == "editorial" && old.ShowEditorial != next.ShowEditorial:
+			section.Enabled = next.ShowEditorial
+		case section.Kind == "reviews" && old.ShowReviews != next.ShowReviews:
+			section.Enabled = next.ShowReviews
+		case section.Kind == "journal" && old.ShowJournal != next.ShowJournal:
+			section.Enabled = next.ShowJournal
+		}
+	}
+	syncLegacyThemeFlags(revision)
 }
 
 // ListChannels lists enabled and paused sales channels.

@@ -22,7 +22,7 @@ describe("seo helpers", () => {
       description: "瑞士官方授权正宗古巴雪茄",
       brand: "Cohiba",
       skuCode: "COH-S6-25",
-      imageUrl: "https://cigarharbor.example/media/products/cohiba-siglo-vi.svg",
+      imageUrl: "https://cigarwharf.example/media/products/cohiba-siglo-vi.svg",
       priceMinor: 1996750,
       currency: "CNY",
       inStock: true,

@@ -11,10 +11,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Level-1 and Level-2 affiliate agents */
+        /** List affiliate agent hierarchy */
         get: operations["list-admin-agents"];
         put?: never;
-        /** Create Level-1 or Level-2 affiliate agent */
+        /** Create root or child affiliate agent */
         post: operations["create-admin-agent"];
         delete?: never;
         options?: never;
@@ -57,6 +57,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/agents/{id}/settlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read commission balances and payment receipts */
+        get: operations["get-agent-commission-statement"];
+        put?: never;
+        /** Record a full or partial period payout */
+        post: operations["record-agent-commission-payment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/audit-logs": {
         parameters: {
             query?: never;
@@ -77,40 +95,20 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/admin/campaigns": {
+    "/v1/admin/brands": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** List marketing campaigns */
-        get: operations["list-admin-campaigns"];
+        get: operations["list-catalog-brands"];
         put?: never;
-        /** Create marketing campaign */
-        post: operations["create-admin-campaign"];
+        post: operations["create-catalog-brand"];
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/admin/campaigns/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Delete marketing campaign with zero attributed orders */
-        delete: operations["delete-admin-campaign"];
-        options?: never;
-        head?: never;
-        /** Update marketing campaign */
-        patch: operations["update-admin-campaign"];
+        patch: operations["update-catalog-brand-labels"];
         trace?: never;
     };
     "/v1/admin/channels": {
@@ -145,42 +143,6 @@ export interface paths {
         head?: never;
         /** Configure sales channel status and stock sync */
         patch: operations["update-admin-channel"];
-        trace?: never;
-    };
-    "/v1/admin/collections": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List manual and smart rule-based collections */
-        get: operations["list-admin-collections"];
-        put?: never;
-        /** Create product collection */
-        post: operations["create-admin-collection"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/admin/collections/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Delete product collection without deleting products */
-        delete: operations["delete-admin-collection"];
-        options?: never;
-        head?: never;
-        /** Update collection rules or manual product list */
-        patch: operations["update-admin-collection"];
         trace?: never;
     };
     "/v1/admin/commissions": {
@@ -575,6 +537,23 @@ export interface paths {
         patch: operations["update-admin-product"];
         trace?: never;
     };
+    "/v1/admin/reports/operations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the daily, weekly or monthly operating report */
+        get: operations["get-operating-report"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/returns": {
         parameters: {
             query?: never;
@@ -769,6 +748,58 @@ export interface paths {
         patch: operations["update-admin-staff"];
         trace?: never;
     };
+    "/v1/admin/storefront/homepage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get draft and published homepage visual layouts */
+        get: operations["get-admin-homepage-layout"];
+        /** Save a homepage visual-layout draft */
+        put: operations["save-admin-homepage-layout"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/storefront/homepage/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish a homepage visual-layout draft */
+        post: operations["publish-admin-homepage-layout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/storefront/homepage/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Discard homepage draft changes */
+        post: operations["reset-admin-homepage-layout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/storefront/pages/{locale}/{slug}": {
         parameters: {
             query?: never;
@@ -813,7 +844,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List direct and tier-2 override commission ledger entries */
+        /** List direct and upstream commission ledger entries */
         get: operations["list-agent-commissions"];
         put?: never;
         post?: never;
@@ -847,7 +878,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List orders placed by direct customers and level-2 team */
+        /** List orders placed by direct customers and downstream team */
         get: operations["list-agent-orders"];
         put?: never;
         post?: never;
@@ -874,6 +905,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/agent/settlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the signed-in agent's payout receipts */
+        get: operations["read-own-settlement-history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/agent/sub-agents": {
         parameters: {
             query?: never;
@@ -881,15 +929,32 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List level-2 sub-agents under authenticated level-1 partner */
+        /** List direct sub-agents of the authenticated partner */
         get: operations["list-agent-sub-agents"];
         put?: never;
-        /** Create a level-2 sub-agent under authenticated level-1 master partner */
+        /** Create a direct sub-agent under the authenticated partner */
         post: operations["create-agent-sub-agent"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/agent/sub-agents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Allocate a commission rate to a direct sub-agent */
+        patch: operations["set-sub-agent-allocation"];
         trace?: never;
     };
     "/v1/auth/admin/login": {
@@ -977,6 +1042,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/brands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list-store-brands"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/cart/quote": {
         parameters: {
             query?: never;
@@ -991,46 +1072,6 @@ export interface paths {
          * @description Computes integer minor-unit pricing, bundle rebates, automatic tier discounts, international shipping, and gift eligibility.
          */
         post: operations["quote-cart"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/collections": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List active collections
-         * @description Returns localized storefront collections with active product counts.
-         */
-        get: operations["list-collections"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/collections/{slug}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get collection with sorted products
-         * @description Returns a localized collection and its active products converted into the requested currency.
-         */
-        get: operations["get-collection"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1294,8 +1335,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Multi-layer storefront search across cigars, collections, and origins
-         * @description Returns matching cigars with converted integer pricing alongside curated collections and origin regions.
+         * Multi-layer storefront search across SKUs and origins
+         * @description Returns matching cigars with converted integer pricing alongside matching origin regions.
          */
         get: operations["search-store"];
         put?: never;
@@ -1372,8 +1413,6 @@ export interface components {
             id: number;
             /** Format: int64 */
             level: number;
-            /** Format: int64 */
-            override_commission_bps: number;
             /**
              * Format: int64
              * @description Paid direct + team commissions in CNY fen
@@ -1477,6 +1516,8 @@ export interface components {
             agent_commission_rate_bps: number;
             agent_commission_status: string;
             agent_commission_type: string;
+            /** Format: int64 */
+            agent_paid_minor: number;
             /** Format: int64 */
             cost_cny_minor: number;
             /** Format: date-time */
@@ -1584,7 +1625,7 @@ export interface components {
         AttributedOrder: {
             /** @description pending, available, settled, or cancelled */
             commission_status: string;
-            /** @description direct or tier2_override */
+            /** @description direct, upstream_difference or legacy tier2_override */
             commission_type: string;
             /**
              * Format: date-time
@@ -1715,6 +1756,18 @@ export interface components {
             /** @description Binding referral code */
             referred_by_code: string;
         };
+        BrandDetails: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/BrandDetails.json
+             */
+            readonly $schema?: string;
+            name_en: string;
+            name_zh: string;
+            origin?: string;
+            tags?: string[] | null;
+        };
         BulkProductActionInput: {
             /**
              * Format: uri
@@ -1769,35 +1822,6 @@ export interface components {
              * @description Effective per-unit price in minor units
              */
             unit_price_minor: number;
-        };
-        CampaignItem: {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/CampaignItem.json
-             */
-            readonly $schema?: string;
-            /** Format: int32 */
-            attributed_orders: number;
-            /** Format: int64 */
-            attributed_revenue_chf_cents: number;
-            /**
-             * Format: int64
-             * @description Amount in CNY fen
-             */
-            attributed_revenue_cny_minor: number;
-            banner_title: string;
-            /** Format: int64 */
-            budget_chf_cents: number;
-            channel_code: string;
-            /** Format: date-time */
-            created_at: string;
-            discount_code: string;
-            /** Format: int64 */
-            id: number;
-            name: string;
-            status: string;
-            utm_campaign: string;
         };
         CartItemInput: {
             /**
@@ -1915,68 +1939,21 @@ export interface components {
              */
             total_units: number;
         };
-        CollectionDetail: {
+        CatalogBrand: {
+            name: string;
+            name_en: string;
+            name_zh: string;
+            origin?: string;
+            tags?: string[] | null;
+        };
+        CatalogBrandListBody: {
             /**
              * Format: uri
              * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/CollectionDetail.json
+             * @example https://example.com/schemas/CatalogBrandListBody.json
              */
             readonly $schema?: string;
-            /** @description Collection metadata */
-            collection: components["schemas"]["CollectionSummary"];
-            /** @description Active display ISO-4217 currency */
-            currency: string;
-            /** @description Resolved BCP-47 locale */
-            locale: string;
-            /** @description Sorted products in collection */
-            products: components["schemas"]["ProductCard"][];
-        };
-        CollectionItem: {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/CollectionItem.json
-             */
-            readonly $schema?: string;
-            collection_type: string;
-            description: string;
-            /** Format: int64 */
-            id: number;
-            is_active: boolean;
-            /** Format: int64 */
-            product_count: number;
-            product_ids: number[];
-            rule_match: string;
-            rules: components["schemas"]["CollectionRule"][];
-            slug: string;
-            /** Format: int64 */
-            sort_order: number;
-            title: string;
-        };
-        CollectionRule: {
-            /** @enum {string} */
-            field: "origin_country" | "brand" | "tag" | "min_aficionado_score" | "max_price_chf_cents" | "on_sale" | "is_new_arrival" | "is_featured";
-            /** @enum {string} */
-            operator: "equals" | "contains" | "gte" | "lte";
-            value: string;
-        };
-        CollectionSummary: {
-            /** @description Localized collection description */
-            description: string;
-            /**
-             * Format: int64
-             * @description Collection identifier
-             */
-            id: number;
-            /**
-             * Format: int64
-             * @description Number of active products in collection
-             */
-            product_count: number;
-            /** @description URL slug */
-            slug: string;
-            /** @description Localized collection title */
-            title: string;
+            brands: components["schemas"]["CatalogBrand"][];
         };
         CommissionItem: {
             /**
@@ -2007,11 +1984,39 @@ export interface components {
             order_id: number;
             order_number: string;
             /** Format: int64 */
+            paid_cny_minor: number;
+            /** Format: int64 */
             rate_bps: number;
             /** Format: date-time */
             settled_at?: string;
             source_agent_code: string;
             status: string;
+        };
+        CommissionPayment: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CommissionPayment.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: int64
+             * @description Actual CNY fen paid
+             */
+            amount_minor: number;
+            /** Format: date */
+            end_day: string;
+            /**
+             * Format: int64
+             * @description Period balance seen by the operator
+             */
+            expected_balance: number;
+            /** Format: date */
+            paid_day: string;
+            /** Format: uuid */
+            request_key: string;
+            /** Format: date */
+            start_day: string;
         };
         CommissionRow: {
             /**
@@ -2029,7 +2034,7 @@ export interface components {
              * @description Amount in CNY fen
              */
             commission_cny_minor: number;
-            /** @description direct or tier2_override */
+            /** @description direct, upstream_difference or legacy tier2_override */
             commission_type: string;
             /**
              * Format: date-time
@@ -2048,6 +2053,8 @@ export interface components {
             order_id: number;
             /** @description Order number */
             order_number: string;
+            /** Format: int64 */
+            paid_cny_minor: number;
             /**
              * Format: int64
              * @description Commission rate in basis points
@@ -2062,6 +2069,28 @@ export interface components {
             source_agent_code: string;
             /** @description pending, available, settled, or cancelled */
             status: string;
+        };
+        CommissionStatement: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CommissionStatement.json
+             */
+            readonly $schema?: string;
+            end_day: string;
+            history: components["schemas"]["SettlementReceipt"][];
+            /**
+             * Format: int64
+             * @description Exclusive cursor for older receipts, zero at the last page
+             */
+            next: number;
+            /** @description Earliest available day with unpaid balance; empty when clear */
+            oldest: string;
+            /** Format: int64 */
+            outstanding: number;
+            /** Format: int64 */
+            period_balance: number;
+            start_day: string;
         };
         CommissionsResponseBody: {
             /**
@@ -2108,6 +2137,8 @@ export interface components {
             default_currency: string;
             /** @description Fallback BCP-47 locale code */
             default_locale: string;
+            /** @description Published homepage visual layout */
+            homepage: components["schemas"]["HomeLayout"];
             /** @description Enabled storefront locales */
             locales: components["schemas"]["Locale"][];
             /** @description Storefront theme preset, announcements, and section visibility */
@@ -2132,10 +2163,7 @@ export interface components {
              */
             readonly $schema?: string;
             agent_code: string;
-            /**
-             * Format: int64
-             * @default 1000
-             */
+            /** Format: int64 */
             direct_commission_bps: number;
             display_name: string;
             /** Format: email */
@@ -2145,11 +2173,6 @@ export interface components {
              * @default 1
              */
             level: number;
-            /**
-             * Format: int64
-             * @default 300
-             */
-            override_commission_bps: number;
             /** Format: int64 */
             parent_agent_id?: number;
             password: string;
@@ -2215,7 +2238,10 @@ export interface components {
             shipping_preference: "standard_sealed" | "split_parcel" | "gift_humidified";
             /** @description Province or state */
             shipping_state: string;
-            /** @description Campaign URL attribution */
+            /**
+             * @deprecated
+             * @description Legacy campaign parameter accepted for checkout compatibility and ignored
+             */
             utm_campaign?: string;
             /** @description Sales channel URL source */
             utm_source?: string;
@@ -2316,10 +2342,10 @@ export interface components {
             journal_score: number;
             /** @description Factory/manufacturer */
             manufacturer: string;
-            /** @description ISO country */
-            origin_country: string;
-            /** @default 精选产区 */
-            origin_label_zh: string;
+            /** @description Legacy input; origin follows the brand */
+            origin_country?: string;
+            /** @description Legacy input; origin follows the brand */
+            origin_label_zh?: string;
             /** @default products/fuente-sangre-de-toro-robusto.svg */
             primary_image_key: string;
             /**
@@ -2402,12 +2428,14 @@ export interface components {
              */
             available_stock: number;
             /** @description Optional barcode/EAN */
-            barcode: string;
+            barcode?: string;
             /**
              * Format: int64
              * @description Sale price in CHF cents
              */
             base_price_chf_cents: number;
+            /** @description Brand for the new SKU */
+            brand?: string;
             /**
              * Format: int64
              * @description Compare-at retail price in CHF cents
@@ -2437,16 +2465,16 @@ export interface components {
              * @default true
              */
             is_active: boolean;
-            /** @description Set as default product SKU */
-            is_default: boolean;
+            /** @description Legacy compatibility flag; every SKU has its own listing */
+            is_default?: boolean;
             /**
              * Format: int32
              * @description Low stock alert threshold
              * @default 5
              */
             low_stock_threshold: number;
-            /** @description Packaging variant code */
-            packaging_code: string;
+            /** @description Optional packaging code; defaults to standard */
+            packaging_code?: string;
             /** @description German packaging label */
             packaging_label_de: string;
             /** @description English packaging label (defaults to Chinese) */
@@ -2457,21 +2485,25 @@ export interface components {
             packaging_label_zh: string;
             /**
              * Format: int64
-             * @description Target parent product ID
+             * @description Optional legacy listing used as a metadata template
              */
-            product_id: number;
+            product_id?: number;
             /** @description Unique uppercase SKU code */
             sku_code: string;
             /** @description Custom key-value specifications */
             spec_attributes: {
                 [key: string]: string;
             };
+            /** @description Replace the technical details; omitted preserves existing values */
+            specifications?: components["schemas"]["SKUSpecifications"];
             /**
              * Format: int64
              * @description Cigars included per SKU unit
              * @default 1
              */
             sticks_count: number;
+            /** @description Localized SKU listing title */
+            title?: string;
             /**
              * Format: int32
              * @description Shipping weight in grams
@@ -2518,7 +2550,6 @@ export interface components {
             /**
              * Format: int64
              * @description Commission bps for sub-agent
-             * @default 800
              */
             direct_commission_bps: number;
             /** @description Partner name */
@@ -2912,7 +2943,7 @@ export interface components {
             journal_score: number;
             /** @description Manufacturer */
             manufacturer: string;
-            /** @description ISO-3166-1 alpha-2 origin country */
+            /** @description Brand origin filter key */
             origin_country: string;
             /** @description Primary image object key */
             primary_image_key: string;
@@ -3007,6 +3038,8 @@ export interface components {
              * @description Matching active products count
              */
             count: number;
+            /** @description Localized display label when different from the filter key */
+            label?: string;
             /** @description Filter value */
             value: string;
         };
@@ -3023,10 +3056,93 @@ export interface components {
              * @description Lowest active product price in minor units
              */
             min_price_minor: number;
-            /** @description Available ISO-3166-1 origin countries */
+            /** @description Available brand origins */
             origins: components["schemas"]["FacetCount"][];
             /** @description Available cigar vitolas */
             vitolas: components["schemas"]["FacetCount"][];
+        };
+        FooterContact: {
+            address?: string;
+            email?: string;
+            warehouse?: string;
+            wechat?: string;
+        };
+        FooterContent: {
+            aboutHeading?: string;
+            addressLabel?: string;
+            ageWarning?: string;
+            brandHeading?: string;
+            contactHeading?: string;
+            copyright?: string;
+            emailLabel?: string;
+            haitaoHeading?: string;
+            partnerHeading?: string;
+            partners?: components["schemas"]["FooterPartner"][];
+            paymentHeading?: string;
+            payments?: components["schemas"]["FooterPayment"][];
+            policies?: components["schemas"]["FooterPolicy"][];
+            vaultLabel?: string;
+            wechatLabel?: string;
+        };
+        FooterPartner: {
+            id: string;
+            name: string;
+            subtitle: string;
+        };
+        FooterPayment: {
+            color: string;
+            id: string;
+            label: string;
+        };
+        FooterPolicy: {
+            href: string;
+            id: string;
+            label: string;
+        };
+        HeaderCopy: {
+            account?: {
+                [key: string]: string;
+            };
+            announcement?: {
+                [key: string]: string;
+            };
+            cart?: {
+                [key: string]: string;
+            };
+            search?: {
+                [key: string]: string;
+            };
+            tracking?: {
+                [key: string]: string;
+            };
+            wishlist?: {
+                [key: string]: string;
+            };
+        };
+        HeaderNavItem: {
+            /** @description Brand used to filter the shop */
+            brand_name?: string;
+            /** @description Show this entrance in the storefront */
+            enabled: boolean;
+            /** @description Internal path or HTTPS destination for a link */
+            href?: string;
+            /** @description Stable navigation item identifier */
+            id: string;
+            /**
+             * @description Destination type
+             * @enum {string}
+             */
+            kind: "cigar_menu" | "brand" | "link";
+            /** @description Localized navigation label overrides */
+            label?: {
+                [key: string]: string;
+            };
+        };
+        HeaderNavigation: {
+            /** @description Navigation has been edited with the sale and new-arrival links available */
+            catalog_links_configured?: boolean;
+            /** @description Ordered primary navigation items */
+            items: components["schemas"]["HeaderNavItem"][];
         };
         HealthResponseBody: {
             /**
@@ -3045,6 +3161,177 @@ export interface components {
              * @description Current UTC timestamp in RFC 3339 format
              */
             timestamp: string;
+        };
+        HomeBannerSlide: {
+            /** @description Localized badge overrides */
+            badge?: {
+                [key: string]: string;
+            };
+            /** @description Optional primary button path */
+            cta_href?: string;
+            /** @description Localized primary button overrides */
+            cta_label?: {
+                [key: string]: string;
+            };
+            /** @description Whether this slide is visible */
+            enabled: boolean;
+            /** @description Localized headline overrides */
+            headline?: {
+                [key: string]: string;
+            };
+            /** @description Stable slide identifier */
+            id: string;
+            /** @description Optional replacement media object key */
+            image_key?: string;
+            /** @description Optional secondary button path */
+            secondary_cta_href?: string;
+            /** @description Localized secondary button overrides */
+            secondary_cta_label?: {
+                [key: string]: string;
+            };
+            /** @description Localized subheadline overrides */
+            subheadline?: {
+                [key: string]: string;
+            };
+        };
+        HomeContentCard: {
+            badge?: {
+                [key: string]: string;
+            };
+            body?: {
+                [key: string]: string;
+            };
+            href?: string;
+            image_key?: string;
+            title?: {
+                [key: string]: string;
+            };
+        };
+        HomeFooterSettings: {
+            /** @description Optional localized footer about override */
+            about?: {
+                [key: string]: string;
+            };
+            contact?: components["schemas"]["FooterContact"];
+            /** @description Footer overrides by storefront locale */
+            content?: {
+                [key: string]: components["schemas"]["FooterContent"];
+            };
+            /** @description Show concierge contact details */
+            show_contact: boolean;
+            /** @description Show the official partner strip */
+            show_partners: boolean;
+            /** @description Show payment methods and copyright */
+            show_payments: boolean;
+            /** @description Show brand and policy navigation */
+            show_policies: boolean;
+        };
+        HomeHeaderSettings: {
+            copy?: components["schemas"]["HeaderCopy"];
+            /** @description Storefront logo media object key */
+            logo_key?: string;
+            /** @description Optional custom primary navigation */
+            navigation?: components["schemas"]["HeaderNavigation"];
+            /** @description Show the account link */
+            show_account: boolean;
+            /** @description Show the language selector */
+            show_language: boolean;
+            /** @description Show the order tracking link */
+            show_order_tracking: boolean;
+            /** @description Show storefront search */
+            show_search: boolean;
+            /** @description Show the announcement utility bar */
+            show_topbar: boolean;
+            /** @description Show the wishlist link */
+            show_wishlist: boolean;
+        };
+        HomeLayout: {
+            /** @description Footer visibility and content settings */
+            footer: components["schemas"]["HomeFooterSettings"];
+            /** @description Header visibility settings */
+            header: components["schemas"]["HomeHeaderSettings"];
+            /** @description Ordered homepage sections */
+            sections: components["schemas"]["HomeSection"][];
+            /**
+             * Format: int64
+             * @description Layout schema version
+             */
+            version: number;
+        };
+        HomeSection: {
+            /** @description Optional localized plain-text body overrides */
+            body?: {
+                [key: string]: string;
+            };
+            /** @description Template card overrides by stable ID */
+            cards?: {
+                [key: string]: components["schemas"]["HomeContentCard"];
+            };
+            /** @description Optional section button path */
+            cta_href?: string;
+            /** @description Optional localized button labels */
+            cta_label?: {
+                [key: string]: string;
+            };
+            /** @description Whether this section is visible */
+            enabled: boolean;
+            eyebrow?: {
+                [key: string]: string;
+            };
+            /** @description Stable section identifier */
+            id: string;
+            /** @description Optional custom-section media object key */
+            image_key?: string;
+            /**
+             * @description Homepage renderer type
+             * @enum {string}
+             */
+            kind: "hero" | "quick_strip" | "editorial" | "new_products" | "promotions" | "categories" | "value_pillars" | "reviews" | "journal" | "custom";
+            /** @description Hero carousel slides */
+            slides?: components["schemas"]["HomeBannerSlide"][] | null;
+            /** @description Optional localized subtitle overrides */
+            subtitle?: {
+                [key: string]: string;
+            };
+            /** @description Optional localized title overrides */
+            title?: {
+                [key: string]: string;
+            };
+        };
+        HomepageRevision: {
+            /** @description Homepage structure and content */
+            layout: components["schemas"]["HomeLayout"];
+            /** @description Global visual settings */
+            theme: components["schemas"]["ThemeSettings"];
+        };
+        HomepageWorkspace: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/HomepageWorkspace.json
+             */
+            readonly $schema?: string;
+            /** @description Whether draft content differs from published content */
+            dirty: boolean;
+            /** @description Current editable homepage revision */
+            draft: components["schemas"]["HomepageRevision"];
+            /**
+             * Format: date-time
+             * @description Last draft save timestamp
+             */
+            draft_updated_at?: string;
+            /** @description Revision visible on the public storefront */
+            published: components["schemas"]["HomepageRevision"];
+            /**
+             * Format: date-time
+             * @description Last publish timestamp
+             */
+            published_at?: string;
+            /**
+             * Format: int64
+             * @description Current optimistic-lock revision
+             */
+            revision: number;
         };
         ItemDetail: {
             /**
@@ -3118,15 +3405,6 @@ export interface components {
             /** @description Audit log entries sorted newest first */
             logs: components["schemas"]["AuditLogEntry"][];
         };
-        ListCampaignsResponseBody: {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/ListCampaignsResponseBody.json
-             */
-            readonly $schema?: string;
-            campaigns: components["schemas"]["CampaignItem"][];
-        };
         ListChannelsResponseBody: {
             /**
              * Format: uri
@@ -3135,25 +3413,6 @@ export interface components {
              */
             readonly $schema?: string;
             channels: components["schemas"]["SalesChannelItem"][];
-        };
-        ListCollectionsResponseBody: {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/ListCollectionsResponseBody.json
-             */
-            readonly $schema?: string;
-            /** @description Active collections */
-            collections: components["schemas"]["CollectionSummary"][];
-        };
-        ListCollectionsResponseBody1: {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/ListCollectionsResponseBody1.json
-             */
-            readonly $schema?: string;
-            collections: components["schemas"]["CollectionItem"][];
         };
         ListCommissionsResponseBody: {
             /**
@@ -3288,6 +3547,97 @@ export interface components {
             agent: components["schemas"]["Profile"];
             /** @description Signed partner Bearer token */
             token: string;
+        };
+        OperatingAgent: {
+            agent_code: string;
+            /**
+             * Format: int64
+             * @description Total distribution commission across the originating agent's orders
+             */
+            commission: number;
+            display_name: string;
+            /** Format: int64 */
+            orders: number;
+            /** Format: int64 */
+            sales: number;
+        };
+        OperatingPoint: {
+            /** Format: date-time */
+            at: string;
+            /** Format: int64 */
+            orders: number;
+            /** Format: int64 */
+            profit: number;
+            /** Format: int64 */
+            sales: number;
+        };
+        OperatingReport: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/OperatingReport.json
+             */
+            readonly $schema?: string;
+            agents: components["schemas"]["OperatingAgent"][];
+            current: components["schemas"]["OperatingTotals"];
+            /**
+             * Format: date-time
+             * @description Exclusive observed end
+             */
+            end: string;
+            prior: components["schemas"]["OperatingTotals"];
+            /** Format: date-time */
+            prior_end: string;
+            /** Format: date-time */
+            prior_start: string;
+            prior_trend: components["schemas"]["OperatingPoint"][];
+            /** Format: date-time */
+            start: string;
+            trend: components["schemas"]["OperatingPoint"][];
+            turnover: components["schemas"]["OperatingTurnover"][];
+        };
+        OperatingTotals: {
+            /** Format: int64 */
+            active_agents: number;
+            /** Format: int64 */
+            agent_orders: number;
+            /** Format: int64 */
+            agent_sales: number;
+            /** Format: int64 */
+            buyers: number;
+            /** Format: int64 */
+            commission: number;
+            /** Format: int64 */
+            new_customers: number;
+            /** Format: int64 */
+            orders: number;
+            /** Format: int64 */
+            placed_orders: number;
+            /** Format: int64 */
+            profit: number;
+            /** Format: int64 */
+            repeat_buyers: number;
+            /** Format: int64 */
+            sales: number;
+        };
+        OperatingTurnover: {
+            /** Format: int64 */
+            closing: number;
+            code: string;
+            estimated: boolean;
+            /** Format: int64 */
+            high_rank: number;
+            /** @enum {string} */
+            kind: "brand" | "sku";
+            /** Format: int64 */
+            low_rank: number;
+            /** Format: int64 */
+            opening: number;
+            /** Format: int64 */
+            rate_bps: number;
+            title: string;
+            /** Format: int64 */
+            units: number;
         };
         OperatorCredentials: {
             /**
@@ -3577,7 +3927,7 @@ export interface components {
              * @example https://example.com/schemas/OrdersResponseBody.json
              */
             readonly $schema?: string;
-            /** @description Direct and tier-2 team orders */
+            /** @description Direct and downstream team orders */
             orders: components["schemas"]["AttributedOrder"][];
         };
         OverviewResponse: {
@@ -3728,12 +4078,12 @@ export interface components {
             settled_commission_cny_minor: number;
             /**
              * Format: int64
-             * @description Count of Level-2 sub-agents under this partner
+             * @description Count of downstream sub-agents under this partner
              */
             sub_agents_count: number;
             /**
              * Format: int64
-             * @description Orders generated by Level-2 sub-agents
+             * @description Orders generated by downstream sub-agents
              */
             team_orders_count: number;
         };
@@ -3799,6 +4149,16 @@ export interface components {
             /** @description Redacted webhook secret preview */
             webhook_secret_masked: string;
         };
+        PaymentResponseBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PaymentResponseBody.json
+             */
+            readonly $schema?: string;
+            /** Format: int64 */
+            id: number;
+        };
         PaymentSummary: {
             /** @description Active payment provider code */
             code: string;
@@ -3831,11 +4191,11 @@ export interface components {
             /** @description MIME type (image/jpeg, image/png, image/webp, image/avif) */
             content_type: string;
             /**
-             * @description Target resource directory (sku or product)
+             * @description Target resource directory
              * @default sku
              * @enum {string}
              */
-            scope: "sku" | "product";
+            scope: "sku" | "product" | "storefront";
             /**
              * Format: int64
              * @description Original file byte size (<= 5 MiB)
@@ -3912,6 +4272,8 @@ export interface components {
              * @description Intrinsic image width in pixels
              */
             image_width: number;
+            /** @description SKU price is below its compare-at price */
+            is_discounted: boolean;
             /** @description Whether product is highlighted in featured sections */
             is_featured: boolean;
             /** @description Whether product is highlighted as new arrival */
@@ -3928,10 +4290,11 @@ export interface components {
             length_mm: number;
             /** @description Cigar factory or manufacturer */
             manufacturer: string;
-            /** @description ISO-3166-1 alpha-2 origin country (CU, DO, NI, HN, FR) */
+            /** @description Brand origin filter key (country code or custom origin) */
             origin_country: string;
             /** @description Localized category / origin label */
             origin_label: string;
+            packaging_label?: string;
             /** @description Relative media object key */
             primary_image_key: string;
             /**
@@ -3961,6 +4324,7 @@ export interface components {
             save_amount_minor: number;
             /** @description Localized short summary / packaging hint */
             short_description: string;
+            sku_code?: string;
             /** @description URL slug */
             slug: string;
             /** @description Recommended smoking duration */
@@ -4043,7 +4407,7 @@ export interface components {
             locale: string;
             /** @description Manufacturer / Factory */
             manufacturer: string;
-            /** @description ISO-3166-1 alpha-2 origin country */
+            /** @description Brand origin filter key (country code or custom origin) */
             origin_country: string;
             /** @description Localized origin/category badge */
             origin_label: string;
@@ -4158,7 +4522,7 @@ export interface components {
             id: number;
             /** @description Whether product is active */
             is_active: boolean;
-            /** @description ISO-3166-1 origin country */
+            /** @description Brand origin filter key */
             origin_country: string;
             /** @description Primary image object key */
             primary_image_key: string;
@@ -4214,17 +4578,12 @@ export interface components {
             id: number;
             /**
              * Format: int64
-             * @description 1 (Master Agent) or 2 (Sub-Agent)
+             * @description Depth from root (1)
              */
             level: number;
             /**
              * Format: int64
-             * @description Tier-2 sub-agent override commission rate in bps
-             */
-            override_commission_bps: number;
-            /**
-             * Format: int64
-             * @description Parent Level-1 agent ID (0 for Level-1)
+             * @description Parent agent ID (0 for root)
              */
             parent_agent_id: number;
             /** @description Settlement bank/Alipay info */
@@ -4374,6 +4733,19 @@ export interface components {
             referral_code: string;
             /** @description Six-digit code from the verification email */
             verification_code: string;
+        };
+        ResetHomepageLayoutInput: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ResetHomepageLayoutInput.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: int64
+             * @description Revision returned by the last workspace read
+             */
+            expected_revision: number;
         };
         ReturnItem: {
             /**
@@ -4665,6 +5037,7 @@ export interface components {
             spec_attributes: {
                 [key: string]: string;
             };
+            specifications: components["schemas"]["SKUSpecifications"];
             /**
              * Format: int64
              * @description Cigars per unit
@@ -4680,6 +5053,21 @@ export interface components {
              * @description Parcel shipping weight per unit in grams
              */
             weight_grams: number;
+        };
+        SKUSpecifications: {
+            binder_origin: string;
+            /** Format: int32 */
+            diameter_tenths_mm: number;
+            filler_origin: string;
+            /** Format: int32 */
+            length_mm: number;
+            manufacturer: string;
+            /** Format: int32 */
+            ring_gauge: number;
+            smoking_duration: string;
+            terroir_label: string;
+            vitola: string;
+            wrapper_origin: string;
         };
         SalesChannelItem: {
             /**
@@ -4700,6 +5088,21 @@ export interface components {
             orders_count: number;
             /** Format: date-time */
             updated_at: string;
+        };
+        SaveHomepageLayoutInput: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/SaveHomepageLayoutInput.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: int64
+             * @description Revision returned by the last workspace read
+             */
+            expected_revision: number;
+            /** @description Complete homepage revision to save or publish */
+            revision: components["schemas"]["HomepageRevision"];
         };
         SearchAgentItem: {
             /** @description Referral agent code */
@@ -4779,7 +5182,7 @@ export interface components {
             id: number;
             /** @description Whether product is active */
             is_active: boolean;
-            /** @description ISO-3166-1 alpha-2 origin country */
+            /** @description Brand origin filter key */
             origin_country: string;
             /** @description URL slug */
             slug: string;
@@ -4842,6 +5245,38 @@ export interface components {
             /** @description Internal SKU code */
             sku_code: string;
         };
+        "Set-sub-agent-allocationRequest": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/Set-sub-agent-allocationRequest.json
+             */
+            readonly $schema?: string;
+            /** Format: int32 */
+            direct_commission_bps: number;
+        };
+        SettlementHistory: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/SettlementHistory.json
+             */
+            readonly $schema?: string;
+            history: components["schemas"]["SettlementReceipt"][];
+            /** Format: int64 */
+            next: number;
+        };
+        SettlementReceipt: {
+            /** Format: int64 */
+            amount_minor: number;
+            end_day: string;
+            /** Format: int64 */
+            entries: number;
+            /** Format: int64 */
+            id: number;
+            paid_day: string;
+            start_day: string;
+        };
         StaffItem: {
             /**
              * Format: uri
@@ -4895,10 +5330,8 @@ export interface components {
             staff: components["schemas"]["StaffItem"][];
         };
         StoreSearchOrigin: {
-            /** @description ISO-3166-1 alpha-2 origin code */
+            /** @description Brand origin filter key (country code or custom origin) */
             code: string;
-            /** @description Primary storefront collection slug */
-            collection_slug: string;
             /** @description Localized origin display label */
             label: string;
             /**
@@ -4919,10 +5352,11 @@ export interface components {
             id: number;
             /** @description Whether any active SKU has available stock */
             in_stock: boolean;
-            /** @description ISO-3166-1 alpha-2 origin country */
+            /** @description Brand origin filter key (country code or custom origin) */
             origin_country: string;
             /** @description Localized origin label */
             origin_label: string;
+            packaging_label: string;
             /** @description Relative media object key */
             primary_image_key: string;
             /**
@@ -4935,6 +5369,7 @@ export interface components {
              * @description Active unit price in requested integer minor units
              */
             sale_price_minor: number;
+            sku_code: string;
             /** @description URL slug */
             slug: string;
             /**
@@ -4954,8 +5389,6 @@ export interface components {
              * @example https://example.com/schemas/StoreSearchResult.json
              */
             readonly $schema?: string;
-            /** @description Matching storefront collections */
-            collections: components["schemas"]["CollectionSummary"][];
             /** @description Resolved ISO-4217 currency */
             currency: string;
             /** @description Matching cigar origin regions */
@@ -4999,7 +5432,7 @@ export interface components {
             orders_count: number;
             /**
              * Format: int64
-             * @description Tier-2 override earned by parent in CHF cents
+             * @description Upstream override earned by parent in CHF cents
              */
             override_earned_chf_cents: number;
             /**
@@ -5021,7 +5454,7 @@ export interface components {
              * @example https://example.com/schemas/SubAgentsResponseBody.json
              */
             readonly $schema?: string;
-            /** @description Level-2 sub-agents under this master partner */
+            /** @description direct sub-agents under this master partner */
             sub_agents: components["schemas"]["SubAgentSummary"][];
         };
         ThemeSettings: {
@@ -5061,13 +5494,25 @@ export interface components {
             direct_commission_bps: number;
             display_name: string;
             new_password: string;
-            /** Format: int64 */
-            override_commission_bps: number;
             payout_account: string;
             phone: string;
             /** @enum {string} */
             status: "active" | "suspended";
             wechat_id: string;
+        };
+        UpdateBrandDetails: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/UpdateBrandDetails.json
+             */
+            readonly $schema?: string;
+            /** @description Stable key of the existing brand */
+            name: string;
+            name_en: string;
+            name_zh: string;
+            origin?: string;
+            tags?: string[] | null;
         };
         UpdateChannelInput: {
             /**
@@ -5176,7 +5621,7 @@ export interface components {
             /** Format: int64 */
             journal_score: number;
             manufacturer: string;
-            origin_country: string;
+            origin_country?: string;
             /** Format: int64 */
             ring_gauge: number;
             short_description_zh: string;
@@ -5261,6 +5706,7 @@ export interface components {
              * @description Updated sale price in CHF cents
              */
             base_price_chf_cents?: number;
+            brand?: string;
             /**
              * Format: int64
              * @description Updated compare-at price in CHF cents
@@ -5310,11 +5756,14 @@ export interface components {
             spec_attributes?: {
                 [key: string]: string;
             };
+            /** @description Replace the technical details; omitted preserves existing values */
+            specifications?: components["schemas"]["SKUSpecifications"];
             /**
              * Format: int64
              * @description Updated cigar sticks count
              */
             sticks_count?: number;
+            title?: string;
             /**
              * Format: int32
              * @description Updated shipping weight in grams
@@ -5339,57 +5788,6 @@ export interface components {
              * @description Assigned RBAC role ID
              */
             role_id: number;
-        };
-        UpsertCampaignInput: {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/UpsertCampaignInput.json
-             */
-            readonly $schema?: string;
-            banner_title: string;
-            /** Format: int64 */
-            budget_chf_cents: number;
-            /** @default online_store */
-            channel_code: string;
-            discount_code: string;
-            name: string;
-            /**
-             * @default active
-             * @enum {string}
-             */
-            status: "active" | "paused" | "completed";
-            utm_campaign: string;
-        };
-        UpsertCollectionInput: {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/UpsertCollectionInput.json
-             */
-            readonly $schema?: string;
-            /**
-             * @default manual
-             * @enum {string}
-             */
-            collection_type: "manual" | "automated";
-            description_zh: string;
-            /** @default true */
-            is_active: boolean;
-            product_ids: number[];
-            /**
-             * @default all
-             * @enum {string}
-             */
-            rule_match: "all" | "any";
-            rules: components["schemas"]["CollectionRule"][];
-            slug: string;
-            /**
-             * Format: int64
-             * @default 10
-             */
-            sort_order: number;
-            title_zh: string;
         };
         UpsertDiscountInput: {
             /**
@@ -5603,6 +6001,76 @@ export interface operations {
             };
         };
     };
+    "get-agent-commission-statement": {
+        parameters: {
+            query?: {
+                start?: string;
+                end?: string;
+                before?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommissionStatement"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "record-agent-commission-payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommissionPayment"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentResponseBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "list-admin-audit-logs": {
         parameters: {
             query?: {
@@ -5637,7 +6105,7 @@ export interface operations {
             };
         };
     };
-    "list-admin-campaigns": {
+    "list-catalog-brands": {
         parameters: {
             query?: never;
             header?: never;
@@ -5652,7 +6120,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ListCampaignsResponseBody"];
+                    "application/json": components["schemas"]["CatalogBrandListBody"];
                 };
             };
             /** @description Error */
@@ -5666,7 +6134,7 @@ export interface operations {
             };
         };
     };
-    "create-admin-campaign": {
+    "create-catalog-brand": {
         parameters: {
             query?: never;
             header?: never;
@@ -5675,40 +6143,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UpsertCampaignInput"];
+                "application/json": components["schemas"]["BrandDetails"];
             };
         };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CampaignItem"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-        };
-    };
-    "delete-admin-campaign": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
         responses: {
             /** @description No Content */
             204: {
@@ -5728,29 +6165,25 @@ export interface operations {
             };
         };
     };
-    "update-admin-campaign": {
+    "update-catalog-brand-labels": {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                id: number;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UpsertCampaignInput"];
+                "application/json": components["schemas"]["UpdateBrandDetails"];
             };
         };
         responses: {
-            /** @description OK */
-            200: {
+            /** @description No Content */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["CampaignItem"];
-                };
+                content?: never;
             };
             /** @description Error */
             default: {
@@ -5814,135 +6247,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SalesChannelItem"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-        };
-    };
-    "list-admin-collections": {
-        parameters: {
-            query?: {
-                /** @description Requested BCP-47 locale code */
-                locale?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ListCollectionsResponseBody1"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-        };
-    };
-    "create-admin-collection": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpsertCollectionInput"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CollectionItem"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-        };
-    };
-    "delete-admin-collection": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-        };
-    };
-    "update-admin-collection": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpsertCollectionInput"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CollectionItem"];
                 };
             };
             /** @description Error */
@@ -6920,6 +7224,39 @@ export interface operations {
             };
         };
     };
+    "get-operating-report": {
+        parameters: {
+            query?: {
+                period?: "day" | "week" | "month";
+                date?: string;
+                locale?: "zh" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatingReport"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "list-admin-returns": {
         parameters: {
             query?: never;
@@ -7458,6 +7795,134 @@ export interface operations {
             };
         };
     };
+    "get-admin-homepage-layout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomepageWorkspace"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "save-admin-homepage-layout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveHomepageLayoutInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomepageWorkspace"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "publish-admin-homepage-layout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveHomepageLayoutInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomepageWorkspace"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "reset-admin-homepage-layout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetHomepageLayoutInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomepageWorkspace"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "get-admin-storefront-page": {
         parameters: {
             query?: never;
@@ -7744,6 +8209,40 @@ export interface operations {
             };
         };
     };
+    "read-own-settlement-history": {
+        parameters: {
+            query?: {
+                before?: number;
+            };
+            header: {
+                /** @description Partner Bearer JWT */
+                Authorization: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementHistory"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "list-agent-sub-agents": {
         parameters: {
             query?: never;
@@ -7780,7 +8279,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Level-1 Partner Bearer JWT */
+                /** @description Partner Bearer JWT */
                 Authorization: string;
             };
             path?: never;
@@ -7800,6 +8299,42 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Profile"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "set-sub-agent-allocation": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Partner Bearer JWT */
+                Authorization: string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Set-sub-agent-allocationRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {
@@ -7975,6 +8510,35 @@ export interface operations {
             };
         };
     };
+    "list-store-brands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogBrandListBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "quote-cart": {
         parameters: {
             query?: never;
@@ -7995,77 +8559,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CartQuote"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-        };
-    };
-    "list-collections": {
-        parameters: {
-            query?: {
-                /** @description Requested BCP-47 locale code */
-                locale?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ListCollectionsResponseBody"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-        };
-    };
-    "get-collection": {
-        parameters: {
-            query?: {
-                /** @description Requested BCP-47 locale code */
-                locale?: string;
-                /** @description Requested ISO-4217 currency code */
-                currency?: string;
-                /** @description Product sort order */
-                sort?: "featured" | "best_selling" | "rating_desc" | "alpha_asc" | "alpha_desc" | "price_asc" | "price_desc" | "date_asc" | "date_desc";
-            };
-            header?: never;
-            path: {
-                /** @description Collection slug */
-                slug: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CollectionDetail"];
                 };
             };
             /** @description Error */
@@ -8406,7 +8899,7 @@ export interface operations {
                 q?: string;
                 /** @description Filter by exact cigar brand */
                 brand?: string;
-                /** @description Filter by ISO-3166-1 origin country (CU, DO, NI, HN, FR) */
+                /** @description Filter by brand origin key (country code or custom origin) */
                 origin?: string;
                 /** @description Filter by cigar vitola / format */
                 vitola?: string;
@@ -8418,12 +8911,12 @@ export interface operations {
                 max_price_minor?: number;
                 /** @description Filter to discounted promotional items */
                 on_sale?: boolean;
-                /** @description Filter to newly arrived cigars */
+                /** @description SKUs listed within the past 168 hours */
                 new_only?: boolean;
                 /** @description Filter to featured cigars */
                 featured?: boolean;
                 /** @description Product sort order */
-                sort?: "featured" | "best_selling" | "rating_desc" | "alpha_asc" | "alpha_desc" | "price_asc" | "price_desc" | "date_asc" | "date_desc";
+                sort?: "featured" | "discount_desc" | "best_selling" | "rating_desc" | "alpha_asc" | "alpha_desc" | "price_asc" | "price_desc" | "date_asc" | "date_desc";
             };
             header?: never;
             path?: never;
@@ -8586,7 +9079,7 @@ export interface operations {
     "search-store": {
         parameters: {
             query?: {
-                /** @description Search term for cigars, brands, vitolas, collections, or origins */
+                /** @description Search term for cigars, brands, vitolas, or origins */
                 q?: string;
                 /** @description Requested BCP-47 locale code */
                 locale?: string;

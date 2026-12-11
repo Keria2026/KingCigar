@@ -1,3 +1,5 @@
+import { FOOTER_TEXT } from "@repo/api-client/footer";
+import { NAVIGATION_TEXT } from "@repo/api-client/navigation";
 import type { StorefrontCopy } from "./types";
 
 export const KO_COPY: StorefrontCopy = {
@@ -11,8 +13,7 @@ export const KO_COPY: StorefrontCopy = {
   cartLabel: "장바구니",
   emptyCartHint: "스위스 보세 직배송 · 69% Boveda 보습팩 무료 동봉",
   nav: {
-    cigars: "시가",
-    shopAll: "전체 상품",
+    ...NAVIGATION_TEXT.ko,
     journal: "시가 저널",
     haitaoGuide: "보세 직배송 안내",
   },
@@ -31,7 +32,7 @@ export const KO_COPY: StorefrontCopy = {
       ctaLabel: "Sangre de Toro 구매하기",
       ctaHref: "/products/arturo-fuente-don-carlos-sangre-de-toro-robusto",
       secondaryCtaLabel: "도미니카 시가 둘러보기",
-      secondaryCtaHref: "/collections/dominican-cigars",
+      secondaryCtaHref: "/shop?origin=DO",
       imageKey: "hero/sangre-de-toro.svg",
     },
     {
@@ -53,7 +54,7 @@ export const KO_COPY: StorefrontCopy = {
       subheadline:
         "Intertabak AG 공식 오렌지 라벨 및 온라인 정품 조회가 가능한 Habanos 바코드 실링을 보증합니다.",
       ctaLabel: "쿠바산 시가 보기",
-      ctaHref: "/collections/cuban-cigars",
+      ctaHref: "/shop?origin=CU",
       secondaryCtaLabel: "Cohiba Behike 52 보기",
       secondaryCtaHref: "/products/cohiba-behike-bhk-52",
       imageKey: "hero/habanos-heritage.svg",
@@ -80,7 +81,7 @@ export const KO_COPY: StorefrontCopy = {
     },
   ],
   editorial: {
-    eyebrow: "GENEVA CIGAR HOUSE · 2005년 설립",
+    eyebrow: "CIGAR WHARF · 2005년 설립",
     title: "제네바에서 전하는 정통 프리미엄 시가",
     lead: "모든 시가는 제네바 보세 항온항습 금고에서 래퍼 유분, 컨스트럭션, 공식 수입 실링 검수를 거쳐 발송됩니다.",
     body: "Intertabak AG 공식 쿠바 하바노스 배정 물량부터 바젤 다비도프, 한정판 아르투로 푸엔테까지, 雪茄码头는 스위스의 엄격한 보관 원칙과 투명한 정수 가격, 안전한 국제 배송을 결합했습니다.",
@@ -126,7 +127,6 @@ export const KO_COPY: StorefrontCopy = {
     viewDetails: "상세 보기",
     aficionadoShort: "CA",
     journalShort: "CJ",
-    strengthLabel: "강도",
     sticksUnit: "개비",
   },
   shop: {
@@ -140,15 +140,15 @@ export const KO_COPY: StorefrontCopy = {
     originLabel: "원산지",
     brandLabel: "브랜드",
     vitolaLabel: "비톨라 (규격)",
-    strengthLabel: "바디감 (강도)",
     onSaleOnly: "할인 상품만",
-    newOnlyLabel: "신상품만",
+    newOnlyLabel: "최근 7일 등록 상품",
     sortLabel: "정렬 기준",
     allOption: "전체",
     resultsCount: "개 시가 및 액세서리",
     emptyTitle: "선택한 조건에 맞는 시가가 없습니다",
     emptyBody: "필터 조건을 일부 해제하여 전체 출시 상품을 확인해 보세요.",
     sortOptions: [
+      { value: "discount_desc", label: "할인율 높은 순" },
       { value: "featured", label: "추천순" },
       { value: "rating_desc", label: "평점 높은순" },
       { value: "best_selling", label: "판매 인기순" },
@@ -164,6 +164,8 @@ export const KO_COPY: StorefrontCopy = {
     selectPackaging: "포장 단위 선택",
     selectBundleTier: "다량 구매 단계별 할인",
     quantityLabel: "수량",
+    decreaseQuantity: "수량 줄이기",
+    increaseQuantity: "수량 늘리기",
     addToCart: "장바구니에 담기",
     addedFeedback: "장바구니에 담겼습니다",
     saveBadgePrefix: "절약",
@@ -186,7 +188,6 @@ export const KO_COPY: StorefrontCopy = {
       vitola: "비톨라 (형태)",
       lengthMm: "길이 (mm)",
       diameterMm: "직경 (mm)",
-      strength: "강도 (바디감)",
       terroir: "산지 / 테루아",
       duration: "흡연 시간",
       ringGauge: "링 게이지",
@@ -303,21 +304,5 @@ export const KO_COPY: StorefrontCopy = {
     emptyTitle: "저장된 시가가 없습니다",
     emptyBody: "상품 카드의 하트 버튼을 눌러 관심 있는 시가를 저장해 보세요.",
   },
-  footer: {
-    partnerHeading: "공식 브랜드 하우스 & 스위스 총판",
-    aboutHeading: "雪茄码头",
-    aboutBody:
-      "2005년부터 제네바에서 전 세계 시가 애호가들에게 항온항습 관리된 정품 시가를 공급하는 독립 스위스 보세 시가 전문점입니다.",
-    exploreHeading: "컬렉션",
-    haitaoHeading: "배송 및 정책",
-    contactHeading: "제네바 컨시어지",
-    addressLabel: "본사 위치",
-    vaultLabel: "항온항습 창고",
-    emailLabel: "컨시어지 이메일",
-    wechatLabel: "WeChat 고객지원",
-    ageWarning:
-      "연령 안내: 담배 제품은 해당 관할권의 법적 성인 연령(만 18세 이상)에게만 판매됩니다.",
-    paymentHeading: "지원 해외 결제 수단",
-    copyright: "© 2005–2026 雪茄码头. All rights reserved.",
-  },
+  footer: FOOTER_TEXT.ko,
 };

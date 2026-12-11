@@ -10,3 +10,5 @@ backend/bin
 .data
 playwright-report
 test-results
+
+ops/

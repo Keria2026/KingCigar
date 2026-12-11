@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
@@ -14,7 +15,7 @@ import (
 	"github.com/king-cigar/backend/internal/sqlcgen"
 )
 
-// AgentItem describes a Level-1 or Level-2 partner agent in the super-admin console.
+// AgentItem describes a hierarchical partner agent in the super-admin console.
 type AgentItem struct {
 	ID                          int64     `json:"id"`
 	AgentCode                   string    `json:"agent_code"`
@@ -27,7 +28,6 @@ type AgentItem struct {
 	ParentAgentCode             string    `json:"parent_agent_code"`
 	ParentAgentName             string    `json:"parent_agent_name"`
 	DirectCommissionBPS         int       `json:"direct_commission_bps"`
-	OverrideCommissionBPS       int       `json:"override_commission_bps"`
 	Status                      string    `json:"status"`
 	PayoutAccount               string    `json:"payout_account"`
 	CustomerCount               int64     `json:"customer_count"`
@@ -66,7 +66,7 @@ type AgentProfitSummary struct {
 	AgentSettledCommissionCNYMinor int64 `json:"agent_settled_commission_cny_minor"`
 }
 
-// AgentSubPartnerSummary breaks down sales, cost, profit, and override commissions per Level-2 sub-agent.
+// AgentSubPartnerSummary breaks down sales, cost, profit, and override commissions per direct sub-agent.
 type AgentSubPartnerSummary struct {
 	ID                         int64  `json:"id"`
 	AgentCode                  string `json:"agent_code"`
@@ -111,6 +111,7 @@ type AgentReportOrderItem struct {
 	AgentCommissionID          int64     `json:"agent_commission_id"`
 	AgentCommissionType        string    `json:"agent_commission_type"`
 	AgentCommissionRateBPS     int       `json:"agent_commission_rate_bps"`
+	AgentPaidMinor             int64     `json:"agent_paid_minor"`
 	AgentCommissionCNYMinor    int64     `json:"agent_commission_cny_minor"`
 	AgentCommissionStatus      string    `json:"agent_commission_status"`
 	CreatedAt                  time.Time `json:"created_at"`
@@ -124,31 +125,29 @@ type AgentReport struct {
 	Orders    []AgentReportOrderItem   `json:"orders" nullable:"false"`
 }
 
-// CreateAdminAgentInput lets super-admin create either a Level-1 master agent or Level-2 sub-agent.
+// CreateAdminAgentInput lets super-admin create either a Level-1 master agent or direct sub-agent.
 type CreateAdminAgentInput struct {
-	AgentCode             string `json:"agent_code" minLength:"3" maxLength:"24"`
-	Email                 string `json:"email" format:"email"`
-	Password              string `json:"password" minLength:"6" maxLength:"72"`
-	DisplayName           string `json:"display_name" minLength:"2" maxLength:"100"`
-	Phone                 string `json:"phone" maxLength:"32"`
-	WechatID              string `json:"wechat_id" maxLength:"64"`
-	Level                 int    `json:"level" minimum:"1" maximum:"2" default:"1"`
-	ParentAgentID         *int64 `json:"parent_agent_id,omitempty"`
-	DirectCommissionBPS   int    `json:"direct_commission_bps" minimum:"0" maximum:"5000" default:"1000"`
-	OverrideCommissionBPS int    `json:"override_commission_bps" minimum:"0" maximum:"3000" default:"300"`
-	PayoutAccount         string `json:"payout_account" maxLength:"160"`
+	AgentCode           string `json:"agent_code" minLength:"3" maxLength:"24"`
+	Email               string `json:"email" format:"email"`
+	Password            string `json:"password" minLength:"6" maxLength:"72"`
+	DisplayName         string `json:"display_name" minLength:"2" maxLength:"100"`
+	Phone               string `json:"phone" maxLength:"32"`
+	WechatID            string `json:"wechat_id" maxLength:"64"`
+	Level               int    `json:"level" minimum:"1" default:"1"`
+	ParentAgentID       *int64 `json:"parent_agent_id,omitempty"`
+	DirectCommissionBPS int    `json:"direct_commission_bps" minimum:"0" maximum:"10000"`
+	PayoutAccount       string `json:"payout_account" maxLength:"160"`
 }
 
 // UpdateAdminAgentInput updates partner commission bps, status, payout details, or password.
 type UpdateAdminAgentInput struct {
-	DisplayName           string `json:"display_name" minLength:"2" maxLength:"100"`
-	Phone                 string `json:"phone" maxLength:"32"`
-	WechatID              string `json:"wechat_id" maxLength:"64"`
-	DirectCommissionBPS   int    `json:"direct_commission_bps" minimum:"0" maximum:"5000"`
-	OverrideCommissionBPS int    `json:"override_commission_bps" minimum:"0" maximum:"3000"`
-	Status                string `json:"status" enum:"active,suspended"`
-	PayoutAccount         string `json:"payout_account" maxLength:"160"`
-	NewPassword           string `json:"new_password" maxLength:"72"`
+	DisplayName         string `json:"display_name" minLength:"2" maxLength:"100"`
+	Phone               string `json:"phone" maxLength:"32"`
+	WechatID            string `json:"wechat_id" maxLength:"64"`
+	DirectCommissionBPS int    `json:"direct_commission_bps" minimum:"0" maximum:"10000"`
+	Status              string `json:"status" enum:"active,suspended"`
+	PayoutAccount       string `json:"payout_account" maxLength:"160"`
+	NewPassword         string `json:"new_password" maxLength:"72"`
 }
 
 // CommissionItem exposes any agent commission entry across the store for settlement.
@@ -165,12 +164,13 @@ type CommissionItem struct {
 	BaseAmountCHFCents int64      `json:"base_amount_chf_cents"`
 	CommissionCHFCents int64      `json:"commission_chf_cents"`
 	CommissionCNYMinor int64      `json:"commission_cny_minor" doc:"Amount in CNY fen"`
+	PaidCNYMinor       int64      `json:"paid_cny_minor"`
 	Status             string     `json:"status"`
 	SettledAt          *time.Time `json:"settled_at,omitempty"`
 	CreatedAt          time.Time  `json:"created_at"`
 }
 
-// ListAgents lists all Level-1 and Level-2 affiliate partners with rollups.
+// ListAgents lists all all affiliate partners with rollups.
 func (s *Service) ListAgents(ctx context.Context) ([]AgentItem, error) {
 	if s.pool == nil {
 		return make([]AgentItem, 0), nil
@@ -199,7 +199,6 @@ func (s *Service) ListAgents(ctx context.Context) ([]AgentItem, error) {
 			ParentAgentCode:             r.ParentAgentCode,
 			ParentAgentName:             r.ParentAgentName,
 			DirectCommissionBPS:         int(r.DirectCommissionBps),
-			OverrideCommissionBPS:       int(r.OverrideCommissionBps),
 			Status:                      r.Status,
 			PayoutAccount:               r.PayoutAccount,
 			CustomerCount:               r.CustomerCount,
@@ -308,6 +307,7 @@ func (s *Service) GetAgentReport(ctx context.Context, agentID int64) (AgentRepor
 			AgentCommissionType:        r.AgentCommissionType,
 			AgentCommissionRateBPS:     int(r.AgentCommissionRateBps),
 			AgentCommissionCNYMinor:    r.AgentCommissionCnyMinor,
+			AgentPaidMinor:             r.AgentPaidMinor,
 			AgentCommissionStatus:      r.AgentCommissionStatus,
 			CreatedAt:                  r.CreatedAt.UTC(),
 		})
@@ -330,7 +330,7 @@ func (s *Service) GetAgentReport(ctx context.Context, agentID int64) (AgentRepor
 	for _, sr := range subRows {
 		subMerchNet := max(sr.PaidSalesCnyMinor-sr.PaidShippingCnyMinor, 0)
 		subGross := subMerchNet - sr.PaidCostCnyMinor
-		subNet := subGross - sr.DirectCommissionCnyMinor - sr.OverrideCommissionCnyMinor
+		subNet := subGross - sr.TotalCommissionCnyMinor
 		subAgents = append(subAgents, AgentSubPartnerSummary{
 			ID:                         sr.ID,
 			AgentCode:                  sr.AgentCode,
@@ -365,32 +365,21 @@ func isPaidOrderStatus(status string) bool {
 	}
 }
 
-// CreateAgent allows the super-admin to create a Level-1 or Level-2 partner account.
+// CreateAgent allows the super-admin to create a hierarchical partner account.
 func (s *Service) CreateAgent(ctx context.Context, in CreateAdminAgentInput) (AgentItem, error) {
 	if s.pool == nil {
 		return AgentItem{}, ErrNotFound
 	}
-	if in.Level == 2 && (in.ParentAgentID == nil || *in.ParentAgentID <= 0) {
-		return AgentItem{}, fmt.Errorf("%w: level-2 sub-agent requires parent_agent_id", ErrInvalidInput)
+	if in.Level > 1 && in.ParentAgentID == nil || in.DirectCommissionBPS < 0 || in.DirectCommissionBPS > 10000 {
+		return AgentItem{}, ErrInvalidInput
 	}
-
-	var parentID *int64
-	overrideBPS := in.OverrideCommissionBPS
-	if in.Level == 1 {
-		parentID = nil
-	} else {
-		val := *in.ParentAgentID
-		parentID = &val
-		overrideBPS = 0
-	}
-
 	hash, err := auth.HashPassword(in.Password)
 	if err != nil {
 		return AgentItem{}, fmt.Errorf("%w: %w", ErrInvalidInput, err)
 	}
 
 	queries := sqlcgen.New(s.pool)
-	// #nosec G115 -- Bounded levels (1..2) and commission bps (0..5000).
+	// #nosec G115 -- Commission rate validated in 0..10000 bps.
 	inserted, err := queries.InsertAgent(ctx, sqlcgen.InsertAgentParams{
 		AgentCode:             strings.ToUpper(strings.TrimSpace(in.AgentCode)),
 		Email:                 strings.ToLower(strings.TrimSpace(in.Email)),
@@ -398,15 +387,18 @@ func (s *Service) CreateAgent(ctx context.Context, in CreateAdminAgentInput) (Ag
 		DisplayName:           strings.TrimSpace(in.DisplayName),
 		Phone:                 strings.TrimSpace(in.Phone),
 		WechatID:              strings.TrimSpace(in.WechatID),
-		Level:                 int16(in.Level),
-		ParentAgentID:         parentID,
+		Level:                 1,
+		ParentAgentID:         in.ParentAgentID,
 		DirectCommissionBps:   int32(in.DirectCommissionBPS),
-		OverrideCommissionBps: int32(overrideBPS),
+		OverrideCommissionBps: 0,
 		Status:                "active",
 		PayoutAccount:         strings.TrimSpace(in.PayoutAccount),
 	})
 	if err != nil {
 		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && (pgErr.Code == "23514" || pgErr.Code == "P0002") {
+			return AgentItem{}, fmt.Errorf("%w: 请检查上级代理及上下级的分佣比例", ErrInvalidInput)
+		}
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
 			return AgentItem{}, ErrConflict
 		}
@@ -414,8 +406,8 @@ func (s *Service) CreateAgent(ctx context.Context, in CreateAdminAgentInput) (Ag
 	}
 
 	_ = recordAudit(ctx, queries, "agent.created", "agent", inserted.AgentCode,
-		fmt.Sprintf("Created level-%d partner %s", in.Level, inserted.AgentCode),
-		map[string]string{"level": fmt.Sprint(in.Level)})
+		fmt.Sprintf("Created level-%d partner %s", inserted.Level, inserted.AgentCode),
+		map[string]string{"level": fmt.Sprint(inserted.Level)})
 
 	agents, _ := s.ListAgents(ctx)
 	for _, ag := range agents {
@@ -431,6 +423,9 @@ func (s *Service) UpdateAgent(ctx context.Context, agentID int64, in UpdateAdmin
 	if s.pool == nil {
 		return AgentItem{}, ErrNotFound
 	}
+	if in.DirectCommissionBPS < 0 || in.DirectCommissionBPS > 10000 {
+		return AgentItem{}, ErrInvalidInput
+	}
 	var passwordHash string
 	if strings.TrimSpace(in.NewPassword) != "" {
 		hashed, err := auth.HashPassword(in.NewPassword)
@@ -441,13 +436,13 @@ func (s *Service) UpdateAgent(ctx context.Context, agentID int64, in UpdateAdmin
 	}
 
 	queries := sqlcgen.New(s.pool)
-	// #nosec G115 -- Bounded bps (0..5000 / 0..3000).
+	// #nosec G115 -- Commission rate validated in 0..10000 bps.
 	updated, err := queries.UpdateAgent(ctx, sqlcgen.UpdateAgentParams{
 		DisplayName:           strings.TrimSpace(in.DisplayName),
 		Phone:                 strings.TrimSpace(in.Phone),
 		WechatID:              strings.TrimSpace(in.WechatID),
 		DirectCommissionBps:   int32(in.DirectCommissionBPS),
-		OverrideCommissionBps: int32(in.OverrideCommissionBPS),
+		OverrideCommissionBps: 0,
 		Status:                in.Status,
 		PayoutAccount:         strings.TrimSpace(in.PayoutAccount),
 		PasswordHash:          passwordHash,
@@ -456,6 +451,10 @@ func (s *Service) UpdateAgent(ctx context.Context, agentID int64, in UpdateAdmin
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return AgentItem{}, ErrNotFound
+		}
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23514" {
+			return AgentItem{}, fmt.Errorf("%w: 分佣比例须在直属下级最高比例与上级额度之间", ErrInvalidInput)
 		}
 		return AgentItem{}, fmt.Errorf("update agent %d: %w", agentID, err)
 	}
@@ -473,7 +472,7 @@ func (s *Service) UpdateAgent(ctx context.Context, agentID int64, in UpdateAdmin
 	return AgentItem{}, ErrNotFound
 }
 
-// ListAllCommissions lists store-wide direct and tier-2 commissions with status filtering.
+// ListAllCommissions lists store-wide direct and upstream commissions with status filtering.
 func (s *Service) ListAllCommissions(ctx context.Context, agentID int64, status string) ([]CommissionItem, error) {
 	if s.pool == nil {
 		return make([]CommissionItem, 0), nil
@@ -507,6 +506,7 @@ func (s *Service) ListAllCommissions(ctx context.Context, agentID int64, status 
 			CommissionCNYMinor: r.CommissionCnyMinor,
 			Status:             r.Status,
 			SettledAt:          settledPtr,
+			PaidCNYMinor:       r.PaidCnyMinor,
 			CreatedAt:          r.CreatedAt.UTC(),
 		})
 	}
@@ -524,12 +524,20 @@ func (s *Service) SettleCommission(ctx context.Context, commissionID int64) (Com
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	queries := sqlcgen.New(tx)
-	row, err := queries.SettleCommission(ctx, commissionID)
+	row, err := queries.LockSingleCommission(ctx, commissionID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return CommissionItem{}, fmt.Errorf("%w: commission must be available before settlement", ErrConflict)
 		}
 		return CommissionItem{}, fmt.Errorf("settle commission %d: %w", commissionID, err)
+	}
+	today := settlementToday()
+	batch, err := queries.InsertSettlement(ctx, sqlcgen.InsertSettlementParams{AgentID: row.BeneficiaryAgentID, StartDay: row.StartDay, EndDay: row.StartDay, PaidDay: today, AmountMinor: row.CommissionCnyMinor, RequestKey: uuid.New()})
+	if err != nil {
+		return CommissionItem{}, err
+	}
+	if err := applyCommissionPayment(ctx, queries, batch, row.ID, row.CommissionCnyMinor, today); err != nil {
+		return CommissionItem{}, err
 	}
 	if err := recordAudit(ctx, queries, "commission.settled", "agent_commission", fmt.Sprint(row.ID),
 		fmt.Sprintf("Settled commission for %s", row.OrderNumber),
@@ -545,5 +553,5 @@ func (s *Service) SettleCommission(ctx context.Context, commissionID int64) (Com
 			return it, nil
 		}
 	}
-	return CommissionItem{ID: row.ID, OrderNumber: row.OrderNumber, CommissionCHFCents: row.CommissionChfCents, CommissionCNYMinor: row.CommissionCnyMinor, Status: row.Status}, nil
+	return CommissionItem{ID: row.ID, OrderNumber: row.OrderNumber, CommissionCHFCents: row.CommissionChfCents, CommissionCNYMinor: row.CommissionCnyMinor, PaidCNYMinor: row.CommissionCnyMinor, Status: "settled"}, nil
 }

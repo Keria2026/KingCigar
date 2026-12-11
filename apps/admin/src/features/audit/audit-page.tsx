@@ -2,8 +2,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { type ReactElement, useState } from "react";
 import { AdminSelect } from "../../components/ui/admin-select";
 import { Badge } from "../../components/ui/badge";
-import { Card } from "../../components/ui/card";
-import { Input } from "../../components/ui/input";
+import { FilterSearch, ListPanel } from "../../components/ui/list-panel";
 import { PageGuideButton } from "../../components/ui/page-guide";
 import { adminApiClient } from "../../lib/api";
 import { ADMIN_LABELS } from "../../lib/i18n";
@@ -69,40 +68,40 @@ export function AuditPage(): ReactElement {
         </div>
       </div>
 
-      <Card className="space-y-4">
-        <div className="admin-filter-bar flex flex-wrap items-center gap-3">
-          <AdminSelect
-            label={zh ? "按操作对象筛选" : "Filter by resource"}
-            hideLabel
-            className="w-full sm:w-52"
-            value={entityType}
-            onValueChange={setEntityType}
-            options={[
-              { value: "", label: zh ? "全部操作对象" : "All entities" },
-              { value: "order", label: zh ? "订单" : "Orders" },
-              { value: "product", label: zh ? "商品" : "Products" },
-              { value: "collection", label: zh ? "商品系列" : "Collections" },
-              { value: "sku", label: zh ? "SKU 规格" : "SKU" },
-              { value: "customer", label: zh ? "客户" : "Customers" },
-              { value: "discount", label: zh ? "优惠码" : "Discounts" },
-              { value: "campaign", label: zh ? "营销活动" : "Campaigns" },
-              { value: "agent", label: zh ? "代理" : "Partners" },
-              { value: "payment_provider", label: zh ? "支付渠道" : "Payment channels" },
-              { value: "admin_user", label: zh ? "管理员账号" : "Admin staff" },
-              { value: "role", label: zh ? "角色权限" : "Roles" },
-              { value: "media_asset", label: zh ? "媒体素材" : "Media" },
-            ]}
-          />
-          <Input
-            type="search"
-            aria-label={zh ? "检索操作人或摘要" : "Search actor or summary"}
-            placeholder={zh ? "过滤操作人、动作或摘要…" : "Filter actor, action, or summary…"}
-            value={keyword}
-            onChange={(event) => setKeyword(event.target.value)}
-            className="w-full sm:w-72"
-          />
-        </div>
-
+      <ListPanel
+        label={zh ? "操作记录筛选" : "Audit filters"}
+        toolbarClassName="audit-filters"
+        filters={
+          <>
+            <AdminSelect
+              label={zh ? "操作对象" : "Resource"}
+              value={entityType}
+              onValueChange={setEntityType}
+              options={[
+                { value: "", label: zh ? "全部操作对象" : "All entities" },
+                { value: "order", label: zh ? "订单" : "Orders" },
+                { value: "product", label: zh ? "商品" : "Products" },
+                { value: "collection", label: zh ? "商品系列" : "Collections" },
+                { value: "sku", label: zh ? "SKU 规格" : "SKU" },
+                { value: "customer", label: zh ? "客户" : "Customers" },
+                { value: "discount", label: zh ? "优惠码" : "Discounts" },
+                { value: "campaign", label: zh ? "营销活动" : "Campaigns" },
+                { value: "agent", label: zh ? "代理" : "Partners" },
+                { value: "payment_provider", label: zh ? "支付渠道" : "Payment channels" },
+                { value: "admin_user", label: zh ? "管理员账号" : "Admin staff" },
+                { value: "role", label: zh ? "角色权限" : "Roles" },
+                { value: "media_asset", label: zh ? "媒体素材" : "Media" },
+              ]}
+            />
+            <FilterSearch
+              label={zh ? "搜索记录" : "Search records"}
+              placeholder={zh ? "操作人、动作或摘要" : "Actor, action, or summary"}
+              value={keyword}
+              onChange={setKeyword}
+            />
+          </>
+        }
+      >
         <QueryResult query={logsQuery}>
           {(logs) => {
             const q = keyword.trim().toLowerCase();
@@ -166,7 +165,7 @@ export function AuditPage(): ReactElement {
             );
           }}
         </QueryResult>
-      </Card>
+      </ListPanel>
     </div>
   );
 }

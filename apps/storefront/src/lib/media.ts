@@ -1,5 +1,5 @@
 const DEFAULT_MEDIA_CDN_BASE = "http://localhost:19000/king-cigar-media";
-const FALLBACK_MEDIA_PATH = "/media/brand/king-cigar-emblem.svg";
+const FALLBACK_MEDIA_PATH = "/media/brand/cigar-wharf-logo.png";
 
 function getMediaCdnBaseUrl(): string {
   const raw = process.env.NEXT_PUBLIC_MEDIA_CDN_BASE_URL ?? DEFAULT_MEDIA_CDN_BASE;
@@ -19,6 +19,14 @@ export function resolveMediaUrl(objectKey: string): string {
     return `${getMediaCdnBaseUrl()}/${cleaned}`;
   }
   return `/media/${cleaned}`;
+}
+
+/** Vectors and external legacy media keep their original URLs. Local MinIO serves originals in all modes. */
+export function servesOriginalMedia(src: string): boolean {
+  if (/\.svg(?:[?#]|$)/i.test(src)) return true;
+  if (!/^https?:\/\//i.test(src)) return false;
+  if (!src.startsWith(`${getMediaCdnBaseUrl()}/`)) return true;
+  return ["localhost", "127.0.0.1", "[::1]"].includes(new URL(src).hostname);
 }
 
 /** Resolves a full HTTP(S) media URL suitable for Schema.org JSON-LD and OpenGraph metadata. */

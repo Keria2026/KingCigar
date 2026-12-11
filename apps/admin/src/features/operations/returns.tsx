@@ -1,5 +1,5 @@
 import { Checkbox, formatMinorAmount } from "@repo/ui";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ActionDialog } from "../../components/ui/admin-dialog";
 import { Badge } from "../../components/ui/badge";
 import { adminApiClient } from "../../lib/api";
@@ -25,6 +25,7 @@ export function ReturnsSection({
 }) {
   const { lang } = useAdminLang();
   const zh = lang === "zh";
+  const client = useQueryClient();
 
   const returns = useQuery({
     queryKey: ["operations", "returns"],
@@ -119,7 +120,7 @@ export function ReturnsSection({
                         <ActionForm
                           onSuccess={close}
                           label={zh ? "保存售后状态" : "Save return"}
-                          refresh={returns.refetch}
+                          refresh={() => client.invalidateQueries({ queryKey: ["operations"] })}
                           action={async (form) => {
                             const status = statuses.find((item) => item === form.get("status"));
                             if (!status)
@@ -134,6 +135,17 @@ export function ReturnsSection({
                                 },
                               }),
                             );
+                            if (status === "completed") {
+                              await Promise.all([
+                                client.invalidateQueries({ queryKey: ["admin-orders"] }),
+                                client.invalidateQueries({
+                                  queryKey: ["admin-order-detail", r.order_number],
+                                }),
+                                client.invalidateQueries({ queryKey: ["admin-skus"] }),
+                                client.invalidateQueries({ queryKey: ["admin-overview"] }),
+                                client.invalidateQueries({ queryKey: ["operating-report"] }),
+                              ]);
+                            }
                           }}
                         >
                           <SelectField

@@ -72,56 +72,6 @@ func (s *Service) DeleteProduct(ctx context.Context, productID int64) error {
 	return nil
 }
 
-// DeleteCollection removes a manual or automated collection without deleting any products inside it.
-func (s *Service) DeleteCollection(ctx context.Context, collectionID int64) error {
-	if s.pool == nil {
-		return ErrNotFound
-	}
-	if collectionID <= 0 {
-		return fmt.Errorf("%w: invalid collection id", ErrInvalidInput)
-	}
-
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("begin delete collection tx: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-
-	qtx := sqlcgen.New(tx)
-	curr, err := qtx.GetAdminCollectionForUpdate(ctx, collectionID)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrNotFound
-		}
-		return fmt.Errorf("lock collection %d: %w", collectionID, err)
-	}
-
-	affected, err := qtx.DeleteAdminCollection(ctx, collectionID)
-	if err != nil {
-		return fmt.Errorf("delete collection %d: %w", collectionID, err)
-	}
-	if affected == 0 {
-		return ErrNotFound
-	}
-
-	if err := recordAudit(
-		ctx,
-		qtx,
-		"collection.deleted",
-		"collection",
-		curr.Slug,
-		fmt.Sprintf("删除商品系列 %s (/%s)", curr.Title, curr.Slug),
-		map[string]string{"slug": curr.Slug, "type": curr.CollectionType},
-	); err != nil {
-		return err
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("commit delete collection tx: %w", err)
-	}
-	return nil
-}
-
 // DeleteCustomer removes a customer CRM profile that has zero historical orders.
 func (s *Service) DeleteCustomer(ctx context.Context, customerID int64) error {
 	if s.pool == nil {
@@ -274,7 +224,7 @@ func (s *Service) DeleteAgent(ctx context.Context, agentID int64) error {
 		return fmt.Errorf("count agent %d dependencies: %w", agentID, err)
 	}
 	if deps.SubAgentCount > 0 {
-		return fmt.Errorf("%w: 该代理名下仍有二级子代理，请先删除或处理下级代理后再试", ErrConflict)
+		return fmt.Errorf("%w: 该代理名下仍有直属下级代理，请先删除或处理下级代理后再试", ErrConflict)
 	}
 	if deps.OrderCount > 0 || deps.CommissionCount > 0 {
 		return fmt.Errorf("%w: 该代理已有归因订单或佣金流水，为保障财务对账不可删除，请改为停用", ErrConflict)

@@ -1,87 +1,14 @@
--- name: ListCollectionsWithCount :many
-SELECT
-    c.id,
-    c.slug,
-    COALESCE(ct_req.title, ct_en.title, ct_zh.title, c.slug) AS title,
-    COALESCE(ct_req.description, ct_en.description, ct_zh.description, '') AS description,
-    COUNT(p.id)::bigint AS product_count
-FROM collections c
-LEFT JOIN collection_translations ct_req
-    ON ct_req.collection_id = c.id AND ct_req.locale = @locale::text
-LEFT JOIN collection_translations ct_zh
-    ON ct_zh.collection_id = c.id AND ct_zh.locale = 'zh'
-LEFT JOIN collection_translations ct_en
-    ON ct_en.collection_id = c.id AND ct_en.locale = 'en'
-LEFT JOIN collection_membership cp ON cp.collection_id = c.id
-LEFT JOIN products p ON p.id = cp.product_id AND p.is_active = TRUE AND p.status = 'active'
-WHERE c.is_active = TRUE
-GROUP BY c.id, c.slug, c.sort_order, ct_req.title, ct_en.title, ct_zh.title, ct_req.description, ct_en.description, ct_zh.description
-ORDER BY c.sort_order ASC, c.id ASC;
-
--- name: GetCollectionBySlug :one
-SELECT
-    c.id,
-    c.slug,
-    COALESCE(ct_req.title, ct_en.title, ct_zh.title, c.slug) AS title,
-    COALESCE(ct_req.description, ct_en.description, ct_zh.description, '') AS description
-FROM collections c
-LEFT JOIN collection_translations ct_req
-    ON ct_req.collection_id = c.id AND ct_req.locale = @locale::text
-LEFT JOIN collection_translations ct_zh
-    ON ct_zh.collection_id = c.id AND ct_zh.locale = 'zh'
-LEFT JOIN collection_translations ct_en
-    ON ct_en.collection_id = c.id AND ct_en.locale = 'en'
-WHERE c.slug = @slug::text AND c.is_active = TRUE;
-
--- name: ListCollectionProducts :many
-SELECT
-    p.id,
-    p.slug,
-    p.brand,
-    p.manufacturer,
-    p.origin_country,
-    p.vitola,
-    p.length_mm,
-    p.diameter_tenths_mm,
-    p.ring_gauge,
-    p.strength_level,
-    p.smoking_duration,
-    p.aficionado_score,
-    p.journal_score,
-    p.rating_tenths,
-    p.review_count,
-    COALESCE(NULLIF(sku.image_key, ''), p.primary_image_key)::text AS primary_image_key,
-    CASE WHEN sku.image_key <> '' AND sku.image_width > 0 THEN sku.image_width ELSE p.image_width END::int AS image_width,
-    CASE WHEN sku.image_key <> '' AND sku.image_height > 0 THEN sku.image_height ELSE p.image_height END::int AS image_height,
-    p.is_featured,
-    p.is_new_arrival,
-    p.created_at,
-    cp.position,
-    COALESCE(pt_req.title, pt_en.title, pt_zh.title, p.slug) AS title,
-    COALESCE(pt_req.short_description, pt_en.short_description, pt_zh.short_description, '') AS short_description,
-    COALESCE(pt_req.origin_label, pt_en.origin_label, pt_zh.origin_label, '') AS origin_label,
-    sku.id AS default_sku_id,
-    sku.sticks_count,
-    sku.base_price_chf_cents,
-    sku.compare_at_chf_cents,
-    COALESCE((
-        SELECT SUM(s2.available_stock)
-        FROM product_skus s2
-        WHERE s2.product_id = p.id AND s2.is_active = TRUE
-    ), 0)::int AS total_available_stock
-FROM collection_membership cp
-INNER JOIN collections c ON c.id = cp.collection_id AND c.is_active = TRUE
-INNER JOIN products p ON p.id = cp.product_id AND p.is_active = TRUE AND p.status = 'active'
-LEFT JOIN product_translations pt_req
-    ON pt_req.product_id = p.id AND pt_req.locale = @locale::text
-LEFT JOIN product_translations pt_zh
-    ON pt_zh.product_id = p.id AND pt_zh.locale = 'zh'
-LEFT JOIN product_translations pt_en
-    ON pt_en.product_id = p.id AND pt_en.locale = 'en'
-INNER JOIN product_skus sku
-    ON sku.product_id = p.id AND sku.is_default = TRUE AND sku.is_active = TRUE
-WHERE c.slug = @collection_slug::text
-ORDER BY cp.position ASC, p.id ASC;
+-- name: CountActiveSKUsByOrigin :many
+SELECT o.origin_country, coalesce(o.labels ->> @locale::text, o.origin_country)::text AS label,
+    count(*) AS sku_count
+FROM products p
+JOIN catalog_brand_origins o ON o.brand = p.brand
+JOIN product_skus s ON s.product_id = p.id AND s.is_active
+WHERE p.is_active AND p.status = 'active' AND o.origin_country <> ''
+GROUP BY o.origin_country, label
+HAVING bool_or(strpos(lower(o.search_terms),lower(@query::text)) > 0)
+ORDER BY sku_count DESC, o.origin_country
+LIMIT @row_limit::int;
 
 -- name: SearchProducts :many
 SELECT
@@ -89,7 +16,7 @@ SELECT
     p.slug,
     p.brand,
     p.manufacturer,
-    p.origin_country,
+    o.origin_country,
     p.vitola,
     p.length_mm,
     p.diameter_tenths_mm,
@@ -104,21 +31,20 @@ SELECT
     CASE WHEN sku.image_key <> '' AND sku.image_width > 0 THEN sku.image_width ELSE p.image_width END::int AS image_width,
     CASE WHEN sku.image_key <> '' AND sku.image_height > 0 THEN sku.image_height ELSE p.image_height END::int AS image_height,
     p.is_featured,
-    p.is_new_arrival,
-    p.created_at,
+    (sku.listed_at BETWEEN now() - interval '168 hours' AND now())::boolean AS is_new_arrival,
+    sku.listed_at,
     COALESCE(pt_req.title, pt_en.title, pt_zh.title, p.slug) AS title,
     COALESCE(pt_req.short_description, pt_en.short_description, pt_zh.short_description, '') AS short_description,
-    COALESCE(pt_req.origin_label, pt_en.origin_label, pt_zh.origin_label, '') AS origin_label,
+    coalesce(o.labels ->> @locale::text, o.origin_country)::text AS origin_label,
+    sku.sku_code, sku.packaging_label_zh, sku.packaging_label_en,
     sku.id AS default_sku_id,
     sku.sticks_count,
     sku.base_price_chf_cents,
     sku.compare_at_chf_cents,
-    COALESCE((
-        SELECT SUM(s2.available_stock)
-        FROM product_skus s2
-        WHERE s2.product_id = p.id AND s2.is_active = TRUE
-    ), 0)::int AS total_available_stock
+    sku.available_stock AS total_available_stock
 FROM products p
+JOIN catalog_brand_origins o ON o.brand = p.brand
+JOIN catalog_brands b ON b.name = p.brand
 LEFT JOIN product_translations pt_req
     ON pt_req.product_id = p.id AND pt_req.locale = @locale::text
 LEFT JOIN product_translations pt_zh
@@ -126,25 +52,27 @@ LEFT JOIN product_translations pt_zh
 LEFT JOIN product_translations pt_en
     ON pt_en.product_id = p.id AND pt_en.locale = 'en'
 INNER JOIN product_skus sku
-    ON sku.product_id = p.id AND sku.is_default = TRUE AND sku.is_active = TRUE
+    ON sku.product_id = p.id AND sku.is_active = TRUE
 WHERE p.is_active = TRUE
   AND p.status = 'active'
   AND (NOT @featured_only::boolean OR p.is_featured = TRUE)
-  AND (NOT @new_only::boolean OR p.is_new_arrival = TRUE)
+  AND (NOT @new_only::boolean OR sku.listed_at BETWEEN now() - interval '168 hours' AND now())
   AND (NOT @on_sale_only::boolean OR sku.compare_at_chf_cents > sku.base_price_chf_cents)
   AND (@brand::text = '' OR LOWER(p.brand) = LOWER(@brand::text))
-  AND (@origin_country::text = '' OR UPPER(p.origin_country) = UPPER(@origin_country::text))
   AND (@vitola::text = '' OR LOWER(p.vitola) = LOWER(@vitola::text))
   AND (@strength::smallint = 0 OR p.strength_level = @strength::smallint)
-  AND (
-      @query::text = ''
-      OR COALESCE(pt_req.title, pt_en.title, pt_zh.title, p.slug) ILIKE '%' || @query::text || '%'
-      OR COALESCE(pt_en.title, '') ILIKE '%' || @query::text || '%'
-      OR p.brand ILIKE '%' || @query::text || '%'
-      OR p.vitola ILIKE '%' || @query::text || '%'
-      OR p.slug ILIKE '%' || @query::text || '%'
+  AND NOT EXISTS (
+      SELECT FROM regexp_split_to_table(lower(trim(@query::text)), '[[:space:]]+') AS words(term)
+      WHERE strpos(lower(concat_ws(' ', sku.sku_code, p.slug, p.brand, b.name_zh, b.name_en,
+          o.search_terms, array_to_string(b.tags, ' '), p.vitola,
+          pt_req.title, pt_zh.title, pt_en.title,
+          sku.packaging_label_zh, sku.packaging_label_en)), words.term) = 0
   )
-ORDER BY p.is_featured DESC, p.id ASC;
+ORDER BY CASE WHEN @discount_sort::boolean THEN
+    (sku.compare_at_chf_cents - sku.base_price_chf_cents)::numeric / NULLIF(sku.compare_at_chf_cents,0)
+    END DESC NULLS LAST,
+    (lower(sku.sku_code) = lower(trim(@query::text))) DESC,
+    p.is_featured DESC, p.id ASC, sku.id ASC;
 
 -- name: GetProductBySlug :one
 SELECT
@@ -152,7 +80,7 @@ SELECT
     p.slug,
     p.brand,
     p.manufacturer,
-    p.origin_country,
+    o.origin_country,
     p.vitola,
     p.length_mm,
     p.diameter_tenths_mm,
@@ -171,14 +99,13 @@ SELECT
     p.image_width,
     p.image_height,
     p.is_featured,
-    p.is_new_arrival,
-    p.created_at,
     COALESCE(pt_req.title, pt_en.title, pt_zh.title, p.slug) AS title,
     COALESCE(pt_req.short_description, pt_en.short_description, pt_zh.short_description, '') AS short_description,
     COALESCE(pt_req.description, pt_en.description, pt_zh.description, '') AS description,
-    COALESCE(pt_req.origin_label, pt_en.origin_label, pt_zh.origin_label, '') AS origin_label,
+    coalesce(o.labels ->> @locale::text, o.origin_country)::text AS origin_label,
     COALESCE(pt_req.terroir_label, pt_en.terroir_label, pt_zh.terroir_label, '') AS terroir_label
 FROM products p
+JOIN catalog_brand_origins o ON o.brand = p.brand
 LEFT JOIN product_translations pt_req
     ON pt_req.product_id = p.id AND pt_req.locale = @locale::text
 LEFT JOIN product_translations pt_zh
@@ -193,7 +120,7 @@ SELECT
     p.slug,
     p.brand,
     p.manufacturer,
-    p.origin_country,
+    o.origin_country,
     p.vitola,
     p.length_mm,
     p.diameter_tenths_mm,
@@ -208,21 +135,18 @@ SELECT
     CASE WHEN sku.image_key <> '' AND sku.image_width > 0 THEN sku.image_width ELSE p.image_width END::int AS image_width,
     CASE WHEN sku.image_key <> '' AND sku.image_height > 0 THEN sku.image_height ELSE p.image_height END::int AS image_height,
     p.is_featured,
-    p.is_new_arrival,
-    p.created_at,
+    (sku.listed_at BETWEEN now() - interval '168 hours' AND now())::boolean AS is_new_arrival,
+    sku.listed_at,
     COALESCE(pt_req.title, pt_en.title, pt_zh.title, p.slug) AS title,
     COALESCE(pt_req.short_description, pt_en.short_description, pt_zh.short_description, '') AS short_description,
-    COALESCE(pt_req.origin_label, pt_en.origin_label, pt_zh.origin_label, '') AS origin_label,
+    coalesce(o.labels ->> @locale::text, o.origin_country)::text AS origin_label,
     sku.id AS default_sku_id,
     sku.sticks_count,
     sku.base_price_chf_cents,
     sku.compare_at_chf_cents,
-    COALESCE((
-        SELECT SUM(s2.available_stock)
-        FROM product_skus s2
-        WHERE s2.product_id = p.id AND s2.is_active = TRUE
-    ), 0)::int AS total_available_stock
+    sku.available_stock AS total_available_stock
 FROM products p
+JOIN catalog_brand_origins o ON o.brand = p.brand
 LEFT JOIN product_translations pt_req
     ON pt_req.product_id = p.id AND pt_req.locale = @locale::text
 LEFT JOIN product_translations pt_zh
@@ -230,11 +154,11 @@ LEFT JOIN product_translations pt_zh
 LEFT JOIN product_translations pt_en
     ON pt_en.product_id = p.id AND pt_en.locale = 'en'
 INNER JOIN product_skus sku
-    ON sku.product_id = p.id AND sku.is_default = TRUE AND sku.is_active = TRUE
+    ON sku.product_id = p.id AND sku.is_active = TRUE
 WHERE p.is_active = TRUE
   AND p.status = 'active'
   AND p.id <> @exclude_product_id::bigint
-ORDER BY (p.brand = @brand::text) DESC, (p.origin_country = @origin_country::text) DESC, p.rating_tenths DESC, p.id ASC
+ORDER BY (p.brand = @brand::text) DESC, (o.origin_country = @origin_country::text) DESC, p.rating_tenths DESC, p.id ASC
 LIMIT @row_limit::int;
 
 -- name: ListProductSKUsByProductID :many

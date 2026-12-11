@@ -1,3 +1,4 @@
+import { GlassButton } from "@repo/liquid-glass";
 import type { ButtonHTMLAttributes, ReactElement } from "react";
 import { cn } from "./cn";
 
@@ -22,24 +23,44 @@ const SIZE_CLASSES = {
   lg: "min-h-11 px-5 py-2.5 text-sm gap-2",
 } as const;
 
+/** Shared treatment for button controls and links that represent actions. */
+export function buttonClassName(
+  variant: NonNullable<ButtonProps["variant"]>,
+  size: NonNullable<ButtonProps["size"]>,
+  className?: string,
+) {
+  return cn(
+    "kc-pressable inline-flex cursor-pointer items-center justify-center rounded-lg font-semibold leading-none whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
+    VARIANT_CLASSES[variant],
+    SIZE_CLASSES[size],
+    className,
+  );
+}
+
 /** Accessible tactile button primitive aligned with shadcn/ui and Dinggao craft standards. */
 export function Button({
   className,
   variant = "primary",
   size = "md",
   type = "button",
+  children,
   ...props
 }: ButtonProps): ReactElement {
   return (
-    <button
-      type={type}
+    <GlassButton
+      asChild
+      material="tinted"
+      size={size}
+      tempo="quick"
       className={cn(
-        "kc-pressable inline-flex cursor-pointer items-center justify-center rounded-lg font-semibold leading-none whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
+        "rounded-lg font-semibold disabled:opacity-50",
         VARIANT_CLASSES[variant],
-        SIZE_CLASSES[size],
         className,
       )}
-      {...props}
-    />
+    >
+      <button type={type} {...props}>
+        {children}
+      </button>
+    </GlassButton>
   );
 }

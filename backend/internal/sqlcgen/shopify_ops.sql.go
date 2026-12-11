@@ -12,23 +12,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const addCollectionProduct = `-- name: AddCollectionProduct :exec
-INSERT INTO collection_products (collection_id, product_id, position)
-VALUES ($1, $2, $3)
-ON CONFLICT (collection_id, product_id) DO UPDATE SET position = EXCLUDED.position
-`
-
-type AddCollectionProductParams struct {
-	CollectionID int64
-	ProductID    int64
-	Position     int32
-}
-
-func (q *Queries) AddCollectionProduct(ctx context.Context, arg AddCollectionProductParams) error {
-	_, err := q.db.Exec(ctx, addCollectionProduct, arg.CollectionID, arg.ProductID, arg.Position)
-	return err
-}
-
 const bulkAddProductTag = `-- name: BulkAddProductTag :exec
 UPDATE products
 SET tags = CASE
@@ -110,15 +93,6 @@ func (q *Queries) BulkUpdateProductStatus(ctx context.Context, arg BulkUpdatePro
 	return err
 }
 
-const clearCollectionProducts = `-- name: ClearCollectionProducts :exec
-DELETE FROM collection_products WHERE collection_id = $1
-`
-
-func (q *Queries) ClearCollectionProducts(ctx context.Context, collectionID int64) error {
-	_, err := q.db.Exec(ctx, clearCollectionProducts, collectionID)
-	return err
-}
-
 const countCampaignAttributedOrders = `-- name: CountCampaignAttributedOrders :one
 SELECT COUNT(*)::bigint
 FROM order_campaigns
@@ -172,19 +146,6 @@ WHERE id = $1
 
 func (q *Queries) DeleteAdminCampaign(ctx context.Context, id int64) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteAdminCampaign, id)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const deleteAdminCollection = `-- name: DeleteAdminCollection :execrows
-DELETE FROM collections
-WHERE id = $1
-`
-
-func (q *Queries) DeleteAdminCollection(ctx context.Context, id int64) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteAdminCollection, id)
 	if err != nil {
 		return 0, err
 	}
@@ -255,39 +216,6 @@ func (q *Queries) GetAdminCampaignForUpdate(ctx context.Context, id int64) (GetA
 		&i.ChannelCode,
 		&i.UtmCampaign,
 		&i.Status,
-	)
-	return i, err
-}
-
-const getAdminCollectionForUpdate = `-- name: GetAdminCollectionForUpdate :one
-SELECT
-    c.id,
-    c.slug,
-    c.collection_type,
-    COALESCE(
-        (SELECT ct.title FROM collection_translations ct WHERE ct.collection_id = c.id AND ct.locale = 'zh' LIMIT 1),
-        c.slug
-    )::text AS title
-FROM collections c
-WHERE c.id = $1
-FOR UPDATE
-`
-
-type GetAdminCollectionForUpdateRow struct {
-	ID             int64
-	Slug           string
-	CollectionType string
-	Title          string
-}
-
-func (q *Queries) GetAdminCollectionForUpdate(ctx context.Context, id int64) (GetAdminCollectionForUpdateRow, error) {
-	row := q.db.QueryRow(ctx, getAdminCollectionForUpdate, id)
-	var i GetAdminCollectionForUpdateRow
-	err := row.Scan(
-		&i.ID,
-		&i.Slug,
-		&i.CollectionType,
-		&i.Title,
 	)
 	return i, err
 }
@@ -506,35 +434,6 @@ func (q *Queries) IncrementSalesChannelOrders(ctx context.Context, code string) 
 	return err
 }
 
-const insertAdminCollection = `-- name: InsertAdminCollection :one
-INSERT INTO collections (slug, sort_order, is_active, collection_type, rule_match, rules_json)
-VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id
-`
-
-type InsertAdminCollectionParams struct {
-	Slug           string
-	SortOrder      int32
-	IsActive       bool
-	CollectionType string
-	RuleMatch      string
-	RulesJson      []byte
-}
-
-func (q *Queries) InsertAdminCollection(ctx context.Context, arg InsertAdminCollectionParams) (int64, error) {
-	row := q.db.QueryRow(ctx, insertAdminCollection,
-		arg.Slug,
-		arg.SortOrder,
-		arg.IsActive,
-		arg.CollectionType,
-		arg.RuleMatch,
-		arg.RulesJson,
-	)
-	var id int64
-	err := row.Scan(&id)
-	return id, err
-}
-
 const insertAdminDiscount = `-- name: InsertAdminDiscount :one
 INSERT INTO discounts (code, title, discount_type, value_int, min_order_chf_cents, max_uses, is_automatic, status)
 VALUES (UPPER(TRIM($1::text)), $2, $3, $4, $5, $6, $7, $8)
@@ -606,11 +505,11 @@ INSERT INTO products (
     aficionado_score, journal_score, primary_image_key, gallery_image_keys,
     is_featured, is_new_arrival, is_active, status, tags
 ) VALUES (
-    $1, $2, $3, UPPER($4::text), $5,
-    $6, $7, $8, $9,
-    $10, $11, $12, $13,
-    $14, $15, $16, $17,
-    $18, $19, ($20::text = 'active'), $20, $21
+    $1, $2, $3, 'ZZ', $4,
+    $5, $6, $7, $8,
+    $9, $10, $11, $12,
+    $13, $14, $15, $16,
+    $17, $18, ($19::text = 'active'), $19, $20
 )
 RETURNING id
 `
@@ -619,7 +518,6 @@ type InsertAdminProductParams struct {
 	Slug             string
 	Brand            string
 	Manufacturer     string
-	OriginCountry    string
 	Vitola           string
 	LengthMm         int16
 	DiameterTenthsMm int16
@@ -644,7 +542,6 @@ func (q *Queries) InsertAdminProduct(ctx context.Context, arg InsertAdminProduct
 		arg.Slug,
 		arg.Brand,
 		arg.Manufacturer,
-		arg.OriginCountry,
 		arg.Vitola,
 		arg.LengthMm,
 		arg.DiameterTenthsMm,
@@ -725,74 +622,6 @@ func (q *Queries) InsertMarketingCampaign(ctx context.Context, arg InsertMarketi
 		&i.CreatedAt,
 	)
 	return i, err
-}
-
-const listAdminCollections = `-- name: ListAdminCollections :many
-SELECT
-    c.id,
-    c.slug,
-    c.sort_order,
-    c.is_active,
-    c.collection_type,
-    c.rule_match,
-    c.rules_json,
-    COALESCE(ct_req.title, ct_en.title, ct_zh.title, c.slug) AS title,
-    COALESCE(ct_req.description, ct_en.description, ct_zh.description, '') AS description,
-    COUNT(cp.product_id)::bigint AS product_count
-FROM collections c
-LEFT JOIN collection_translations ct_req
-    ON ct_req.collection_id = c.id AND ct_req.locale = $1::text
-LEFT JOIN collection_translations ct_zh
-    ON ct_zh.collection_id = c.id AND ct_zh.locale = 'zh'
-LEFT JOIN collection_translations ct_en
-    ON ct_en.collection_id = c.id AND ct_en.locale = 'en'
-LEFT JOIN collection_membership cp ON cp.collection_id = c.id
-GROUP BY c.id, ct_req.title, ct_en.title, ct_zh.title, ct_req.description, ct_en.description, ct_zh.description
-ORDER BY c.sort_order ASC, c.id ASC
-`
-
-type ListAdminCollectionsRow struct {
-	ID             int64
-	Slug           string
-	SortOrder      int32
-	IsActive       bool
-	CollectionType string
-	RuleMatch      string
-	RulesJson      []byte
-	Title          string
-	Description    string
-	ProductCount   int64
-}
-
-func (q *Queries) ListAdminCollections(ctx context.Context, locale string) ([]ListAdminCollectionsRow, error) {
-	rows, err := q.db.Query(ctx, listAdminCollections, locale)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListAdminCollectionsRow{}
-	for rows.Next() {
-		var i ListAdminCollectionsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Slug,
-			&i.SortOrder,
-			&i.IsActive,
-			&i.CollectionType,
-			&i.RuleMatch,
-			&i.RulesJson,
-			&i.Title,
-			&i.Description,
-			&i.ProductCount,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const listAdminCustomerOrders = `-- name: ListAdminCustomerOrders :many
@@ -1070,7 +899,7 @@ SELECT
     p.slug,
     p.brand,
     p.manufacturer,
-    p.origin_country,
+    o.origin_country,
     p.vitola,
     p.ring_gauge,
     p.strength_level,
@@ -1088,6 +917,7 @@ SELECT
     COALESCE(SUM(s.available_stock), 0)::bigint AS total_stock,
     p.updated_at
 FROM products p
+JOIN catalog_brand_origins o ON o.brand = p.brand
 LEFT JOIN product_translations pt_req
     ON pt_req.product_id = p.id AND pt_req.locale = $1::text
 LEFT JOIN product_translations pt_zh
@@ -1102,7 +932,7 @@ WHERE ($2::text = '' OR p.status = $2::text)
       OR p.brand ILIKE '%' || $3::text || '%'
       OR p.slug ILIKE '%' || $3::text || '%'
   )
-GROUP BY p.id, pt_req.title, pt_en.title, pt_zh.title, pt_req.short_description, pt_en.short_description, pt_zh.short_description
+GROUP BY p.id, o.origin_country, pt_req.title, pt_en.title, pt_zh.title, pt_req.short_description, pt_en.short_description, pt_zh.short_description
 ORDER BY p.id ASC
 `
 
@@ -1171,30 +1001,6 @@ func (q *Queries) ListAdminProductsEnhanced(ctx context.Context, arg ListAdminPr
 			return nil, err
 		}
 		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listCollectionProductIDs = `-- name: ListCollectionProductIDs :many
-SELECT product_id FROM collection_membership WHERE collection_id = $1 ORDER BY position ASC, product_id ASC
-`
-
-func (q *Queries) ListCollectionProductIDs(ctx context.Context, collectionID int64) ([]int64, error) {
-	rows, err := q.db.Query(ctx, listCollectionProductIDs, collectionID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []int64{}
-	for rows.Next() {
-		var product_id int64
-		if err := rows.Scan(&product_id); err != nil {
-			return nil, err
-		}
-		items = append(items, product_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -1302,38 +1108,6 @@ func (q *Queries) ListSalesChannels(ctx context.Context) ([]SalesChannel, error)
 		return nil, err
 	}
 	return items, nil
-}
-
-const updateAdminCollection = `-- name: UpdateAdminCollection :exec
-UPDATE collections
-SET sort_order = $1::int,
-    is_active = $2::boolean,
-    collection_type = $3::text,
-    rule_match = $4::text,
-    rules_json = $5::jsonb,
-    updated_at = NOW()
-WHERE id = $6
-`
-
-type UpdateAdminCollectionParams struct {
-	SortOrder      int32
-	IsActive       bool
-	CollectionType string
-	RuleMatch      string
-	RulesJson      []byte
-	ID             int64
-}
-
-func (q *Queries) UpdateAdminCollection(ctx context.Context, arg UpdateAdminCollectionParams) error {
-	_, err := q.db.Exec(ctx, updateAdminCollection,
-		arg.SortOrder,
-		arg.IsActive,
-		arg.CollectionType,
-		arg.RuleMatch,
-		arg.RulesJson,
-		arg.ID,
-	)
-	return err
 }
 
 const updateAdminCustomerCRM = `-- name: UpdateAdminCustomerCRM :one
@@ -1538,28 +1312,26 @@ const updateAdminProduct = `-- name: UpdateAdminProduct :exec
 UPDATE products
 SET brand = $1::text,
     manufacturer = $2::text,
-    origin_country = UPPER($3::text),
-    vitola = $4::text,
-    ring_gauge = $5::smallint,
-    strength_level = $6::smallint,
-    wrapper_origin = $7::text,
-    binder_origin = $8::text,
-    filler_origin = $9::text,
-    aficionado_score = $10::smallint,
-    journal_score = $11::smallint,
-    status = $12::text,
-    is_active = ($12::text = 'active'),
-    tags = $13::text[],
-    is_featured = $14::boolean,
-    is_new_arrival = $15::boolean,
+    vitola = $3::text,
+    ring_gauge = $4::smallint,
+    strength_level = $5::smallint,
+    wrapper_origin = $6::text,
+    binder_origin = $7::text,
+    filler_origin = $8::text,
+    aficionado_score = $9::smallint,
+    journal_score = $10::smallint,
+    status = $11::text,
+    is_active = ($11::text = 'active'),
+    tags = $12::text[],
+    is_featured = $13::boolean,
+    is_new_arrival = $14::boolean,
     updated_at = NOW()
-WHERE id = $16
+WHERE id = $15
 `
 
 type UpdateAdminProductParams struct {
 	Brand           string
 	Manufacturer    string
-	OriginCountry   string
 	Vitola          string
 	RingGauge       int16
 	StrengthLevel   int16
@@ -1579,7 +1351,6 @@ func (q *Queries) UpdateAdminProduct(ctx context.Context, arg UpdateAdminProduct
 	_, err := q.db.Exec(ctx, updateAdminProduct,
 		arg.Brand,
 		arg.Manufacturer,
-		arg.OriginCountry,
 		arg.Vitola,
 		arg.RingGauge,
 		arg.StrengthLevel,
@@ -1780,42 +1551,16 @@ func (q *Queries) UpdateStoreThemeSettings(ctx context.Context, arg UpdateStoreT
 	return i, err
 }
 
-const upsertCollectionTranslation = `-- name: UpsertCollectionTranslation :exec
-INSERT INTO collection_translations (collection_id, locale, title, description)
-VALUES ($1, $2, $3, $4)
-ON CONFLICT (collection_id, locale) DO UPDATE SET
-    title = EXCLUDED.title,
-    description = EXCLUDED.description
-`
-
-type UpsertCollectionTranslationParams struct {
-	CollectionID int64
-	Locale       string
-	Title        string
-	Description  string
-}
-
-func (q *Queries) UpsertCollectionTranslation(ctx context.Context, arg UpsertCollectionTranslationParams) error {
-	_, err := q.db.Exec(ctx, upsertCollectionTranslation,
-		arg.CollectionID,
-		arg.Locale,
-		arg.Title,
-		arg.Description,
-	)
-	return err
-}
-
 const upsertProductTranslation = `-- name: UpsertProductTranslation :exec
 INSERT INTO product_translations (
     product_id, locale, title, short_description, description, origin_label, terroir_label
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7
+    $1, $2, $3, $4, $5, '', $6
 )
 ON CONFLICT (product_id, locale) DO UPDATE SET
     title = EXCLUDED.title,
     short_description = EXCLUDED.short_description,
     description = EXCLUDED.description,
-    origin_label = EXCLUDED.origin_label,
     terroir_label = EXCLUDED.terroir_label
 `
 
@@ -1825,7 +1570,6 @@ type UpsertProductTranslationParams struct {
 	Title            string
 	ShortDescription string
 	Description      string
-	OriginLabel      string
 	TerroirLabel     string
 }
 
@@ -1836,7 +1580,6 @@ func (q *Queries) UpsertProductTranslation(ctx context.Context, arg UpsertProduc
 		arg.Title,
 		arg.ShortDescription,
 		arg.Description,
-		arg.OriginLabel,
 		arg.TerroirLabel,
 	)
 	return err

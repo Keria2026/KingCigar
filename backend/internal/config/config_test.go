@@ -14,6 +14,8 @@ func TestLoadValidation(t *testing.T) {
 
 	t.Setenv("DATABASE_URL", "postgres://king_cigar:king_cigar_dev@localhost:15432/king_cigar?sslmode=disable")
 	t.Setenv("APP_ENV", "development")
+	t.Setenv("API_HOST", "")
+	t.Setenv("API_PORT", "")
 	t.Setenv("DEFAULT_LOCALE", "zh")
 	t.Setenv("DEFAULT_CURRENCY", "cny")
 

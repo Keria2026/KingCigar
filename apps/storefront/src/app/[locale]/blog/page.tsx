@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactElement } from "react";
+import { MediaImage } from "@/components/media-image";
 import { getDictionary, isSupportedLocale } from "../../../i18n/config";
 import { getJournalArticles } from "../../../i18n/static-pages";
 import { resolveMediaUrl } from "../../../lib/media";
@@ -48,14 +49,17 @@ export default async function BlogIndexPage({
 
       <div className="mc-container py-10">
         <div className="grid gap-6 md:grid-cols-2">
-          {articles.map((article) => (
+          {articles.map((article, index) => (
             <Link
               key={article.slug}
               href={`/${locale}/blog/${article.slug}`}
               className="group overflow-hidden rounded border border-[#e5e1d8] bg-white transition hover:border-[#dcba83] hover:shadow-md"
             >
-              <div className="aspect-[16/9] overflow-hidden bg-[#0a172d]">
-                <img
+              <div className="relative aspect-[16/9] overflow-hidden bg-[#0a172d]">
+                <MediaImage
+                  loading={index < 3 ? "eager" : "lazy"}
+                  fill
+                  sizes="(min-width: 768px) 33vw, 100vw"
                   src={resolveMediaUrl(article.imageKey)}
                   alt={article.title}
                   className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"

@@ -37,24 +37,10 @@ export function SkuImagePreviewDialog({
       const res = await adminApiClient.PATCH("/v1/admin/skus/{id}", {
         params: { path: { id: target.id }, query: { locale: lang } },
         body: {
-          sku_code: target.sku_code,
-          barcode: target.barcode,
-          packaging_code: target.packaging_code,
-          sticks_count: target.sticks_count,
-          packaging_label_zh: target.packaging_label_zh,
-          packaging_label_en: target.packaging_label_en,
-          base_price_chf_cents: target.base_price_chf_cents,
-          compare_at_chf_cents: target.compare_at_chf_cents,
-          cost_chf_cents: target.cost_chf_cents,
-          available_stock: target.available_stock,
-          low_stock_threshold: target.low_stock_threshold,
-          weight_grams: target.weight_grams,
           image_key: nextImageKey,
           gallery_image_keys: nextGallery,
           image_width: target.image_width || 800,
           image_height: target.image_height || 800,
-          is_default: target.is_default,
-          is_active: target.is_active,
         },
       });
       requireSuccess(res);

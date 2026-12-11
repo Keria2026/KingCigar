@@ -1,5 +1,6 @@
 "use client";
 
+import type { FieldKey } from "@repo/api-client/storefront-fields";
 import {
   GlassButton,
   GlassButtonGroup,
@@ -7,48 +8,83 @@ import {
   GlassButtonGroupSeparator,
 } from "@repo/liquid-glass";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import Link from "next/link";
-import { type ReactElement, useEffect, useState } from "react";
+import { type ReactElement, useContext, useEffect, useState } from "react";
+import { MediaImage } from "@/components/media-image";
 import { getDictionary, type StoreLocale } from "../../i18n/config";
-import type { CollectionSummaryDTO } from "../../lib/api";
+import { type HomeBannerSlide, type HomeSection, localizedOverride } from "../../lib/home-layout";
 import { resolveMediaUrl } from "../../lib/media";
+import {
+  ImageControl,
+  InlineLink,
+  InlinePortalContext,
+  InlineText,
+} from "../preview/inline-fields";
 
-const COLLECTION_PATH = "/collections/";
+import { useVisualPreview } from "../preview/visual-preview";
 
 /** Full-bleed architectural hero stage with calm nameplate, optical legibility scrim, and rounded WebGL2 CTAs. */
 export function HeroSlider({
   locale,
   headline = "",
-  collections,
+  section,
 }: {
   locale: StoreLocale;
   headline?: string;
-  collections: CollectionSummaryDTO[];
+  section?: HomeSection;
 }): ReactElement {
+  const { active: preview, editable, slideId, chooseSlide } = useVisualPreview();
+  const register = useContext(InlinePortalContext);
   const copy = getDictionary(locale);
-  const byPath = new Map(
-    collections.map((collection) => [`${COLLECTION_PATH}${collection.slug}`, collection]),
-  );
-  const slides = copy.heroSlides.flatMap((slide) => {
-    const collection = byPath.get(slide.ctaHref);
-    if (slide.ctaHref.startsWith(COLLECTION_PATH) && !collection) return [];
+  const configuredSlides: HomeBannerSlide[] = section?.slides?.length
+    ? section.slides
+    : copy.heroSlides.map((slide) => ({ id: slide.id, enabled: true }));
+  const slides = configuredSlides.flatMap((slide) => {
+    if (!slide.enabled && !(editable && slide.id === slideId)) return [];
+    const baseSlide = copy.heroSlides.find((item) => item.id === slide.id);
+    const ctaHref = slide.cta_href || baseSlide?.ctaHref || "/shop";
+    const secondaryCtaHref = slide.secondary_cta_href || baseSlide?.secondaryCtaHref || "";
 
-    const secondaryCollection = byPath.get(slide.secondaryCtaHref);
+    const resolvedHeadline = localizedOverride(
+      slide.headline,
+      locale,
+      headline || baseSlide?.headline || "",
+    );
+    if (!editable && !baseSlide && !resolvedHeadline) return [];
+
     return {
-      ...slide,
-      headline: collection?.title ?? (headline || slide.headline),
-      subheadline: collection?.description ?? slide.subheadline,
-      ctaLabel: collection ? copy.home.viewAll : slide.ctaLabel,
-      secondaryCtaLabel: slide.secondaryCtaHref.startsWith(COLLECTION_PATH)
-        ? secondaryCollection?.title
-        : slide.secondaryCtaLabel,
+      id: slide.id,
+      badge: localizedOverride(slide.badge, locale, baseSlide?.badge ?? ""),
+      headline: resolvedHeadline,
+      subheadline: localizedOverride(slide.subheadline, locale, baseSlide?.subheadline ?? ""),
+      ctaLabel: localizedOverride(
+        slide.cta_label,
+        locale,
+        baseSlide?.ctaLabel ?? copy.home.viewAll,
+      ),
+      ctaHref,
+      secondaryCtaLabel: localizedOverride(
+        slide.secondary_cta_label,
+        locale,
+        baseSlide?.secondaryCtaLabel ?? "",
+      ),
+      secondaryCtaHref,
+      imageKey: slide.image_key || baseSlide?.imageKey || "hero/swiss-bonded-vault.svg",
     };
   });
   const [activeIndex, setActiveIndex] = useState(0);
-  const visibleIndex = slides.length > 0 ? activeIndex % slides.length : 0;
+  const visibleIndex = preview
+    ? Math.max(
+        0,
+        slides.findIndex((slide) => slide.id === slideId),
+      )
+    : activeIndex % (slides.length || 1);
 
   useEffect(() => {
-    if (slides.length <= 1 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (
+      preview ||
+      slides.length <= 1 ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
       return;
     }
     const timer = window.setInterval(() => {
@@ -56,7 +92,7 @@ export function HeroSlider({
       setActiveIndex((prev) => (prev + 1) % slides.length);
     }, 6500);
     return () => window.clearInterval(timer);
-  }, [slides.length]);
+  }, [slides.length, preview]);
 
   const current = slides[visibleIndex];
   if (!current) {
@@ -72,64 +108,122 @@ export function HeroSlider({
           ? "제네바 보세 항습 금고"
           : "GENÈVE VAULT";
 
+  const sectionId = section?.id ?? "banner";
+  const field = (key: FieldKey<"slide">) => ({
+    scope: "slide" as const,
+    sectionId,
+    itemId: current.id,
+    key,
+  });
+  const text = (key: FieldKey<"slide">, value: string, label: string, multiline = false) => (
+    <InlineText field={field(key)} value={value} label={label} multiline={multiline} />
+  );
+  const goto = (index: number) => {
+    const i = (index + slides.length) % slides.length;
+    const next = slides[i];
+    if (preview && next) chooseSlide(next.id);
+    else setActiveIndex(i);
+  };
+  const zh = locale === "zh";
+  const cta = (secondary: boolean) => {
+    const label = secondary ? current.secondaryCtaLabel : current.ctaLabel;
+    const href = secondary ? current.secondaryCtaHref : current.ctaHref;
+    if (secondary && !editable && !(label && href)) return null;
+    const colors = secondary ? "text-white border border-white/30" : "bg-[#dcba83] text-[#0f2140]";
+    const link = (
+      <InlineLink
+        field={field(secondary ? "secondary_cta_href" : "cta_href")}
+        href={href}
+        locale={locale}
+        className={
+          editable
+            ? `inline-flex items-center rounded-xl px-6 py-3 text-sm font-semibold tracking-wider ${colors}`
+            : undefined
+        }
+      >
+        {text(
+          secondary ? "secondary_cta_label" : "cta_label",
+          label,
+          secondary
+            ? zh
+              ? "次按钮文案"
+              : "Secondary button label"
+            : zh
+              ? "主按钮文案"
+              : "Primary button label",
+        )}
+      </InlineLink>
+    );
+    return editable ? (
+      link
+    ) : (
+      <GlassButton
+        asChild
+        material={secondary ? "clear" : "tinted"}
+        size="lg"
+        tempo="quick"
+        className={`rounded-xl text-sm font-semibold tracking-wider ${colors}`}
+      >
+        {link}
+      </GlassButton>
+    );
+  };
   return (
-    <section className="relative overflow-hidden bg-[#0a172d] text-white">
+    <section className="relative overflow-clip bg-[#0a172d] text-white">
       <div className="relative min-h-[420px] sm:min-h-[480px] lg:min-h-[520px]">
-        <img
+        <MediaImage
+          fill
+          sizes="100vw"
+          preload={activeIndex === 0}
           src={resolveMediaUrl(current.imageKey)}
           alt=""
           key={current.imageKey}
           className="absolute inset-0 h-full w-full object-cover object-right opacity-90 kc-hero-fade"
         />
         <div aria-hidden="true" className="dg-scrim-hero absolute inset-0" />
+        <ImageControl
+          field={field("image_key")}
+          label={zh ? "更换轮播图片" : "Replace slide image"}
+        />
 
-        <div className="mc-container relative z-10 flex min-h-[420px] items-center py-12 sm:min-h-[480px] lg:min-h-[520px]">
+        <div
+          className={`mc-container relative z-10 flex min-h-[420px] items-center py-12 sm:min-h-[480px] lg:min-h-[520px] ${editable ? "cw-editing-hero" : ""}`}
+        >
           <div className="min-w-0 max-w-2xl">
             <div className="inline-flex flex-wrap items-center gap-2.5 rounded-full border border-[#dcba83]/35 bg-[#0f2140]/80 px-3.5 py-1.5 backdrop-blur-sm">
               <span className="h-1.5 w-1.5 rounded-full bg-[#dcba83]" aria-hidden="true" />
               <span className="text-xs font-semibold tracking-[0.14em] text-[#dcba83]">
-                {originTag}
+                <InlineText
+                  field={{ scope: "section", sectionId, key: "eyebrow" }}
+                  value={localizedOverride(section?.eyebrow, locale, originTag)}
+                  label={zh ? "轮播标语" : "Banner strapline"}
+                />
               </span>
               <span className="text-xs text-white/35" aria-hidden="true">
                 ·
               </span>
               <span className="text-xs font-medium tracking-[0.08em] text-[#f2e8d4]">
-                {current.badge}
+                {text("badge", current.badge, zh ? "轮播徽章" : "Slide badge")}
               </span>
             </div>
 
             <h1 className="mt-5 wrap-anywhere font-serif text-3xl font-semibold leading-tight tracking-wide text-white sm:text-5xl">
-              {current.headline}
+              {text("headline", current.headline, zh ? "轮播主标题" : "Slide headline")}
             </h1>
-            {current.subheadline ? (
+            {current.subheadline || editable ? (
               <p className="mt-4 line-clamp-4 max-w-xl wrap-anywhere text-sm leading-relaxed text-slate-200 sm:text-base">
-                {current.subheadline}
+                {text(
+                  "subheadline",
+                  current.subheadline,
+                  zh ? "轮播副标题" : "Slide subtitle",
+                  true,
+                )}
               </p>
             ) : null}
 
             <div className="mt-8 flex flex-wrap items-center gap-3.5">
-              <GlassButton
-                asChild
-                material="tinted"
-                size="lg"
-                tempo="quick"
-                className="rounded-xl bg-[#dcba83] text-sm font-bold tracking-wider text-[#0f2140]"
-              >
-                <Link href={`/${locale}${current.ctaHref}`}>{current.ctaLabel}</Link>
-              </GlassButton>
-              {current.secondaryCtaLabel ? (
-                <GlassButton
-                  asChild
-                  material="clear"
-                  size="lg"
-                  tempo="quick"
-                  className="rounded-xl text-sm font-semibold tracking-wider text-white"
-                >
-                  <Link href={`/${locale}${current.secondaryCtaHref}`}>
-                    {current.secondaryCtaLabel}
-                  </Link>
-                </GlassButton>
-              ) : null}
+              {cta(false)}
+              {cta(true)}
             </div>
           </div>
         </div>
@@ -137,45 +231,87 @@ export function HeroSlider({
         {/* Shared Glass Slide Controls */}
         {slides.length > 1 ? (
           <div className="absolute bottom-5 right-5 z-20">
-            <GlassButtonGroup
-              material="clear"
-              size="md"
-              tempo="quick"
-              aria-label={
-                locale === "zh"
-                  ? "幻灯片切换"
-                  : locale === "ja"
-                    ? "スライド切り替え"
-                    : locale === "ko"
-                      ? "슬라이드 전환"
-                      : "Slide navigation"
-              }
-            >
-              <GlassButtonGroupItem
-                aria-label="Previous slide"
-                onClick={() => setActiveIndex((prev) => (prev - 1 + slides.length) % slides.length)}
+            {preview ? (
+              <div
+                ref={register}
+                data-inline-control=""
+                className="flex items-center divide-x divide-white/30 rounded-full border border-white/35 bg-slate-950/70"
               >
-                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-              </GlassButtonGroupItem>
-              <GlassButtonGroupSeparator />
-              <GlassButtonGroupItem
-                aria-label="Next slide"
-                onClick={() => setActiveIndex((prev) => (prev + 1) % slides.length)}
+                <button
+                  type="button"
+                  aria-label="Previous slide"
+                  className="cursor-pointer px-3 py-2"
+                  onClickCapture={(event) => {
+                    event.stopPropagation();
+                    goto(visibleIndex - 1);
+                  }}
+                >
+                  <ChevronLeft size={16} />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next slide"
+                  className="cursor-pointer px-3 py-2"
+                  onClickCapture={(event) => {
+                    event.stopPropagation();
+                    goto(visibleIndex + 1);
+                  }}
+                >
+                  <ChevronRight size={16} />
+                </button>
+              </div>
+            ) : (
+              <GlassButtonGroup
+                material="clear"
+                size="md"
+                tempo="quick"
+                aria-label={
+                  locale === "zh"
+                    ? "幻灯片切换"
+                    : locale === "ja"
+                      ? "スライド切り替え"
+                      : locale === "ko"
+                        ? "슬라이드 전환"
+                        : "Slide navigation"
+                }
               >
-                <ChevronRight className="h-4 w-4" aria-hidden="true" />
-              </GlassButtonGroupItem>
-            </GlassButtonGroup>
+                <GlassButtonGroupItem
+                  aria-label="Previous slide"
+                  onClick={() => {
+                    goto(visibleIndex - 1);
+                  }}
+                >
+                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                </GlassButtonGroupItem>
+                <GlassButtonGroupSeparator />
+                <GlassButtonGroupItem
+                  aria-label="Next slide"
+                  onClick={() => {
+                    goto(visibleIndex + 1);
+                  }}
+                >
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                </GlassButtonGroupItem>
+              </GlassButtonGroup>
+            )}
           </div>
         ) : null}
 
         {/* Bottom Slide Dots */}
-        <div className="absolute bottom-5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2">
+        <div
+          ref={preview ? register : undefined}
+          className="absolute bottom-5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2"
+        >
           {slides.map((slide, index) => (
             <button
               key={slide.id}
               type="button"
               aria-label={`Slide ${index + 1}: ${slide.headline}`}
-              onClick={() => setActiveIndex(index)}
+              data-inline-control={preview ? "" : undefined}
+              onClickCapture={(event) => {
+                if (preview) event.stopPropagation();
+                goto(index);
+              }}
               className={`h-2 w-6 origin-center cursor-pointer rounded-full transition-[transform,background-color] duration-200 ease-out ${
                 index === visibleIndex
                   ? "scale-x-100 bg-[#dcba83]"

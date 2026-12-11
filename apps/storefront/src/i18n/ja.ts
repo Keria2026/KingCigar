@@ -1,3 +1,5 @@
+import { FOOTER_TEXT } from "@repo/api-client/footer";
+import { NAVIGATION_TEXT } from "@repo/api-client/navigation";
 import type { StorefrontCopy } from "./types";
 
 export const JA_COPY: StorefrontCopy = {
@@ -11,8 +13,7 @@ export const JA_COPY: StorefrontCopy = {
   cartLabel: "ショッピングバッグ",
   emptyCartHint: "スイス保税庫より直送 · 69% Boveda 保湿パック無料同梱",
   nav: {
-    cigars: "シガー",
-    shopAll: "全商品一覧",
+    ...NAVIGATION_TEXT.ja,
     journal: "シガージャーナル",
     haitaoGuide: "保税直送・通関",
   },
@@ -30,8 +31,8 @@ export const JA_COPY: StorefrontCopy = {
         "メキシコ産サン・アンドレス・マデューロラッパーを初採用。ジュネーブ保税庫にて 18°C / 69% RH で熟成管理し、世界中へ発送します。",
       ctaLabel: "Sangre de Toro を購入",
       ctaHref: "/products/arturo-fuente-don-carlos-sangre-de-toro-robusto",
-      secondaryCtaLabel: "ドミニカ産シリーズを見る",
-      secondaryCtaHref: "/collections/dominican-cigars",
+      secondaryCtaLabel: "ドミニカ産シガーを見る",
+      secondaryCtaHref: "/shop?origin=DO",
       imageKey: "hero/sangre-de-toro.svg",
     },
     {
@@ -53,7 +54,7 @@ export const JA_COPY: StorefrontCopy = {
       subheadline:
         "Intertabak AG 公式オレンジシールとオンライン照合可能なバーコード付き Habanos 正規封印を保証します。",
       ctaLabel: "キューバ産シガーを探す",
-      ctaHref: "/collections/cuban-cigars",
+      ctaHref: "/shop?origin=CU",
       secondaryCtaLabel: "Cohiba Behike 52 を見る",
       secondaryCtaHref: "/products/cohiba-behike-bhk-52",
       imageKey: "hero/habanos-heritage.svg",
@@ -80,7 +81,7 @@ export const JA_COPY: StorefrontCopy = {
     },
   ],
   editorial: {
-    eyebrow: "GENEVA CIGAR HOUSE · 2005年創業",
+    eyebrow: "CIGAR WHARF · 2005年創業",
     title: "本物の高級シガーをジュネーブから",
     lead: "すべてのシガーはジュネーブ保税恒湿庫にて、ラッパーの艶・巻き具合・公式封印シールの厳格な検品を経てお届けします。",
     body: "Intertabak AG 公式キューバ産ハバノスから、バーゼル拠点のダビドフ、限定生産のアルトゥーロ・フエンテまで、雪茄码头はスイスの厳格な保管基準と明朗な整数価格、そして安心の国際配送を両立しています。",
@@ -126,7 +127,6 @@ export const JA_COPY: StorefrontCopy = {
     viewDetails: "詳細を見る",
     aficionadoShort: "CA",
     journalShort: "CJ",
-    strengthLabel: "ボディ",
     sticksUnit: "本",
   },
   shop: {
@@ -140,15 +140,15 @@ export const JA_COPY: StorefrontCopy = {
     originLabel: "原産国",
     brandLabel: "ブランド",
     vitolaLabel: "ビトラ（形状）",
-    strengthLabel: "強さ（ボディ）",
     onSaleOnly: "セール対象のみ",
-    newOnlyLabel: "新着商品のみ",
+    newOnlyLabel: "過去7日間の新着商品",
     sortLabel: "並び替え",
     allOption: "すべて",
     resultsCount: "件のシガー・アクセサリー",
     emptyTitle: "条件に一致するシガーが見つかりません",
     emptyBody: "産地やブランドなどのフィルターを解除して、全ラインナップをご覧ください。",
     sortOptions: [
+      { value: "discount_desc", label: "割引率の高い順" },
       { value: "featured", label: "おすすめ順" },
       { value: "rating_desc", label: "評価が高い順" },
       { value: "best_selling", label: "人気・売れ筋順" },
@@ -164,6 +164,8 @@ export const JA_COPY: StorefrontCopy = {
     selectPackaging: "パッケージを選択",
     selectBundleTier: "まとめ買い段階割引",
     quantityLabel: "数量",
+    decreaseQuantity: "数量を減らす",
+    increaseQuantity: "数量を増やす",
     addToCart: "ショッピングバッグに追加",
     addedFeedback: "バッグに追加しました",
     saveBadgePrefix: "割引",
@@ -186,7 +188,6 @@ export const JA_COPY: StorefrontCopy = {
       vitola: "ビトラ（サイズ名）",
       lengthMm: "全長（mm）",
       diameterMm: "直径（mm）",
-      strength: "強さ（ボディ）",
       terroir: "産地・テロワール",
       duration: "喫煙時間",
       ringGauge: "リングゲージ",
@@ -303,21 +304,5 @@ export const JA_COPY: StorefrontCopy = {
     emptyTitle: "お気に入りはまだありません",
     emptyBody: "商品カードのハートアイコンをクリックすると、ここに保存されます。",
   },
-  footer: {
-    partnerHeading: "公式ブランドメゾン・スイス正規代理店",
-    aboutHeading: "雪茄码头",
-    aboutBody:
-      "2005年よりスイス・ジュネーブから世界中の愛煙家へ、厳格な恒温恒湿管理を経た正規シガーをお届けする独立系保税シガー商です。",
-    exploreHeading: "コレクション",
-    haitaoHeading: "配送・利用規約",
-    contactHeading: "ジュネーブ・コンシェルジュ",
-    addressLabel: "本社所在地",
-    vaultLabel: "恒湿保税庫",
-    emailLabel: "コンシェルジュ窓口",
-    wechatLabel: "WeChat サポート",
-    ageWarning:
-      "年齢確認：たばこ製品の購入は各地域の法定年齢（18歳または20歳以上）の成人に限られます。",
-    paymentHeading: "対応決済方法",
-    copyright: "© 2005–2026 雪茄码头. All rights reserved.",
-  },
+  footer: FOOTER_TEXT.ja,
 };

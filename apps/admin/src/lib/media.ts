@@ -1,3 +1,4 @@
+import type { components } from "@repo/api-client";
 import { adminApiClient, STOREFRONT_BASE_URL } from "./api";
 
 const MAX_MEDIA_UPLOAD_BYTES = 5 * 1024 * 1024;
@@ -67,7 +68,7 @@ interface UploadedMediaResult {
 /** Uploads a validated image directly to S3/R2/MinIO via backend presigned URL and registers metadata. */
 export async function uploadAdminMediaImage(
   file: File,
-  scope: "sku" | "product" = "sku",
+  scope: components["schemas"]["PresignInput"]["scope"] = "sku",
 ): Promise<UploadedMediaResult> {
   const dimensions = await readImageDimensions(file);
 

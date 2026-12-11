@@ -338,10 +338,13 @@ func (h *Handler) Register(api huma.API) {
 		Tags:        []string{"Admin"},
 	}, h.listAuditLogs)
 
+	h.registerBrandRoutes(api)
 	h.RegisterAuth(api)
 	h.RegisterRBAC(api)
 	h.RegisterShopifyOps(api)
 	h.registerSearchRoutes(api)
+	h.registerOperatingReport(api)
+	h.registerCommissionStatements(api)
 }
 
 func (h *Handler) getOverview(ctx context.Context, in *OverviewInput) (*OverviewResponse, error) {

@@ -33,7 +33,7 @@ type SearchProductItem struct {
 	Title         string `json:"title" doc:"Localized product title"`
 	Brand         string `json:"brand" doc:"Brand name"`
 	Vitola        string `json:"vitola" doc:"Cigar vitola / format"`
-	OriginCountry string `json:"origin_country" doc:"ISO-3166-1 alpha-2 origin country"`
+	OriginCountry string `json:"origin_country" doc:"Brand origin filter key"`
 	Status        string `json:"status" doc:"Product editorial status"`
 	IsActive      bool   `json:"is_active" doc:"Whether product is active"`
 }
@@ -286,7 +286,7 @@ func (s *Service) SearchAdmin(ctx context.Context, locale, query string, limit i
 				DisplayName: r.DisplayName,
 				Email:       r.Email,
 				Phone:       r.Phone,
-				Level:       int32(r.Level),
+				Level:       r.Level,
 				Status:      r.Status,
 			})
 		}

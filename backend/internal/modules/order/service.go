@@ -71,7 +71,7 @@ type CreateOrderInput struct {
 	OrderNote               string          `json:"order_note" maxLength:"300" doc:"Optional customs / humidor note"`
 	DiscountCode            string          `json:"discount_code" maxLength:"40" doc:"Optional promotional coupon code"`
 	ReferralCode            string          `json:"referral_code" maxLength:"40" doc:"Optional partner referral code from ?ref="`
-	UTMCampaign             string          `json:"utm_campaign,omitempty" maxLength:"80" doc:"Campaign URL attribution"`
+	UTMCampaign             string          `json:"utm_campaign,omitempty" maxLength:"80" deprecated:"true" doc:"Legacy campaign parameter accepted for checkout compatibility and ignored"`
 	UTMSource               string          `json:"utm_source,omitempty" maxLength:"100" doc:"Sales channel URL source"`
 	ChannelCode             string          `json:"channel_code" default:"online_store" maxLength:"40" doc:"Sales channel identifier"`
 	AuthenticatedCustomerID int64           `json:"-"`
@@ -350,7 +350,7 @@ func (s *Service) CreateOrder(ctx context.Context, idempotencyKey string, in Cre
 		return Detail{}, fmt.Errorf("marshal payment contacts: %w", err)
 	}
 
-	channelCode, campaignID, err := s.resolveSalesAttribution(ctx, qtx, in, attr)
+	channelCode, err := s.resolveSalesAttribution(ctx, qtx, in, attr)
 	if err != nil {
 		return Detail{}, err
 	}
@@ -399,12 +399,6 @@ func (s *Service) CreateOrder(ctx context.Context, idempotencyKey string, in Cre
 
 	if err := qtx.IncrementSalesChannelOrders(ctx, channelCode); err != nil {
 		return Detail{}, fmt.Errorf("increment channel count: %w", err)
-	}
-
-	if campaignID > 0 {
-		if err := qtx.RecordOrderCampaign(ctx, sqlcgen.RecordOrderCampaignParams{OrderID: insertedOrder.ID, CampaignID: campaignID}); err != nil {
-			return Detail{}, fmt.Errorf("record order campaign: %w", err)
-		}
 	}
 
 	if err := s.recordOrderCommissions(ctx, qtx, insertedOrder, quote, attr); err != nil {

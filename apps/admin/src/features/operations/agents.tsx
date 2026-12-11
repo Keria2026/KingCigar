@@ -18,6 +18,7 @@ import {
 import { useAdminLang, useAdminSearchTarget, useAdminSession } from "../layout/admin-shell";
 import { ActionForm, formText, requireSuccess, SelectField, TextField } from "./action-form";
 import { AgentReportDialog } from "./agent-report-dialog";
+import { CommissionSettlementDialog } from "./commission-settlement-dialog";
 import { QueryResult } from "./query-result";
 import { WorkspaceTable } from "./table";
 
@@ -33,6 +34,8 @@ export function AgentsPage() {
   const { can } = useAdminSession();
   const { target, clearTarget } = useAdminSearchTarget();
   const [reportAgentId, setReportAgentId] = useState<number | null>(null);
+  const [settlementAgent, setSettlementAgent] = useState<{ id: number; name: string } | null>(null);
+  const [parentId, setParentId] = useState(0);
   const canWriteAgents = can("agents:write");
   const canSettleCommissions = can("commissions:settle");
 
@@ -95,30 +98,31 @@ export function AgentsPage() {
                     await adminApiClient.POST("/v1/admin/agents", {
                       body: {
                         ...readAgentFields(form),
-                        level: parent ? 2 : 1,
+                        level: parent
+                          ? (agents.data?.find((a) => a.id === parent)?.level ?? 0) + 1
+                          : 1,
                         ...(parent ? { parent_agent_id: parent } : {}),
-                        override_commission_bps: parent ? 0 : readCommissionRate(form, "override"),
                       },
                     }),
                   );
                 }}
               >
-                <AgentFields />
+                <AgentFields
+                  maxBps={
+                    agents.data?.find((a) => a.id === parentId)?.direct_commission_bps ?? 10000
+                  }
+                />
                 <AdminSelect
                   name="parent"
+                  value={parentId}
+                  onValueChange={setParentId}
                   label={zh ? "上级代理" : "Parent partner"}
                   options={[
                     { value: 0, label: zh ? "无（一级代理）" : "None (Level 1)" },
                     ...(agents.data ?? [])
-                      .filter((agent) => agent.level === 1)
+                      .filter((agent) => agent.status === "active")
                       .map((agent) => ({ value: agent.id, label: agent.display_name })),
                   ]}
-                />
-                <CommissionRateField
-                  name="override"
-                  label={zh ? "二级返佣率" : "Override rate"}
-                  basisPoints={300}
-                  max={30}
                 />
               </ActionForm>
             )}
@@ -149,7 +153,7 @@ export function AgentsPage() {
                 cell: (r) => (
                   <div className="text-xs">
                     <Badge className="border-stone-200 bg-stone-50 text-slate-700">
-                      {r.level === 1 ? (zh ? "一级代理" : "Level 1") : zh ? "二级代理" : "Level 2"}
+                      {zh ? `第 ${r.level} 级` : `Level ${r.level}`}
                     </Badge>
                     {r.parent_agent_name ? (
                       <div className="mt-1 text-slate-600">
@@ -165,13 +169,8 @@ export function AgentsPage() {
                 cell: (r) => (
                   <div className="text-xs tabular-nums">
                     <div>
-                      {zh ? "直推" : "Direct"} {formatRateBps(r.direct_commission_bps)}
+                      {zh ? "额度" : "Allocated"} {formatRateBps(r.direct_commission_bps)}
                     </div>
-                    {r.level === 1 ? (
-                      <div className="text-slate-600">
-                        {zh ? "二级" : "Team"} {formatRateBps(r.override_commission_bps)}
-                      </div>
-                    ) : null}
                   </div>
                 ),
               },
@@ -261,6 +260,13 @@ export function AgentsPage() {
                       <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{zh ? "利润报表" : "Report"}</span>
                     </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setSettlementAgent({ id: r.id, name: r.display_name })}
+                    >
+                      {zh ? "佣金结算" : "Settlements"}
+                    </Button>
                     {canWriteAgents ? (
                       <ActionDialog
                         title={`${zh ? "编辑代理" : "Edit partner"} · ${r.display_name}`}
@@ -279,7 +285,6 @@ export function AgentsPage() {
                                     phone: r.phone,
                                     wechat_id: r.wechat_id,
                                     direct_commission_bps: readCommissionRate(form, "direct"),
-                                    override_commission_bps: readCommissionRate(form, "override"),
                                     status:
                                       form.get("status") === "suspended" ? "suspended" : "active",
                                     payout_account: r.payout_account,
@@ -297,15 +302,12 @@ export function AgentsPage() {
                             />
                             <CommissionRateField
                               name="direct"
-                              label={zh ? "直属佣金率" : "Direct rate"}
+                              label={zh ? "分佣额度" : "Allocated rate"}
                               basisPoints={r.direct_commission_bps}
-                              max={50}
-                            />
-                            <CommissionRateField
-                              name="override"
-                              label={zh ? "二级返佣率" : "Override rate"}
-                              basisPoints={r.override_commission_bps}
-                              max={30}
+                              max={
+                                (agents.data?.find((a) => a.id === r.parent_agent_id)
+                                  ?.direct_commission_bps ?? 10000) / 100
+                              }
                             />
                             <SelectField
                               name="status"
@@ -345,7 +347,7 @@ export function AgentsPage() {
                           >
                             <p className="col-span-full text-sm text-slate-700">
                               {zh
-                                ? `确定永久删除代理「${r.display_name}（${r.agent_code}）」吗？若该代理名下仍有二级子代理、归因订单或佣金流水，系统将自动拦截删除并建议改为停用。`
+                                ? `确定永久删除代理「${r.display_name}（${r.agent_code}）」吗？若该代理名下仍有直属下级、归因订单或佣金流水，系统将自动拦截删除并建议改为停用。`
                                 : `Permanently delete partner "${r.display_name} (${r.agent_code})"? Partners with sub-agents, attributed orders, or commission history are protected and should be suspended instead.`}
                             </p>
                           </ActionForm>
@@ -388,9 +390,11 @@ export function AgentsPage() {
                         ? zh
                           ? "直推"
                           : "Direct"
-                        : zh
-                          ? "二级返佣"
-                          : "Override"
+                        : r.commission_type === "tier2_override"
+                          ? (zh ? "历史二级返佣" : "Legacy override")
+                          : zh
+                            ? "级差佣金"
+                            : "Upstream share"
                     } · ${formatRateBps(r.rate_bps)}`,
                 },
                 {
@@ -400,6 +404,11 @@ export function AgentsPage() {
                   cell: (r) => (
                     <span className="font-semibold text-[#0f2140]">
                       {formatMinorAmount(r.commission_cny_minor, "CNY", lang)}
+                      {r.paid_cny_minor > 0 && (
+                        <small className="block text-slate-600">
+                          {zh ? "已付" : "Paid"} {formatMinorAmount(r.paid_cny_minor, "CNY", lang)}
+                        </small>
+                      )}
                     </span>
                   ),
                 },
@@ -407,7 +416,11 @@ export function AgentsPage() {
                   label: zh ? "状态" : "Status",
                   cell: (r) => (
                     <Badge className="border-[#e2ddd2] bg-[#faf8f4] text-[#0f2140]">
-                      {statusLabel(r.status, lang)}
+                      {r.status === "available" && r.paid_cny_minor > 0
+                        ? zh
+                          ? "部分已付"
+                          : "Partially paid"
+                        : statusLabel(r.status, lang)}
                     </Badge>
                   ),
                 },
@@ -415,7 +428,20 @@ export function AgentsPage() {
                   label: zh ? "结算" : "Payout",
                   align: "right",
                   cell: (r) =>
-                    r.status === "available" && canSettleCommissions ? (
+                    r.status === "available" && r.paid_cny_minor > 0 && canSettleCommissions ? (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() =>
+                          setSettlementAgent({
+                            id: r.beneficiary_agent_id,
+                            name: r.beneficiary_agent_name,
+                          })
+                        }
+                      >
+                        {zh ? "结算余款" : "Settle balance"}
+                      </Button>
+                    ) : r.status === "available" && canSettleCommissions ? (
                       <ActionDialog
                         title={`${zh ? "登记佣金付款" : "Settle commission"} · ${r.order_number}`}
                         label={zh ? "登记付款" : "Settle"}
@@ -481,6 +507,14 @@ export function AgentsPage() {
         </QueryResult>
       </div>
 
+      {settlementAgent && (
+        <CommissionSettlementDialog
+          agent={settlementAgent.id}
+          name={settlementAgent.name}
+          writable={canSettleCommissions}
+          onClose={() => setSettlementAgent(null)}
+        />
+      )}
       <AgentReportDialog agentId={reportAgentId} onClose={() => setReportAgentId(null)} />
     </section>
   );

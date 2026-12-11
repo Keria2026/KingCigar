@@ -4,24 +4,27 @@ import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type ReactElement, useEffect, useState } from "react";
 import { AdminDialog } from "../../components/ui/admin-dialog";
 import { AdminSelect } from "../../components/ui/admin-select";
+
 import { ADMIN_INPUT_CLASS } from "../../components/ui/input";
-import { adminApiClient, type ProductSummary, type SKUItem } from "../../lib/api";
+import { adminApiClient, type SKUItem } from "../../lib/api";
 import { formatMinorToMajorInput, parseMajorToMinor } from "../../lib/money-input";
 import { useAdminLang } from "../layout/admin-shell";
 import { buildOrderedSkuImages, SkuMediaManager } from "./sku-media-manager";
+
+import { readSpecifications, SkuSpecificationFields } from "./sku-specification-fields";
 
 /** Centered dialog form for creating or editing a cigar SKU variant with strict integer CNY math and live margin preview. */
 export function SkuEditorDialog({
   open,
   sku,
-  products,
-  defaultProductId,
+  brands,
+  initialBrand,
   onClose,
 }: {
   open: boolean;
   sku: SKUItem | null;
-  products: ProductSummary[];
-  defaultProductId?: number;
+  brands: readonly { value: string; label: string; origin: string }[];
+  initialBrand: string;
   onClose: () => void;
 }): ReactElement {
   const { lang } = useAdminLang();
@@ -29,10 +32,10 @@ export function SkuEditorDialog({
   const queryClient = useQueryClient();
   const isEditing = sku !== null;
 
-  const [productId, setProductId] = useState<number>(products[0]?.id ?? 1);
+  const [brand, setBrand] = useState("");
+  const selectedBrand = brands.find((item) => item.value === brand);
+  const [title, setTitle] = useState("");
   const [skuCode, setSkuCode] = useState("");
-  const [barcode, setBarcode] = useState("");
-  const [packagingCode, setPackagingCode] = useState("box_25");
   const [sticksCount, setSticksCount] = useState("25");
   const [packagingLabelZh, setPackagingLabelZh] = useState("");
   const [packagingLabelEn, setPackagingLabelEn] = useState("");
@@ -41,12 +44,11 @@ export function SkuEditorDialog({
   const [costMajor, setCostMajor] = useState("0.00");
   const [availableStock, setAvailableStock] = useState("20");
   const [lowStockThreshold, setLowStockThreshold] = useState("5");
-  const [weightGrams, setWeightGrams] = useState("650");
   const [imageKey, setImageKey] = useState("");
   const [galleryKeys, setGalleryKeys] = useState<string[]>([]);
   const [imageWidth, setImageWidth] = useState(800);
   const [imageHeight, setImageHeight] = useState(800);
-  const [isDefault, setIsDefault] = useState(false);
+
   const [isActive, setIsActive] = useState(true);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -56,10 +58,9 @@ export function SkuEditorDialog({
       return;
     }
     if (sku) {
-      setProductId(sku.product_id);
+      setBrand(sku.product_brand);
+      setTitle(sku.product_title);
       setSkuCode(sku.sku_code);
-      setBarcode(sku.barcode);
-      setPackagingCode(sku.packaging_code);
       setSticksCount(String(sku.sticks_count));
       setPackagingLabelZh(sku.packaging_label_zh);
       setPackagingLabelEn(sku.packaging_label_en);
@@ -68,45 +69,39 @@ export function SkuEditorDialog({
       setCostMajor(formatMinorToMajorInput(sku.cost_chf_cents));
       setAvailableStock(String(sku.available_stock));
       setLowStockThreshold(String(sku.low_stock_threshold));
-      setWeightGrams(String(sku.weight_grams));
       const initialPrimary = sku.image_key || sku.product_image_key;
       setImageKey(initialPrimary);
       setGalleryKeys(buildOrderedSkuImages(initialPrimary, sku.gallery_image_keys));
       setImageWidth(sku.image_width || 800);
       setImageHeight(sku.image_height || 800);
-      setIsDefault(sku.is_default);
+
       setIsActive(sku.is_active);
     } else {
-      const targetProd =
-        (defaultProductId ? products.find((p) => p.id === defaultProductId) : undefined) ??
-        products[0];
-      setProductId(targetProd?.id ?? defaultProductId ?? 1);
+      setBrand(initialBrand);
+      setTitle("");
       setSkuCode("");
-      setBarcode("");
-      setPackagingCode("box_25");
       setSticksCount("25");
       setPackagingLabelZh("原装 25 支木盒");
       setPackagingLabelEn("Box of 25");
-      setSaleMajor("3200.00");
-      setCompareMajor("3600.00");
-      setCostMajor("1920.00");
-      setAvailableStock("15");
+      setSaleMajor("");
+      setCompareMajor("");
+      setCostMajor("0");
+      setAvailableStock("0");
       setLowStockThreshold("5");
-      setWeightGrams("680");
-      setImageKey(targetProd?.primary_image_key ?? "");
-      setGalleryKeys(targetProd?.primary_image_key ? [targetProd.primary_image_key] : []);
+      setImageKey("");
+      setGalleryKeys([]);
       setImageWidth(800);
       setImageHeight(800);
-      setIsDefault(false);
+
       setIsActive(true);
     }
     setErrorMsg(null);
-  }, [sku, products, defaultProductId, open]);
+  }, [sku, initialBrand, open]);
 
   // Strict integer-minor margin preview (no floating point currency math).
   const parsedSale = parseMajorToMinor(saleMajor);
   const parsedCost = parseMajorToMinor(costMajor);
-  const parsedCompare = parseMajorToMinor(compareMajor);
+  const parsedCompare = parseMajorToMinor(compareMajor || saleMajor);
   const grossProfitCents =
     parsedSale !== null && parsedCost !== null ? parsedSale - parsedCost : null;
   const marginBps =
@@ -121,7 +116,7 @@ export function SkuEditorDialog({
   const handleSubmit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
     const saleCents = parseMajorToMinor(saleMajor);
-    const compareCents = parseMajorToMinor(compareMajor);
+    const compareCents = parseMajorToMinor(compareMajor || saleMajor);
     const costCents = parseMajorToMinor(costMajor);
     if (saleCents === null || compareCents === null || costCents === null) {
       setErrorMsg(
@@ -131,9 +126,9 @@ export function SkuEditorDialog({
     }
     const sticks = Number.parseInt(sticksCount, 10) || 1;
     const stock = Number.parseInt(availableStock, 10) || 0;
-    const threshold = Number.parseInt(lowStockThreshold, 10) || 5;
-    const weight = Number.parseInt(weightGrams, 10) || 320;
+    const threshold = Number.parseInt(lowStockThreshold || "5", 10);
 
+    const specifications = readSpecifications(new FormData(event.currentTarget));
     setSaving(true);
     setErrorMsg(null);
     try {
@@ -141,24 +136,29 @@ export function SkuEditorDialog({
         const res = await adminApiClient.PATCH("/v1/admin/skus/{id}", {
           params: { path: { id: sku.id }, query: { locale: lang } },
           body: {
+            ...(Object.keys(specifications).some((key) => {
+              const field = key as keyof typeof specifications;
+              return specifications[field] !== sku.specifications[field];
+            })
+              ? { specifications }
+              : {}),
+            title: title.trim(),
+            brand: brand.trim(),
             sku_code: skuCode.trim().toUpperCase(),
-            barcode: barcode.trim(),
-            packaging_code: packagingCode.trim(),
             sticks_count: sticks,
             packaging_label_zh: packagingLabelZh.trim(),
             packaging_label_en: packagingLabelEn.trim(),
             base_price_chf_cents: saleCents,
             compare_at_chf_cents: compareCents,
             cost_chf_cents: costCents,
-            available_stock: stock,
+            ...(stock !== sku.available_stock ? { available_stock: stock } : {}),
             low_stock_threshold: threshold,
-            weight_grams: weight,
             image_key: imageKey.trim(),
             gallery_image_keys: buildOrderedSkuImages(imageKey, galleryKeys),
             image_width: imageWidth,
             image_height: imageHeight,
-            is_default: isDefault,
-            is_active: isActive,
+
+            ...(isActive !== sku.is_active ? { is_active: isActive } : {}),
           },
         });
         if (res.error) {
@@ -169,10 +169,10 @@ export function SkuEditorDialog({
         const res = await adminApiClient.POST("/v1/admin/skus", {
           params: { query: { locale: lang } },
           body: {
-            product_id: productId,
+            specifications,
+            title: title.trim(),
+            brand: brand.trim(),
             sku_code: skuCode.trim().toUpperCase(),
-            barcode: barcode.trim(),
-            packaging_code: packagingCode.trim(),
             sticks_count: sticks,
             packaging_label_zh: packagingLabelZh.trim(),
             packaging_label_en: packagingLabelEn.trim(),
@@ -183,12 +183,12 @@ export function SkuEditorDialog({
             cost_chf_cents: costCents,
             available_stock: stock,
             low_stock_threshold: threshold,
-            weight_grams: weight,
+            weight_grams: 680,
             image_key: imageKey.trim(),
             gallery_image_keys: buildOrderedSkuImages(imageKey, galleryKeys),
             image_width: imageWidth,
             image_height: imageHeight,
-            is_default: isDefault,
+
             is_active: isActive,
             spec_attributes: {},
           },
@@ -199,6 +199,7 @@ export function SkuEditorDialog({
         }
       }
       await queryClient.invalidateQueries({ queryKey: ["admin-skus"] });
+      await queryClient.invalidateQueries({ queryKey: ["catalog-brands"] });
       await queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
       await queryClient.invalidateQueries({ queryKey: ["operations", "catalog"] });
       toast.success(
@@ -206,6 +207,8 @@ export function SkuEditorDialog({
         { description: skuCode.trim().toUpperCase() },
       );
       onClose();
+    } catch (error) {
+      setErrorMsg(error instanceof Error ? error.message : zh ? "保存失败" : "Save failed");
     } finally {
       setSaving(false);
     }
@@ -220,23 +223,38 @@ export function SkuEditorDialog({
         isEditing
           ? `${zh ? "编辑 SKU" : "Edit SKU"} · ${sku?.sku_code ?? ""}`
           : zh
-            ? "新增雪茄包装 SKU"
-            : "New Cigar Packaging SKU"
+            ? "新增 SKU"
+            : "New SKU"
       }
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4 text-sm">
-        {!isEditing ? (
-          <AdminSelect
-            label={zh ? "所属雪茄品系" : "Cigar product"}
-            value={productId}
-            onValueChange={setProductId}
-            options={products.map((prod) => ({
-              value: prod.id,
-              label: `${prod.title} (${prod.brand})`,
-            }))}
-          />
-        ) : null}
-
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <AdminSelect
+              required
+              label={zh ? "品牌" : "Brand"}
+              value={brand}
+              onValueChange={setBrand}
+              options={[{ value: "", label: zh ? "选择品牌" : "Choose a brand" }, ...brands]}
+            />
+            {selectedBrand && (
+              <small className="mt-1 block text-slate-600">
+                {zh ? "品牌产地" : "Brand origin"} ·{" "}
+                {selectedBrand.origin || (zh ? "未设置" : "Unspecified")}
+              </small>
+            )}
+          </div>
+          <label>
+            {zh ? "SKU 展示名称" : "SKU display name"}
+            <input
+              required
+              maxLength={160}
+              className={ADMIN_INPUT_CLASS}
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+            />
+          </label>
+        </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="block">
             <span className="font-semibold text-[#0f2140]">{zh ? "SKU 编码 *" : "SKU Code *"}</span>
@@ -244,30 +262,6 @@ export function SkuEditorDialog({
               required
               value={skuCode}
               onChange={(event) => setSkuCode(event.target.value)}
-              className={`${ADMIN_INPUT_CLASS} mt-1 font-mono`}
-            />
-          </label>
-          <label className="block">
-            <span className="font-semibold text-[#0f2140]">
-              {zh ? "条形码 / EAN" : "Barcode / EAN"}
-            </span>
-            <input
-              value={barcode}
-              onChange={(event) => setBarcode(event.target.value)}
-              className={`${ADMIN_INPUT_CLASS} mt-1 font-mono`}
-            />
-          </label>
-        </div>
-
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <label className="block">
-            <span className="font-semibold text-[#0f2140]">
-              {zh ? "包装编码" : "Packaging code"}
-            </span>
-            <input
-              required
-              value={packagingCode}
-              onChange={(event) => setPackagingCode(event.target.value)}
               className={`${ADMIN_INPUT_CLASS} mt-1 font-mono`}
             />
           </label>
@@ -325,10 +319,10 @@ export function SkuEditorDialog({
           </label>
           <label className="block">
             <span className="font-semibold text-[#0f2140]">
-              {zh ? "原价（人民币 ¥）*" : "Compare-at (CNY ¥) *"}
+              {zh ? "原价（选填）" : "Compare-at (optional)"}
             </span>
             <input
-              required
+              placeholder={saleMajor}
               value={compareMajor}
               onChange={(event) => setCompareMajor(event.target.value)}
               className={`${ADMIN_INPUT_CLASS} mt-1 font-mono tabular-nums`}
@@ -363,7 +357,7 @@ export function SkuEditorDialog({
           </div>
         ) : null}
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="block">
             <span className="font-semibold text-[#0f2140]">
               {zh ? "可售库存" : "Available stock"}
@@ -388,17 +382,11 @@ export function SkuEditorDialog({
               className={`${ADMIN_INPUT_CLASS} mt-1 tabular-nums`}
             />
           </label>
-          <label className="block">
-            <span className="font-semibold text-[#0f2140]">{zh ? "重量 (g)" : "Weight (g)"}</span>
-            <input
-              type="number"
-              min="1"
-              value={weightGrams}
-              onChange={(event) => setWeightGrams(event.target.value)}
-              className={`${ADMIN_INPUT_CLASS} mt-1 tabular-nums`}
-            />
-          </label>
         </div>
+
+        {open && (
+          <SkuSpecificationFields key={sku?.id ?? "new"} specs={sku?.specifications} zh={zh} />
+        )}
 
         <SkuMediaManager
           imageKey={imageKey}
@@ -416,11 +404,6 @@ export function SkuEditorDialog({
             checked={isActive}
             onCheckedChange={setIsActive}
             label={zh ? "上架销售" : "Active for sale"}
-          />
-          <Switch
-            checked={isDefault}
-            onCheckedChange={setIsDefault}
-            label={zh ? "设为主图默认规格" : "Default packaging variant"}
           />
         </div>
 

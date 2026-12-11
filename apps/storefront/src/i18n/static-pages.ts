@@ -384,12 +384,12 @@ const STATIC_PAGES_EN: Record<string, StaticPolicyPage> = {
   },
   about: {
     slug: "about",
-    title: "About 雪茄码头",
+    title: "About CIGAR WHARF",
     subtitle: "Independent Swiss luxury cigar purveyor serving global aficionados",
     sections: [
       {
         heading: "Heritage & Cross-Border Focus",
-        body: "Founded in 2005 in Geneva, 雪茄码头 delivers curated Cuban, Dominican, Nicaraguan, and Honduran craftsmanship with clear integer pricing.",
+        body: "Founded in 2005 in Geneva, CIGAR WHARF delivers curated Cuban, Dominican, Nicaraguan, and Honduran craftsmanship with clear integer pricing.",
       },
     ],
   },
@@ -400,7 +400,7 @@ const STATIC_PAGES_EN: Record<string, StaticPolicyPage> = {
     sections: [
       {
         heading: "PCI-Minimal Architecture",
-        body: "雪茄码头 servers never touch raw card numbers or CVV codes. Recipient details are strictly dedicated to bonded dispatch and clearance alerts.",
+        body: "CIGAR WHARF servers never touch raw card numbers or CVV codes. Recipient details are strictly dedicated to bonded dispatch and clearance alerts.",
       },
     ],
   },

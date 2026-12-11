@@ -79,7 +79,7 @@ export function WorkspaceTable<T>({
   }
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-[#e2ddd2] bg-white shadow-xs">
+    <div className="workspace-table overflow-x-auto rounded-xl border border-[#e2ddd2] bg-white shadow-xs">
       <table className="w-full text-left text-sm">
         <thead className="sticky top-0 z-10 border-b border-[#e2ddd2] bg-[#faf8f4] text-xs text-slate-600">
           <tr>

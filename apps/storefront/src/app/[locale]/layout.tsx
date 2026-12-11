@@ -6,9 +6,10 @@ import { StoreNavigation } from "../../features/account/store-navigation";
 import { CartDrawer } from "../../features/cart/cart-drawer";
 import { SiteFooter } from "../../features/layout/site-footer";
 import { SiteHeader } from "../../features/layout/site-header";
+import { PreviewRegion, VisualPreviewProvider } from "../../features/preview/visual-preview";
 import { AppProviders } from "../../features/providers/app-providers";
 import { getDictionary, isSupportedLocale, LOCALES } from "../../i18n/config";
-import { fetchCollections, fetchStoreConfig } from "../../lib/api";
+import { fetchBrands, fetchStoreConfig } from "../../lib/api";
 import { BRAND_CONFIG } from "../../lib/brand";
 import { buildCanonicalUrl, buildHreflangAlternates } from "../../lib/seo";
 import "../globals.css";
@@ -82,16 +83,14 @@ export default async function LocaleLayout({
     notFound();
   }
 
-  const [storeConfig, collections] = await Promise.all([
-    fetchStoreConfig(),
-    fetchCollections(locale),
-  ]);
+  const [storeConfig, brands] = await Promise.all([fetchStoreConfig(), fetchBrands()]);
   const theme = storeConfig?.theme;
   const accent = theme?.accent_gold_hex ?? "";
 
   return (
     <html
       lang={locale}
+      data-scroll-behavior="smooth"
       className={`${ebGaramond.variable} ${lato.variable} ${notoSerifSC.variable} ${notoSansSC.variable}`}
     >
       <body
@@ -106,19 +105,29 @@ export default async function LocaleLayout({
         }
       >
         <AppProviders locale={locale}>
-          <SiteHeader
-            collections={collections}
-            announcement={
-              locale === "zh"
-                ? (theme?.topbar_zh ?? "")
-                : locale === "en"
-                  ? (theme?.topbar_en ?? "")
-                  : ""
-            }
-          />
-          <StoreNavigation>{children}</StoreNavigation>
-          <SiteFooter locale={locale} collections={collections} />
-          <CartDrawer />
+          <VisualPreviewProvider
+            initialTheme={theme}
+            initialLayout={storeConfig?.homepage}
+            adminOrigin={new URL(process.env.ADMIN_ORIGIN || "http://localhost:5175").origin}
+          >
+            <PreviewRegion id="header" label={locale === "zh" ? "页眉" : "Header"}>
+              <SiteHeader
+                brands={brands}
+                announcement={
+                  locale === "zh"
+                    ? (theme?.topbar_zh ?? "")
+                    : locale === "en"
+                      ? (theme?.topbar_en ?? "")
+                      : ""
+                }
+              />
+            </PreviewRegion>
+            <StoreNavigation>{children}</StoreNavigation>
+            <PreviewRegion id="footer" label={locale === "zh" ? "页脚" : "Footer"}>
+              <SiteFooter locale={locale} brands={brands} />
+            </PreviewRegion>
+            <CartDrawer />
+          </VisualPreviewProvider>
         </AppProviders>
       </body>
     </html>

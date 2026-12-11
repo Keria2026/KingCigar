@@ -3,6 +3,7 @@
 import { Modal } from "@repo/ui";
 import { ChevronLeft, ChevronRight, X, ZoomIn } from "lucide-react";
 import { type KeyboardEvent, type ReactElement, useEffect, useMemo, useState } from "react";
+import { MediaImage } from "@/components/media-image";
 import { resolveMediaUrl } from "../../lib/media";
 
 /** Interactive PDP image gallery with 170ms crossfade, keyboard arrow navigation, and full-size lightbox. */
@@ -21,7 +22,7 @@ export function ProductGallery({
     () => Array.from(new Set(imageKeys.filter((k) => k.trim() !== ""))),
     [imageKeys],
   );
-  const firstKey = uniqueKeys[0] ?? "brand/king-cigar-emblem.svg";
+  const firstKey = uniqueKeys[0] ?? "brand/cigar-wharf-logo.png";
   const [selectedKey, setSelectedKey] = useState(firstKey);
   const [lightboxOpen, setLightboxOpen] = useState(false);
 
@@ -101,7 +102,9 @@ export function ProductGallery({
           aria-label={`Zoom ${title}`}
           className="relative block w-full cursor-zoom-in focus-visible:outline-none"
         >
-          <img
+          <MediaImage
+            sizes="(min-width: 768px) 460px, 100vw"
+            loading="eager"
             key={selectedKey}
             src={resolveMediaUrl(selectedKey)}
             alt={title}
@@ -157,7 +160,9 @@ export function ProductGallery({
                     : "border-[#e5e1d8] hover:border-[#0f2140]"
                 }`}
               >
-                <img
+                <MediaImage
+                  width={56}
+                  height={56}
                   src={resolveMediaUrl(key)}
                   alt={`${title} thumbnail ${idx + 1}`}
                   className="h-full w-full object-contain"
@@ -178,7 +183,10 @@ export function ProductGallery({
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
-          <img
+          <MediaImage
+            width={1000}
+            height={1000}
+            sizes="(min-width: 1024px) 900px, 95vw"
             key={`zoom-${selectedKey}`}
             src={resolveMediaUrl(selectedKey)}
             alt={title}

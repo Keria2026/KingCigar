@@ -135,8 +135,11 @@
   }
 }
 
-.kc-page-enter {
-  animation: kc-view-in var(--motion-enter) var(--motion-ease-out) backwards;
+@media (prefers-reduced-motion: no-preference) {
+  .kc-page-enter,
+  .kc-page-outlet > :first-child {
+    animation: kc-view-in 180ms var(--motion-ease-out);
+  }
 }
 
 .kc-hero-fade {
@@ -149,12 +152,12 @@ details[open] > :not(summary) {
 
 @keyframes kc-view-in {
   from {
-    opacity: 0;
-    transform: translate3d(0, 4px, 0);
+    opacity: 0.94;
+    translate: 0 0.5rem;
   }
   to {
     opacity: 1;
-    transform: none;
+    translate: 0 0;
   }
 }
 
@@ -239,14 +242,24 @@ details[open] > :not(summary) {
 }
 
 .kc-modal[data-placement="end"] {
+  left: auto;
+  right: 0;
+  width: min(380px, calc(100% - 1rem));
+  height: 100dvh;
   padding: 0;
-  justify-content: flex-end;
   align-items: stretch;
+  opacity: 1;
+  transform: translateX(100%);
   overflow: hidden;
   transition:
-    opacity var(--motion-panel) ease-out,
+    transform var(--motion-panel) var(--motion-ease-in),
     display var(--motion-panel) allow-discrete,
     overlay var(--motion-panel) allow-discrete;
+}
+
+.kc-modal[data-placement="end"][open] {
+  transform: translateX(0);
+  transition-timing-function: var(--motion-ease-out);
 }
 
 .kc-modal::backdrop {
@@ -279,23 +292,12 @@ details[open] > :not(summary) {
     opacity var(--motion-fast) ease-in;
 }
 
-.kc-modal[data-placement="end"] > .kc-modal-surface {
-  opacity: 1;
-  transform: translate3d(100%, 0, 0);
-  transition: transform var(--motion-panel) var(--motion-ease-out);
-}
-
 .kc-modal[open] > .kc-modal-surface {
   opacity: 1;
   transform: translate3d(0, 0, 0) scale(1);
   transition:
     transform var(--motion-panel) var(--motion-ease-out),
     opacity var(--motion-fast) ease-out;
-}
-
-.kc-modal[data-placement="end"][open] > .kc-modal-surface {
-  opacity: 1;
-  transform: translate3d(0, 0, 0);
 }
 
 @starting-style {
@@ -307,7 +309,7 @@ details[open] > :not(summary) {
     opacity: 0;
     transform: translate3d(0, 10px, 0) scale(0.97);
   }
-  .kc-modal[data-placement="end"][open] > .kc-modal-surface {
+  .kc-modal[data-placement="end"][open] {
     opacity: 1;
     transform: translate3d(100%, 0, 0);
   }
@@ -322,7 +324,6 @@ details[open] > :not(summary) {
   }
 
   .motion-enter,
-  .kc-page-enter,
   .kc-hero-fade,
   .kc-crossfade,
   .kc-skeleton::after,

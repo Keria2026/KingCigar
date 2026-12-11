@@ -2,11 +2,12 @@
 
 import { GlassActionButton, GlassTabs } from "@repo/liquid-glass";
 import { formatMinorAmount } from "@repo/ui";
-import { Gift, Heart, Minus, Plus, ShieldCheck, ShoppingBag, Sparkles } from "lucide-react";
+import { Gift, Heart, ShieldCheck, ShoppingBag, Sparkles } from "lucide-react";
 import { type ReactElement, useEffect, useState } from "react";
 import { getDictionary, type StoreLocale } from "../../i18n/config";
 import type { ProductDetailDTO } from "../../lib/api";
 import { useCart } from "../cart/cart-context";
+import { QuantityStepper } from "../cart/quantity-stepper";
 
 /**
  * Interactive PDP buy box with cohesive rounded-xl packaging selection, single-row GlassTabs
@@ -19,24 +20,20 @@ export function ProductBuyBox({
   product: ProductDetailDTO;
   locale: StoreLocale;
 }): ReactElement {
-  const { addItem, isWishlisted, toggleWishlist } = useCart();
+  const { addItem, remainingQuantity, isWishlisted, toggleWishlist } = useCart();
   const copy = getDictionary(locale);
 
-  const defaultSku = product.skus.find((sku) => sku.is_default) ?? product.skus[0];
-  const [selectedSkuId, setSelectedSkuId] = useState<number>(defaultSku?.id ?? 0);
+  const activeSku = product.skus[0];
   const [selectedBundleQty, setSelectedBundleQty] = useState<number>(1);
   const [quantity, setQuantity] = useState<number>(1);
-
-  const activeSku =
-    product.skus.find((sku) => sku.id === selectedSkuId) ?? defaultSku ?? product.skus[0];
 
   const activeTier =
     activeSku?.bundle_tiers.find((tier) => tier.bundle_qty === selectedBundleQty) ??
     activeSku?.bundle_tiers[0];
   const unitsPerBundle = Math.max(1, activeTier?.bundle_qty ?? 1);
   const maxOrderableBundles = activeSku
-    ? Math.max(1, Math.floor(activeSku.available_stock / unitsPerBundle))
-    : 1;
+    ? remainingQuantity(activeSku.id, unitsPerBundle, activeSku.available_stock)
+    : 0;
 
   useEffect(() => {
     if (!activeSku) {
@@ -49,7 +46,7 @@ export function ProductBuyBox({
   }, [activeSku, selectedBundleQty]);
 
   useEffect(() => {
-    setQuantity((prev) => Math.min(Math.max(1, prev), maxOrderableBundles));
+    setQuantity((prev) => Math.max(1, Math.min(prev, maxOrderableBundles)));
   }, [maxOrderableBundles]);
 
   if (!activeSku) {
@@ -81,6 +78,7 @@ export function ProductBuyBox({
       packagingLabel: activeSku.packaging_label,
       imageKey: activeSku.image_key || product.primary_image_key,
       sticksCount: activeSku.sticks_count,
+      availableStock: activeSku.available_stock,
     });
     await new Promise<void>((resolve) => window.setTimeout(resolve, 160));
   };
@@ -118,45 +116,9 @@ export function ProductBuyBox({
         </span>
       </div>
 
-      {/* Packaging SKU Switcher */}
-      <div className="mt-5">
-        <p className="mb-2.5 text-xs font-bold tracking-wider text-[#0f2140]">
-          {copy.pdp.selectPackaging}
-        </p>
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-          {product.skus.map((sku) => {
-            const isSelected = sku.id === activeSku.id;
-            return (
-              <button
-                key={sku.id}
-                type="button"
-                aria-pressed={isSelected}
-                onClick={() => setSelectedSkuId(sku.id)}
-                className={`kc-pressable flex cursor-pointer items-center justify-between gap-3 rounded-xl border px-3.5 py-3 text-left transition ${
-                  isSelected
-                    ? "border-[#0f2140] bg-[#0f2140] text-white shadow-sm"
-                    : "border-[#d9d4c9] bg-white text-[#0f2140] hover:border-[#b8ad99]"
-                }`}
-              >
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold">{sku.packaging_label}</p>
-                  <p
-                    className={`mt-0.5 text-xs ${isSelected ? "text-[#f2ddb0]" : "text-slate-600"}`}
-                  >
-                    {sku.sku_code} · {sku.sticks_count} {copy.card.sticksUnit}
-                  </p>
-                </div>
-                <span
-                  className={`shrink-0 text-sm font-bold tabular-nums ${isSelected ? "text-[#dcba83]" : "text-[#0f2140]"}`}
-                >
-                  {formatMinorAmount(sku.sale_price_minor, sku.currency, locale)}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
+      <p className="mt-4 text-sm font-medium">
+        {activeSku.packaging_label} · {activeSku.sku_code}
+      </p>
       {/* Single-Row Bundle Tiers with Travelling Liquid Glass Lens (no flex-wrap!) */}
       {activeSku.bundle_tiers.length > 1 ? (
         <div className="mt-5">
@@ -212,34 +174,18 @@ export function ProductBuyBox({
 
       {/* Uniform 48px Height Quantity & Action Row */}
       <div className="mt-6 flex flex-wrap items-center gap-2.5">
-        <div className="inline-flex h-12 items-center overflow-hidden rounded-xl border border-[#d6d0c4] bg-white">
-          <button
-            type="button"
-            disabled={quantity <= 1}
-            aria-label="Decrease quantity"
-            onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-            className="h-full cursor-pointer px-3.5 text-[#0f2140] transition hover:bg-[#f8f7f4] disabled:cursor-not-allowed disabled:opacity-35"
-          >
-            <Minus className="h-4 w-4" aria-hidden="true" />
-          </button>
-          <span className="min-w-10 text-center text-sm font-bold text-[#0f2140] tabular-nums">
-            {quantity}
-          </span>
-          <button
-            type="button"
-            disabled={!inStock || quantity >= maxOrderableBundles}
-            aria-label="Increase quantity"
-            onClick={() => setQuantity((q) => Math.min(maxOrderableBundles, q + 1))}
-            className="h-full cursor-pointer px-3.5 text-[#0f2140] transition hover:bg-[#f8f7f4] disabled:cursor-not-allowed disabled:opacity-35"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </div>
+        <QuantityStepper
+          locale={locale}
+          value={quantity}
+          min={1}
+          max={inStock ? maxOrderableBundles : 0}
+          onChange={setQuantity}
+        />
 
         <GlassActionButton
           material="tinted"
           size="lg"
-          disabled={!inStock}
+          disabled={maxOrderableBundles === 0}
           resetAfter={1800}
           resetKey={`${activeSku.id}-${selectedBundleQty}`}
           onAction={handleAddToCart}

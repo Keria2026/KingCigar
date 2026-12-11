@@ -7,6 +7,7 @@ package sqlcgen
 import (
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -42,7 +43,7 @@ type Agent struct {
 	DisplayName           string
 	Phone                 string
 	WechatID              string
-	Level                 int16
+	Level                 int32
 	ParentAgentID         *int64
 	DirectCommissionBps   int32
 	OverrideCommissionBps int32
@@ -67,6 +68,13 @@ type AgentCommission struct {
 	CreatedAt          time.Time
 	UpdatedAt          time.Time
 	CommissionCnyMinor int64
+	AvailableAt        pgtype.Timestamptz
+	PaidCnyMinor       int64
+}
+
+type AgentTree struct {
+	AncestorID   int64
+	DescendantID int64
 }
 
 type AuditLog struct {
@@ -78,6 +86,28 @@ type AuditLog struct {
 	Summary    string
 	Metadata   []byte
 	CreatedAt  time.Time
+}
+
+type CatalogBrand struct {
+	Name   string
+	Origin string
+	Tags   []string
+	NameZh string
+	NameEn string
+}
+
+type CatalogBrandOrigin struct {
+	Brand         string
+	OriginCountry string
+	Labels        []byte
+	SearchTerms   string
+}
+
+type CatalogOriginName struct {
+	Code     string
+	Labels   []byte
+	Aliases  []string
+	Keywords string
 }
 
 type Collection struct {
@@ -109,6 +139,23 @@ type CollectionTranslation struct {
 	Locale       string
 	Title        string
 	Description  string
+}
+
+type CommissionSettlement struct {
+	ID          int64
+	AgentID     int64
+	RequestKey  uuid.UUID
+	StartDay    pgtype.Date
+	EndDay      pgtype.Date
+	PaidDay     pgtype.Date
+	AmountMinor int64
+	CreatedAt   time.Time
+}
+
+type CommissionSettlementItem struct {
+	SettlementID int64
+	CommissionID int64
+	AmountMinor  int64
 }
 
 type Customer struct {
@@ -376,6 +423,7 @@ type ProductSku struct {
 	IsActive          bool
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
+	ListedAt          time.Time
 }
 
 type ProductTranslation struct {
@@ -386,6 +434,24 @@ type ProductTranslation struct {
 	Description      string
 	OriginLabel      string
 	TerroirLabel     string
+}
+
+type ReportPaidOrder struct {
+	ID         int64
+	CreatedAt  time.Time
+	Buyer      string
+	AgentID    *int64
+	Sales      int64
+	Profit     int32
+	Commission int64
+}
+
+type ReportStockLevel struct {
+	ID         int64
+	SkuID      int64
+	ObservedAt time.Time
+	Quantity   int32
+	Estimated  bool
 }
 
 type SalesChannel struct {
@@ -432,6 +498,15 @@ type StoreThemeSetting struct {
 	ShowReviews          bool
 	ShowJournal          bool
 	UpdatedAt            time.Time
+}
+
+type StorefrontLayoutDocument struct {
+	DocumentKey    string
+	Revision       int64
+	DraftJson      []byte
+	PublishedJson  []byte
+	DraftUpdatedAt time.Time
+	PublishedAt    time.Time
 }
 
 type StorefrontPageOverride struct {

@@ -31,6 +31,31 @@ func (q *Queries) AdjustAdminSKUStockDelta(ctx context.Context, arg AdjustAdminS
 	return available_stock, err
 }
 
+const changeSKUBrand = `-- name: ChangeSKUBrand :exec
+UPDATE products SET brand = $1,updated_at=now() WHERE id = $2
+`
+
+type ChangeSKUBrandParams struct {
+	Brand string
+	ID    int64
+}
+
+func (q *Queries) ChangeSKUBrand(ctx context.Context, arg ChangeSKUBrandParams) error {
+	_, err := q.db.Exec(ctx, changeSKUBrand, arg.Brand, arg.ID)
+	return err
+}
+
+const copySKUListing = `-- name: CopySKUListing :one
+SELECT copy_sku_listing($1::bigint,'sku-' || gen_random_uuid()::text)::bigint AS id
+`
+
+func (q *Queries) CopySKUListing(ctx context.Context, sourceID int64) (int64, error) {
+	row := q.db.QueryRow(ctx, copySKUListing, sourceID)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
 const countOrderDeleteDependencies = `-- name: CountOrderDeleteDependencies :one
 SELECT
     (SELECT COUNT(*)::bigint FROM order_returns r WHERE r.order_id = $1) AS return_count,
@@ -60,6 +85,48 @@ func (q *Queries) CountOrderItemsBySKUID(ctx context.Context, skuID int64) (int6
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const createCatalogBrand = `-- name: CreateCatalogBrand :exec
+INSERT INTO catalog_brands(name, name_zh, name_en, origin, tags) VALUES ($1, $2, $3, $4, $5)
+`
+
+type CreateCatalogBrandParams struct {
+	Name   string
+	NameZh string
+	NameEn string
+	Origin string
+	Tags   []string
+}
+
+func (q *Queries) CreateCatalogBrand(ctx context.Context, arg CreateCatalogBrandParams) error {
+	_, err := q.db.Exec(ctx, createCatalogBrand,
+		arg.Name,
+		arg.NameZh,
+		arg.NameEn,
+		arg.Origin,
+		arg.Tags,
+	)
+	return err
+}
+
+const createSKUListing = `-- name: CreateSKUListing :one
+INSERT INTO products(slug,brand,manufacturer,origin_country,vitola,length_mm,diameter_tenths_mm,
+ring_gauge,strength_level,smoking_duration,wrapper_origin,binder_origin,filler_origin,primary_image_key)
+VALUES ('sku-' || gen_random_uuid()::text,$1,'','ZZ','',0,0,0,0,'','','','',$2)
+RETURNING id
+`
+
+type CreateSKUListingParams struct {
+	Brand    string
+	ImageKey string
+}
+
+func (q *Queries) CreateSKUListing(ctx context.Context, arg CreateSKUListingParams) (int64, error) {
+	row := q.db.QueryRow(ctx, createSKUListing, arg.Brand, arg.ImageKey)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
 }
 
 const deleteAdminCancelledOrder = `-- name: DeleteAdminCancelledOrder :execrows
@@ -314,6 +381,9 @@ SELECT
     s.product_id,
     p.slug AS product_slug,
     COALESCE(pt_req.title, pt_en.title, pt_zh.title, p.slug) AS product_title,
+    p.manufacturer, p.wrapper_origin, p.binder_origin, p.filler_origin, p.vitola,
+    p.length_mm, p.diameter_tenths_mm, p.ring_gauge, p.smoking_duration,
+    COALESCE(pt_req.terroir_label, pt_en.terroir_label, pt_zh.terroir_label, '')::text AS terroir_label,
     p.brand AS product_brand,
     p.primary_image_key AS product_image_key,
     s.image_key,
@@ -360,6 +430,16 @@ type GetAdminSKUByIDRow struct {
 	ProductID         int64
 	ProductSlug       string
 	ProductTitle      string
+	Manufacturer      string
+	WrapperOrigin     string
+	BinderOrigin      string
+	FillerOrigin      string
+	Vitola            string
+	LengthMm          int16
+	DiameterTenthsMm  int16
+	RingGauge         int16
+	SmokingDuration   string
+	TerroirLabel      string
 	ProductBrand      string
 	ProductImageKey   string
 	ImageKey          string
@@ -395,6 +475,16 @@ func (q *Queries) GetAdminSKUByID(ctx context.Context, arg GetAdminSKUByIDParams
 		&i.ProductID,
 		&i.ProductSlug,
 		&i.ProductTitle,
+		&i.Manufacturer,
+		&i.WrapperOrigin,
+		&i.BinderOrigin,
+		&i.FillerOrigin,
+		&i.Vitola,
+		&i.LengthMm,
+		&i.DiameterTenthsMm,
+		&i.RingGauge,
+		&i.SmokingDuration,
+		&i.TerroirLabel,
 		&i.ProductBrand,
 		&i.ProductImageKey,
 		&i.ImageKey,
@@ -456,9 +546,37 @@ WHERE id = $1
 FOR UPDATE
 `
 
-func (q *Queries) GetAdminSKUByIDForUpdate(ctx context.Context, id int64) (ProductSku, error) {
+type GetAdminSKUByIDForUpdateRow struct {
+	ID                int64
+	ProductID         int64
+	SkuCode           string
+	Barcode           string
+	PackagingCode     string
+	SticksCount       int16
+	PackagingLabelZh  string
+	PackagingLabelEn  string
+	PackagingLabelFr  string
+	PackagingLabelDe  string
+	BasePriceChfCents int64
+	CompareAtChfCents int64
+	CostChfCents      int64
+	AvailableStock    int32
+	LowStockThreshold int32
+	WeightGrams       int32
+	SpecAttributes    []byte
+	ImageKey          string
+	GalleryImageKeys  []string
+	ImageWidth        int32
+	ImageHeight       int32
+	IsDefault         bool
+	IsActive          bool
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
+func (q *Queries) GetAdminSKUByIDForUpdate(ctx context.Context, id int64) (GetAdminSKUByIDForUpdateRow, error) {
 	row := q.db.QueryRow(ctx, getAdminSKUByIDForUpdate, id)
-	var i ProductSku
+	var i GetAdminSKUByIDForUpdateRow
 	err := row.Scan(
 		&i.ID,
 		&i.ProductID,
@@ -739,7 +857,7 @@ SELECT
     p.id,
     p.slug,
     p.brand,
-    p.origin_country,
+    o.origin_country,
     p.vitola,
     p.ring_gauge,
     p.strength_level,
@@ -748,6 +866,7 @@ SELECT
     p.is_active,
     COUNT(s.id)::bigint AS sku_count
 FROM products p
+JOIN catalog_brand_origins o ON o.brand = p.brand
 LEFT JOIN product_translations pt_req
     ON pt_req.product_id = p.id AND pt_req.locale = $1::text
 LEFT JOIN product_translations pt_zh
@@ -755,7 +874,7 @@ LEFT JOIN product_translations pt_zh
 LEFT JOIN product_translations pt_en
     ON pt_en.product_id = p.id AND pt_en.locale = 'en'
 LEFT JOIN product_skus s ON s.product_id = p.id
-GROUP BY p.id, p.slug, p.brand, p.origin_country, p.vitola, p.ring_gauge, p.strength_level, pt_req.title, pt_en.title, pt_zh.title, p.primary_image_key, p.is_active
+GROUP BY p.id, p.slug, p.brand, o.origin_country, p.vitola, p.ring_gauge, p.strength_level, pt_req.title, pt_en.title, pt_zh.title, p.primary_image_key, p.is_active
 ORDER BY p.id ASC
 `
 
@@ -957,6 +1076,9 @@ SELECT
     s.product_id,
     p.slug AS product_slug,
     COALESCE(pt_req.title, pt_en.title, pt_zh.title, p.slug) AS product_title,
+    p.manufacturer, p.wrapper_origin, p.binder_origin, p.filler_origin, p.vitola,
+    p.length_mm, p.diameter_tenths_mm, p.ring_gauge, p.smoking_duration,
+    COALESCE(pt_req.terroir_label, pt_en.terroir_label, pt_zh.terroir_label, '')::text AS terroir_label,
     p.brand AS product_brand,
     p.primary_image_key AS product_image_key,
     s.image_key,
@@ -998,6 +1120,16 @@ type ListAdminSKUsRow struct {
 	ProductID         int64
 	ProductSlug       string
 	ProductTitle      string
+	Manufacturer      string
+	WrapperOrigin     string
+	BinderOrigin      string
+	FillerOrigin      string
+	Vitola            string
+	LengthMm          int16
+	DiameterTenthsMm  int16
+	RingGauge         int16
+	SmokingDuration   string
+	TerroirLabel      string
 	ProductBrand      string
 	ProductImageKey   string
 	ImageKey          string
@@ -1039,6 +1171,16 @@ func (q *Queries) ListAdminSKUs(ctx context.Context, locale string) ([]ListAdmin
 			&i.ProductID,
 			&i.ProductSlug,
 			&i.ProductTitle,
+			&i.Manufacturer,
+			&i.WrapperOrigin,
+			&i.BinderOrigin,
+			&i.FillerOrigin,
+			&i.Vitola,
+			&i.LengthMm,
+			&i.DiameterTenthsMm,
+			&i.RingGauge,
+			&i.SmokingDuration,
+			&i.TerroirLabel,
 			&i.ProductBrand,
 			&i.ProductImageKey,
 			&i.ImageKey,
@@ -1125,6 +1267,69 @@ func (q *Queries) ListAuditLogs(ctx context.Context, arg ListAuditLogsParams) ([
 	return items, nil
 }
 
+const listCatalogBrands = `-- name: ListCatalogBrands :many
+SELECT name, origin, tags, name_zh, name_en FROM catalog_brands ORDER BY lower(name), name
+`
+
+func (q *Queries) ListCatalogBrands(ctx context.Context) ([]CatalogBrand, error) {
+	rows, err := q.db.Query(ctx, listCatalogBrands)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CatalogBrand{}
+	for rows.Next() {
+		var i CatalogBrand
+		if err := rows.Scan(
+			&i.Name,
+			&i.Origin,
+			&i.Tags,
+			&i.NameZh,
+			&i.NameEn,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listStoreBrands = `-- name: ListStoreBrands :many
+SELECT b.name, b.origin, b.tags, b.name_zh, b.name_en FROM catalog_brands b WHERE EXISTS (
+    SELECT 1 FROM products p JOIN product_skus s ON s.product_id=p.id AND s.is_active
+    WHERE p.brand=b.name AND p.is_active AND p.status='active'
+) ORDER BY lower(b.name),b.name
+`
+
+func (q *Queries) ListStoreBrands(ctx context.Context) ([]CatalogBrand, error) {
+	rows, err := q.db.Query(ctx, listStoreBrands)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CatalogBrand{}
+	for rows.Next() {
+		var i CatalogBrand
+		if err := rows.Scan(
+			&i.Name,
+			&i.Origin,
+			&i.Tags,
+			&i.NameZh,
+			&i.NameEn,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const productExists = `-- name: ProductExists :one
 SELECT EXISTS(SELECT 1 FROM products WHERE id = $1) AS exists
 `
@@ -1155,6 +1360,95 @@ func (q *Queries) SetAdminSKUStock(ctx context.Context, arg SetAdminSKUStockPara
 	var available_stock int32
 	err := row.Scan(&available_stock)
 	return available_stock, err
+}
+
+const setSKUListingAvailability = `-- name: SetSKUListingAvailability :exec
+UPDATE products SET is_active = $1::boolean,status=CASE WHEN $1::boolean THEN 'active' ELSE 'draft' END,updated_at=now()
+WHERE id = $2
+`
+
+type SetSKUListingAvailabilityParams struct {
+	Active bool
+	ID     int64
+}
+
+func (q *Queries) SetSKUListingAvailability(ctx context.Context, arg SetSKUListingAvailabilityParams) error {
+	_, err := q.db.Exec(ctx, setSKUListingAvailability, arg.Active, arg.ID)
+	return err
+}
+
+const setSKUListingSpecifications = `-- name: SetSKUListingSpecifications :exec
+UPDATE products SET manufacturer = $1, wrapper_origin = $2,
+    binder_origin = $3, filler_origin = $4, vitola = $5,
+    length_mm = $6, diameter_tenths_mm = $7,
+    ring_gauge = $8, smoking_duration = $9, updated_at = now()
+WHERE id = $10
+`
+
+type SetSKUListingSpecificationsParams struct {
+	Manufacturer     string
+	WrapperOrigin    string
+	BinderOrigin     string
+	FillerOrigin     string
+	Vitola           string
+	LengthMm         int16
+	DiameterTenthsMm int16
+	RingGauge        int16
+	SmokingDuration  string
+	ID               int64
+}
+
+func (q *Queries) SetSKUListingSpecifications(ctx context.Context, arg SetSKUListingSpecificationsParams) error {
+	_, err := q.db.Exec(ctx, setSKUListingSpecifications,
+		arg.Manufacturer,
+		arg.WrapperOrigin,
+		arg.BinderOrigin,
+		arg.FillerOrigin,
+		arg.Vitola,
+		arg.LengthMm,
+		arg.DiameterTenthsMm,
+		arg.RingGauge,
+		arg.SmokingDuration,
+		arg.ID,
+	)
+	return err
+}
+
+const setSKUListingTerroir = `-- name: SetSKUListingTerroir :exec
+INSERT INTO product_translations(product_id, locale, title, short_description, description, origin_label, terroir_label)
+SELECT t.product_id, $1::text, t.title, t.short_description, t.description, t.origin_label, $2::text
+FROM product_translations t WHERE t.product_id = $3
+ORDER BY (t.locale = $1::text) DESC, (t.locale = 'en') DESC, (t.locale = 'zh') DESC, t.locale
+LIMIT 1
+ON CONFLICT(product_id, locale) DO UPDATE SET terroir_label = excluded.terroir_label
+`
+
+type SetSKUListingTerroirParams struct {
+	Locale       string
+	TerroirLabel string
+	ProductID    int64
+}
+
+func (q *Queries) SetSKUListingTerroir(ctx context.Context, arg SetSKUListingTerroirParams) error {
+	_, err := q.db.Exec(ctx, setSKUListingTerroir, arg.Locale, arg.TerroirLabel, arg.ProductID)
+	return err
+}
+
+const setSKUListingTitle = `-- name: SetSKUListingTitle :exec
+INSERT INTO product_translations(product_id,locale,title,short_description,description,origin_label,terroir_label)
+VALUES ($1,$2,$3,'','','','')
+ON CONFLICT(product_id,locale) DO UPDATE SET title=excluded.title
+`
+
+type SetSKUListingTitleParams struct {
+	ProductID int64
+	Locale    string
+	Title     string
+}
+
+func (q *Queries) SetSKUListingTitle(ctx context.Context, arg SetSKUListingTitleParams) error {
+	_, err := q.db.Exec(ctx, setSKUListingTitle, arg.ProductID, arg.Locale, arg.Title)
+	return err
 }
 
 const unsetOtherDefaultSKUs = `-- name: UnsetOtherDefaultSKUs :exec
@@ -1367,4 +1661,30 @@ func (q *Queries) UpdateAdminSKU(ctx context.Context, arg UpdateAdminSKUParams) 
 	var id int64
 	err := row.Scan(&id)
 	return id, err
+}
+
+const updateCatalogBrandLabels = `-- name: UpdateCatalogBrandLabels :execrows
+UPDATE catalog_brands SET name_zh = $1, name_en = $2, origin = $3, tags = $4 WHERE name = $5
+`
+
+type UpdateCatalogBrandLabelsParams struct {
+	NameZh string
+	NameEn string
+	Origin string
+	Tags   []string
+	Name   string
+}
+
+func (q *Queries) UpdateCatalogBrandLabels(ctx context.Context, arg UpdateCatalogBrandLabelsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateCatalogBrandLabels,
+		arg.NameZh,
+		arg.NameEn,
+		arg.Origin,
+		arg.Tags,
+		arg.Name,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

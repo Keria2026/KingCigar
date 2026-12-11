@@ -93,9 +93,10 @@ func TestOrderPostgresConcurrencyIdempotencyAndTimeout(t *testing.T) {
 
 	ctx := t.Context()
 	var productID int64
-	if err := pool.QueryRow(ctx, "SELECT id FROM products ORDER BY id ASC LIMIT 1").Scan(&productID); err != nil {
+	if err := pool.QueryRow(ctx, "SELECT copy_sku_listing(id, 'test-' || gen_random_uuid()::text) FROM products ORDER BY id ASC LIMIT 1").Scan(&productID); err != nil {
 		t.Fatalf("query seed product: %v", err)
 	}
+	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DELETE FROM products WHERE id=$1", productID) })
 
 	skuCode := "TEST_SKU_" + strings.ToUpper(strings.ReplaceAll(uuid.NewString()[:8], "-", ""))
 	var testSKUID int64

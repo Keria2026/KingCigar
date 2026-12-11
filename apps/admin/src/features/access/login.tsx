@@ -35,7 +35,11 @@ export function Login({ agent, onLogin }: { agent: boolean; onLogin: (token: str
     <main className="grid min-h-screen place-items-center bg-[#f6f4ef] px-5 py-10">
       <section className="motion-enter w-full max-w-md overflow-hidden rounded-2xl border border-[#e2ddd2] bg-white shadow-[0_18px_48px_rgba(15,33,64,0.12)]">
         <div className="bg-[#0f2140] px-7 py-6 text-white">
-          <img src="/brand/king-cigar-emblem.svg" alt="雪茄码头" className="h-11 w-auto" />
+          <img
+            src="/brand/cigar-wharf-logo.png"
+            alt="CIGAR WHARF · 雪茄码头"
+            className="h-12 w-auto"
+          />
           <p className="mt-3 text-xs font-semibold uppercase tracking-[0.18em] text-[#dcba83]">
             {agent ? "PARTNER WORKSPACE" : "OPERATIONS CONSOLE"}
           </p>
@@ -52,7 +56,7 @@ export function Login({ agent, onLogin }: { agent: boolean; onLogin: (token: str
                 name="email"
                 type="email"
                 autoComplete="email"
-                placeholder="operator@cigarharbor.example"
+                placeholder="operator@cigarwharf.example"
                 required
                 className="ops-input mt-1.5 w-full"
               />

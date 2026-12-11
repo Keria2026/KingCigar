@@ -22,7 +22,7 @@ export function getStoreApiClient() {
 }
 
 export type StoreConfigDTO = components["schemas"]["Config"];
-export type CollectionSummaryDTO = components["schemas"]["CollectionSummary"];
+export type CatalogBrand = components["schemas"]["CatalogBrand"];
 export type ProductCardDTO = components["schemas"]["ProductCard"];
 export type FilterFacetsDTO = components["schemas"]["FilterFacets"];
 export type ProductDetailDTO = components["schemas"]["ProductDetail"];
@@ -46,53 +46,14 @@ export async function fetchStoreConfig(): Promise<StoreConfigDTO | null> {
   }
 }
 
-/** Fetches active catalog collections localized for the active language. */
-export async function fetchCollections(locale: string): Promise<CollectionSummaryDTO[]> {
-  const client = getStoreApiClient();
+export async function fetchBrands(): Promise<CatalogBrand[]> {
   try {
-    const res = await client.GET("/v1/collections", {
-      params: { query: { locale } },
-    });
-    return res.data?.collections ?? [];
+    const result = await getStoreApiClient().GET("/v1/brands");
+    return result.data?.brands ?? [];
   } catch {
     return [];
   }
 }
-
-/** Fetches one collection detail and sorted products. */
-export async function fetchCollectionDetail(
-  slug: string,
-  locale: string,
-  currency: string,
-  sort = "featured",
-): Promise<components["schemas"]["CollectionDetail"] | null> {
-  const client = getStoreApiClient();
-  try {
-    const res = await client.GET("/v1/collections/{slug}", {
-      params: {
-        path: { slug },
-        query: {
-          locale,
-          currency,
-          sort: sort as
-            | "featured"
-            | "best_selling"
-            | "rating_desc"
-            | "alpha_asc"
-            | "alpha_desc"
-            | "price_asc"
-            | "price_desc"
-            | "date_asc"
-            | "date_desc",
-        },
-      },
-    });
-    return res.data ?? null;
-  } catch {
-    return null;
-  }
-}
-
 export interface ProductQueryParams {
   locale: string;
   currency: string;
@@ -100,7 +61,6 @@ export interface ProductQueryParams {
   brand?: string;
   origin?: string;
   vitola?: string;
-  strength?: number;
   onSale?: boolean;
   newOnly?: boolean;
   featured?: boolean;
@@ -124,9 +84,6 @@ export async function fetchProducts(params: ProductQueryParams): Promise<{
           ...(params.brand ? { brand: params.brand } : {}),
           ...(params.origin ? { origin: params.origin } : {}),
           ...(params.vitola ? { vitola: params.vitola } : {}),
-          ...(params.strength !== undefined && params.strength > 0
-            ? { strength: params.strength }
-            : {}),
           ...(params.onSale ? { on_sale: true } : {}),
           ...(params.newOnly ? { new_only: true } : {}),
           ...(params.featured ? { featured: true } : {}),
@@ -134,6 +91,7 @@ export async function fetchProducts(params: ProductQueryParams): Promise<{
             ? {
                 sort: params.sort as
                   | "featured"
+                  | "discount_desc"
                   | "best_selling"
                   | "rating_desc"
                   | "alpha_asc"

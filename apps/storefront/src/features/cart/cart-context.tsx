@@ -14,6 +14,7 @@ import {
 } from "react";
 import type { StoreLocale } from "../../i18n/config";
 import { type CartQuoteDTO, getStoreApiClient } from "../../lib/api";
+import { additionalBundles } from "./cart-stock";
 
 export interface LocalCartItem {
   skuId: number;
@@ -24,6 +25,7 @@ export interface LocalCartItem {
   packagingLabel: string;
   imageKey: string;
   sticksCount: number;
+  availableStock?: number;
 }
 
 interface CartContextValue {
@@ -35,6 +37,7 @@ interface CartContextValue {
   openDrawer: () => void;
   closeDrawer: () => void;
   addItem: (item: LocalCartItem) => void;
+  remainingQuantity: (skuId: number, bundleQty: number, stock?: number) => number;
   updateItemQuantity: (skuId: number, bundleQty: number, quantity: number) => void;
   removeItem: (skuId: number, bundleQty: number) => void;
   clearCart: () => void;
@@ -52,19 +55,38 @@ const WISHLIST_STORAGE_KEY = "king_cigar_wishlist_v1";
 
 const CartContext = createContext<CartContextValue | null>(null);
 
-function readStoredJson<T>(key: string, fallback: T): T {
-  if (typeof window === "undefined") {
-    return fallback;
-  }
+function readStoredArray<T>(key: string, isEntry: (value: unknown) => value is T): T[] {
   try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) {
-      return fallback;
-    }
-    return JSON.parse(raw) as T;
+    const raw = localStorage.getItem(key);
+    const values: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(values) ? values.filter(isEntry) : [];
   } catch {
-    return fallback;
+    return [];
   }
+}
+
+function isCartItem(value: unknown): value is LocalCartItem {
+  if (!value || typeof value !== "object") return false;
+  const item = value as Partial<LocalCartItem>;
+  return (
+    typeof item.skuId === "number" &&
+    Number.isSafeInteger(item.skuId) &&
+    item.skuId > 0 &&
+    typeof item.bundleQty === "number" &&
+    Number.isInteger(item.bundleQty) &&
+    item.bundleQty >= 1 &&
+    item.bundleQty <= 5 &&
+    typeof item.quantity === "number" &&
+    Number.isSafeInteger(item.quantity) &&
+    item.quantity > 0 &&
+    typeof item.productSlug === "string" &&
+    typeof item.title === "string" &&
+    typeof item.imageKey === "string" &&
+    typeof item.packagingLabel === "string" &&
+    typeof item.sticksCount === "number" &&
+    (item.availableStock === undefined ||
+      (Number.isSafeInteger(item.availableStock) && item.availableStock >= 0))
+  );
 }
 
 /** Provides cart items, live backend quote synchronization, and wishlist persistence. */
@@ -81,8 +103,15 @@ export function CartProvider({
   const [isDrawerOpen, setDrawerOpen] = useState(false);
 
   useEffect(() => {
-    setItems(readStoredJson<LocalCartItem[]>(CART_STORAGE_KEY, []));
-    setWishlistSlugs(readStoredJson<string[]>(WISHLIST_STORAGE_KEY, []));
+    setItems(
+      readStoredArray(CART_STORAGE_KEY, isCartItem).map((item) => ({
+        ...item,
+        quantity: Math.min(50, item.quantity),
+      })),
+    );
+    setWishlistSlugs(
+      readStoredArray(WISHLIST_STORAGE_KEY, (entry): entry is string => typeof entry === "string"),
+    );
     setHydrated(true);
   }, []);
 
@@ -114,11 +143,14 @@ export function CartProvider({
         const idx = prev.findIndex(
           (entry) => entry.skuId === incoming.skuId && entry.bundleQty === incoming.bundleQty,
         );
-        if (idx === -1) {
-          return [...prev, incoming];
-        }
+        const quantity = Math.min(
+          incoming.quantity,
+          additionalBundles(prev, incoming.skuId, incoming.bundleQty, incoming.availableStock),
+        );
+        if (quantity <= 0) return prev;
+        if (idx === -1) return [...prev, { ...incoming, quantity }];
         return prev.map((entry, entryIndex) =>
-          entryIndex === idx ? { ...entry, quantity: entry.quantity + incoming.quantity } : entry,
+          entryIndex === idx ? { ...incoming, quantity: entry.quantity + quantity } : entry,
         );
       });
       toast.success(
@@ -153,9 +185,12 @@ export function CartProvider({
       if (quantity <= 0) {
         return prev.filter((entry) => !(entry.skuId === skuId && entry.bundleQty === bundleQty));
       }
-      return prev.map((entry) =>
-        entry.skuId === skuId && entry.bundleQty === bundleQty ? { ...entry, quantity } : entry,
-      );
+      return prev.map((entry) => {
+        if (entry.skuId !== skuId || entry.bundleQty !== bundleQty) return entry;
+        const max =
+          entry.quantity + additionalBundles(prev, skuId, bundleQty, entry.availableStock);
+        return { ...entry, quantity: Math.min(quantity, max) };
+      });
     });
   }, []);
 
@@ -234,6 +269,8 @@ export function CartProvider({
       openDrawer: () => setDrawerOpen(true),
       closeDrawer: () => setDrawerOpen(false),
       addItem,
+      remainingQuantity: (skuId, bundleQty, stock) =>
+        additionalBundles(items, skuId, bundleQty, stock),
       updateItemQuantity,
       removeItem,
       clearCart,

@@ -41,7 +41,7 @@ type CustomersResponse struct {
 // OrdersResponse wraps attributed orders.
 type OrdersResponse struct {
 	Body struct {
-		Orders []AttributedOrder `json:"orders" nullable:"false" doc:"Direct and tier-2 team orders"`
+		Orders []AttributedOrder `json:"orders" nullable:"false" doc:"Direct and downstream team orders"`
 	}
 }
 
@@ -52,16 +52,16 @@ type CommissionsResponse struct {
 	}
 }
 
-// SubAgentsResponse wraps Level-2 sub-agents list.
+// SubAgentsResponse wraps direct sub-agents list.
 type SubAgentsResponse struct {
 	Body struct {
-		SubAgents []SubAgentSummary `json:"sub_agents" nullable:"false" doc:"Level-2 sub-agents under this master partner"`
+		SubAgents []SubAgentSummary `json:"sub_agents" nullable:"false" doc:"direct sub-agents under this master partner"`
 	}
 }
 
-// CreateSubAgentHTTPInput binds partner bearer header and new Level-2 sub-agent payload.
+// CreateSubAgentHTTPInput binds partner bearer header and new direct sub-agent payload.
 type CreateSubAgentHTTPInput struct {
-	Authorization string `header:"Authorization" required:"true" doc:"Level-1 Partner Bearer JWT"`
+	Authorization string `header:"Authorization" required:"true" doc:"Partner Bearer JWT"`
 	Body          CreateSubAgentInput
 }
 
@@ -88,6 +88,7 @@ func NewHandler(svc *Service, authMgr *auth.Manager, log *slog.Logger) *Handler 
 
 // Register mounts /v1/auth/agent/login and /v1/agent/* routes on api.
 func (h *Handler) Register(api huma.API) {
+	h.registerSettlementHistory(api)
 	huma.Register(api, huma.Operation{
 		OperationID: "login-agent",
 		Method:      http.MethodPost,
@@ -116,7 +117,7 @@ func (h *Handler) Register(api huma.API) {
 		OperationID: "list-agent-orders",
 		Method:      http.MethodGet,
 		Path:        "/v1/agent/orders",
-		Summary:     "List orders placed by direct customers and level-2 team",
+		Summary:     "List orders placed by direct customers and downstream team",
 		Tags:        []string{"Partner Agent"},
 	}, h.orders)
 
@@ -124,7 +125,7 @@ func (h *Handler) Register(api huma.API) {
 		OperationID: "list-agent-commissions",
 		Method:      http.MethodGet,
 		Path:        "/v1/agent/commissions",
-		Summary:     "List direct and tier-2 override commission ledger entries",
+		Summary:     "List direct and upstream commission ledger entries",
 		Tags:        []string{"Partner Agent"},
 	}, h.commissions)
 
@@ -132,7 +133,7 @@ func (h *Handler) Register(api huma.API) {
 		OperationID: "list-agent-sub-agents",
 		Method:      http.MethodGet,
 		Path:        "/v1/agent/sub-agents",
-		Summary:     "List level-2 sub-agents under authenticated level-1 partner",
+		Summary:     "List direct sub-agents of the authenticated partner",
 		Tags:        []string{"Partner Agent"},
 	}, h.subAgents)
 
@@ -141,9 +142,26 @@ func (h *Handler) Register(api huma.API) {
 		Method:        http.MethodPost,
 		Path:          "/v1/agent/sub-agents",
 		DefaultStatus: http.StatusCreated,
-		Summary:       "Create a level-2 sub-agent under authenticated level-1 master partner",
+		Summary:       "Create a direct sub-agent under the authenticated partner",
 		Tags:          []string{"Partner Agent"},
 	}, h.createSubAgent)
+
+	huma.Register(api, huma.Operation{OperationID: "set-sub-agent-allocation", Method: http.MethodPatch, Path: "/v1/agent/sub-agents/{id}", Summary: "Allocate a commission rate to a direct sub-agent", Tags: []string{"Partner Agent"}}, func(ctx context.Context, in *struct {
+		AuthHeaderInput
+		ID   int64 `path:"id" minimum:"1"`
+		Body struct {
+			Rate int32 `json:"direct_commission_bps" minimum:"0" maximum:"10000"`
+		}
+	}) (*struct{}, error) {
+		claims, err := h.activeAgent(ctx, in.Authorization)
+		if err != nil {
+			return nil, huma.Error401Unauthorized("partner authentication required")
+		}
+		if err = h.svc.SetChildRate(ctx, claims.Subject, in.ID, in.Body.Rate); err != nil {
+			return nil, h.mapError(ctx, "update child rate", err)
+		}
+		return nil, nil
+	})
 }
 
 func (h *Handler) login(ctx context.Context, in *LoginHTTPInput) (*LoginResponse, error) {

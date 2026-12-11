@@ -1,0 +1,14 @@
+diff --git a/dist/foundation/platform/platform.js b/dist/foundation/platform/platform.js
+index 4631355dec43c64f5a9a337d967bb8c991c8dce1..fb1cca656a1a30864ff3c829e49631737d9dbb42 100644
+--- a/dist/foundation/platform/platform.js
++++ b/dist/foundation/platform/platform.js
+@@ -139,6 +139,9 @@ function formatShortcut(shortcut, apple2 = isApple()) {
+   return `\u2066${text}\u2069`;
+ }
+ function matchesKey(event, key) {
++  if (typeof event.key !== "string" || event.key === "") {
++    return false;
++  }
+   const typed = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+   if (key === "Space") {
+     return typed === " ";

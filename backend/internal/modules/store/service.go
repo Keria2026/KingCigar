@@ -3,6 +3,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -20,6 +21,7 @@ type Repository interface {
 	ListActiveCurrencies(ctx context.Context) ([]sqlcgen.ListActiveCurrenciesRow, error)
 	GetActivePaymentProviderSummary(ctx context.Context) (sqlcgen.GetActivePaymentProviderSummaryRow, error)
 	GetStoreThemeSettings(ctx context.Context) (sqlcgen.StoreThemeSetting, error)
+	GetPublishedStorefrontLayout(ctx context.Context) ([]byte, error)
 }
 
 // ThemeSettings describes dynamic storefront appearance and section controls.
@@ -70,6 +72,7 @@ type Config struct {
 	Currencies            []Currency      `json:"currencies" nullable:"false" doc:"Enabled storefront currencies"`
 	ActivePaymentProvider *PaymentSummary `json:"active_payment_provider,omitempty" doc:"Currently active checkout payment channel"`
 	Theme                 ThemeSettings   `json:"theme" doc:"Storefront theme preset, announcements, and section visibility"`
+	Homepage              HomeLayout      `json:"homepage" doc:"Published homepage visual layout"`
 }
 
 // Service serves storefront localization and currency metadata.
@@ -177,7 +180,7 @@ func (s *Service) GetConfig(ctx context.Context) (Config, error) {
 		}}
 	}
 
-	theme := defaultThemeSettings()
+	theme := DefaultThemeSettings()
 	if themeRow, tErr := s.repo.GetStoreThemeSettings(ctx); tErr == nil {
 		theme = ThemeSettings{
 			ThemePreset:          themeRow.ThemePreset,
@@ -194,6 +197,22 @@ func (s *Service) GetConfig(ctx context.Context) (Config, error) {
 		return Config{}, fmt.Errorf("get store theme settings: %w", tErr)
 	}
 
+	homepage := DefaultHomeLayout(theme)
+	layoutDocument, layoutErr := s.repo.GetPublishedStorefrontLayout(ctx)
+	if layoutErr == nil {
+		var published HomepageRevision
+		if unmarshalErr := json.Unmarshal(layoutDocument, &published); unmarshalErr != nil {
+			return Config{}, fmt.Errorf("decode published storefront layout: %w", unmarshalErr)
+		}
+		if validateErr := ValidateHomepageRevision(published); validateErr != nil {
+			return Config{}, fmt.Errorf("validate published storefront layout: %w", validateErr)
+		}
+		theme = published.Theme
+		homepage = published.Layout
+	} else if !errors.Is(layoutErr, pgx.ErrNoRows) {
+		return Config{}, fmt.Errorf("get published storefront layout: %w", layoutErr)
+	}
+
 	return Config{
 		DefaultLocale:         defaultLocale,
 		DefaultCurrency:       defaultCurrency,
@@ -201,10 +220,12 @@ func (s *Service) GetConfig(ctx context.Context) (Config, error) {
 		Currencies:            currencies,
 		ActivePaymentProvider: activePayment,
 		Theme:                 theme,
+		Homepage:              homepage,
 	}, nil
 }
 
-func defaultThemeSettings() ThemeSettings {
+// DefaultThemeSettings returns the built-in storefront appearance configuration.
+func DefaultThemeSettings() ThemeSettings {
 	return ThemeSettings{
 		ThemePreset:    "classic_navy_gold",
 		TopbarZh:       "自 2005 年起传承瑞士雪茄世家 · 保税直邮中国",
@@ -219,6 +240,7 @@ func defaultThemeSettings() ThemeSettings {
 
 func (s *Service) fallbackConfig() Config {
 	rate := pricing.PPMScale
+	theme := DefaultThemeSettings()
 	return Config{
 		DefaultLocale:   s.defaultLocale,
 		DefaultCurrency: "CNY",
@@ -243,6 +265,7 @@ func (s *Service) fallbackConfig() Config {
 			ProviderType: "hosted_demo",
 			Mode:         "sandbox",
 		},
-		Theme: defaultThemeSettings(),
+		Theme:    theme,
+		Homepage: DefaultHomeLayout(theme),
 	}
 }

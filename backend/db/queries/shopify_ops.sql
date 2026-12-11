@@ -4,7 +4,7 @@ SELECT
     p.slug,
     p.brand,
     p.manufacturer,
-    p.origin_country,
+    o.origin_country,
     p.vitola,
     p.ring_gauge,
     p.strength_level,
@@ -22,6 +22,7 @@ SELECT
     COALESCE(SUM(s.available_stock), 0)::bigint AS total_stock,
     p.updated_at
 FROM products p
+JOIN catalog_brand_origins o ON o.brand = p.brand
 LEFT JOIN product_translations pt_req
     ON pt_req.product_id = p.id AND pt_req.locale = @locale::text
 LEFT JOIN product_translations pt_zh
@@ -36,7 +37,7 @@ WHERE (@status::text = '' OR p.status = @status::text)
       OR p.brand ILIKE '%' || @query::text || '%'
       OR p.slug ILIKE '%' || @query::text || '%'
   )
-GROUP BY p.id, pt_req.title, pt_en.title, pt_zh.title, pt_req.short_description, pt_en.short_description, pt_zh.short_description
+GROUP BY p.id, o.origin_country, pt_req.title, pt_en.title, pt_zh.title, pt_req.short_description, pt_en.short_description, pt_zh.short_description
 ORDER BY p.id ASC;
 
 -- name: InsertAdminProduct :one
@@ -47,7 +48,7 @@ INSERT INTO products (
     aficionado_score, journal_score, primary_image_key, gallery_image_keys,
     is_featured, is_new_arrival, is_active, status, tags
 ) VALUES (
-    @slug, @brand, @manufacturer, UPPER(@origin_country::text), @vitola,
+    @slug, @brand, @manufacturer, 'ZZ', @vitola,
     @length_mm, @diameter_tenths_mm, @ring_gauge, @strength_level,
     @smoking_duration, @wrapper_origin, @binder_origin, @filler_origin,
     @aficionado_score, @journal_score, @primary_image_key, @gallery_image_keys,
@@ -59,7 +60,6 @@ RETURNING id;
 UPDATE products
 SET brand = @brand::text,
     manufacturer = @manufacturer::text,
-    origin_country = UPPER(@origin_country::text),
     vitola = @vitola::text,
     ring_gauge = @ring_gauge::smallint,
     strength_level = @strength_level::smallint,
@@ -80,13 +80,12 @@ WHERE id = @id;
 INSERT INTO product_translations (
     product_id, locale, title, short_description, description, origin_label, terroir_label
 ) VALUES (
-    @product_id, @locale, @title, @short_description, @description, @origin_label, @terroir_label
+    @product_id, @locale, @title, @short_description, @description, '', @terroir_label
 )
 ON CONFLICT (product_id, locale) DO UPDATE SET
     title = EXCLUDED.title,
     short_description = EXCLUDED.short_description,
     description = EXCLUDED.description,
-    origin_label = EXCLUDED.origin_label,
     terroir_label = EXCLUDED.terroir_label;
 
 -- name: BulkUpdateProductStatus :exec
@@ -110,62 +109,6 @@ UPDATE products
 SET tags = array_remove(tags, @tag::text),
     updated_at = NOW()
 WHERE id = ANY(@product_ids::bigint[]);
-
--- name: ListAdminCollections :many
-SELECT
-    c.id,
-    c.slug,
-    c.sort_order,
-    c.is_active,
-    c.collection_type,
-    c.rule_match,
-    c.rules_json,
-    COALESCE(ct_req.title, ct_en.title, ct_zh.title, c.slug) AS title,
-    COALESCE(ct_req.description, ct_en.description, ct_zh.description, '') AS description,
-    COUNT(cp.product_id)::bigint AS product_count
-FROM collections c
-LEFT JOIN collection_translations ct_req
-    ON ct_req.collection_id = c.id AND ct_req.locale = @locale::text
-LEFT JOIN collection_translations ct_zh
-    ON ct_zh.collection_id = c.id AND ct_zh.locale = 'zh'
-LEFT JOIN collection_translations ct_en
-    ON ct_en.collection_id = c.id AND ct_en.locale = 'en'
-LEFT JOIN collection_membership cp ON cp.collection_id = c.id
-GROUP BY c.id, ct_req.title, ct_en.title, ct_zh.title, ct_req.description, ct_en.description, ct_zh.description
-ORDER BY c.sort_order ASC, c.id ASC;
-
--- name: InsertAdminCollection :one
-INSERT INTO collections (slug, sort_order, is_active, collection_type, rule_match, rules_json)
-VALUES (@slug, @sort_order, @is_active, @collection_type, @rule_match, @rules_json)
-RETURNING id;
-
--- name: UpdateAdminCollection :exec
-UPDATE collections
-SET sort_order = @sort_order::int,
-    is_active = @is_active::boolean,
-    collection_type = @collection_type::text,
-    rule_match = @rule_match::text,
-    rules_json = @rules_json::jsonb,
-    updated_at = NOW()
-WHERE id = @id;
-
--- name: UpsertCollectionTranslation :exec
-INSERT INTO collection_translations (collection_id, locale, title, description)
-VALUES (@collection_id, @locale, @title, @description)
-ON CONFLICT (collection_id, locale) DO UPDATE SET
-    title = EXCLUDED.title,
-    description = EXCLUDED.description;
-
--- name: ClearCollectionProducts :exec
-DELETE FROM collection_products WHERE collection_id = @collection_id;
-
--- name: AddCollectionProduct :exec
-INSERT INTO collection_products (collection_id, product_id, position)
-VALUES (@collection_id, @product_id, @position)
-ON CONFLICT (collection_id, product_id) DO UPDATE SET position = EXCLUDED.position;
-
--- name: ListCollectionProductIDs :many
-SELECT product_id FROM collection_membership WHERE collection_id = @collection_id ORDER BY position ASC, product_id ASC;
 
 -- name: ListAdminOrderReturns :many
 SELECT
@@ -384,23 +327,6 @@ WHERE ps.product_id = @product_id;
 
 -- name: DeleteAdminProduct :execrows
 DELETE FROM products
-WHERE id = @id;
-
--- name: GetAdminCollectionForUpdate :one
-SELECT
-    c.id,
-    c.slug,
-    c.collection_type,
-    COALESCE(
-        (SELECT ct.title FROM collection_translations ct WHERE ct.collection_id = c.id AND ct.locale = 'zh' LIMIT 1),
-        c.slug
-    )::text AS title
-FROM collections c
-WHERE c.id = @id
-FOR UPDATE;
-
--- name: DeleteAdminCollection :execrows
-DELETE FROM collections
 WHERE id = @id;
 
 -- name: GetAdminCustomerForUpdate :one

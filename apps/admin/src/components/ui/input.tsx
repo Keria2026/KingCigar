@@ -1,12 +1,19 @@
+import { GlassInput, type GlassInputProps } from "@repo/liquid-glass";
 import { cn } from "@repo/ui";
-import type { InputHTMLAttributes, ReactElement } from "react";
 
 export const ADMIN_INPUT_CLASS = "ops-input w-full";
 
-/** Styled text input aligned with admin navy focus rings. */
-export function Input({
-  className,
-  ...props
-}: InputHTMLAttributes<HTMLInputElement>): ReactElement {
-  return <input className={cn(ADMIN_INPUT_CLASS, className)} {...props} />;
+export function Input({ className, ...props }: GlassInputProps) {
+  return (
+    <GlassInput
+      material="tinted"
+      size="sm"
+      clearable={false}
+      className={cn(
+        "admin-glass-input w-full border border-[#cfc8ba] bg-white text-[#0f2140]",
+        className,
+      )}
+      {...props}
+    />
+  );
 }

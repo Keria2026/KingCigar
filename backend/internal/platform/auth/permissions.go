@@ -19,6 +19,7 @@ type PermissionDefinition struct {
 }
 
 var adminPermissionCatalog = []PermissionDefinition{
+	{Key: "reports:read", GroupKey: "overview", GroupLabel: "工作台总览", Label: "查看经营报表", Description: "查看销售、利润、分销、客户及库存周转数据"},
 	{Key: "overview:read", GroupKey: "overview", GroupLabel: "工作台总览", Label: "查看总览", Description: "查看经营仪表盘 KPI、低库存预警与实时订单流"},
 	{Key: "orders:read", GroupKey: "orders", GroupLabel: "订单与售后", Label: "查看订单与售后", Description: "查看订单明细、收件人信息及退换货售后申请"},
 	{Key: "orders:write", GroupKey: "orders", GroupLabel: "订单与售后", Label: "处理订单与退换", Description: "流转订单履约状态、录入运单号及审批/拒绝退换货"},
@@ -35,7 +36,7 @@ var adminPermissionCatalog = []PermissionDefinition{
 	{Key: "payments:read", GroupKey: "payments", GroupLabel: "支付渠道", Label: "查看支付渠道", Description: "查看已配置的支付网关及状态（密钥脱敏）"},
 	{Key: "payments:write", GroupKey: "payments", GroupLabel: "支付渠道", Label: "配置与切换支付网关", Description: "新增/编辑支付渠道、切换默认网关及连接测试"},
 	{Key: "agents:read", GroupKey: "agents", GroupLabel: "代理与佣金核算", Label: "查看代理业绩与订单利润", Description: "查看代理层级、每单成本毛利、提成分配与佣金流水"},
-	{Key: "agents:write", GroupKey: "agents", GroupLabel: "代理与佣金核算", Label: "创建与编辑代理", Description: "新增一级/二级代理及调整佣金比例与账户状态"},
+	{Key: "agents:write", GroupKey: "agents", GroupLabel: "代理与佣金核算", Label: "创建与编辑代理", Description: "新增各级代理及调整佣金比例与账户状态"},
 	{Key: "commissions:settle", GroupKey: "agents", GroupLabel: "代理与佣金核算", Label: "结算代理佣金", Description: "将待结算佣金登记为已结算付款"},
 	{Key: "audit:read", GroupKey: "governance", GroupLabel: "审计与权限治理", Label: "查看操作记录", Description: "查看后台全量操作审计日志"},
 	{Key: "roles:manage", GroupKey: "governance", GroupLabel: "审计与权限治理", Label: "角色与权限管理", Description: "创建、编辑、删除自定义角色及分配操作权限范围"},
@@ -48,12 +49,15 @@ type adminRouteKey struct {
 }
 
 var adminRoutePermissions = map[adminRouteKey][]string{
+	{http.MethodGet, "/v1/admin/agents/{id}/settlements"}:  {"agents:read", "commissions:settle"},
+	{http.MethodPost, "/v1/admin/agents/{id}/settlements"}: {"commissions:settle"},
 	// Session profile & unified RBAC-scoped command search
 	{http.MethodGet, "/v1/admin/me"}:     {},
 	{http.MethodGet, "/v1/admin/search"}: {},
 
 	// Overview
-	{http.MethodGet, "/v1/admin/overview"}: {"overview:read"},
+	{http.MethodGet, "/v1/admin/reports/operations"}: {"reports:read"},
+	{http.MethodGet, "/v1/admin/overview"}:           {"overview:read"},
 
 	// Orders & RMA returns
 	{http.MethodGet, "/v1/admin/orders"}:                   {"orders:read"},
@@ -64,23 +68,22 @@ var adminRoutePermissions = map[adminRouteKey][]string{
 	{http.MethodPatch, "/v1/admin/returns/{id}"}:           {"orders:write"},
 
 	// Products, Collections, SKUs & Media
-	{http.MethodGet, "/v1/admin/products"}:            {"products:read", "skus:read"},
-	{http.MethodGet, "/v1/admin/products/catalog"}:    {"products:read"},
-	{http.MethodPost, "/v1/admin/products"}:           {"products:write"},
-	{http.MethodPatch, "/v1/admin/products/{id}"}:     {"products:write"},
-	{http.MethodDelete, "/v1/admin/products/{id}"}:    {"products:write"},
-	{http.MethodPost, "/v1/admin/products/bulk"}:      {"products:write"},
-	{http.MethodGet, "/v1/admin/collections"}:         {"products:read", "skus:read"},
-	{http.MethodPost, "/v1/admin/collections"}:        {"products:write"},
-	{http.MethodPatch, "/v1/admin/collections/{id}"}:  {"products:write"},
-	{http.MethodDelete, "/v1/admin/collections/{id}"}: {"products:write"},
-	{http.MethodGet, "/v1/admin/skus"}:                {"skus:read", "products:read"},
-	{http.MethodPost, "/v1/admin/skus"}:               {"skus:write"},
-	{http.MethodPatch, "/v1/admin/skus/{id}"}:         {"skus:write"},
-	{http.MethodPost, "/v1/admin/skus/{id}/stock"}:    {"skus:write"},
-	{http.MethodDelete, "/v1/admin/skus/{id}"}:        {"skus:write"},
-	{http.MethodPost, "/v1/admin/media/presign"}:      {"skus:write", "products:write"},
-	{http.MethodPost, "/v1/admin/media/complete"}:     {"skus:write", "products:write"},
+	{http.MethodGet, "/v1/admin/products"}:         {"products:read", "skus:read"},
+	{http.MethodGet, "/v1/admin/products/catalog"}: {"products:read"},
+	{http.MethodPost, "/v1/admin/products"}:        {"products:write"},
+	{http.MethodPatch, "/v1/admin/products/{id}"}:  {"products:write"},
+	{http.MethodDelete, "/v1/admin/products/{id}"}: {"products:write"},
+	{http.MethodPost, "/v1/admin/products/bulk"}:   {"products:write"},
+	{http.MethodGet, "/v1/admin/brands"}:           {"skus:read", "products:read"},
+	{http.MethodPatch, "/v1/admin/brands"}:         {"skus:write"},
+	{http.MethodPost, "/v1/admin/brands"}:          {"skus:write"},
+	{http.MethodGet, "/v1/admin/skus"}:             {"skus:read", "products:read"},
+	{http.MethodPost, "/v1/admin/skus"}:            {"skus:write"},
+	{http.MethodPatch, "/v1/admin/skus/{id}"}:      {"skus:write"},
+	{http.MethodPost, "/v1/admin/skus/{id}/stock"}: {"skus:write"},
+	{http.MethodDelete, "/v1/admin/skus/{id}"}:     {"skus:write"},
+	{http.MethodPost, "/v1/admin/media/presign"}:   {"skus:write", "products:write", "storefront:write"},
+	{http.MethodPost, "/v1/admin/media/complete"}:  {"skus:write", "products:write", "storefront:write"},
 
 	// Customers CRM
 	{http.MethodGet, "/v1/admin/customers"}:         {"customers:read"},
@@ -93,14 +96,14 @@ var adminRoutePermissions = map[adminRouteKey][]string{
 	{http.MethodPost, "/v1/admin/discounts"}:        {"marketing:write"},
 	{http.MethodPatch, "/v1/admin/discounts/{id}"}:  {"marketing:write"},
 	{http.MethodDelete, "/v1/admin/discounts/{id}"}: {"marketing:write"},
-	{http.MethodGet, "/v1/admin/campaigns"}:         {"marketing:read"},
-	{http.MethodPost, "/v1/admin/campaigns"}:        {"marketing:write"},
-	{http.MethodPatch, "/v1/admin/campaigns/{id}"}:  {"marketing:write"},
-	{http.MethodDelete, "/v1/admin/campaigns/{id}"}: {"marketing:write"},
 
 	// Storefront & Sales Channels
 	{http.MethodGet, "/v1/admin/storefront/settings"}:                 {"storefront:read"},
 	{http.MethodPut, "/v1/admin/storefront/settings"}:                 {"storefront:write"},
+	{http.MethodGet, "/v1/admin/storefront/homepage"}:                 {"storefront:read"},
+	{http.MethodPut, "/v1/admin/storefront/homepage"}:                 {"storefront:write"},
+	{http.MethodPost, "/v1/admin/storefront/homepage/publish"}:        {"storefront:write"},
+	{http.MethodPost, "/v1/admin/storefront/homepage/reset"}:          {"storefront:write"},
 	{http.MethodGet, "/v1/admin/storefront/pages/{locale}/{slug}"}:    {"storefront:read"},
 	{http.MethodPut, "/v1/admin/storefront/pages/{locale}/{slug}"}:    {"storefront:write"},
 	{http.MethodDelete, "/v1/admin/storefront/pages/{locale}/{slug}"}: {"storefront:write"},

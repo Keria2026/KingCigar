@@ -28,6 +28,9 @@ type Config struct {
 	SMTPHost             string
 	SMTPPort             int
 	SMTPFrom             string
+	SMTPUsername         string
+	SMTPPassword         string
+	SMTPImplicitTLS      bool
 	DefaultLocale        string
 	DefaultCurrency      string
 	WebhookSecret        string
@@ -51,6 +54,11 @@ func Load() (Config, error) {
 	smtpPort, err := parsePort(envOrDefault("SMTP_PORT", "11025"), "SMTP_PORT")
 	if err != nil {
 		return Config{}, err
+	}
+
+	smtpImplicitTLS, err := strconv.ParseBool(envOrDefault("SMTP_IMPLICIT_TLS", "false"))
+	if err != nil {
+		return Config{}, fmt.Errorf("invalid SMTP_IMPLICIT_TLS: %w", err)
 	}
 
 	mediaUploads, err := strconv.ParseBool(envOrDefault("MEDIA_UPLOADS_ENABLED", "true"))
@@ -87,7 +95,10 @@ func Load() (Config, error) {
 		MediaUploads:         mediaUploads,
 		SMTPHost:             envOrDefault("SMTP_HOST", "localhost"),
 		SMTPPort:             smtpPort,
-		SMTPFrom:             envOrDefault("SMTP_FROM", "concierge@cigarharbor.example"),
+		SMTPFrom:             envOrDefault("SMTP_FROM", "concierge@cigarwharf.example"),
+		SMTPUsername:         strings.TrimSpace(os.Getenv("SMTP_USERNAME")),
+		SMTPPassword:         os.Getenv("SMTP_PASSWORD"),
+		SMTPImplicitTLS:      smtpImplicitTLS,
 		DefaultLocale:        envOrDefault("DEFAULT_LOCALE", "zh"),
 		DefaultCurrency:      strings.ToUpper(envOrDefault("DEFAULT_CURRENCY", "CNY")),
 		WebhookSecret:        envOrDefault("WEBHOOK_SECRET", "dev_king_cigar_webhook_secret_change_me"),
@@ -108,6 +119,13 @@ func (c Config) validate() error {
 	case "development", "staging", "production":
 	default:
 		return fmt.Errorf("invalid APP_ENV %q: must be development, staging, or production", c.AppEnv)
+	}
+
+	if (c.SMTPUsername == "") != (c.SMTPPassword == "") {
+		return errors.New("SMTP_USERNAME and SMTP_PASSWORD must be set together")
+	}
+	if c.SMTPUsername != "" && !c.SMTPImplicitTLS {
+		return errors.New("SMTP authentication requires SMTP_IMPLICIT_TLS=true")
 	}
 
 	if c.DatabaseURL == "" {

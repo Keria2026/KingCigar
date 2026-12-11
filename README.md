@@ -36,4 +36,4 @@ make dev
 
 管理后台默认入口为 `http://localhost:5175/`。在本地 `.env` 中设置独立的 `PRIMARY_ADMIN_PASSWORD`（12–72 字节），API 启动时会为 `admin@cigarharbor.example` 配置该密码。管理员在「代理与佣金」创建代理账号。代理从 `http://localhost:5175/partner` 登录，复制带 `?ref=` 的商城推广链接。一级代理可创建二级代理。
 
-启用营销渠道后，商城可按受支持的 `utm_source` 或有效活动的 `utm_campaign` 归因，并通过相同的 SKU 库存下单。线下 POS、社媒或承运商的外部接口需要按服务商接入。
+启用营销渠道后，商城可按受支持的 `utm_source`  归因，并通过相同的 SKU 库存下单。线下 POS、社媒或承运商的外部接口需要按服务商接入。

@@ -5,8 +5,10 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/king-cigar/backend/internal/platform/auth"
 )
 
 // PresignHTTPInput wraps PresignInput for Huma JSON body binding.
@@ -66,6 +68,9 @@ func (h *Handler) Register(api huma.API) {
 }
 
 func (h *Handler) presignUpload(ctx context.Context, in *PresignHTTPInput) (*PresignResponse, error) {
+	if !canUploadTo(ctx, strings.EqualFold(strings.TrimSpace(in.Body.Scope), "storefront")) {
+		return nil, huma.Error403Forbidden("insufficient media scope permissions")
+	}
 	res, err := h.svc.PresignUpload(ctx, in.Body)
 	if err != nil {
 		return nil, h.mapError(ctx, "presign media upload failed", err)
@@ -74,11 +79,27 @@ func (h *Handler) presignUpload(ctx context.Context, in *PresignHTTPInput) (*Pre
 }
 
 func (h *Handler) completeUpload(ctx context.Context, in *CompleteHTTPInput) (*AssetResponse, error) {
+	key := strings.TrimLeft(strings.TrimSpace(in.Body.ObjectKey), "/")
+	if !canUploadTo(ctx, strings.HasPrefix(key, "uploads/storefront/")) {
+		return nil, huma.Error403Forbidden("insufficient media scope permissions")
+	}
 	asset, err := h.svc.CompleteUpload(ctx, in.Body)
 	if err != nil {
 		return nil, h.mapError(ctx, "complete media upload failed", err)
 	}
 	return &AssetResponse{Body: asset}, nil
+}
+
+func canUploadTo(ctx context.Context, storefront bool) bool {
+	claims, ok := auth.ClaimsFromContext(ctx)
+	if !ok {
+		return false
+	}
+	permissions := []string{"skus:write", "products:write"}
+	if storefront {
+		permissions = []string{"storefront:write"}
+	}
+	return auth.HasAnyPermission(claims.IsSuperAdmin, claims.Permissions, permissions)
 }
 
 func (h *Handler) mapError(ctx context.Context, logMsg string, err error) error {

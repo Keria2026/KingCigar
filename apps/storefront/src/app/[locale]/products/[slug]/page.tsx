@@ -7,7 +7,6 @@ import { PDPAssuranceAccordion } from "../../../../features/catalog/pdp-assuranc
 import { ProductBuyBox } from "../../../../features/catalog/product-buy-box";
 import { ProductCard } from "../../../../features/catalog/product-card";
 import { ProductGallery } from "../../../../features/catalog/product-gallery";
-import { StrengthDots } from "../../../../features/catalog/strength-dots";
 import { getDictionary, isSupportedLocale } from "../../../../i18n/config";
 import { fetchProductDetail } from "../../../../lib/api";
 import { BRAND_CONFIG } from "../../../../lib/brand";
@@ -58,11 +57,12 @@ export default async function ProductDetailPage({
     notFound();
   }
 
-  const defaultSku = product.skus.find((sku) => sku.is_default) ?? product.skus[0];
+  const defaultSku = product.skus[0];
   const allImageKeys = [
-    product.primary_image_key,
-    ...product.gallery_image_keys,
-    ...product.skus.flatMap((sku) => [sku.image_key, ...sku.gallery_image_keys]),
+    defaultSku?.image_key || product.primary_image_key,
+    ...(defaultSku?.gallery_image_keys.length
+      ? defaultSku.gallery_image_keys
+      : product.gallery_image_keys),
   ];
 
   const jsonLd = serializeJsonLd(
@@ -85,13 +85,16 @@ export default async function ProductDetailPage({
     }),
   );
 
-  // Exact 14-row Mister Cigar PDP technical specifications table
-  const packagingSummary = product.skus.map((sku) => sku.packaging_label).join(" / ");
-  const specRows: Array<{ label: string; value: string; strengthDots?: number }> = [
-    { label: copy.pdp.specRows.originCountry, value: product.origin_country },
+  // Exact Mister Cigar PDP technical specifications table
+  const packagingSummary = defaultSku?.packaging_label ?? "";
+  const specRows: Array<{ label: string; value: string }> = [
+    {
+      label: copy.pdp.specRows.originCountry,
+      value: product.origin_label,
+    },
     { label: copy.pdp.specRows.manufacturer, value: product.manufacturer },
     { label: copy.pdp.specRows.brand, value: product.brand },
-    { label: copy.pdp.specRows.packaging, value: packagingSummary || product.origin_label },
+    { label: copy.pdp.specRows.packaging, value: packagingSummary },
     { label: copy.pdp.specRows.wrapper, value: product.wrapper_origin },
     { label: copy.pdp.specRows.binder, value: product.binder_origin },
     { label: copy.pdp.specRows.filler, value: product.filler_origin },
@@ -104,11 +107,6 @@ export default async function ProductDetailPage({
       label: copy.pdp.specRows.diameterMm,
       value:
         product.diameter_tenths_mm > 0 ? `${formatTenths(product.diameter_tenths_mm)} mm` : "—",
-    },
-    {
-      label: copy.pdp.specRows.strength,
-      value: product.strength_level > 0 ? `${product.strength_level} / 5` : "—",
-      strengthDots: product.strength_level,
     },
     { label: copy.pdp.specRows.terroir, value: product.terroir_label },
     { label: copy.pdp.specRows.duration, value: product.smoking_duration || "—" },
@@ -144,8 +142,8 @@ export default async function ProductDetailPage({
         </nav>
 
         {/* Top Two-Column PDP Showcase */}
-        <div className="grid gap-10 lg:grid-cols-12">
-          <div className="lg:col-span-6">
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
+          <div className="min-w-0 lg:col-span-6">
             <ProductGallery
               title={product.title}
               imageKeys={allImageKeys}
@@ -154,9 +152,9 @@ export default async function ProductDetailPage({
             />
           </div>
 
-          <div className="lg:col-span-6">
+          <div className="min-w-0 lg:col-span-6">
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#7c6131]">
-              {product.origin_label} · {product.brand}
+              {[product.origin_label, product.brand].filter(Boolean).join(" · ")}
             </p>
             <h1 className="mt-2 font-serif text-3xl font-semibold leading-tight text-[#0f2140] sm:text-4xl">
               {product.title}
@@ -197,7 +195,7 @@ export default async function ProductDetailPage({
           </div>
         </div>
 
-        {/* Lower Details: 14-Row Specification Table + Tasting Notes */}
+        {/* Lower Details: Specification Table + Tasting Notes */}
         <section className="mt-14 grid gap-10 border-t border-[#e5e1d8] pt-10 lg:grid-cols-12">
           <div className="lg:col-span-6">
             <h2 className="mb-4 font-serif text-2xl font-semibold text-[#0f2140]">
@@ -206,40 +204,37 @@ export default async function ProductDetailPage({
             <div className="overflow-hidden rounded-xl border border-[#e5e1d8]">
               <table className="w-full text-left text-sm">
                 <tbody>
-                  {specRows.map((row, idx) => (
-                    <tr key={row.label} className={idx % 2 === 0 ? "bg-[#faf8f4]" : "bg-white"}>
-                      <th
-                        scope="row"
-                        className="w-2/5 border-b border-[#ece8df] px-4 py-3 font-semibold text-[#0f2140]"
-                      >
-                        {row.label}
-                      </th>
-                      <td className="border-b border-[#ece8df] px-4 py-3 text-slate-700">
-                        {row.strengthDots !== undefined && row.strengthDots > 0 ? (
-                          <div className="flex items-center gap-2.5">
-                            <StrengthDots level={row.strengthDots} label={row.label} />
-                            <span className="text-xs font-semibold tabular-nums">{row.value}</span>
-                          </div>
-                        ) : (
-                          row.value || "—"
-                        )}
-                      </td>
-                    </tr>
-                  ))}
+                  {specRows
+                    .filter((row) => row.value && row.value !== "—")
+                    .map((row, idx) => (
+                      <tr key={row.label} className={idx % 2 === 0 ? "bg-[#faf8f4]" : "bg-white"}>
+                        <th
+                          scope="row"
+                          className="w-2/5 border-b border-[#ece8df] px-4 py-3 font-semibold text-[#0f2140]"
+                        >
+                          {row.label}
+                        </th>
+                        <td className="border-b border-[#ece8df] px-4 py-3 text-slate-700">
+                          {row.value}
+                        </td>
+                      </tr>
+                    ))}
                 </tbody>
               </table>
             </div>
           </div>
 
           <div className="space-y-8 lg:col-span-6">
-            <div>
-              <h2 className="mb-3 font-serif text-2xl font-semibold text-[#0f2140]">
-                {copy.pdp.tastingHeading}
-              </h2>
-              <div className="rounded-xl border border-[#e5e1d8] bg-[#faf8f4] p-6 text-sm leading-7 text-slate-700">
-                {product.description}
+            {product.description && (
+              <div>
+                <h2 className="mb-3 font-serif text-2xl font-semibold text-[#0f2140]">
+                  {copy.pdp.tastingHeading}
+                </h2>
+                <div className="rounded-xl border border-[#e5e1d8] bg-[#faf8f4] p-6 text-sm leading-7 text-slate-700">
+                  {product.description}
+                </div>
               </div>
-            </div>
+            )}
 
             <PDPAssuranceAccordion locale={locale} />
 

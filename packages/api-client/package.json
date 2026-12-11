@@ -4,7 +4,11 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./storefront-fields": "./src/storefront-fields.ts",
+    "./footer": "./src/footer.ts",
+    "./storefront-canvas": "./src/storefront-canvas.ts",
+    "./navigation": "./src/navigation.ts"
   },
   "scripts": {
     "gen": "bunx openapi-typescript ../../contracts/openapi.json -o src/schema.d.ts",

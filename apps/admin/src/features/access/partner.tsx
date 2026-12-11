@@ -12,7 +12,12 @@ import { ORDER_STATUS_BADGES, statusLabel } from "../../lib/badges";
 import { ActionForm, requireSuccess } from "../operations/action-form";
 import { QueryResult } from "../operations/query-result";
 import { WorkspaceTable } from "../operations/table";
-import { AgentFields, readAgentFields } from "./agent-fields";
+import {
+  AgentFields,
+  CommissionRateField,
+  readAgentFields,
+  readCommissionRate,
+} from "./agent-fields";
 import { Login } from "./login";
 import { agentTokenKey } from "./session";
 
@@ -70,12 +75,24 @@ function PartnerWorkspace({ token, signOut }: { token: string; signOut: () => vo
       return result.data.commissions;
     },
   });
+  const [historyPages, setHistoryPages] = useState<number[]>([0]);
+  const history = useQuery({
+    queryKey: ["partner", token, "settlements", historyPages.at(-1)],
+    enabled: section === "commissions",
+    queryFn: async () => {
+      const res = await adminApiClient.GET("/v1/agent/settlements", {
+        params: { ...params, query: { before: historyPages.at(-1) } },
+      });
+      if (!res.data) throw Error(res.error?.detail ?? "无法读取付款记录");
+      return res.data;
+    },
+  });
   const team = useQuery({
     queryKey: ["partner", token, "team"],
-    enabled: section === "team" && overview.data?.agent.level === 1,
+    enabled: section === "team" && !!overview.data,
     queryFn: async () => {
       const result = await adminApiClient.GET("/v1/agent/sub-agents", { params });
-      if (!result.data) throw new Error(result.error?.detail ?? "无法加载二级代理。");
+      if (!result.data) throw new Error(result.error?.detail ?? "无法加载下级代理。");
       return result.data.sub_agents;
     },
   });
@@ -83,9 +100,7 @@ function PartnerWorkspace({ token, signOut }: { token: string; signOut: () => vo
   const tabOptions = [
     { value: "orders" as const, label: "客户订单" },
     { value: "commissions" as const, label: "佣金明细" },
-    ...(overview.data?.agent.level === 1
-      ? [{ value: "team" as const, label: "二级代理团队" }]
-      : []),
+    { value: "team" as const, label: "直属下级" },
   ];
 
   return (
@@ -94,7 +109,11 @@ function PartnerWorkspace({ token, signOut }: { token: string; signOut: () => vo
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <span className="rounded-lg bg-[#0f2140] px-2.5 py-1.5">
-              <img src="/brand/king-cigar-emblem.svg" alt="雪茄码头" className="h-6 w-auto" />
+              <img
+                src="/brand/cigar-wharf-logo.png"
+                alt="CIGAR WHARF · 雪茄码头"
+                className="h-8 w-auto"
+              />
             </span>
             <div>
               <div className="flex flex-wrap items-center gap-2.5">
@@ -131,7 +150,7 @@ function PartnerWorkspace({ token, signOut }: { token: string; signOut: () => vo
                   <div className="flex flex-wrap items-center gap-2.5">
                     <h2 className="text-lg font-bold text-[#0f2140]">{agent.display_name}</h2>
                     <Badge className="border-[#dcba83] bg-[#fdfaf3] text-[#7c6131]">
-                      {agent.level === 1 ? "一级代理" : "二级代理"}
+                      第 {agent.level} 级代理 · 分佣额度 {agent.direct_commission_bps / 100}%
                     </Badge>
                     <Badge className="border-stone-200 bg-stone-50 text-slate-700 font-mono">
                       {agent.agent_code}
@@ -211,13 +230,13 @@ function PartnerWorkspace({ token, signOut }: { token: string; signOut: () => vo
             options={tabOptions}
           />
 
-          {section === "team" && overview.data?.agent.level === 1 ? (
+          {section === "team" && overview.data ? (
             <ActionDialog
-              title="创建二级代理"
+              title="创建下级代理"
               label={
                 <>
                   <UserPlus className="h-4 w-4" aria-hidden="true" />
-                  <span>创建二级代理</span>
+                  <span>创建下级代理</span>
                 </>
               }
               variant="primary"
@@ -237,7 +256,7 @@ function PartnerWorkspace({ token, signOut }: { token: string; signOut: () => vo
                     );
                   }}
                 >
-                  <AgentFields />
+                  <AgentFields maxBps={overview.data.agent.direct_commission_bps} />
                 </ActionForm>
               )}
             </ActionDialog>
@@ -297,6 +316,47 @@ function PartnerWorkspace({ token, signOut }: { token: string; signOut: () => vo
             </QueryResult>
           )}
           {section === "commissions" && (
+            <section className="space-y-3">
+              <h2 className="text-lg font-semibold">我的付款记录</h2>
+              <QueryResult query={history}>
+                {(data) => (
+                  <>
+                    <WorkspaceTable
+                      rows={data.history}
+                      rowKey={(r) => r.id}
+                      columns={[
+                        { label: "结算周期", cell: (r) => `${r.start_day} — ${r.end_day}` },
+                        { label: "付款日", cell: (r) => r.paid_day },
+                        {
+                          label: "实付金额",
+                          align: "right",
+                          cell: (r) => formatMinorAmount(r.amount_minor, "CNY", "zh"),
+                        },
+                        { label: "结算单号", cell: (r) => `#${r.id}` },
+                      ]}
+                    />
+                    {(data.next > 0 || historyPages.length > 1) && (
+                      <div className="flex gap-2">
+                        <Button
+                          disabled={historyPages.length === 1}
+                          onClick={() => setHistoryPages((p) => p.slice(0, -1))}
+                        >
+                          上一页
+                        </Button>
+                        <Button
+                          disabled={!data.next}
+                          onClick={() => setHistoryPages((p) => [...p, data.next])}
+                        >
+                          下一页
+                        </Button>
+                      </div>
+                    )}
+                  </>
+                )}
+              </QueryResult>
+            </section>
+          )}
+          {section === "commissions" && (
             <QueryResult query={commissions}>
               {(rows) => (
                 <WorkspaceTable
@@ -316,7 +376,12 @@ function PartnerWorkspace({ token, signOut }: { token: string; signOut: () => vo
                     },
                     {
                       label: "类型",
-                      cell: (r) => (r.commission_type === "direct" ? "直属佣金" : "二级佣金"),
+                      cell: (r) =>
+                        r.commission_type === "direct"
+                          ? "直属佣金"
+                          : r.commission_type === "tier2_override"
+                            ? "历史二级返佣"
+                            : "级差佣金",
                     },
                     {
                       label: "金额 (CNY)",
@@ -325,6 +390,9 @@ function PartnerWorkspace({ token, signOut }: { token: string; signOut: () => vo
                       cell: (r) => (
                         <span className="font-semibold">
                           {formatMinorAmount(r.commission_cny_minor, "CNY", "zh")}
+                          <small className="block text-slate-600">
+                            已付 {formatMinorAmount(r.paid_cny_minor, "CNY", "zh")}
+                          </small>
                         </span>
                       ),
                     },
@@ -332,7 +400,9 @@ function PartnerWorkspace({ token, signOut }: { token: string; signOut: () => vo
                       label: "状态",
                       cell: (r) => (
                         <Badge className="border-[#e2ddd2] bg-[#faf8f4] text-[#0f2140]">
-                          {statusLabel(r.status)}
+                          {r.status === "available" && r.paid_cny_minor > 0
+                            ? "部分已付"
+                            : statusLabel(r.status)}
                         </Badge>
                       ),
                     },
@@ -356,6 +426,40 @@ function PartnerWorkspace({ token, signOut }: { token: string; signOut: () => vo
                     {
                       label: "推广码",
                       cell: (r) => <span className="font-mono text-xs">{r.agent_code}</span>,
+                    },
+                    {
+                      label: "分佣额度",
+                      cell: (r) => (
+                        <ActionDialog
+                          title={`调整 ${r.display_name} 的分佣额度`}
+                          label={`${r.direct_commission_bps / 100}% · 调整`}
+                        >
+                          {(close) => (
+                            <ActionForm
+                              label="保存比例"
+                              onSuccess={close}
+                              refresh={team.refetch}
+                              action={async (form) => {
+                                requireSuccess(
+                                  await adminApiClient.PATCH("/v1/agent/sub-agents/{id}", {
+                                    params: { ...params, path: { id: r.id } },
+                                    body: {
+                                      direct_commission_bps: readCommissionRate(form, "rate"),
+                                    },
+                                  }),
+                                );
+                              }}
+                            >
+                              <CommissionRateField
+                                name="rate"
+                                label="下级分佣额度"
+                                basisPoints={r.direct_commission_bps}
+                                max={(overview.data?.agent.direct_commission_bps ?? 0) / 100}
+                              />
+                            </ActionForm>
+                          )}
+                        </ActionDialog>
+                      ),
                     },
                     {
                       label: "客户数",

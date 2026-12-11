@@ -23,6 +23,8 @@ export interface StorefrontCopy {
   nav: {
     cigars: string;
     shopAll: string;
+    deals: string;
+    arrivals: string;
     journal: string;
     haitaoGuide: string;
   };
@@ -67,7 +69,6 @@ export interface StorefrontCopy {
     viewDetails: string;
     aficionadoShort: string;
     journalShort: string;
-    strengthLabel: string;
     sticksUnit: string;
   };
   shop: {
@@ -81,7 +82,6 @@ export interface StorefrontCopy {
     originLabel: string;
     brandLabel: string;
     vitolaLabel: string;
-    strengthLabel: string;
     onSaleOnly: string;
     newOnlyLabel: string;
     sortLabel: string;
@@ -97,6 +97,8 @@ export interface StorefrontCopy {
     selectPackaging: string;
     selectBundleTier: string;
     quantityLabel: string;
+    decreaseQuantity: string;
+    increaseQuantity: string;
     addToCart: string;
     addedFeedback: string;
     saveBadgePrefix: string;
@@ -119,7 +121,6 @@ export interface StorefrontCopy {
       vitola: string;
       lengthMm: string;
       diameterMm: string;
-      strength: string;
       terroir: string;
       duration: string;
       ringGauge: string;

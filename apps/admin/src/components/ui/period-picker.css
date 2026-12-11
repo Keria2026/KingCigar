@@ -1,0 +1,205 @@
+.period-picker {
+  min-width: 0;
+}
+.period-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  max-width: 100%;
+  border: 1px solid var(--admin-control-border);
+  border-radius: 999px;
+  padding: 0.375rem 0.875rem;
+  background: white;
+  color: #142b43;
+  font-size: 0.875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.period-trigger svg {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+}
+.period-trigger[aria-expanded="true"] .period-chevron {
+  rotate: 180deg;
+}
+.period-popover {
+  z-index: 110;
+  display: flex;
+  flex-direction: column;
+  width: min(21rem, calc(100vw - 1rem));
+  max-height: min(calc(100dvh - 1rem), var(--available-height, 100dvh));
+  color: #152b42;
+  font-variant-numeric: tabular-nums;
+}
+.period-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-height: 0;
+  border: 1px solid var(--admin-border);
+  border-radius: 1rem;
+  background: white;
+  box-shadow: 0 10px 32px #172d4724;
+  padding: 0.875rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* The positioner stays still while its sheet moves toward or away from the trigger. */
+@media (prefers-reduced-motion: no-preference) {
+  .period-popover {
+    --period-enter-offset: -4px;
+    transition: opacity 140ms ease-out;
+  }
+  .period-popover[data-side="top"] {
+    --period-enter-offset: 4px;
+  }
+  .period-sheet {
+    transition: transform 140ms var(--motion-ease-out);
+  }
+  .period-popover:is([data-starting-style], [data-ending-style]) {
+    opacity: 0;
+  }
+  .period-popover:is([data-starting-style], [data-ending-style]) .period-sheet {
+    transform: translateY(var(--period-enter-offset));
+  }
+  .period-popover[data-ending-style],
+  .period-popover[data-ending-style] .period-sheet {
+    transition-duration: 80ms;
+    transition-timing-function: ease-in;
+  }
+  .period-chevron {
+    transition: rotate 120ms var(--motion-ease-out);
+  }
+}
+.period-popover-head,
+.period-calendar-nav,
+.period-shortcuts,
+.period-selects {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.period-popover-head,
+.period-calendar-nav {
+  justify-content: space-between;
+}
+.period-popover-head h2 {
+  font-size: 1rem;
+  font-weight: 700;
+}
+.period-popover-head button {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: #f3f2ee;
+  color: #475369;
+  cursor: pointer;
+}
+.period-calendar-nav {
+  padding-bottom: 0.45rem;
+}
+.period-calendar-nav button,
+.period-selects select,
+.period-months button,
+.period-shortcuts button {
+  border: 1px solid #ddd8cd;
+  border-radius: 0.6rem;
+  background: #faf9f6;
+  color: #20344b;
+  cursor: pointer;
+}
+.period-calendar-nav button {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+}
+.period-calendar-nav svg {
+  width: 1rem;
+}
+.period-selects select {
+  padding: 0.25rem;
+  font-size: 0.88rem;
+}
+.period-months {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.4rem;
+}
+.period-months button {
+  min-height: 2.35rem;
+}
+.period-shortcuts {
+  border-top: 1px solid #e4e0d6;
+  padding-top: 0.65rem;
+}
+.period-shortcuts button {
+  padding: 0.3rem 0.8rem;
+  font-size: 0.85rem;
+}
+.period-grid {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0 2px;
+  text-align: center;
+  font-size: 0.9rem;
+}
+.period-grid th {
+  padding-block: 0.35rem;
+  color: #606a75;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.period-grid td {
+  height: 2.35rem;
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+.period-grid td[data-outside] {
+  color: #5c6471;
+}
+.period-grid td[data-today] {
+  text-decoration: underline;
+  text-underline-offset: 0.25rem;
+  font-weight: 700;
+}
+.period-grid td[data-in-period] {
+  border-radius: 0;
+  background: #e5edf2;
+}
+.period-grid:where([data-week]) td:first-child {
+  border-radius: 0.55rem 0 0 0.55rem;
+}
+.period-grid:where([data-week]) td:last-child {
+  border-radius: 0 0.55rem 0.55rem 0;
+}
+.period-grid:where(:not([data-week])) td[data-selected],
+.period-months button[aria-pressed="true"] {
+  background: #19324e;
+  color: #fff;
+  font-weight: 700;
+}
+.period-grid td[aria-disabled="true"],
+.period-popover button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+.period-grid td:focus-visible,
+.period-popover :is(button, select):focus-visible {
+  outline: 2px solid #825e26;
+  outline-offset: -2px;
+}
+.period-grid td:where(:not([aria-disabled="true"], [data-selected])):hover,
+.period-grid[data-week]
+  tr:has(td:where(:not([aria-disabled="true"], [data-selected])):hover)
+  td:where(:not([aria-disabled="true"], [data-selected])) {
+  background: #e3eaf0;
+}

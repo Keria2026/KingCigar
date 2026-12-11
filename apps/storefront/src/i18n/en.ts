@@ -1,3 +1,5 @@
+import { FOOTER_TEXT } from "@repo/api-client/footer";
+import { NAVIGATION_TEXT } from "@repo/api-client/navigation";
 import type { StorefrontCopy } from "./types";
 
 export const EN_COPY: StorefrontCopy = {
@@ -11,8 +13,7 @@ export const EN_COPY: StorefrontCopy = {
   cartLabel: "Cart",
   emptyCartHint: "Swiss bonded dispatch with complimentary 69% Boveda pack",
   nav: {
-    cigars: "Cigars",
-    shopAll: "Shop All",
+    ...NAVIGATION_TEXT.en,
     journal: "Cigar Journal",
     haitaoGuide: "Bonded Dispatch",
   },
@@ -31,7 +32,7 @@ export const EN_COPY: StorefrontCopy = {
       ctaLabel: "Shop Sangre de Toro",
       ctaHref: "/products/arturo-fuente-don-carlos-sangre-de-toro-robusto",
       secondaryCtaLabel: "Explore Dominican Cigars",
-      secondaryCtaHref: "/collections/dominican-cigars",
+      secondaryCtaHref: "/shop?origin=DO",
       imageKey: "hero/sangre-de-toro.svg",
     },
     {
@@ -53,7 +54,7 @@ export const EN_COPY: StorefrontCopy = {
       subheadline:
         "Guaranteed factory seals and verifiable barcoded Habanos authenticity stickers sourced from Intertabak AG.",
       ctaLabel: "Discover Cuban Cigars",
-      ctaHref: "/collections/cuban-cigars",
+      ctaHref: "/shop?origin=CU",
       secondaryCtaLabel: "View Cohiba Behike 52",
       secondaryCtaHref: "/products/cohiba-behike-bhk-52",
       imageKey: "hero/habanos-heritage.svg",
@@ -80,10 +81,10 @@ export const EN_COPY: StorefrontCopy = {
     },
   ],
   editorial: {
-    eyebrow: "GENEVA CIGAR HOUSE · EST. 2005",
+    eyebrow: "CIGAR WHARF · EST. 2005",
     title: "Buy Fine Authentic Cigars",
     lead: "Every cigar leaves our Geneva bonded climate vault inspected for wrapper oil, construction, and official tax/import seals.",
-    body: "From official Intertabak AG Habanos allocations to Basel Davidoff releases and limited Chateau de la Fuente runs, 雪茄码头 pairs Swiss storage discipline with seamless direct dispatch and integer minor-unit pricing clarity.",
+    body: "From official Intertabak AG Habanos allocations to Basel Davidoff releases and limited Chateau de la Fuente runs, CIGAR WHARF pairs Swiss storage discipline with seamless direct dispatch and integer minor-unit pricing clarity.",
     ctaLabel: "Read Our Authenticity Guarantee",
     ctaHref: "/pages/authenticity",
     guarantees: [
@@ -129,7 +130,6 @@ export const EN_COPY: StorefrontCopy = {
     viewDetails: "View Cigar",
     aficionadoShort: "CA",
     journalShort: "CJ",
-    strengthLabel: "Strength",
     sticksUnit: "sticks",
   },
   shop: {
@@ -143,15 +143,15 @@ export const EN_COPY: StorefrontCopy = {
     originLabel: "Origin Country",
     brandLabel: "Brand",
     vitolaLabel: "Vitola",
-    strengthLabel: "Strength",
     onSaleOnly: "On Sale Only",
-    newOnlyLabel: "New Arrivals Only",
+    newOnlyLabel: "Listed in the last 7 days",
     sortLabel: "Sort By",
     allOption: "All",
     resultsCount: "cigars & accessories",
     emptyTitle: "No cigars match the selected filters",
     emptyBody: "Clear one or more active facet filters to browse all available releases.",
     sortOptions: [
+      { value: "discount_desc", label: "Largest discount first" },
       { value: "featured", label: "Featured" },
       { value: "rating_desc", label: "Highest Rated" },
       { value: "best_selling", label: "Best Selling" },
@@ -167,6 +167,8 @@ export const EN_COPY: StorefrontCopy = {
     selectPackaging: "Select Packaging",
     selectBundleTier: "Multi-Unit Bundle Tiers",
     quantityLabel: "Quantity",
+    decreaseQuantity: "Decrease quantity",
+    increaseQuantity: "Increase quantity",
     addToCart: "Add to Cart",
     addedFeedback: "Added to Cart",
     saveBadgePrefix: "Save",
@@ -189,7 +191,6 @@ export const EN_COPY: StorefrontCopy = {
       vitola: "Vitola",
       lengthMm: "Length (mm)",
       diameterMm: "Diameter (mm)",
-      strength: "Strength",
       terroir: "Terroir",
       duration: "Smoking Duration",
       ringGauge: "Ring Gauge",
@@ -306,21 +307,5 @@ export const EN_COPY: StorefrontCopy = {
     emptyTitle: "No saved cigars yet",
     emptyBody: "Tap the heart button on any product card to save releases for later.",
   },
-  footer: {
-    partnerHeading: "Official Brand Houses & Swiss Distributors",
-    aboutHeading: "雪茄码头",
-    aboutBody:
-      "Independent Swiss bonded tobacconist serving connoisseurs across China and worldwide with climate-controlled provenance since 2005.",
-    exploreHeading: "Collections",
-    haitaoHeading: "Dispatch & Policies",
-    contactHeading: "Geneva Concierge",
-    addressLabel: "Headquarters",
-    vaultLabel: "Climate Vault",
-    emailLabel: "Concierge Email",
-    wechatLabel: "WeChat Support",
-    ageWarning:
-      "Tobacco Age Notice: Available strictly to adults aged 18+ in applicable jurisdictions.",
-    paymentHeading: "Supported Cross-Border Payment Methods",
-    copyright: "© 2005–2026 雪茄码头. All rights reserved.",
-  },
+  footer: FOOTER_TEXT.en,
 };

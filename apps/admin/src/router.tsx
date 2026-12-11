@@ -3,30 +3,21 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  lazyRouteComponent,
   Outlet,
   useRouterState,
 } from "@tanstack/react-router";
-import { PartnerPage } from "./features/access/partner";
-import { RolesPage } from "./features/access/roles-page";
-import { AuditPage } from "./features/audit/audit-page";
 import { AdminShell } from "./features/layout/admin-shell";
-import { AgentsPage } from "./features/operations/agents";
-import { CatalogPage, CollectionsPage } from "./features/operations/catalog";
-import { CustomersPage } from "./features/operations/customers";
-import { MarketingPage } from "./features/operations/marketing";
-import { StorefrontSettingsPage } from "./features/operations/storefront";
-import { OrdersPage } from "./features/orders/orders-page";
-import { OverviewPage } from "./features/overview/overview-page";
-import { PaymentsPage } from "./features/payments/payments-page";
 
 export const ADMIN_ROUTE_PATHS = [
   "/",
   "/orders",
+  "/reports",
   "/payments",
   "/audit",
   "/partner",
+  "/brands",
   "/catalog",
-  "/collections",
   "/customers",
   "/marketing",
   "/storefront",
@@ -36,7 +27,9 @@ export const ADMIN_ROUTE_PATHS = [
 
 const rootRoute = createRootRoute({
   component: function RootLayout() {
-    const path = useRouterState({ select: (state) => state.location.pathname });
+    const path = useRouterState({
+      select: (state) => state.matches.at(-1)?.pathname ?? state.location.pathname,
+    });
     return path === "/partner" ? (
       <Outlet />
     ) : (
@@ -50,82 +43,93 @@ const rootRoute = createRootRoute({
 const overviewRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
-  component: OverviewPage,
+  component: lazyRouteComponent(() => import("./features/overview/overview-page"), "OverviewPage"),
 });
 
 const ordersRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/orders",
-  component: OrdersPage,
+  component: lazyRouteComponent(() => import("./features/orders/orders-page"), "OrdersPage"),
+});
+
+const reportsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/reports",
+  component: lazyRouteComponent(() => import("./features/reports/reports-page"), "ReportsPage"),
 });
 
 const paymentsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/payments",
-  component: PaymentsPage,
+  component: lazyRouteComponent(() => import("./features/payments/payments-page"), "PaymentsPage"),
 });
 
 const auditRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/audit",
-  component: AuditPage,
+  component: lazyRouteComponent(() => import("./features/audit/audit-page"), "AuditPage"),
 });
 
 const partnerRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/partner",
-  component: PartnerPage,
+  component: lazyRouteComponent(() => import("./features/access/partner"), "PartnerPage"),
+});
+const brandsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/brands",
+  component: lazyRouteComponent(() => import("./features/operations/catalog"), "BrandsPage"),
 });
 const catalogRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/catalog",
   validateSearch: (
     search: Record<string, unknown>,
-  ): { view?: "products" | "skus"; stock?: "all" | "low" | "out" } => ({
+  ): { brand?: string; view?: "products" | "skus"; stock?: "all" | "low" | "out" } => ({
+    brand: typeof search.brand === "string" ? search.brand : undefined,
     view: search.view === "skus" ? "skus" : undefined,
     stock: search.stock === "low" || search.stock === "out" ? search.stock : undefined,
   }),
-  component: CatalogPage,
-});
-const collectionsRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/collections",
-  component: CollectionsPage,
+  component: lazyRouteComponent(() => import("./features/operations/catalog"), "CatalogPage"),
 });
 const customersRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/customers",
-  component: CustomersPage,
+  component: lazyRouteComponent(() => import("./features/operations/customers"), "CustomersPage"),
 });
 const marketingRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/marketing",
-  component: MarketingPage,
+  component: lazyRouteComponent(() => import("./features/operations/marketing"), "MarketingPage"),
 });
 const storefrontRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/storefront",
-  component: StorefrontSettingsPage,
+  component: lazyRouteComponent(
+    () => import("./features/operations/storefront"),
+    "StorefrontSettingsPage",
+  ),
 });
 const agentsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/agents",
-  component: AgentsPage,
+  component: lazyRouteComponent(() => import("./features/operations/agents"), "AgentsPage"),
 });
 const rolesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/roles",
-  component: RolesPage,
+  component: lazyRouteComponent(() => import("./features/access/roles-page"), "RolesPage"),
 });
 
 const routeTree = rootRoute.addChildren([
   overviewRoute,
   ordersRoute,
+  reportsRoute,
   paymentsRoute,
   auditRoute,
   partnerRoute,
+  brandsRoute,
   catalogRoute,
-  collectionsRoute,
   customersRoute,
   marketingRoute,
   storefrontRoute,
@@ -137,6 +141,7 @@ const routeTree = rootRoute.addChildren([
 export function createAdminRouter(useMemory = false) {
   return createRouter({
     routeTree,
+    defaultPreload: "intent",
     ...(useMemory ? { history: createMemoryHistory({ initialEntries: ["/"] }) } : {}),
   });
 }

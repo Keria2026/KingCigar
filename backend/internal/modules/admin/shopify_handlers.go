@@ -44,29 +44,6 @@ type BulkProductHTTPInput struct {
 	Body BulkProductActionInput
 }
 
-// ListCollectionsResponse wraps admin collection rows.
-type ListCollectionsResponse struct {
-	Body struct {
-		Collections []CollectionItem `json:"collections" nullable:"false"`
-	}
-}
-
-// CreateCollectionHTTPInput binds UpsertCollectionInput.
-type CreateCollectionHTTPInput struct {
-	Body UpsertCollectionInput
-}
-
-// UpdateCollectionHTTPInput binds collection ID path param and UpsertCollectionInput.
-type UpdateCollectionHTTPInput struct {
-	ID   int64 `path:"id" minimum:"1"`
-	Body UpsertCollectionInput
-}
-
-// CollectionResponse wraps CollectionItem.
-type CollectionResponse struct {
-	Body CollectionItem
-}
-
 // IDPathInput selects an entity by numeric path ID.
 type IDPathInput struct {
 	ID int64 `path:"id" minimum:"1"`
@@ -134,29 +111,6 @@ type UpdateDiscountHTTPInput struct {
 // DiscountResponse wraps DiscountItem.
 type DiscountResponse struct {
 	Body DiscountItem
-}
-
-// ListCampaignsResponse wraps CampaignItem slice.
-type ListCampaignsResponse struct {
-	Body struct {
-		Campaigns []CampaignItem `json:"campaigns" nullable:"false"`
-	}
-}
-
-// CreateCampaignHTTPInput binds UpsertCampaignInput.
-type CreateCampaignHTTPInput struct {
-	Body UpsertCampaignInput
-}
-
-// UpdateCampaignHTTPInput binds campaign ID and UpsertCampaignInput.
-type UpdateCampaignHTTPInput struct {
-	ID   int64 `path:"id" minimum:"1"`
-	Body UpsertCampaignInput
-}
-
-// CampaignResponse wraps CampaignItem.
-type CampaignResponse struct {
-	Body CampaignItem
 }
 
 // ThemeSettingsHTTPInput binds store.ThemeSettings.
@@ -236,18 +190,13 @@ type AgentReportResponse struct {
 // RegisterShopifyOps mounts Shopify-grade catalog, inventory, CRM, marketing, theme, channel, and agent operations onto api.
 func (h *Handler) RegisterShopifyOps(api huma.API) {
 	h.registerPages(api)
+	h.registerHomepageLayout(api)
 	// Products & Bulk Actions
 	huma.Register(api, huma.Operation{OperationID: "list-admin-products-catalog", Method: http.MethodGet, Path: "/v1/admin/products/catalog", Summary: "List products with Shopify lifecycle status, tags, and stock", Tags: []string{"Admin Catalog"}}, h.listProductsEnhanced)
 	huma.Register(api, huma.Operation{OperationID: "create-admin-product", Method: http.MethodPost, Path: "/v1/admin/products", DefaultStatus: http.StatusCreated, Summary: "Create cigar product with default SKU", Tags: []string{"Admin Catalog"}}, h.createProduct)
 	huma.Register(api, huma.Operation{OperationID: "update-admin-product", Method: http.MethodPatch, Path: "/v1/admin/products/{id}", Summary: "Update cigar product status, tags, and metadata", Tags: []string{"Admin Catalog"}}, h.updateProduct)
 	huma.Register(api, huma.Operation{OperationID: "delete-admin-product", Method: http.MethodDelete, Path: "/v1/admin/products/{id}", DefaultStatus: http.StatusNoContent, Summary: "Delete unreferenced cigar product and its SKUs", Tags: []string{"Admin Catalog"}}, h.deleteProduct)
 	huma.Register(api, huma.Operation{OperationID: "bulk-admin-products", Method: http.MethodPost, Path: "/v1/admin/products/bulk", DefaultStatus: http.StatusNoContent, Summary: "Batch publish, draft, archive, or tag products", Tags: []string{"Admin Catalog"}}, h.bulkUpdateProducts)
-
-	// Manual & Smart Collections
-	huma.Register(api, huma.Operation{OperationID: "list-admin-collections", Method: http.MethodGet, Path: "/v1/admin/collections", Summary: "List manual and smart rule-based collections", Tags: []string{"Admin Catalog"}}, h.listCollections)
-	huma.Register(api, huma.Operation{OperationID: "create-admin-collection", Method: http.MethodPost, Path: "/v1/admin/collections", DefaultStatus: http.StatusCreated, Summary: "Create product collection", Tags: []string{"Admin Catalog"}}, h.createCollection)
-	huma.Register(api, huma.Operation{OperationID: "update-admin-collection", Method: http.MethodPatch, Path: "/v1/admin/collections/{id}", Summary: "Update collection rules or manual product list", Tags: []string{"Admin Catalog"}}, h.updateCollection)
-	huma.Register(api, huma.Operation{OperationID: "delete-admin-collection", Method: http.MethodDelete, Path: "/v1/admin/collections/{id}", DefaultStatus: http.StatusNoContent, Summary: "Delete product collection without deleting products", Tags: []string{"Admin Catalog"}}, h.deleteCollection)
 
 	// Returns & RMA
 	huma.Register(api, huma.Operation{OperationID: "list-admin-returns", Method: http.MethodGet, Path: "/v1/admin/returns", Summary: "List customer refund and exchange tickets", Tags: []string{"Admin Orders"}}, h.listReturns)
@@ -259,15 +208,11 @@ func (h *Handler) RegisterShopifyOps(api huma.API) {
 	huma.Register(api, huma.Operation{OperationID: "update-admin-customer", Method: http.MethodPatch, Path: "/v1/admin/customers/{id}", Summary: "Update customer CRM tags, notes, and bound agent", Tags: []string{"Admin Customers"}}, h.updateCustomer)
 	huma.Register(api, huma.Operation{OperationID: "delete-admin-customer", Method: http.MethodDelete, Path: "/v1/admin/customers/{id}", DefaultStatus: http.StatusNoContent, Summary: "Delete customer account with zero historical orders", Tags: []string{"Admin Customers"}}, h.deleteCustomer)
 
-	// Discounts & Marketing Campaigns
+	// Discounts
 	huma.Register(api, huma.Operation{OperationID: "list-admin-discounts", Method: http.MethodGet, Path: "/v1/admin/discounts", Summary: "List promotional discount codes", Tags: []string{"Admin Marketing"}}, h.listDiscounts)
 	huma.Register(api, huma.Operation{OperationID: "create-admin-discount", Method: http.MethodPost, Path: "/v1/admin/discounts", DefaultStatus: http.StatusCreated, Summary: "Create promotional discount", Tags: []string{"Admin Marketing"}}, h.createDiscount)
 	huma.Register(api, huma.Operation{OperationID: "update-admin-discount", Method: http.MethodPatch, Path: "/v1/admin/discounts/{id}", Summary: "Update promotional discount", Tags: []string{"Admin Marketing"}}, h.updateDiscount)
 	huma.Register(api, huma.Operation{OperationID: "delete-admin-discount", Method: http.MethodDelete, Path: "/v1/admin/discounts/{id}", DefaultStatus: http.StatusNoContent, Summary: "Delete promotional discount", Tags: []string{"Admin Marketing"}}, h.deleteDiscount)
-	huma.Register(api, huma.Operation{OperationID: "list-admin-campaigns", Method: http.MethodGet, Path: "/v1/admin/campaigns", Summary: "List marketing campaigns", Tags: []string{"Admin Marketing"}}, h.listCampaigns)
-	huma.Register(api, huma.Operation{OperationID: "create-admin-campaign", Method: http.MethodPost, Path: "/v1/admin/campaigns", DefaultStatus: http.StatusCreated, Summary: "Create marketing campaign", Tags: []string{"Admin Marketing"}}, h.createCampaign)
-	huma.Register(api, huma.Operation{OperationID: "update-admin-campaign", Method: http.MethodPatch, Path: "/v1/admin/campaigns/{id}", Summary: "Update marketing campaign", Tags: []string{"Admin Marketing"}}, h.updateCampaign)
-	huma.Register(api, huma.Operation{OperationID: "delete-admin-campaign", Method: http.MethodDelete, Path: "/v1/admin/campaigns/{id}", DefaultStatus: http.StatusNoContent, Summary: "Delete marketing campaign with zero attributed orders", Tags: []string{"Admin Marketing"}}, h.deleteCampaign)
 
 	// Storefront Theme & Sales Channels
 	huma.Register(api, huma.Operation{OperationID: "get-admin-storefront-settings", Method: http.MethodGet, Path: "/v1/admin/storefront/settings", Summary: "Get online storefront theme customization settings", Tags: []string{"Admin Storefront"}}, h.getStorefrontSettings)
@@ -276,9 +221,9 @@ func (h *Handler) RegisterShopifyOps(api huma.API) {
 	huma.Register(api, huma.Operation{OperationID: "update-admin-channel", Method: http.MethodPatch, Path: "/v1/admin/channels/{code}", Summary: "Configure sales channel status and stock sync", Tags: []string{"Admin Channels"}}, h.updateChannel)
 
 	// Super-Admin Agent Hierarchy & Commissions
-	huma.Register(api, huma.Operation{OperationID: "list-admin-agents", Method: http.MethodGet, Path: "/v1/admin/agents", Summary: "List Level-1 and Level-2 affiliate agents", Tags: []string{"Admin Agents"}}, h.listAgents)
+	huma.Register(api, huma.Operation{OperationID: "list-admin-agents", Method: http.MethodGet, Path: "/v1/admin/agents", Summary: "List affiliate agent hierarchy", Tags: []string{"Admin Agents"}}, h.listAgents)
 	huma.Register(api, huma.Operation{OperationID: "get-admin-agent-report", Method: http.MethodGet, Path: "/v1/admin/agents/{id}/report", Summary: "Get agent order-level revenue, cost, profit, and commission split report", Tags: []string{"Admin Agents"}}, h.getAgentReport)
-	huma.Register(api, huma.Operation{OperationID: "create-admin-agent", Method: http.MethodPost, Path: "/v1/admin/agents", DefaultStatus: http.StatusCreated, Summary: "Create Level-1 or Level-2 affiliate agent", Tags: []string{"Admin Agents"}}, h.createAgent)
+	huma.Register(api, huma.Operation{OperationID: "create-admin-agent", Method: http.MethodPost, Path: "/v1/admin/agents", DefaultStatus: http.StatusCreated, Summary: "Create root or child affiliate agent", Tags: []string{"Admin Agents"}}, h.createAgent)
 	huma.Register(api, huma.Operation{OperationID: "update-admin-agent", Method: http.MethodPatch, Path: "/v1/admin/agents/{id}", Summary: "Update agent commission rates or status", Tags: []string{"Admin Agents"}}, h.updateAgent)
 	huma.Register(api, huma.Operation{OperationID: "delete-admin-agent", Method: http.MethodDelete, Path: "/v1/admin/agents/{id}", DefaultStatus: http.StatusNoContent, Summary: "Delete affiliate agent with no sub-agents, orders, or commissions", Tags: []string{"Admin Agents"}}, h.deleteAgent)
 	huma.Register(api, huma.Operation{OperationID: "list-admin-commissions", Method: http.MethodGet, Path: "/v1/admin/commissions", Summary: "List all affiliate commissions across hierarchy", Tags: []string{"Admin Agents"}}, h.listCommissions)
@@ -316,32 +261,6 @@ func (h *Handler) bulkUpdateProducts(ctx context.Context, in *BulkProductHTTPInp
 		return nil, h.mapMutationError(ctx, "bulk update products failed", err)
 	}
 	return nil, nil
-}
-
-func (h *Handler) listCollections(ctx context.Context, in *ListProductsInput) (*ListCollectionsResponse, error) {
-	items, err := h.svc.ListAdminCollections(ctx, in.Locale)
-	if err != nil {
-		return nil, h.mapMutationError(ctx, "list collections failed", err)
-	}
-	resp := &ListCollectionsResponse{}
-	resp.Body.Collections = items
-	return resp, nil
-}
-
-func (h *Handler) createCollection(ctx context.Context, in *CreateCollectionHTTPInput) (*CollectionResponse, error) {
-	item, err := h.svc.UpsertCollection(ctx, 0, in.Body)
-	if err != nil {
-		return nil, h.mapMutationError(ctx, "create collection failed", err)
-	}
-	return &CollectionResponse{Body: item}, nil
-}
-
-func (h *Handler) updateCollection(ctx context.Context, in *UpdateCollectionHTTPInput) (*CollectionResponse, error) {
-	item, err := h.svc.UpsertCollection(ctx, in.ID, in.Body)
-	if err != nil {
-		return nil, h.mapMutationError(ctx, "update collection failed", err)
-	}
-	return &CollectionResponse{Body: item}, nil
 }
 
 func (h *Handler) listReturns(ctx context.Context, _ *struct{}) (*ListReturnsResponse, error) {
@@ -419,32 +338,6 @@ func (h *Handler) deleteDiscount(ctx context.Context, in *IDPathInput) (*struct{
 		return nil, h.mapMutationError(ctx, "delete discount failed", err)
 	}
 	return nil, nil
-}
-
-func (h *Handler) listCampaigns(ctx context.Context, _ *struct{}) (*ListCampaignsResponse, error) {
-	items, err := h.svc.ListCampaigns(ctx)
-	if err != nil {
-		return nil, h.mapMutationError(ctx, "list campaigns failed", err)
-	}
-	resp := &ListCampaignsResponse{}
-	resp.Body.Campaigns = items
-	return resp, nil
-}
-
-func (h *Handler) createCampaign(ctx context.Context, in *CreateCampaignHTTPInput) (*CampaignResponse, error) {
-	item, err := h.svc.UpsertCampaign(ctx, 0, in.Body)
-	if err != nil {
-		return nil, h.mapMutationError(ctx, "create campaign failed", err)
-	}
-	return &CampaignResponse{Body: item}, nil
-}
-
-func (h *Handler) updateCampaign(ctx context.Context, in *UpdateCampaignHTTPInput) (*CampaignResponse, error) {
-	item, err := h.svc.UpsertCampaign(ctx, in.ID, in.Body)
-	if err != nil {
-		return nil, h.mapMutationError(ctx, "update campaign failed", err)
-	}
-	return &CampaignResponse{Body: item}, nil
 }
 
 func (h *Handler) getStorefrontSettings(ctx context.Context, _ *struct{}) (*ThemeSettingsResponse, error) {
@@ -540,23 +433,9 @@ func (h *Handler) deleteProduct(ctx context.Context, in *IDPathInput) (*struct{}
 	return nil, nil
 }
 
-func (h *Handler) deleteCollection(ctx context.Context, in *IDPathInput) (*struct{}, error) {
-	if err := h.svc.DeleteCollection(ctx, in.ID); err != nil {
-		return nil, h.mapMutationError(ctx, "delete collection failed", err)
-	}
-	return nil, nil
-}
-
 func (h *Handler) deleteCustomer(ctx context.Context, in *IDPathInput) (*struct{}, error) {
 	if err := h.svc.DeleteCustomer(ctx, in.ID); err != nil {
 		return nil, h.mapMutationError(ctx, "delete customer failed", err)
-	}
-	return nil, nil
-}
-
-func (h *Handler) deleteCampaign(ctx context.Context, in *IDPathInput) (*struct{}, error) {
-	if err := h.svc.DeleteCampaign(ctx, in.ID); err != nil {
-		return nil, h.mapMutationError(ctx, "delete campaign failed", err)
 	}
 	return nil, nil
 }

@@ -1,121 +1,129 @@
 "use client";
 
-import * as SelectPrimitive from "@radix-ui/react-select";
-import type { ReactElement } from "react";
+import { GlassPopupAnchor, GlassPopupSurface, useGlassPopup } from "@repo/liquid-glass";
+import {
+  SelectContent,
+  SelectItem,
+  SelectItemIndicator,
+  SelectList,
+  Select as SelectRoot,
+  SelectTrigger,
+  SelectValue,
+} from "@ui-sdk/react/select";
+import { type ReactElement, useCallback, useState } from "react";
 import { cn } from "./cn";
 
-const EMPTY_SENTINEL = "__kc_empty__";
-
-export interface SelectOption<T extends string = string> {
+export interface SelectOption<T extends string | number = string> {
   value: T;
   label: string;
   disabled?: boolean;
 }
 
-export interface SelectProps<T extends string = string> {
-  value: T;
-  onValueChange: (value: T) => void;
+export interface SelectProps<T extends string | number = string> {
+  value?: T;
+  defaultValue?: T;
+  onValueChange?: (value: T) => void;
   options: readonly SelectOption<T>[];
   placeholder?: string;
   ariaLabel?: string;
   id?: string;
   name?: string;
   disabled?: boolean;
+  required?: boolean;
   tone?: "light" | "dark";
   size?: "sm" | "md";
   className?: string;
 }
 
-/** Accessible Radix-based dropdown select replacing raw browser <select> elements across Storefront and Admin. */
-export function Select<T extends string = string>({
+/** A form-compatible glass select. Keep its popup in the trigger's native dialog when present. */
+export function Select<T extends string | number = string>({
   value,
+  defaultValue,
   onValueChange,
   options,
   placeholder,
   ariaLabel,
   id,
   name,
-  disabled = false,
+  disabled,
+  required,
   tone = "light",
   size = "md",
   className,
 }: SelectProps<T>): ReactElement {
-  const encodedValue = value === "" ? EMPTY_SENTINEL : value;
-
+  const popup = useGlassPopup({ matchWidth: true, tempo: "quick" });
+  const [container, setContainer] = useState<HTMLDialogElement | null>(null);
+  const locateTrigger = useCallback((node: HTMLButtonElement | null) => {
+    setContainer(node?.closest("dialog") ?? null);
+  }, []);
   return (
-    <SelectPrimitive.Root
-      value={encodedValue}
+    <SelectRoot<T>
+      value={value}
+      defaultValue={defaultValue}
       onValueChange={(next) => {
-        onValueChange((next === EMPTY_SENTINEL ? "" : next) as T);
+        if (next !== null) onValueChange?.(next);
       }}
+      placeholder={placeholder}
       name={name}
-      disabled={disabled}
+      required={required}
+      disabled={disabled || options.length === 0}
+      container={container ?? undefined}
     >
-      <SelectPrimitive.Trigger
+      <SelectTrigger
         id={id}
+        ref={locateTrigger}
         aria-label={ariaLabel}
+        data-glass-host=""
         className={cn(
-          "inline-flex cursor-pointer items-center justify-between gap-2 rounded-lg font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[#dcba83] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50",
-          size === "sm" ? "min-h-8 px-2.5 text-xs" : "min-h-10 px-3 text-sm",
+          "inline-flex min-w-0 cursor-pointer items-center justify-between gap-2 rounded-xl border text-left font-medium focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
+          size === "sm" ? "min-h-8 px-2.5 text-xs" : "min-h-10 px-3.5 text-sm",
           tone === "dark"
-            ? "border border-white/15 bg-white/10 text-white hover:bg-white/15 hover:text-[#dcba83]"
-            : "border border-[#d9d2c5] bg-white text-[#0f2140] shadow-[0_1px_2px_rgba(15,33,64,0.04)] hover:border-[#0f2140]/40",
+            ? "border-white/25 bg-[#19263f] text-white"
+            : "border-[#d5cec1] bg-white text-[#0f2140] hover:border-[#a49986]",
           className,
         )}
       >
-        <SelectPrimitive.Value placeholder={placeholder} className="truncate" />
-        <SelectPrimitive.Icon asChild>
-          <svg
-            aria-hidden="true"
-            width="13"
-            height="13"
-            viewBox="0 0 16 16"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            className="shrink-0 opacity-75"
-          >
-            <path d="m4 6 4 4 4-4" />
-          </svg>
-        </SelectPrimitive.Icon>
-      </SelectPrimitive.Trigger>
-
-      <SelectPrimitive.Portal>
-        <SelectPrimitive.Content
-          position="popper"
-          sideOffset={6}
-          className="z-[100] max-h-72 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-lg border border-[#d9d2c5] bg-white p-1 text-[#0f2140] shadow-[0_16px_36px_rgba(15,33,64,0.16)]"
+        <GlassPopupAnchor popup={popup} />
+        <SelectValue className="min-w-0 truncate" />
+        <svg
+          aria-hidden="true"
+          width="14"
+          height="14"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          className="shrink-0 opacity-75"
         >
-          <SelectPrimitive.Viewport className="p-0.5">
-            {options.map((option) => {
-              const itemValue = option.value === "" ? EMPTY_SENTINEL : option.value;
-              return (
-                <SelectPrimitive.Item
-                  key={itemValue}
-                  value={itemValue}
-                  disabled={option.disabled}
-                  className="relative flex min-h-9 cursor-pointer select-none items-center justify-between gap-3 rounded-md py-1.5 pl-3 pr-8 text-sm font-medium text-[#0f2140] outline-none transition-colors data-[disabled]:pointer-events-none data-[disabled]:opacity-40 data-[highlighted]:bg-[#f6f3ee] data-[state=checked]:bg-[#0f2140] data-[state=checked]:text-[#dcba83]"
-                >
-                  <SelectPrimitive.ItemText>{option.label}</SelectPrimitive.ItemText>
-                  <SelectPrimitive.ItemIndicator className="absolute right-2.5 inline-flex items-center">
-                    <svg
-                      aria-hidden="true"
-                      width="14"
-                      height="14"
-                      viewBox="0 0 16 16"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.2"
-                    >
-                      <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
-                    </svg>
-                  </SelectPrimitive.ItemIndicator>
-                </SelectPrimitive.Item>
-              );
-            })}
-          </SelectPrimitive.Viewport>
-        </SelectPrimitive.Content>
-      </SelectPrimitive.Portal>
-    </SelectPrimitive.Root>
+          <path d="m4 6 4 4 4-4" />
+        </svg>
+      </SelectTrigger>
+      <SelectContent
+        data-glass-popup=""
+        data-glass-skip=""
+        align="start"
+        collisionPadding={8}
+        className="z-[100] max-w-[calc(100vw-1rem)] rounded-2xl border border-[#dbd6cb] bg-white p-1.5 text-sm text-[#0f2140] shadow-lg outline-none"
+      >
+        <GlassPopupSurface popup={popup} />
+        <SelectList
+          aria-label={ariaLabel}
+          className="max-h-[min(18rem,50dvh)] overflow-y-auto overscroll-contain rounded-xl outline-none"
+        >
+          {options.map((option) => (
+            <SelectItem
+              key={option.value}
+              value={option.value}
+              label={option.label}
+              disabled={option.disabled}
+              className="flex min-h-9 cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-1.5 outline-none select-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 data-[highlighted]:bg-[#e9edf2] data-[selected]:font-semibold"
+            >
+              {option.label}
+              <SelectItemIndicator aria-hidden="true">✓</SelectItemIndicator>
+            </SelectItem>
+          ))}
+        </SelectList>
+      </SelectContent>
+    </SelectRoot>
   );
 }

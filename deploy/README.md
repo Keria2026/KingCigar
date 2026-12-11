@@ -12,4 +12,4 @@ docker compose --env-file /etc/king-cigar/production.env -f deploy/compose.yml u
 
 通过同机 Cloudflare Tunnel 部署时，保持 `EDGE_BIND=127.0.0.1`，将商城和后台的 HTTPS 地址分别写入 `SHOP_ORIGIN` 和 `ADMIN_ORIGIN`。两个 Tunnel 路由分别转发到 `http://127.0.0.1:28080` 和 `http://127.0.0.1:28081`。更换域名后需要重建前端镜像。
 
-邮箱验证码需要配置 SMTP，媒体上传需要配置 R2。商城公开代理允许查询订单和管理客户账户，订单创建及支付 Webhook 需在接入正式支付渠道后配置。
+邮箱验证码可使用本地 SMTP 中继，或设置 `SMTP_USERNAME`、`SMTP_PASSWORD`、`SMTP_IMPLICIT_TLS=true` 和供应商的 TLS 端口。媒体上传使用 R2。商城代理提供购物车报价、下单、订单查询和顾客账户入口。生产人工收款由管理员核实后登记。接入第三方在线支付时，还需为该渠道配置对应的签名回调路由。

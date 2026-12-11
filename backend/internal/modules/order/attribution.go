@@ -130,64 +130,39 @@ func (s *Service) recordOrderCommissions(
 		return nil
 	}
 
-	ag, err := qtx.GetAgentByID(ctx, *attr.agentID)
+	chain, err := qtx.ListCommissionAncestors(ctx, *attr.agentID)
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil
-		}
-		return fmt.Errorf("load attributed agent %d: %w", *attr.agentID, err)
+		return fmt.Errorf("load commission allocations: %w", err)
 	}
-	if ag.Status != "active" {
+	if len(chain) == 0 || chain[0].Status != "active" {
 		return nil
 	}
-
-	merchandiseNetMinor := max(
-		quote.SubtotalMinor-quote.BundleDiscountMinor-quote.TierDiscountMinor-quote.PromoDiscountMinor,
-		0,
-	)
-	baseCHFCents := pricing.ConvertToCHFCents(merchandiseNetMinor, quote.ExchangeRatePPM)
-	directCommission := (baseCHFCents*int64(ag.DirectCommissionBps) + pricing.BPSScale/2) / pricing.BPSScale
-
-	srcID := ag.ID
-	if err := qtx.InsertAgentCommission(ctx, sqlcgen.InsertAgentCommissionParams{
-		OrderID:            ord.ID,
-		OrderNumber:        ord.OrderNumber,
-		BeneficiaryAgentID: ag.ID,
-		SourceAgentID:      &srcID,
-		CommissionType:     "direct",
-		RateBps:            ag.DirectCommissionBps,
-		BaseAmountChfCents: baseCHFCents,
-		CommissionChfCents: directCommission,
-		CommissionCnyMinor: commissionInCNY(merchandiseNetMinor, ord, ag.DirectCommissionBps),
-		Status:             "pending",
-	}); err != nil {
-		return fmt.Errorf("insert direct commission: %w", err)
-	}
-
-	if ag.Level == 2 && ag.ParentAgentID != nil {
-		parent, pErr := qtx.GetAgentByID(ctx, *ag.ParentAgentID)
-		if pErr != nil && !errors.Is(pErr, pgx.ErrNoRows) {
-			return fmt.Errorf("load parent agent %d: %w", *ag.ParentAgentID, pErr)
+	net := max(quote.SubtotalMinor-quote.BundleDiscountMinor-quote.TierDiscountMinor-quote.PromoDiscountMinor, 0)
+	base := pricing.ConvertToCHFCents(net, quote.ExchangeRatePPM)
+	var childRate int32
+	var childCNY, childBase int64
+	for i, agent := range chain {
+		rate := agent.DirectCommissionBps
+		// Subtract rounded cumulative budgets so all levels together pay exactly the root budget.
+		budgetCNY := commissionInCNY(net, ord, rate)
+		budgetBase := (base/pricing.BPSScale)*int64(rate) + ((base%pricing.BPSScale)*int64(rate)+pricing.BPSScale/2)/pricing.BPSScale
+		kind := "upstream_difference"
+		if i == 0 {
+			kind = "direct"
 		}
-		if pErr == nil && parent.Status == "active" && parent.OverrideCommissionBps > 0 {
-			overrideCommission := (baseCHFCents*int64(parent.OverrideCommissionBps) + pricing.BPSScale/2) / pricing.BPSScale
-			if err := qtx.InsertAgentCommission(ctx, sqlcgen.InsertAgentCommissionParams{
-				OrderID:            ord.ID,
-				OrderNumber:        ord.OrderNumber,
-				BeneficiaryAgentID: parent.ID,
-				SourceAgentID:      &srcID,
-				CommissionType:     "tier2_override",
-				RateBps:            parent.OverrideCommissionBps,
-				BaseAmountChfCents: baseCHFCents,
-				CommissionChfCents: overrideCommission,
-				CommissionCnyMinor: commissionInCNY(merchandiseNetMinor, ord, parent.OverrideCommissionBps),
-				Status:             "pending",
-			}); err != nil {
-				return fmt.Errorf("insert tier2 override commission: %w", err)
+		if agent.Status == "active" && (i == 0 || rate > childRate) {
+			err = qtx.InsertAgentCommission(ctx, sqlcgen.InsertAgentCommissionParams{
+				OrderID: ord.ID, OrderNumber: ord.OrderNumber, SourceAgentID: attr.agentID,
+				BeneficiaryAgentID: agent.ID, CommissionType: kind, RateBps: rate - childRate,
+				BaseAmountChfCents: base, CommissionChfCents: budgetBase - childBase,
+				CommissionCnyMinor: budgetCNY - childCNY, Status: "pending",
+			})
+			if err != nil {
+				return fmt.Errorf("record agent %d commission: %w", agent.ID, err)
 			}
 		}
+		childRate, childBase, childCNY = rate, budgetBase, budgetCNY
 	}
-
 	return nil
 }
 
@@ -203,17 +178,7 @@ func commissionInCNY(netMinor int64, ord sqlcgen.Order, rateBPS int32) int64 {
 	return numerator.Quo(numerator, denominator).Int64()
 }
 
-func (s *Service) resolveSalesAttribution(ctx context.Context, q *sqlcgen.Queries, in CreateOrderInput, attr customerAgentAttribution) (string, int64, error) {
-	if campaign := strings.TrimSpace(in.UTMCampaign); campaign != "" {
-		row, err := q.GetCheckoutCampaign(ctx, campaign)
-		if err == nil {
-			return row.ChannelCode, row.ID, nil
-		}
-		if !errors.Is(err, pgx.ErrNoRows) {
-			return "", 0, fmt.Errorf("lookup checkout campaign: %w", err)
-		}
-	}
-
+func (s *Service) resolveSalesAttribution(ctx context.Context, q *sqlcgen.Queries, in CreateOrderInput, attr customerAgentAttribution) (string, error) {
 	requested := strings.TrimSpace(in.ChannelCode)
 	if requested == "" {
 		requested = "online_store"
@@ -232,10 +197,10 @@ func (s *Service) resolveSalesAttribution(ctx context.Context, q *sqlcgen.Querie
 		channel, err = q.GetCheckoutSalesChannel(ctx, sqlcgen.GetCheckoutSalesChannelParams{RequestedCode: "online_store"})
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", 0, fmt.Errorf("%w: sales channel is unavailable", ErrInvalidInput)
+		return "", fmt.Errorf("%w: sales channel is unavailable", ErrInvalidInput)
 	}
 	if err != nil {
-		return "", 0, fmt.Errorf("lookup checkout channel: %w", err)
+		return "", fmt.Errorf("lookup checkout channel: %w", err)
 	}
-	return channel, 0, nil
+	return channel, nil
 }

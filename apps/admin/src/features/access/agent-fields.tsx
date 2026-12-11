@@ -1,6 +1,6 @@
 import { formatMinorToMajorInput, parseMajorToMinor } from "../../lib/money-input";
 
-export function AgentFields() {
+export function AgentFields({ maxBps = 10000 }: { maxBps?: number }) {
   return (
     <>
       <label>
@@ -34,7 +34,12 @@ export function AgentFields() {
           pattern="[A-Za-z0-9_\-]+"
         />
       </label>
-      <CommissionRateField name="direct" label="直属佣金率" basisPoints={800} max={50} />
+      <CommissionRateField
+        name="direct"
+        label="分佣额度"
+        basisPoints={Math.min(800, maxBps)}
+        max={maxBps / 100}
+      />
     </>
   );
 }

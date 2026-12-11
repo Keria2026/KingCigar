@@ -51,11 +51,11 @@ describe("storefront i18n config", () => {
     const ko = getDictionary("ko");
 
     expect(zh.topbarLeft).toContain("自 2005 年起");
-    expect(Object.keys(zh.pdp.specRows)).toHaveLength(14);
-    expect(zh.pdp.specRows.wrapper).toContain("斗篷叶");
+    expect(Object.keys(zh.pdp.specRows)).toHaveLength(13);
+    expect(zh.pdp.specRows.wrapper).toBe("茄衣");
 
     // Japanese must contain real Japanese script and differ from English across core sections
-    expect(Object.keys(ja.pdp.specRows)).toHaveLength(14);
+    expect(Object.keys(ja.pdp.specRows)).toHaveLength(13);
     expect(ja.nav.shopAll).not.toBe(en.nav.shopAll);
     expect(ja.cart.checkoutButton).not.toBe(en.cart.checkoutButton);
     expect(ja.checkout.submitOrder).not.toBe(en.checkout.submitOrder);
@@ -64,7 +64,7 @@ describe("storefront i18n config", () => {
     expect(/[\u3040-\u30ff]/.test(ja.topbarLeft)).toBe(true);
 
     // Korean must contain real Hangul script and differ from English across core sections
-    expect(Object.keys(ko.pdp.specRows)).toHaveLength(14);
+    expect(Object.keys(ko.pdp.specRows)).toHaveLength(13);
     expect(ko.nav.shopAll).not.toBe(en.nav.shopAll);
     expect(ko.cart.checkoutButton).not.toBe(en.cart.checkoutButton);
     expect(ko.checkout.submitOrder).not.toBe(en.checkout.submitOrder);

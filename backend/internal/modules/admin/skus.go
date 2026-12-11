@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/king-cigar/backend/internal/modules/catalog"
 	"github.com/king-cigar/backend/internal/modules/payment"
@@ -24,7 +25,7 @@ type ProductSummary struct {
 	ID              int64  `json:"id" doc:"Product ID"`
 	Slug            string `json:"slug" doc:"URL slug"`
 	Brand           string `json:"brand" doc:"Brand name"`
-	OriginCountry   string `json:"origin_country" doc:"ISO-3166-1 origin country"`
+	OriginCountry   string `json:"origin_country" doc:"Brand origin filter key"`
 	Vitola          string `json:"vitola" doc:"Cigar vitola"`
 	RingGauge       int    `json:"ring_gauge" doc:"Ring gauge"`
 	StrengthLevel   int    `json:"strength_level" doc:"Strength level 0-5"`
@@ -34,8 +35,23 @@ type ProductSummary struct {
 	SKUCount        int64  `json:"sku_count" doc:"Count of SKUs attached to this product"`
 }
 
+// SKUSpecifications holds the technical details shown on the storefront listing.
+type SKUSpecifications struct {
+	Manufacturer     string `json:"manufacturer" maxLength:"250"`
+	WrapperOrigin    string `json:"wrapper_origin" maxLength:"250"`
+	BinderOrigin     string `json:"binder_origin" maxLength:"250"`
+	FillerOrigin     string `json:"filler_origin" maxLength:"250"`
+	Vitola           string `json:"vitola" maxLength:"250"`
+	LengthMm         int16  `json:"length_mm" minimum:"0"`
+	DiameterTenthsMm int16  `json:"diameter_tenths_mm" minimum:"0"`
+	RingGauge        int16  `json:"ring_gauge" minimum:"0"`
+	SmokingDuration  string `json:"smoking_duration" maxLength:"250"`
+	TerroirLabel     string `json:"terroir_label" maxLength:"250"`
+}
+
 // SKUItem exposes complete editable SKU pricing, packaging, spec attributes, and stock details.
 type SKUItem struct {
+	Specifications    SKUSpecifications `json:"specifications"`
 	ID                int64             `json:"id" doc:"SKU ID"`
 	ProductID         int64             `json:"product_id" doc:"Parent product ID"`
 	ProductSlug       string            `json:"product_slug" doc:"Parent product slug"`
@@ -72,32 +88,38 @@ type SKUItem struct {
 
 // CreateSKUInput validates fields for creating a new product SKU variant.
 type CreateSKUInput struct {
-	ProductID         int64             `json:"product_id" minimum:"1" doc:"Target parent product ID"`
-	SKUCode           string            `json:"sku_code" minLength:"2" maxLength:"64" doc:"Unique uppercase SKU code"`
-	Barcode           string            `json:"barcode" maxLength:"64" doc:"Optional barcode/EAN"`
-	PackagingCode     string            `json:"packaging_code" minLength:"1" maxLength:"40" doc:"Packaging variant code"`
-	SticksCount       int               `json:"sticks_count" minimum:"1" maximum:"500" default:"1" doc:"Cigars included per SKU unit"`
-	PackagingLabelZh  string            `json:"packaging_label_zh" minLength:"1" maxLength:"120" doc:"Simplified Chinese packaging label"`
-	PackagingLabelEn  string            `json:"packaging_label_en" maxLength:"120" doc:"English packaging label (defaults to Chinese)"`
-	PackagingLabelFr  string            `json:"packaging_label_fr" maxLength:"120" doc:"French packaging label"`
-	PackagingLabelDe  string            `json:"packaging_label_de" maxLength:"120" doc:"German packaging label"`
-	BasePriceCHFCents int64             `json:"base_price_chf_cents" minimum:"1" doc:"Sale price in CHF cents"`
-	CompareAtCHFCents int64             `json:"compare_at_chf_cents" minimum:"1" doc:"Compare-at retail price in CHF cents"`
-	CostCHFCents      int64             `json:"cost_chf_cents" minimum:"0" doc:"Cost per unit in CHF cents"`
-	AvailableStock    int32             `json:"available_stock" minimum:"0" doc:"Initial available stock count"`
-	LowStockThreshold int32             `json:"low_stock_threshold" minimum:"0" default:"5" doc:"Low stock alert threshold"`
-	WeightGrams       int32             `json:"weight_grams" minimum:"0" default:"320" doc:"Shipping weight in grams"`
-	SpecAttributes    map[string]string `json:"spec_attributes" doc:"Custom key-value specifications"`
-	ImageKey          string            `json:"image_key" maxLength:"255" doc:"Optional SKU cover image relative object key"`
-	GalleryImageKeys  []string          `json:"gallery_image_keys" maxItems:"8" doc:"Optional ordered SKU gallery object keys"`
-	ImageWidth        int32             `json:"image_width" minimum:"0" maximum:"20000" doc:"Primary image width in pixels"`
-	ImageHeight       int32             `json:"image_height" minimum:"0" maximum:"20000" doc:"Primary image height in pixels"`
-	IsDefault         bool              `json:"is_default" doc:"Set as default product SKU"`
-	IsActive          bool              `json:"is_active" default:"true" doc:"Enable SKU for storefront purchase"`
+	Specifications    *SKUSpecifications `json:"specifications,omitempty" doc:"Replace the technical details; omitted preserves existing values"`
+	ProductID         int64              `json:"product_id,omitempty" minimum:"1" doc:"Optional legacy listing used as a metadata template"`
+	Brand             string             `json:"brand,omitempty" maxLength:"80" doc:"Brand for the new SKU"`
+	Title             string             `json:"title,omitempty" maxLength:"160" doc:"Localized SKU listing title"`
+	SKUCode           string             `json:"sku_code" minLength:"2" maxLength:"64" doc:"Unique uppercase SKU code"`
+	Barcode           string             `json:"barcode,omitempty" maxLength:"64" doc:"Optional barcode/EAN"`
+	PackagingCode     string             `json:"packaging_code,omitempty" maxLength:"40" doc:"Optional packaging code; defaults to standard"`
+	SticksCount       int                `json:"sticks_count" minimum:"1" maximum:"500" default:"1" doc:"Cigars included per SKU unit"`
+	PackagingLabelZh  string             `json:"packaging_label_zh" minLength:"1" maxLength:"120" doc:"Simplified Chinese packaging label"`
+	PackagingLabelEn  string             `json:"packaging_label_en" maxLength:"120" doc:"English packaging label (defaults to Chinese)"`
+	PackagingLabelFr  string             `json:"packaging_label_fr" maxLength:"120" doc:"French packaging label"`
+	PackagingLabelDe  string             `json:"packaging_label_de" maxLength:"120" doc:"German packaging label"`
+	BasePriceCHFCents int64              `json:"base_price_chf_cents" minimum:"1" doc:"Sale price in CHF cents"`
+	CompareAtCHFCents int64              `json:"compare_at_chf_cents" minimum:"1" doc:"Compare-at retail price in CHF cents"`
+	CostCHFCents      int64              `json:"cost_chf_cents" minimum:"0" doc:"Cost per unit in CHF cents"`
+	AvailableStock    int32              `json:"available_stock" minimum:"0" doc:"Initial available stock count"`
+	LowStockThreshold *int32             `json:"low_stock_threshold,omitempty" nullable:"false" minimum:"0" default:"5" doc:"Low stock alert threshold"`
+	WeightGrams       int32              `json:"weight_grams" minimum:"0" default:"320" doc:"Shipping weight in grams"`
+	SpecAttributes    map[string]string  `json:"spec_attributes" doc:"Custom key-value specifications"`
+	ImageKey          string             `json:"image_key" maxLength:"255" doc:"Optional SKU cover image relative object key"`
+	GalleryImageKeys  []string           `json:"gallery_image_keys" maxItems:"8" doc:"Optional ordered SKU gallery object keys"`
+	ImageWidth        int32              `json:"image_width" minimum:"0" maximum:"20000" doc:"Primary image width in pixels"`
+	ImageHeight       int32              `json:"image_height" minimum:"0" maximum:"20000" doc:"Primary image height in pixels"`
+	IsDefault         bool               `json:"is_default,omitempty" doc:"Legacy compatibility flag; every SKU has its own listing"`
+	IsActive          *bool              `json:"is_active,omitempty" nullable:"false" default:"true" doc:"Enable SKU for storefront purchase"`
 }
 
 // UpdateSKUInput selectively updates pricing, labels, specs, stock, or flags on an existing SKU.
 type UpdateSKUInput struct {
+	Specifications    *SKUSpecifications `json:"specifications,omitempty" doc:"Replace the technical details; omitted preserves existing values"`
+	Brand             *string            `json:"brand,omitempty" minLength:"1" maxLength:"80"`
+	Title             *string            `json:"title,omitempty" minLength:"1" maxLength:"160"`
 	SKUCode           *string            `json:"sku_code,omitempty" minLength:"2" maxLength:"64" doc:"Updated SKU code"`
 	Barcode           *string            `json:"barcode,omitempty" maxLength:"64" doc:"Updated barcode"`
 	PackagingCode     *string            `json:"packaging_code,omitempty" minLength:"1" maxLength:"40" doc:"Updated packaging code"`
@@ -184,7 +206,7 @@ func (s *Service) ListSKUs(
 
 	out := make([]SKUItem, 0, len(rows))
 	for _, r := range rows {
-		item := mapListSKUItem(loc, r)
+		item := mapGetSKUItem(loc, sqlcgen.GetAdminSKUByIDRow(r))
 		if productID > 0 && item.ProductID != productID {
 			continue
 		}
@@ -208,7 +230,32 @@ func (s *Service) ListSKUs(
 	return out, nil
 }
 
-// CreateSKU validates and inserts a new SKU, enforces default exclusivity, and records an audit entry.
+func saveSKUSpecifications(ctx context.Context, q *sqlcgen.Queries, productID int64, locale string, spec *SKUSpecifications) error {
+	if spec == nil {
+		return nil
+	}
+	if spec.LengthMm < 0 || spec.DiameterTenthsMm < 0 || spec.RingGauge < 0 {
+		return fmt.Errorf("%w: SKU dimensions cannot be negative", ErrInvalidInput)
+	}
+	err := q.SetSKUListingSpecifications(ctx, sqlcgen.SetSKUListingSpecificationsParams{
+		ID:               productID,
+		Manufacturer:     strings.TrimSpace(spec.Manufacturer),
+		WrapperOrigin:    strings.TrimSpace(spec.WrapperOrigin),
+		BinderOrigin:     strings.TrimSpace(spec.BinderOrigin),
+		FillerOrigin:     strings.TrimSpace(spec.FillerOrigin),
+		Vitola:           strings.TrimSpace(spec.Vitola),
+		LengthMm:         spec.LengthMm,
+		DiameterTenthsMm: spec.DiameterTenthsMm,
+		RingGauge:        spec.RingGauge,
+		SmokingDuration:  strings.TrimSpace(spec.SmokingDuration),
+	})
+	if err != nil {
+		return err
+	}
+	return q.SetSKUListingTerroir(ctx, sqlcgen.SetSKUListingTerroirParams{ProductID: productID, Locale: i18n.NormalizeLocale(locale), TerroirLabel: strings.TrimSpace(spec.TerroirLabel)})
+}
+
+// CreateSKU creates an independent brand listing, SKU and audit entry in one transaction.
 func (s *Service) CreateSKU(ctx context.Context, locale string, in CreateSKUInput) (SKUItem, error) {
 	if s.pool == nil {
 		return SKUItem{}, ErrNotFound
@@ -216,6 +263,9 @@ func (s *Service) CreateSKU(ctx context.Context, locale string, in CreateSKUInpu
 
 	skuCode := strings.ToUpper(strings.TrimSpace(in.SKUCode))
 	pkgCode := strings.ToLower(strings.TrimSpace(in.PackagingCode))
+	if pkgCode == "" {
+		pkgCode = "standard"
+	}
 	labelZh := strings.TrimSpace(in.PackagingLabelZh)
 	labelEn := strings.TrimSpace(in.PackagingLabelEn)
 	if labelEn == "" {
@@ -229,13 +279,17 @@ func (s *Service) CreateSKU(ctx context.Context, locale string, in CreateSKUInpu
 	if labelDe == "" {
 		labelDe = labelEn
 	}
-	if skuCode == "" || pkgCode == "" || labelZh == "" {
-		return SKUItem{}, fmt.Errorf("%w: sku_code, packaging_code, and packaging_label_zh are required", ErrInvalidInput)
+	if skuCode == "" || labelZh == "" {
+		return SKUItem{}, fmt.Errorf("%w: sku_code and packaging_label_zh are required", ErrInvalidInput)
 	}
 	if in.BasePriceCHFCents <= 0 || in.CompareAtCHFCents < in.BasePriceCHFCents || in.CostCHFCents < 0 {
 		return SKUItem{}, fmt.Errorf("%w: base price must be > 0, compare-at >= price, and cost >= 0", ErrInvalidInput)
 	}
-	if in.AvailableStock < 0 || in.LowStockThreshold < 0 || in.WeightGrams < 0 {
+	threshold := int32(5)
+	if in.LowStockThreshold != nil {
+		threshold = *in.LowStockThreshold
+	}
+	if in.AvailableStock < 0 || threshold < 0 || in.WeightGrams < 0 {
 		return SKUItem{}, fmt.Errorf("%w: stock, threshold, and weight cannot be negative", ErrInvalidInput)
 	}
 
@@ -268,22 +322,43 @@ func (s *Service) CreateSKU(ctx context.Context, locale string, in CreateSKUInpu
 	}()
 
 	qtx := sqlcgen.New(tx)
-	exists, err := qtx.ProductExists(ctx, in.ProductID)
+	var listingID int64
+	if in.ProductID > 0 {
+		exists, lookupErr := qtx.ProductExists(ctx, in.ProductID)
+		if lookupErr != nil {
+			return SKUItem{}, lookupErr
+		}
+		if !exists {
+			return SKUItem{}, ErrNotFound
+		}
+		listingID, err = qtx.CopySKUListing(ctx, in.ProductID)
+	} else {
+		if strings.TrimSpace(in.Brand) == "" || strings.TrimSpace(in.Title) == "" {
+			return SKUItem{}, fmt.Errorf("%w: brand and title are required", ErrInvalidInput)
+		}
+		listingID, err = qtx.CreateSKUListing(ctx, sqlcgen.CreateSKUListingParams{Brand: strings.TrimSpace(in.Brand), ImageKey: imageKey})
+	}
 	if err != nil {
-		return SKUItem{}, fmt.Errorf("check product %d: %w", in.ProductID, err)
+		return SKUItem{}, fmt.Errorf("create SKU listing: %w", err)
 	}
-	if !exists {
-		return SKUItem{}, fmt.Errorf("%w: parent product %d does not exist", ErrNotFound, in.ProductID)
+	if in.Title != "" {
+		for _, language := range []string{"zh", i18n.NormalizeLocale(locale)} {
+			if err = qtx.SetSKUListingTitle(ctx, sqlcgen.SetSKUListingTitleParams{ProductID: listingID, Locale: language, Title: strings.TrimSpace(in.Title)}); err != nil {
+				return SKUItem{}, err
+			}
+		}
 	}
-
-	isActive := in.IsActive
-	if in.IsDefault {
-		isActive = true
+	if err = saveSKUSpecifications(ctx, qtx, listingID, locale, in.Specifications); err != nil {
+		return SKUItem{}, err
+	}
+	isActive := in.IsActive == nil || *in.IsActive
+	if err = qtx.SetSKUListingAvailability(ctx, sqlcgen.SetSKUListingAvailabilityParams{ID: listingID, Active: isActive}); err != nil {
+		return SKUItem{}, err
 	}
 
 	// #nosec G115 -- sticksCount is clamped 1..500 by Huma schema validation.
 	skuID, err := qtx.InsertAdminSKU(ctx, sqlcgen.InsertAdminSKUParams{
-		ProductID:         in.ProductID,
+		ProductID:         listingID,
 		SkuCode:           skuCode,
 		Barcode:           strings.TrimSpace(in.Barcode),
 		PackagingCode:     pkgCode,
@@ -296,14 +371,14 @@ func (s *Service) CreateSKU(ctx context.Context, locale string, in CreateSKUInpu
 		CompareAtChfCents: in.CompareAtCHFCents,
 		CostChfCents:      in.CostCHFCents,
 		AvailableStock:    in.AvailableStock,
-		LowStockThreshold: in.LowStockThreshold,
+		LowStockThreshold: threshold,
 		WeightGrams:       in.WeightGrams,
 		SpecAttributes:    specBytes,
 		ImageKey:          imageKey,
 		GalleryImageKeys:  galleryKeys,
 		ImageWidth:        imageWidth,
 		ImageHeight:       imageHeight,
-		IsDefault:         in.IsDefault,
+		IsDefault:         true,
 		IsActive:          isActive,
 	})
 	if err != nil {
@@ -313,18 +388,9 @@ func (s *Service) CreateSKU(ctx context.Context, locale string, in CreateSKUInpu
 		return SKUItem{}, fmt.Errorf("insert sku: %w", err)
 	}
 
-	if in.IsDefault {
-		if err := qtx.UnsetOtherDefaultSKUs(ctx, sqlcgen.UnsetOtherDefaultSKUsParams{
-			ProductID:    in.ProductID,
-			ExcludeSkuID: skuID,
-		}); err != nil {
-			return SKUItem{}, fmt.Errorf("unset other default skus: %w", err)
-		}
-	}
-
 	auditMeta := map[string]string{
 		"sku_code":             skuCode,
-		"product_id":           strconv.FormatInt(in.ProductID, 10),
+		"product_id":           strconv.FormatInt(listingID, 10),
 		"base_price_chf_cents": strconv.FormatInt(in.BasePriceCHFCents, 10),
 		"available_stock":      strconv.FormatInt(int64(in.AvailableStock), 10),
 	}
@@ -351,7 +417,7 @@ func (s *Service) CreateSKU(ctx context.Context, locale string, in CreateSKUInpu
 	return s.getSKU(ctx, skuID, locale)
 }
 
-// UpdateSKU modifies pricing, packaging, custom specs, stock, or default/active flags on a SKU.
+// UpdateSKU updates a listing and its SKU pricing, packaging, inventory and availability.
 func (s *Service) UpdateSKU(ctx context.Context, skuID int64, locale string, in UpdateSKUInput) (SKUItem, error) {
 	if s.pool == nil {
 		return SKUItem{}, ErrNotFound
@@ -494,22 +560,34 @@ func (s *Service) UpdateSKU(ctx context.Context, skuID int64, locale string, in 
 		return SKUItem{}, mediaErr
 	}
 
-	isDefault := curr.IsDefault
-	if in.IsDefault != nil {
-		isDefault = *in.IsDefault
+	if in.Brand != nil {
+		brand := strings.TrimSpace(*in.Brand)
+		if brand == "" {
+			return SKUItem{}, ErrInvalidInput
+		}
+		if err = qtx.ChangeSKUBrand(ctx, sqlcgen.ChangeSKUBrandParams{ID: curr.ProductID, Brand: brand}); err != nil {
+			return SKUItem{}, err
+		}
 	}
-	if curr.IsDefault && !isDefault {
-		return SKUItem{}, fmt.Errorf("%w: promote another SKU to default before removing default status", ErrConflict)
+	if in.Title != nil {
+		title := strings.TrimSpace(*in.Title)
+		if title == "" {
+			return SKUItem{}, ErrInvalidInput
+		}
+		if err = qtx.SetSKUListingTitle(ctx, sqlcgen.SetSKUListingTitleParams{ProductID: curr.ProductID, Locale: i18n.NormalizeLocale(locale), Title: title}); err != nil {
+			return SKUItem{}, err
+		}
 	}
-
+	if err = saveSKUSpecifications(ctx, qtx, curr.ProductID, locale, in.Specifications); err != nil {
+		return SKUItem{}, err
+	}
 	isActive := curr.IsActive
 	if in.IsActive != nil {
 		isActive = *in.IsActive
+		if err = qtx.SetSKUListingAvailability(ctx, sqlcgen.SetSKUListingAvailabilityParams{ID: curr.ProductID, Active: isActive}); err != nil {
+			return SKUItem{}, err
+		}
 	}
-	if isDefault && !isActive {
-		return SKUItem{}, fmt.Errorf("%w: default SKU must remain active; promote another SKU first", ErrConflict)
-	}
-
 	if _, err := qtx.UpdateAdminSKU(ctx, sqlcgen.UpdateAdminSKUParams{
 		ID:                skuID,
 		SkuCode:           skuCode,
@@ -531,7 +609,7 @@ func (s *Service) UpdateSKU(ctx context.Context, skuID int64, locale string, in 
 		GalleryImageKeys:  galleryKeys,
 		ImageWidth:        imageWidth,
 		ImageHeight:       imageHeight,
-		IsDefault:         isDefault,
+		IsDefault:         true,
 		IsActive:          isActive,
 	}); err != nil {
 		if isUniqueViolation(err) {
@@ -540,21 +618,11 @@ func (s *Service) UpdateSKU(ctx context.Context, skuID int64, locale string, in 
 		return SKUItem{}, fmt.Errorf("update sku %d: %w", skuID, err)
 	}
 
-	if isDefault {
-		if err := qtx.UnsetOtherDefaultSKUs(ctx, sqlcgen.UnsetOtherDefaultSKUsParams{
-			ProductID:    curr.ProductID,
-			ExcludeSkuID: skuID,
-		}); err != nil {
-			return SKUItem{}, fmt.Errorf("unset other default skus: %w", err)
-		}
-	}
-
 	auditMeta := map[string]string{
 		"sku_code":             skuCode,
 		"base_price_chf_cents": strconv.FormatInt(basePrice, 10),
 		"available_stock":      strconv.FormatInt(int64(stock), 10),
 		"is_active":            strconv.FormatBool(isActive),
-		"is_default":           strconv.FormatBool(isDefault),
 	}
 	if imageKey != "" {
 		auditMeta["image_key"] = imageKey
@@ -682,10 +750,6 @@ func (s *Service) DeleteSKU(ctx context.Context, skuID int64) error {
 		}
 		return fmt.Errorf("lock sku %d: %w", skuID, err)
 	}
-	if curr.IsDefault {
-		return fmt.Errorf("%w: 默认 SKU 不可直接删除，请先切换默认规格或改为下架", ErrConflict)
-	}
-
 	refs, err := qtx.CountOrderItemsBySKUID(ctx, skuID)
 	if err != nil {
 		return fmt.Errorf("count sku order references: %w", err)
@@ -694,7 +758,11 @@ func (s *Service) DeleteSKU(ctx context.Context, skuID int64) error {
 		return fmt.Errorf("%w: 该 SKU 存在历史订单明细，为保障售后追溯不可删除，请改为下架", ErrConflict)
 	}
 
-	if err := qtx.DeleteAdminSKU(ctx, skuID); err != nil {
+	if _, err := qtx.DeleteAdminProduct(ctx, curr.ProductID); err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+			return fmt.Errorf("%w: SKU is referenced", ErrConflict)
+		}
 		return fmt.Errorf("delete sku %d: %w", skuID, err)
 	}
 
@@ -731,18 +799,6 @@ func (s *Service) getSKU(ctx context.Context, skuID int64, locale string) (SKUIt
 	return mapGetSKUItem(loc, row), nil
 }
 
-func mapListSKUItem(locale string, r sqlcgen.ListAdminSKUsRow) SKUItem {
-	return buildSKUItem(
-		locale, r.SkuID, r.ProductID, r.ProductSlug, r.ProductTitle, r.ProductBrand, r.ProductImageKey,
-		r.ImageKey, r.GalleryImageKeys, r.ImageWidth, r.ImageHeight,
-		r.SkuCode, r.Barcode, r.PackagingCode, r.SticksCount,
-		r.PackagingLabelZh, r.PackagingLabelEn, r.PackagingLabelFr, r.PackagingLabelDe,
-		r.BasePriceChfCents, r.CompareAtChfCents, r.CostChfCents,
-		r.AvailableStock, r.LowStockThreshold, r.WeightGrams, r.SpecAttributes,
-		r.IsDefault, r.IsActive, r.CreatedAt, r.UpdatedAt,
-	)
-}
-
 func mapGetSKUItem(locale string, r sqlcgen.GetAdminSKUByIDRow) SKUItem {
 	return buildSKUItem(
 		locale, r.SkuID, r.ProductID, r.ProductSlug, r.ProductTitle, r.ProductBrand, r.ProductImageKey,
@@ -752,6 +808,18 @@ func mapGetSKUItem(locale string, r sqlcgen.GetAdminSKUByIDRow) SKUItem {
 		r.BasePriceChfCents, r.CompareAtChfCents, r.CostChfCents,
 		r.AvailableStock, r.LowStockThreshold, r.WeightGrams, r.SpecAttributes,
 		r.IsDefault, r.IsActive, r.CreatedAt, r.UpdatedAt,
+		SKUSpecifications{
+			Manufacturer:     r.Manufacturer,
+			WrapperOrigin:    r.WrapperOrigin,
+			BinderOrigin:     r.BinderOrigin,
+			FillerOrigin:     r.FillerOrigin,
+			Vitola:           r.Vitola,
+			LengthMm:         r.LengthMm,
+			DiameterTenthsMm: r.DiameterTenthsMm,
+			RingGauge:        r.RingGauge,
+			SmokingDuration:  r.SmokingDuration,
+			TerroirLabel:     r.TerroirLabel,
+		},
 	)
 }
 
@@ -770,6 +838,7 @@ func buildSKUItem(
 	specRaw []byte,
 	isDefault, isActive bool,
 	createdAt, updatedAt time.Time,
+	specifications SKUSpecifications,
 ) SKUItem {
 	gallery := make([]string, 0, len(galleryKeys))
 	gallery = append(gallery, galleryKeys...)
@@ -778,6 +847,7 @@ func buildSKUItem(
 	}
 
 	return SKUItem{
+		Specifications:    specifications,
 		ID:                skuID,
 		ProductID:         productID,
 		ProductSlug:       productSlug,

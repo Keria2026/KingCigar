@@ -112,7 +112,7 @@ func run() error {
 		}
 	}
 	accountSvc := account.NewService(pool, authMgr)
-	if err := accountSvc.ConfigureVerification(cfg.SMTPHost, cfg.SMTPPort, cfg.SMTPFrom); err != nil {
+	if err := accountSvc.ConfigureVerification(cfg.SMTPHost, cfg.SMTPPort, cfg.SMTPFrom, cfg.SMTPUsername, cfg.SMTPPassword, cfg.SMTPImplicitTLS); err != nil {
 		return err
 	}
 	agentSvc := agent.NewService(pool, authMgr)

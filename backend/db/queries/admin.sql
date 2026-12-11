@@ -60,7 +60,7 @@ SELECT
     p.id,
     p.slug,
     p.brand,
-    p.origin_country,
+    o.origin_country,
     p.vitola,
     p.ring_gauge,
     p.strength_level,
@@ -69,6 +69,7 @@ SELECT
     p.is_active,
     COUNT(s.id)::bigint AS sku_count
 FROM products p
+JOIN catalog_brand_origins o ON o.brand = p.brand
 LEFT JOIN product_translations pt_req
     ON pt_req.product_id = p.id AND pt_req.locale = @locale::text
 LEFT JOIN product_translations pt_zh
@@ -76,7 +77,7 @@ LEFT JOIN product_translations pt_zh
 LEFT JOIN product_translations pt_en
     ON pt_en.product_id = p.id AND pt_en.locale = 'en'
 LEFT JOIN product_skus s ON s.product_id = p.id
-GROUP BY p.id, p.slug, p.brand, p.origin_country, p.vitola, p.ring_gauge, p.strength_level, pt_req.title, pt_en.title, pt_zh.title, p.primary_image_key, p.is_active
+GROUP BY p.id, p.slug, p.brand, o.origin_country, p.vitola, p.ring_gauge, p.strength_level, pt_req.title, pt_en.title, pt_zh.title, p.primary_image_key, p.is_active
 ORDER BY p.id ASC;
 
 -- name: ListAdminSKUs :many
@@ -85,6 +86,9 @@ SELECT
     s.product_id,
     p.slug AS product_slug,
     COALESCE(pt_req.title, pt_en.title, pt_zh.title, p.slug) AS product_title,
+    p.manufacturer, p.wrapper_origin, p.binder_origin, p.filler_origin, p.vitola,
+    p.length_mm, p.diameter_tenths_mm, p.ring_gauge, p.smoking_duration,
+    COALESCE(pt_req.terroir_label, pt_en.terroir_label, pt_zh.terroir_label, '')::text AS terroir_label,
     p.brand AS product_brand,
     p.primary_image_key AS product_image_key,
     s.image_key,
@@ -126,6 +130,9 @@ SELECT
     s.product_id,
     p.slug AS product_slug,
     COALESCE(pt_req.title, pt_en.title, pt_zh.title, p.slug) AS product_title,
+    p.manufacturer, p.wrapper_origin, p.binder_origin, p.filler_origin, p.vitola,
+    p.length_mm, p.diameter_tenths_mm, p.ring_gauge, p.smoking_duration,
+    COALESCE(pt_req.terroir_label, pt_en.terroir_label, pt_zh.terroir_label, '')::text AS terroir_label,
     p.brand AS product_brand,
     p.primary_image_key AS product_image_key,
     s.image_key,
@@ -498,3 +505,54 @@ FROM audit_logs
 WHERE (@entity_type::text = '' OR entity_type = @entity_type::text)
 ORDER BY created_at DESC, id DESC
 LIMIT @row_limit::int;
+
+-- name: ListCatalogBrands :many
+SELECT * FROM catalog_brands ORDER BY lower(name), name;
+
+-- name: CreateCatalogBrand :exec
+INSERT INTO catalog_brands(name, name_zh, name_en, origin, tags) VALUES (@name, @name_zh, @name_en, @origin, @tags);
+
+-- name: UpdateCatalogBrandLabels :execrows
+UPDATE catalog_brands SET name_zh = @name_zh, name_en = @name_en, origin = @origin, tags = @tags WHERE name = @name;
+
+-- name: ListStoreBrands :many
+SELECT b.* FROM catalog_brands b WHERE EXISTS (
+    SELECT 1 FROM products p JOIN product_skus s ON s.product_id=p.id AND s.is_active
+    WHERE p.brand=b.name AND p.is_active AND p.status='active'
+) ORDER BY lower(b.name),b.name;
+
+-- name: CreateSKUListing :one
+INSERT INTO products(slug,brand,manufacturer,origin_country,vitola,length_mm,diameter_tenths_mm,
+ring_gauge,strength_level,smoking_duration,wrapper_origin,binder_origin,filler_origin,primary_image_key)
+VALUES ('sku-' || gen_random_uuid()::text,@brand,'','ZZ','',0,0,0,0,'','','','',@image_key)
+RETURNING id;
+
+-- name: CopySKUListing :one
+SELECT copy_sku_listing(@source_id::bigint,'sku-' || gen_random_uuid()::text)::bigint AS id;
+
+-- name: ChangeSKUBrand :exec
+UPDATE products SET brand = @brand,updated_at=now() WHERE id = @id;
+
+-- name: SetSKUListingTitle :exec
+INSERT INTO product_translations(product_id,locale,title,short_description,description,origin_label,terroir_label)
+VALUES (@product_id,@locale,@title,'','','','')
+ON CONFLICT(product_id,locale) DO UPDATE SET title=excluded.title;
+
+-- name: SetSKUListingAvailability :exec
+UPDATE products SET is_active = @active::boolean,status=CASE WHEN @active::boolean THEN 'active' ELSE 'draft' END,updated_at=now()
+WHERE id = @id;
+
+-- name: SetSKUListingSpecifications :exec
+UPDATE products SET manufacturer = @manufacturer, wrapper_origin = @wrapper_origin,
+    binder_origin = @binder_origin, filler_origin = @filler_origin, vitola = @vitola,
+    length_mm = @length_mm, diameter_tenths_mm = @diameter_tenths_mm,
+    ring_gauge = @ring_gauge, smoking_duration = @smoking_duration, updated_at = now()
+WHERE id = @id;
+
+-- name: SetSKUListingTerroir :exec
+INSERT INTO product_translations(product_id, locale, title, short_description, description, origin_label, terroir_label)
+SELECT t.product_id, @locale::text, t.title, t.short_description, t.description, t.origin_label, @terroir_label::text
+FROM product_translations t WHERE t.product_id = @product_id
+ORDER BY (t.locale = @locale::text) DESC, (t.locale = 'en') DESC, (t.locale = 'zh') DESC, t.locale
+LIMIT 1
+ON CONFLICT(product_id, locale) DO UPDATE SET terroir_label = excluded.terroir_label;

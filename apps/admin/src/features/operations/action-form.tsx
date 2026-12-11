@@ -82,12 +82,14 @@ export function TextField({
   value,
   placeholder,
   required = false,
+  maxLength,
 }: {
   name: string;
   label: string;
   value?: string;
   placeholder?: string;
   required?: boolean;
+  maxLength?: number;
 }) {
   return (
     <label>
@@ -98,6 +100,7 @@ export function TextField({
         defaultValue={value}
         placeholder={placeholder}
         required={required}
+        maxLength={maxLength}
       />
     </label>
   );

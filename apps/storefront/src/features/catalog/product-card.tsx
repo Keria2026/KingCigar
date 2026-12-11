@@ -4,6 +4,7 @@ import { formatMinorAmount } from "@repo/ui";
 import { Eye, Heart, ShoppingBag } from "lucide-react";
 import Link from "next/link";
 import { type ReactElement, useState } from "react";
+import { MediaImage } from "@/components/media-image";
 import { getDictionary, type StoreLocale } from "../../i18n/config";
 import type { ProductCardDTO } from "../../lib/api";
 import { resolveMediaUrl } from "../../lib/media";
@@ -17,11 +18,13 @@ import { QuickViewModal } from "./quick-view-modal";
 export function ProductCard({
   product,
   locale,
+  eager = false,
 }: {
   product: ProductCardDTO;
+  eager?: boolean;
   locale: StoreLocale;
 }): ReactElement {
-  const { addItem, isWishlisted, toggleWishlist } = useCart();
+  const { addItem, remainingQuantity, isWishlisted, toggleWishlist } = useCart();
   const copy = getDictionary(locale);
   const [quickMounted, setQuickMounted] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
@@ -30,23 +33,22 @@ export function ProductCard({
   const inStock = product.total_available_stock > 0;
   const imgSrc = resolveMediaUrl(product.primary_image_key);
 
-  const primaryBadge =
-    product.discount_percent > 0
+  const primaryBadge = product.is_discounted
+    ? {
+        label: product.discount_percent > 0 ? `−${product.discount_percent}%` : "<1%",
+        className: "bg-[#5f7d41] text-white tabular-nums",
+      }
+    : product.is_new_arrival
       ? {
-          label: `-${product.discount_percent}%`,
-          className: "bg-[#5f7d41] text-white tabular-nums",
+          label: copy.card.newBadge,
+          className: "bg-[#0f2140] text-[#f3dfba]",
         }
-      : product.is_new_arrival
+      : product.is_featured
         ? {
-            label: copy.card.newBadge,
-            className: "bg-[#0f2140] text-[#f3dfba]",
+            label: copy.card.hotBadge,
+            className: "bg-[#b45b18] text-white",
           }
-        : product.is_featured
-          ? {
-              label: copy.card.hotBadge,
-              className: "bg-[#b45b18] text-white",
-            }
-          : null;
+        : null;
 
   return (
     <>
@@ -55,7 +57,7 @@ export function ProductCard({
         <div className="relative overflow-hidden bg-[#f8f7f4] p-3.5">
           {primaryBadge ? (
             <span
-              className={`pointer-events-none absolute left-3 top-3 z-10 inline-flex items-center rounded-full px-2.5 py-1 text-xs font-bold tracking-wide shadow-xs ${primaryBadge.className}`}
+              className={`pointer-events-none absolute ${product.is_discounted ? "right-3" : "left-3"} top-3 z-10 inline-flex items-center rounded-full px-2.5 py-1 text-xs font-bold tracking-wide shadow-xs ${primaryBadge.className}`}
             >
               {primaryBadge.label}
             </span>
@@ -66,7 +68,7 @@ export function ProductCard({
             aria-label={`${copy.wishlistLabel}: ${product.title}`}
             aria-pressed={wishlisted}
             onClick={() => toggleWishlist(product.slug)}
-            className={`kc-pressable absolute right-3 top-3 z-10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full shadow-xs transition ${
+            className={`kc-pressable absolute ${product.is_discounted ? "left-3" : "right-3"} top-3 z-10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full shadow-xs transition ${
               wishlisted
                 ? "bg-[#ab0000] text-white"
                 : "bg-white/95 text-[#0f2140] hover:text-[#ab0000]"
@@ -83,7 +85,9 @@ export function ProductCard({
             href={`/${locale}/products/${product.slug}`}
             className="block aspect-square overflow-hidden"
           >
-            <img
+            <MediaImage
+              loading={eager ? "eager" : "lazy"}
+              sizes="(min-width: 1280px) 260px, (min-width: 768px) 30vw, 50vw"
               src={imgSrc}
               alt={product.title}
               width={400}
@@ -107,15 +111,18 @@ export function ProductCard({
             </button>
             <button
               type="button"
-              disabled={!inStock}
+              disabled={
+                remainingQuantity(product.default_sku_id, 1, product.total_available_stock) === 0
+              }
               onClick={() =>
                 addItem({
+                  availableStock: product.total_available_stock,
                   skuId: product.default_sku_id,
                   bundleQty: 1,
                   quantity: 1,
                   productSlug: product.slug,
                   title: product.title,
-                  packagingLabel: product.vitola,
+                  packagingLabel: product.packaging_label || product.vitola,
                   imageKey: product.primary_image_key,
                   sticksCount: product.sticks_count,
                 })
@@ -132,7 +139,7 @@ export function ProductCard({
         <div className="flex flex-1 flex-col justify-between p-4 text-center">
           <div>
             <p className="text-xs font-semibold tracking-[0.06em] text-[#7c6131]">
-              {product.origin_label} · {product.brand}
+              {[product.origin_label, product.brand].filter(Boolean).join(" · ")}
             </p>
             <h3 className="mt-1.5 line-clamp-2 font-serif text-base font-semibold leading-snug text-[#0f2140]">
               <Link
@@ -143,7 +150,7 @@ export function ProductCard({
               </Link>
             </h3>
             <p className="mt-1 line-clamp-1 text-xs text-slate-600">
-              {product.vitola}
+              {[product.packaging_label, product.vitola].filter(Boolean).join(" · ")}
               {product.ring_gauge > 0 ? ` · RG ${product.ring_gauge}` : ""}
             </p>
             {product.aficionado_score > 0 || product.journal_score > 0 ? (

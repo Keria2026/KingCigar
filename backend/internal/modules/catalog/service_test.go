@@ -28,14 +28,6 @@ func TestCatalogQueriesAndFilters(t *testing.T) {
 
 	svc := catalog.NewService(sqlcgen.New(pool), "zh", "CNY")
 
-	cols, err := svc.ListCollections(t.Context(), "zh")
-	if err != nil {
-		t.Fatalf("ListCollections error: %v", err)
-	}
-	if len(cols) < 10 {
-		t.Fatalf("expected at least 10 seeded collections, got %d", len(cols))
-	}
-
 	products, facets, curr, err := svc.ListProducts(t.Context(), "zh", "CNY", catalog.ProductFilterOptions{
 		OriginCountry: "CU",
 		Sort:          "rating_desc",
@@ -54,17 +46,13 @@ func TestCatalogQueriesAndFilters(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetProduct error: %v", err)
 	}
-	if pdp.RingGauge != 50 || pdp.LengthMM != 127 || len(pdp.SKUs) < 2 || len(pdp.RelatedProducts) == 0 {
+	if pdp.RingGauge != 50 || pdp.LengthMM != 127 || len(pdp.SKUs) != 1 || len(pdp.RelatedProducts) == 0 {
 		t.Fatalf("incomplete PDP data: %+v", pdp)
 	}
 
 	enPDP, err := svc.GetProduct(t.Context(), "arturo-fuente-don-carlos-sangre-de-toro-robusto", "en", "CNY")
 	if err != nil {
 		t.Fatalf("GetProduct(en) error: %v", err)
-	}
-	enCols, err := svc.ListCollections(t.Context(), "en")
-	if err != nil {
-		t.Fatalf("ListCollections(en) error: %v", err)
 	}
 	for _, locale := range []string{"ja", "ko"} {
 		localizedPDP, getErr := svc.GetProduct(t.Context(), "arturo-fuente-don-carlos-sangre-de-toro-robusto", locale, "CNY")
@@ -73,18 +61,6 @@ func TestCatalogQueriesAndFilters(t *testing.T) {
 		}
 		if localizedPDP.Locale != locale || localizedPDP.Title != enPDP.Title {
 			t.Fatalf("%s product should preserve its locale and fall back to English: got locale=%s title=%q, want %q", locale, localizedPDP.Locale, localizedPDP.Title, enPDP.Title)
-		}
-		localizedCols, listErr := svc.ListCollections(t.Context(), locale)
-		if listErr != nil {
-			t.Fatalf("ListCollections(%s) error: %v", locale, listErr)
-		}
-		if len(localizedCols) != len(enCols) {
-			t.Fatalf("%s collections count=%d, want %d", locale, len(localizedCols), len(enCols))
-		}
-		for i := range enCols {
-			if localizedCols[i].Slug != enCols[i].Slug || localizedCols[i].Title != enCols[i].Title {
-				t.Fatalf("%s collection %d = %+v, want English fallback %+v", locale, i, localizedCols[i], enCols[i])
-			}
 		}
 	}
 }
@@ -134,7 +110,7 @@ func TestSearchStoreMultiLayer(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SearchStore empty query error: %v", err)
 	}
-	if len(allRes.Products) == 0 || len(allRes.Collections) == 0 || len(allRes.Origins) == 0 {
-		t.Fatalf("expected multi-layer browse results, got products=%d collections=%d origins=%d", len(allRes.Products), len(allRes.Collections), len(allRes.Origins))
+	if len(allRes.Products) == 0 || len(allRes.Origins) == 0 {
+		t.Fatalf("expected multi-layer browse results, got products=%d origins=%d", len(allRes.Products), len(allRes.Origins))
 	}
 }

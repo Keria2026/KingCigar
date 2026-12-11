@@ -51,7 +51,8 @@ function CommissionBreakdownCell({
       {row.override_commission_cny_minor > 0 ? (
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-slate-600">
-            {zh ? "二级返佣" : "Override"} ({formatBpsPercent(row.override_commission_rate_bps)}):
+            {zh ? "上级级差佣金" : "Upstream share"} (
+            {formatBpsPercent(row.override_commission_rate_bps)}):
           </span>
           <span className="font-semibold text-[#0f2140]">
             {fmt(row.override_commission_cny_minor)}
@@ -64,8 +65,11 @@ function CommissionBreakdownCell({
           <Badge className="border-[#e2ddd2] bg-[#faf8f4] text-[#0f2140]">
             {zh ? "本代理：" : "Partner: "}
             {fmt(row.agent_commission_cny_minor)} · {statusLabel(row.agent_commission_status, lang)}
+            {row.agent_paid_minor > 0 && ` · ${zh ? "已付" : "Paid"} ${fmt(row.agent_paid_minor)}`}
           </Badge>
-          {row.agent_commission_status === "available" && canSettle ? (
+          {row.agent_commission_status === "available" &&
+          row.agent_paid_minor === 0 &&
+          canSettle ? (
             <Button
               size="sm"
               variant="primary"
@@ -191,32 +195,18 @@ export function AgentReportDialog({
                   {report.agent.agent_code}
                 </Badge>
                 <Badge className="border-stone-200 bg-white text-slate-700">
-                  {report.agent.level === 1
-                    ? zh
-                      ? "一级代理"
-                      : "Level 1"
-                    : zh
-                      ? "二级代理"
-                      : "Level 2"}
+                  {zh ? `第 ${report.agent.level} 级` : `Level ${report.agent.level}`}
                 </Badge>
                 <Badge className="border-stone-200 bg-white text-slate-700">
                   {statusLabel(report.agent.status, lang)}
                 </Badge>
               </div>
               <p className="text-slate-600">
-                {report.agent.email} · {zh ? "直推比例" : "Direct"}{" "}
+                {report.agent.email} · {zh ? "分佣额度" : "Direct"}{" "}
                 <strong className="text-[#0f2140]">
                   {formatBpsPercent(report.agent.direct_commission_bps)}
                 </strong>
-                {report.agent.level === 1 ? (
-                  <>
-                    {" "}
-                    · {zh ? "二级管理奖" : "Override"}{" "}
-                    <strong className="text-[#0f2140]">
-                      {formatBpsPercent(report.agent.override_commission_bps)}
-                    </strong>
-                  </>
-                ) : report.agent.parent_agent_name ? (
+                {report.agent.parent_agent_name ? (
                   <>
                     {" "}
                     · {zh ? "上级：" : "Parent: "}
@@ -312,14 +302,14 @@ export function AgentReportDialog({
           {report.sub_agents.length > 0 ? (
             <section className="space-y-2.5">
               <h3 className="text-sm font-semibold text-[#0f2140]">
-                {zh ? "下属二级代理业绩与分成明细" : "Sub-partner performance breakdown"}
+                {zh ? "直属下级业绩与分成明细" : "Sub-partner performance breakdown"}
               </h3>
               <WorkspaceTable
                 rows={report.sub_agents}
                 rowKey={(sub) => sub.id}
                 columns={[
                   {
-                    label: zh ? "二级代理" : "Sub-partner",
+                    label: zh ? "直属下级" : "Sub-partner",
                     cell: (sub) => (
                       <div>
                         <strong className="text-[#0f2140]">{sub.display_name}</strong>
@@ -352,7 +342,7 @@ export function AgentReportDialog({
                     cell: (sub) => fmt(sub.direct_commission_cny_minor),
                   },
                   {
-                    label: zh ? "上级二级返佣" : "Override",
+                    label: zh ? "本代理级差佣金" : "Upstream share",
                     align: "right",
                     cell: (sub) => (
                       <span className="font-medium text-[#6a4c28]">
@@ -401,14 +391,10 @@ export function AgentReportDialog({
                       value: "direct" as const,
                       label: `${zh ? "直推" : "Direct"} (${report.orders.filter((o) => o.is_direct_order).length})`,
                     },
-                    ...(report.agent.level === 1
-                      ? [
-                          {
-                            value: "team" as const,
-                            label: `${zh ? "二级团队" : "Team"} (${report.orders.filter((o) => !o.is_direct_order).length})`,
-                          },
-                        ]
-                      : []),
+                    {
+                      value: "team" as const,
+                      label: `${zh ? "下级团队" : "Team"} (${report.orders.filter((o) => !o.is_direct_order).length})`,
+                    },
                   ]}
                 />
                 <AdminSelect
@@ -558,7 +544,7 @@ export function AgentReportDialog({
 
             <p className="text-xs leading-relaxed text-slate-600">
               {zh
-                ? "口径说明：汇总 KPI 统计「已付款 / 待发货 / 已发货 / 已送达」订单；商品净收入 = 实付人民币金额 - 运费，商品毛利 = 商品净收入 - 下单时点 SKU 成本快照，平台净利 = 商品毛利 - 订单直推与二级返佣合计。"
+                ? "口径说明：汇总 KPI 统计「已付款 / 待发货 / 已发货 / 已送达」订单；商品净收入 = 实付人民币金额 - 运费，商品毛利 = 商品净收入 - 下单时点 SKU 成本快照，平台净利 = 商品毛利 - 订单直推与上级级差佣金合计。"
                 : "KPI totals include paid, processing, shipped, and delivered orders. Net profit = (Paid CNY - Shipping - SKU COGS snapshot) - Total direct & override commissions."}
             </p>
           </section>
