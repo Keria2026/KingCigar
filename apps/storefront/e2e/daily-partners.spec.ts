@@ -1,35 +1,22 @@
 import { randomUUID } from "node:crypto";
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator } from "@playwright/test";
 import { createApiClient } from "@repo/api-client";
 import { slideToConfirm } from "./checkout-helpers";
-import { adminOrigin, adminPassword, button, choose, dialog, login, test } from "./journey";
+import {
+  addPartner,
+  adminOrigin,
+  adminPassword,
+  button,
+  choose,
+  dialog,
+  login,
+  test,
+} from "./journey";
 import { requireLocalStack } from "./manual-gateway";
 import { apiURL, checkoutFixture } from "./order-fixture";
 
 test.use({ actionTimeout: 12000 });
 test.skip(!adminPassword, "Requires an isolated administrator");
-
-async function addPartner(page: Page, parent?: string) {
-  const code = `DS${randomUUID().slice(0, 8).toUpperCase()}`;
-  const email = `${code.toLowerCase()}@example.test`;
-  const password = randomUUID();
-  const form = dialog(page);
-  await button(page, "新增代理账号").click();
-  await form.locator("[name=name]").fill(code);
-  await form.locator("[name=email]").fill(email);
-  await form.locator("[name=password]").fill(password);
-  await form.locator("[name=code]").fill(code);
-  if (parent) await choose(page, form.getByRole("combobox", { name: "上级代理" }), parent);
-  await form.locator("[name=direct]").fill(parent ? "5" : "20");
-  await button(form, "创建代理").click();
-  await expect(form).toBeHidden();
-  const row = page
-    .getByRole("row")
-    .filter({ has: page.getByText(code, { exact: true }) })
-    .first();
-  await expect(row).toBeVisible();
-  return { code, email, password, row };
-}
 
 test("allocate a child budget across two workspaces and remove an inactive agent without sales", async ({
   page,
@@ -284,6 +271,10 @@ test("a paid refund needs explicit partial offset or expense and preserves its o
   await button(dlg, "核对金额").click();
   await expect(dlg).toContainText("处理后可结");
   await expect(dlg).toContainText("处理后待核对");
+  await button(dlg, "返回修改").click();
+  await expect(input).toHaveValue("1.23");
+  expect((await statement()).outstanding).toBe(total);
+  await button(dlg, "核对金额").click();
   await button(dlg, "确认抵扣可结佣金").click();
   await expect(dlg).toBeHidden();
   expect((await statement()).outstanding).toBe(total - 123);

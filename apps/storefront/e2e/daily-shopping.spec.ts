@@ -217,7 +217,18 @@ test("buy directly on a card, clear the chip row, and follow quick view to the s
   await button(card, "加入购物袋").click();
   const bag = button(page.getByRole("banner"), /购物袋/);
   await expect(bag).toHaveAccessibleName(/1/);
+  const details = "**/v1/products/*";
+  await page.route(details, (route) =>
+    route.fulfill({ status: 408, json: { detail: "Preview timeout" } }),
+  );
   await button(card, "快速预览").click();
+  const modal = dialog(page);
+  await expect(button(modal, "重新加载")).toBeVisible();
+  await expect(button(modal, "加入购物袋")).toBeDisabled();
+  await page.unroute(details);
+  await button(modal, "重新加载").click();
+  await expect(button(modal, "加入购物袋")).toBeEnabled();
+  await expect(modal.getByRole("alert")).toHaveCount(0);
   await dialog(page).getByRole("link", { name: "查看详情" }).click();
   await expect(page).toHaveURL(/products\//);
   await expect(main).toContainText(name);

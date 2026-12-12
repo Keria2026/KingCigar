@@ -47,6 +47,8 @@ ready() {
   cat "$tmp/$3.log"; return 1
 }
 ready "$!" "$INTERNAL_API_BASE_URL/v1/products?locale=zh" api
+E2E_FIXTURE_DATABASE=$(stack ps -q postgres)
+export E2E_FIXTURE_DATABASE
 node scripts/web-coverage.mjs prepare
 if [[ -n ${E2E_DAILY_USERS:-} ]]; then
   (cd "$work" && bun run --filter @repo/storefront build)
