@@ -505,6 +505,10 @@ func (s *Service) validateActiveChannel(ctx context.Context, cfg payment.Gateway
 	if !slices.Contains(cfg.SupportedCurrencies, "HKD") || !slices.Contains(cfg.SupportedCurrencies, "USD") {
 		return fmt.Errorf("%w: the active payment channel must support both HKD and USD", ErrInvalidInput)
 	}
+	if cfg.ProviderType != payment.TypeHostedDemo && cfg.ProviderType != payment.TypeManualIM &&
+		(!strings.EqualFold(strings.TrimSpace(cfg.Config["redirect_external"]), "true") || !payment.ValidCheckoutURL(cfg.CheckoutBaseURL)) {
+		return fmt.Errorf("%w: enable hosted checkout and configure a secure checkout URL", ErrInvalidInput)
+	}
 	result := payment.TestProviderConfig(ctx, cfg, s.fallbackWebhookSecret)
 	for _, check := range result.Checks {
 		if check.Status == "fail" {

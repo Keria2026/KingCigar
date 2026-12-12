@@ -25,6 +25,11 @@ func TestUSDCheckoutFreezesPaymentAndHKDAccounting(t *testing.T) {
 		ReferralCode: "HZ666", Items: []order.CartItemInput{{SKUID: sku, BundleQty: 1, Quantity: 1}},
 	}
 	const idem = "currency-test-checkout"
+	quoted, err := svc.QuoteCart(ctx, input.Locale, input.Currency, "", input.Items)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input.QuoteVersion = quoted.QuoteVersion
 	created, err := svc.CreateOrder(ctx, idem, input)
 	if err != nil {
 		t.Fatal(err)

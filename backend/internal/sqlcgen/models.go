@@ -109,6 +109,13 @@ type CatalogOriginName struct {
 	Keywords string
 }
 
+type CheckoutReceipt struct {
+	KeyHash   []byte
+	OrderID   int64
+	SignedIn  bool
+	ExpiresAt time.Time
+}
+
 type CommissionSettlement struct {
 	ID          int64
 	AgentID     int64

@@ -103,7 +103,12 @@ func TestAgentOrderProfitReportAndRolesLifecycle(t *testing.T) {
 		_, _ = pool.Exec(context.Background(), "DELETE FROM product_skus WHERE id = $1", skuID)
 	})
 
+	quoted, qerr := orderSvc.QuoteCart(ctx, "zh", "HKD", "", []order.CartItemInput{{SKUID: skuID, BundleQty: 1, Quantity: 1}})
+	if qerr != nil {
+		t.Fatal(qerr)
+	}
 	createdOrder, err := orderSvc.CreateOrder(ctx, "idem-report-"+suffix, order.CreateOrderInput{
+		QuoteVersion:       quoted.QuoteVersion,
 		Locale:             "zh",
 		Currency:           "HKD",
 		CustomerEmail:      buyerEmail,

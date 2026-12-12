@@ -19,9 +19,15 @@ export async function checkoutFixture({
   const email = `buyer-${randomUUID()}@example.test`;
   const product = await api.GET("/v1/products/{slug}", { params: { path: { slug } } });
   if (!product.data) throw new Error(`Unavailable fixture: ${slug}`);
+  const items = [{ sku_id: product.data.sku.id, bundle_qty: 1, quantity: 1 }];
+  const quote = await api.POST("/v1/cart/quote", {
+    body: { locale: "zh", currency, items, discount_code: "" },
+  });
+  if (!quote.data) throw new Error("Fixture quote unavailable");
   const result = await api.POST("/v1/orders", {
     params: { header: { "Idempotency-Key": randomUUID() } },
     body: {
+      quote_version: quote.data.quote_version,
       locale: "zh",
       currency,
       customer_email: email,
@@ -37,7 +43,7 @@ export async function checkoutFixture({
       discount_code: "",
       referral_code: referralCode,
       channel_code: "online_store",
-      items: [{ sku_id: product.data.sku.id, bundle_qty: 1, quantity: 1 }],
+      items,
     },
   });
   if (!result.data)

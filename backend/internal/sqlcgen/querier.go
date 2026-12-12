@@ -37,6 +37,8 @@ type Querier interface {
 	DeleteAdminStaff(ctx context.Context, id int64) (int64, error)
 	DeleteEmailVerification(ctx context.Context, email string) error
 	DeletePaymentProviderByCode(ctx context.Context, code string) error
+	FindAccountReceipt(ctx context.Context, arg FindAccountReceiptParams) (FindAccountReceiptRow, error)
+	FindCheckoutReceipt(ctx context.Context, arg FindCheckoutReceiptParams) (FindCheckoutReceiptRow, error)
 	FindSettlementRequest(ctx context.Context, arg FindSettlementRequestParams) (FindSettlementRequestRow, error)
 	GetActiveDiscountByCode(ctx context.Context, code string) (Discount, error)
 	GetActivePaymentProvider(ctx context.Context) (PaymentProvider, error)
@@ -94,6 +96,7 @@ type Querier interface {
 	InsertSettlement(ctx context.Context, arg InsertSettlementParams) (int64, error)
 	InsertSettlementItem(ctx context.Context, arg InsertSettlementItemParams) error
 	InsertStorefrontLayoutDocument(ctx context.Context, arg InsertStorefrontLayoutDocumentParams) (StorefrontLayoutDocument, error)
+	IssueCheckoutReceipt(ctx context.Context, arg IssueCheckoutReceiptParams) error
 	IssueEmailVerificationCode(ctx context.Context, arg IssueEmailVerificationCodeParams) (string, error)
 	ListActiveCurrencies(ctx context.Context) ([]ListActiveCurrenciesRow, error)
 	ListActiveLocales(ctx context.Context) ([]ListActiveLocalesRow, error)
@@ -132,11 +135,13 @@ type Querier interface {
 	ListStoreBrands(ctx context.Context) ([]CatalogBrand, error)
 	// Serialize retries, including the window before the order row exists.
 	LockCheckoutKey(ctx context.Context, idempotencyKey string) error
+	LockCheckoutSKUs(ctx context.Context, ids []int64) ([]int64, error)
 	LockCustomerRegistration(ctx context.Context, email string) error
 	LockOutstandingCommissions(ctx context.Context, arg LockOutstandingCommissionsParams) ([]LockOutstandingCommissionsRow, error)
 	LockSettlementAgent(ctx context.Context, agentID int64) (int64, error)
 	LockSingleCommission(ctx context.Context, id int64) (LockSingleCommissionRow, error)
 	PublishStorefrontLayoutDocument(ctx context.Context, arg PublishStorefrontLayoutDocumentParams) (StorefrontLayoutDocument, error)
+	PurgeExpiredReceipts(ctx context.Context) error
 	ReleasePendingOrderDiscount(ctx context.Context, orderID int64) error
 	RemoveStorefrontPageOverride(ctx context.Context, arg RemoveStorefrontPageOverrideParams) error
 	ReserveCheckoutDiscount(ctx context.Context, code string) (Discount, error)

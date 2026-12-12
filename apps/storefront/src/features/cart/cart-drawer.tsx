@@ -79,43 +79,47 @@ export function CartDrawer(): ReactElement | null {
           </div>
         ) : (
           <>
-            <div className="border-b border-[#e5e1d8] bg-[#f8f7f4] px-5 py-3.5 text-xs">
-              <div className="flex items-center gap-2 font-semibold text-[#0f2140]">
-                <Truck className="h-4 w-4 shrink-0 text-[#5f7d41]" aria-hidden="true" />
-                <span>
-                  {remainingShipping === 0
-                    ? copy.cart.freeShippingUnlocked
-                    : copy.cart.freeShippingRemaining.replace(
+            {quote && (
+              <div className="border-b border-[#e5e1d8] bg-[#f8f7f4] px-5 py-3.5 text-xs">
+                <div className="flex items-center gap-2 font-semibold text-[#0f2140]">
+                  <Truck className="h-4 w-4 shrink-0 text-[#5f7d41]" aria-hidden="true" />
+                  <span>
+                    {remainingShipping === 0
+                      ? copy.cart.freeShippingUnlocked
+                      : copy.cart.freeShippingRemaining.replace(
+                          "{amount}",
+                          formatMinorAmount(remainingShipping, quote?.currency ?? currency, locale),
+                        )}
+                  </span>
+                </div>
+                <VernierGauge
+                  value={shippingProgressPct}
+                  min={0}
+                  max={100}
+                  totalTicks={25}
+                  tone="olive"
+                  label={copy.cart.freeShippingLabel}
+                  readout={`${shippingProgressPct}%`}
+                  className="mt-2.5 w-full"
+                />
+                {quote &&
+                quote.next_tier_discount_bps > 0 &&
+                quote.amount_to_next_tier_minor > 0 ? (
+                  <p className="mt-2 text-xs text-slate-600">
+                    {copy.cart.nextTierRemaining
+                      .replace(
                         "{amount}",
-                        formatMinorAmount(remainingShipping, quote?.currency ?? currency, locale),
-                      )}
-                </span>
+                        formatMinorAmount(quote.amount_to_next_tier_minor, quote.currency, locale),
+                      )
+                      .replace("{pct}", `${Math.round(quote.next_tier_discount_bps / 100)}%`)}
+                  </p>
+                ) : quote && quote.tier_discount_bps > 0 ? (
+                  <p className="mt-2 text-xs font-semibold text-[#4e722d]">
+                    {copy.cart.maxTierUnlocked}
+                  </p>
+                ) : null}
               </div>
-              <VernierGauge
-                value={shippingProgressPct}
-                min={0}
-                max={100}
-                totalTicks={25}
-                tone="olive"
-                label={copy.cart.freeShippingLabel}
-                readout={`${shippingProgressPct}%`}
-                className="mt-2.5 w-full"
-              />
-              {quote && quote.next_tier_discount_bps > 0 && quote.amount_to_next_tier_minor > 0 ? (
-                <p className="mt-2 text-xs text-slate-600">
-                  {copy.cart.nextTierRemaining
-                    .replace(
-                      "{amount}",
-                      formatMinorAmount(quote.amount_to_next_tier_minor, quote.currency, locale),
-                    )
-                    .replace("{pct}", `${Math.round(quote.next_tier_discount_bps / 100)}%`)}
-                </p>
-              ) : quote && quote.tier_discount_bps > 0 ? (
-                <p className="mt-2 text-xs font-semibold text-[#4e722d]">
-                  {copy.cart.maxTierUnlocked}
-                </p>
-              ) : null}
-            </div>
+            )}
 
             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4">
               {items.map((item) => {

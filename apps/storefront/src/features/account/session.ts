@@ -1,3 +1,5 @@
+import { forgetReceipt } from "../checkout/receipt";
+
 export const customerTokenKey = "kc.customer.session";
 const referralKey = "kc.referral";
 
@@ -5,6 +7,7 @@ const referralKey = "kc.referral";
 export function clearCustomerSession(token: string | null): boolean {
   if (!token || sessionStorage.getItem(customerTokenKey) !== token) return false;
   sessionStorage.removeItem(customerTokenKey);
+  forgetReceipt();
   return true;
 }
 

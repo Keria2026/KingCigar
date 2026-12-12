@@ -1103,6 +1103,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "quote_version": {
+            "description": "Fingerprint of the displayed cart and amounts",
+            "type": "string"
+          },
           "shipping_minor": {
             "description": "International shipping charge in minor units (0 = Free Swiss Registered Air Mail)",
             "format": "int64",
@@ -1145,6 +1149,7 @@
           }
         },
         "required": [
+          "quote_version",
           "currency",
           "exchange_rate_ppm",
           "lines",
@@ -1806,6 +1811,18 @@
             "maxLength": 300,
             "type": "string"
           },
+          "quote_version": {
+            "description": "Confirmed quote fingerprint",
+            "maxLength": 64,
+            "minLength": 64,
+            "type": "string"
+          },
+          "receipt_key": {
+            "description": "Random, per-tab secret for recovering this purchase",
+            "maxLength": 128,
+            "minLength": 36,
+            "type": "string"
+          },
           "referral_code": {
             "description": "Optional partner referral code from ?ref=",
             "maxLength": 40,
@@ -1859,6 +1876,7 @@
           }
         },
         "required": [
+          "quote_version",
           "locale",
           "currency",
           "customer_email",
@@ -4368,6 +4386,34 @@
           "token",
           "agent"
         ],
+        "type": "object"
+      },
+      "LookupInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/LookupInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "email": {
+            "format": "email",
+            "type": "string"
+          },
+          "order_number": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "receipt_key": {
+            "maxLength": 128,
+            "minLength": 36,
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "OperatingAgent": {
@@ -12606,6 +12652,56 @@
           }
         },
         "summary": "Create order with atomic stock reservation",
+        "tags": [
+          "Orders"
+        ]
+      }
+    },
+    "/v1/orders/lookup": {
+      "post": {
+        "operationId": "lookup-order",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LookupInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Detail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Recover an order without putting contact information in a URL",
         "tags": [
           "Orders"
         ]

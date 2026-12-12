@@ -11,7 +11,7 @@
 
 	@checkout {
 		method POST
-		path /v1/cart/quote /v1/orders
+		path /v1/cart/quote /v1/orders /v1/orders/lookup
 	}
 	handle @checkout {
 		reverse_proxy api:8082

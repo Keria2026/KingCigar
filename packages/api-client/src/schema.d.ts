@@ -1096,6 +1096,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orders/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Recover an order without putting contact information in a URL */
+        post: operations["lookup-order"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orders/{order_number}": {
         parameters: {
             query?: never;
@@ -1809,6 +1826,8 @@ export interface components {
              * @description Promotional coupon discount amount in minor units
              */
             promo_discount_minor: number;
+            /** @description Fingerprint of the displayed cart and amounts */
+            quote_version: string;
             /**
              * Format: int64
              * @description International shipping charge in minor units (0 = Free Swiss Registered Air Mail)
@@ -2130,6 +2149,10 @@ export interface components {
             locale: string;
             /** @description Optional customs / humidor note */
             order_note: string;
+            /** @description Confirmed quote fingerprint */
+            quote_version: string;
+            /** @description Random, per-tab secret for recovering this purchase */
+            receipt_key?: string;
             /** @description Optional partner referral code from ?ref= */
             referral_code: string;
             /** @description Street address */
@@ -3252,6 +3275,18 @@ export interface components {
             agent: components["schemas"]["Profile"];
             /** @description Signed partner Bearer token */
             token: string;
+        };
+        LookupInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/LookupInputBody.json
+             */
+            readonly $schema?: string;
+            /** Format: email */
+            email?: string;
+            order_number?: string;
+            receipt_key?: string;
         };
         OperatingAgent: {
             agent_code: string;
@@ -8101,6 +8136,41 @@ export interface operations {
         responses: {
             /** @description Created */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Detail"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "lookup-order": {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LookupInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -152,6 +152,11 @@ test("attributed order, CRM, partner report filters and partial settlement", asy
     params: { path: { slug: "oliva-serie-v-melanio-no-4" } },
   });
   if (!product.data) throw new Error("Missing seed product");
+  const items = [{ sku_id: product.data.sku.id, bundle_qty: 1, quantity: 1 }];
+  const quote = await api.POST("/v1/cart/quote", {
+    body: { locale: "zh", currency: "HKD", items, discount_code: "" },
+  });
+  if (!quote.data) throw new Error("Order quote unavailable");
   const checkout = await api.POST("/v1/orders", {
     params: { header: { "Idempotency-Key": randomUUID() } },
     body: {
@@ -160,6 +165,7 @@ test("attributed order, CRM, partner report filters and partial settlement", asy
       customer_email: email,
       customer_phone: "+8613800000000",
       customer_name: "分销买家",
+      quote_version: quote.data.quote_version,
       shipping_country: "CN",
       shipping_state: "广东省",
       shipping_city: "深圳市",
@@ -170,7 +176,7 @@ test("attributed order, CRM, partner report filters and partial settlement", asy
       discount_code: "",
       referral_code: "HZ666",
       channel_code: "online_store",
-      items: [{ sku_id: product.data.sku.id, bundle_qty: 1, quantity: 1 }],
+      items,
     },
   });
   if (!checkout.data) throw new Error("Order setup failed");

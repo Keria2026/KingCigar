@@ -10,15 +10,18 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useTransition,
 } from "react";
 import { getDictionary, type StoreLocale } from "../../i18n/config";
 import { type CartQuoteDTO, getStoreApiClient } from "../../lib/api";
 import type { StoreCurrency } from "../../lib/currency";
+import { randomKey } from "../checkout/receipt";
 import { additionalBundles, type CartQuantity, MAX_CART_LINES, orderLines } from "./cart-stock";
 
 interface LocalCartItem extends CartQuantity {
+  purchase?: string;
   productSlug: string;
   title: string;
   packagingLabel: string;
@@ -42,7 +45,9 @@ interface CartContextValue {
   remainingQuantity: (skuId: number, bundleQty: number, stock: number) => number;
   updateItemQuantity: (skuId: number, bundleQty: number, quantity: number) => void;
   removeItem: (skuId: number, bundleQty: number) => void;
-  clearCart: () => void;
+  purchase: string;
+  currentPurchase: () => string;
+  clearCart: (purchase: string) => void;
   quote: CartQuoteDTO | null;
   quoteFailed: boolean;
   wishlistSlugs: string[];
@@ -94,6 +99,28 @@ function isCartItem(value: unknown): value is LocalCartItem {
   );
 }
 
+// Store the purchase key and lines in one atomic write. It changes on a real
+// cart edit only, so a refresh or another tab submits the same purchase.
+function readCart(): LocalCartItem[] {
+  const lines = readStoredArray(CART_STORAGE_KEY, isCartItem).map((item) => ({
+    ...item,
+    quantity: Math.min(50, item.quantity),
+  }));
+  if (!lines.length || /^[0-9a-f]{48}$/.test(lines[0]?.purchase ?? "")) return lines;
+  return persistCart(lines);
+}
+
+function persistCart(lines: LocalCartItem[]) {
+  const purchase = lines.length ? randomKey() : "";
+  const next = lines.map((item) => ({ ...item, purchase }));
+  try {
+    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    /* Storage may be restricted. */
+  }
+  return next;
+}
+
 /** Provides cart items, live backend quote synchronization, and wishlist persistence. */
 export function CartProvider({
   locale,
@@ -118,34 +145,47 @@ export function CartProvider({
     },
     [changingCurrency, currency, locale],
   );
-  const [items, setItems] = useState<LocalCartItem[]>([]);
+  const [items, showItems] = useState<LocalCartItem[]>([]);
+  const latest = useRef<LocalCartItem[]>([]);
+  const sync = useCallback((next: LocalCartItem[]) => {
+    latest.current = next;
+    showItems(next);
+  }, []);
+  const purchase = items[0]?.purchase ?? "";
+  const currentPurchase = useCallback(() => {
+    try {
+      if (localStorage.getItem(CART_STORAGE_KEY) !== null) return readCart()[0]?.purchase ?? "";
+    } catch {
+      /* Fall back to the in-memory copy. */
+    }
+    return latest.current[0]?.purchase ?? "";
+  }, []);
+  const setItems = useCallback(
+    (update: (prev: LocalCartItem[]) => LocalCartItem[]) => {
+      const prev = latest.current;
+      const next = update(prev);
+      if (JSON.stringify(orderLines(prev)) === JSON.stringify(orderLines(next))) return;
+      sync(persistCart(next));
+    },
+    [sync],
+  );
   const [wishlistSlugs, setWishlistSlugs] = useState<string[]>([]);
   const [hydrated, setHydrated] = useState(false);
   const [isDrawerOpen, setDrawerOpen] = useState(false);
 
   useEffect(() => {
-    setItems(
-      readStoredArray(CART_STORAGE_KEY, isCartItem).map((item) => ({
-        ...item,
-        quantity: Math.min(50, item.quantity),
-      })),
-    );
+    const refresh = () => sync(readCart());
+    refresh();
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === CART_STORAGE_KEY || event.key === null) refresh();
+    };
+    window.addEventListener("storage", onStorage);
     setWishlistSlugs(
       readStoredArray(WISHLIST_STORAGE_KEY, (entry): entry is string => typeof entry === "string"),
     );
     setHydrated(true);
-  }, []);
-
-  useEffect(() => {
-    if (!hydrated || typeof window === "undefined") {
-      return;
-    }
-    try {
-      window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
-    } catch {
-      // Ignore storage quota errors in restricted browsing modes.
-    }
-  }, [items, hydrated]);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [sync]);
 
   useEffect(() => {
     if (!hydrated || typeof window === "undefined") {
@@ -200,32 +240,41 @@ export function CartProvider({
         },
       );
     },
-    [locale],
+    [locale, setItems],
   );
 
-  const updateItemQuantity = useCallback((skuId: number, bundleQty: number, quantity: number) => {
-    setItems((prev) => {
-      if (quantity <= 0) {
-        return prev.filter((entry) => !(entry.skuId === skuId && entry.bundleQty === bundleQty));
-      }
-      return prev.map((entry) => {
-        if (entry.skuId !== skuId || entry.bundleQty !== bundleQty) return entry;
-        const max =
-          entry.quantity + additionalBundles(prev, skuId, bundleQty, entry.availableStock);
-        return { ...entry, quantity: Math.min(quantity, max) };
+  const updateItemQuantity = useCallback(
+    (skuId: number, bundleQty: number, quantity: number) => {
+      setItems((prev) => {
+        if (quantity <= 0) {
+          return prev.filter((entry) => !(entry.skuId === skuId && entry.bundleQty === bundleQty));
+        }
+        return prev.map((entry) => {
+          if (entry.skuId !== skuId || entry.bundleQty !== bundleQty) return entry;
+          const max =
+            entry.quantity + additionalBundles(prev, skuId, bundleQty, entry.availableStock);
+          return { ...entry, quantity: Math.min(quantity, max) };
+        });
       });
-    });
-  }, []);
+    },
+    [setItems],
+  );
 
-  const removeItem = useCallback((skuId: number, bundleQty: number) => {
-    setItems((prev) =>
-      prev.filter((entry) => !(entry.skuId === skuId && entry.bundleQty === bundleQty)),
-    );
-  }, []);
+  const removeItem = useCallback(
+    (skuId: number, bundleQty: number) => {
+      setItems((prev) =>
+        prev.filter((entry) => !(entry.skuId === skuId && entry.bundleQty === bundleQty)),
+      );
+    },
+    [setItems],
+  );
 
-  const clearCart = useCallback(() => {
-    setItems([]);
-  }, []);
+  const clearCart = useCallback(
+    (completed: string) => {
+      if (completed && currentPurchase() === completed) setItems(() => []);
+    },
+    [currentPurchase, setItems],
+  );
 
   const toggleWishlist = useCallback(
     (slug: string) => {
@@ -300,6 +349,8 @@ export function CartProvider({
         additionalBundles(items, skuId, bundleQty, stock),
       updateItemQuantity,
       removeItem,
+      purchase,
+      currentPurchase,
       clearCart,
       quote:
         changingCurrency || items.length === 0 || !quoteQuery.isSuccess || quoteQuery.isFetching
@@ -322,6 +373,8 @@ export function CartProvider({
       addItem,
       updateItemQuantity,
       removeItem,
+      purchase,
+      currentPurchase,
       clearCart,
       quoteQuery.data,
       quoteQuery.isFetching,

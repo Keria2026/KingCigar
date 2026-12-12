@@ -80,6 +80,11 @@ func TestManualIMOrderExposesContactsAndRejectsWebhooks(t *testing.T) {
 		Items:              []order.CartItemInput{{SKUID: skuID, BundleQty: 1, Quantity: 1}},
 	}
 
+	quoted, qerr := svc.QuoteCart(ctx, input.Locale, input.Currency, "", input.Items)
+	if qerr != nil {
+		t.Fatal(qerr)
+	}
+	input.QuoteVersion = quoted.QuoteVersion
 	var attempts [6]order.Detail
 	var failures [6]error
 	var wait sync.WaitGroup
@@ -155,9 +160,14 @@ func TestManualIMOrderExposesContactsAndRejectsWebhooks(t *testing.T) {
 	}
 	t.Run("signed Stripe payment must match the frozen amount and currency", func(t *testing.T) {
 		const key = "stripe-qa"
-		resolver.current = payment.NewHostedGatewayProvider(payment.GatewayConfig{Code: "stripe", ProviderType: payment.TypeStripe, WebhookSecret: key, SupportedCurrencies: []string{"HKD", "USD"}})
+		resolver.current = payment.NewHostedGatewayProvider(payment.GatewayConfig{Code: "stripe", ProviderType: payment.TypeStripe, CheckoutBaseURL: "https://checkout.example.test", Config: map[string]string{"redirect_external": "true"}, WebhookSecret: key, SupportedCurrencies: []string{"HKD", "USD"}})
 		usdInput := input
 		usdInput.Currency = "USD"
+		usdQuote, quoteErr := svc.QuoteCart(ctx, input.Locale, "USD", "", input.Items)
+		if quoteErr != nil {
+			t.Fatal(quoteErr)
+		}
+		usdInput.QuoteVersion = usdQuote.QuoteVersion
 		stripe, err := svc.CreateOrder(ctx, uuid.NewString(), usdInput)
 		if err != nil {
 			t.Fatal(err)

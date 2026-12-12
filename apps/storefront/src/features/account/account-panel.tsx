@@ -8,6 +8,7 @@ import Link from "next/link";
 import { type FormEvent, type ReactElement, useEffect, useState } from "react";
 import { getDictionary, type StoreLocale } from "../../i18n/config";
 import { getStoreApiClient } from "../../lib/api";
+import { forgetReceipt } from "../checkout/receipt";
 import { AccountAuthForm } from "./account-auth-form";
 import { clearCustomerSession, customerTokenKey } from "./session";
 
@@ -264,6 +265,7 @@ export function AccountPanel({
         locale={locale}
         register={register}
         onAuthenticated={(nextToken) => {
+          forgetReceipt();
           sessionStorage.setItem(customerTokenKey, nextToken);
           setToken(nextToken);
         }}
@@ -358,7 +360,8 @@ export function AccountPanel({
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-2.5">
                     <Link
-                      href={`/${locale}/orders/track?order=${encodeURIComponent(order.order_number)}&email=${encodeURIComponent(order.customer_email)}`}
+                      href={`/${locale}/orders/track?order=${encodeURIComponent(order.order_number)}`}
+                      prefetch={false}
                       className="inline-flex items-center gap-1 font-mono text-base font-bold text-[#0f2140] hover:text-[#1e3872] hover:underline"
                     >
                       <span>{order.order_number}</span>
