@@ -11,6 +11,7 @@ import {
   useId,
   useMemo,
   useOptimistic,
+  useRef,
   useState,
   useTransition,
 } from "react";
@@ -30,6 +31,35 @@ export interface ShopFilterState {
   onSale: boolean;
   newOnly: boolean;
   sort: string;
+}
+
+function shopParams(filters: ShopFilterState, next: Partial<ShopFilterState>) {
+  const merged: ShopFilterState = { ...filters, ...next };
+  const params = new URLSearchParams();
+  if (merged.q.trim()) {
+    params.set("q", merged.q.trim());
+  }
+  if (merged.brand) {
+    params.set("brand", merged.brand);
+  }
+  if (merged.origin) {
+    params.set("origin", merged.origin);
+  }
+  if (merged.vitola) {
+    params.set("vitola", merged.vitola);
+  }
+  if (merged.onSale) {
+    params.set("on_sale", "1");
+  }
+  if (merged.newOnly) {
+    params.set("new", "1");
+  }
+  const defaultSort = defaultCatalogSort(merged.onSale, merged.newOnly);
+  const previousDefault = defaultCatalogSort(filters.onSale, filters.newOnly);
+  if (merged.sort !== defaultSort && (next.sort || merged.sort !== previousDefault)) {
+    params.set("sort", merged.sort);
+  }
+  return params;
 }
 
 /**
@@ -91,8 +121,10 @@ export function ShopBrowser({
     return b ? brandLabel(b, locale) : key;
   };
   const searchInputId = useId();
-  const [searchInput, setSearchInput] = useState(filters.q);
-  useEffect(() => setSearchInput(filters.q), [filters.q]);
+  // Native GET and the hydrated router share the same filter serialization.
+  const searchField = useRef<HTMLInputElement>(null);
+  const [draft, setDraft] = useState<{ query: string; text: string } | null>(null);
+  const searchParams = shopParams(filters, { q: "" });
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   useEffect(() => {
     if (!mobileFiltersOpen) return;
@@ -125,32 +157,7 @@ export function ShopBrowser({
   }, [products, effectiveBudgetCap]);
 
   const navigateWith = (next: Partial<ShopFilterState>): void => {
-    const merged: ShopFilterState = { ...filters, ...next };
-    const params = new URLSearchParams();
-    if (merged.q.trim()) {
-      params.set("q", merged.q.trim());
-    }
-    if (merged.brand) {
-      params.set("brand", merged.brand);
-    }
-    if (merged.origin) {
-      params.set("origin", merged.origin);
-    }
-    if (merged.vitola) {
-      params.set("vitola", merged.vitola);
-    }
-    if (merged.onSale) {
-      params.set("on_sale", "1");
-    }
-    if (merged.newOnly) {
-      params.set("new", "1");
-    }
-    const defaultSort = defaultCatalogSort(merged.onSale, merged.newOnly);
-    const previousDefault = defaultCatalogSort(filters.onSale, filters.newOnly);
-    if (merged.sort !== defaultSort && (next.sort || merged.sort !== previousDefault)) {
-      params.set("sort", merged.sort);
-    }
-    const qs = params.toString();
+    const qs = shopParams(filters, next).toString();
     startTransition(() => {
       if (next.sort) setSelectedSort(next.sort);
       router.push(qs ? `${basePath}?${qs}` : basePath, { scroll: false });
@@ -158,7 +165,8 @@ export function ShopBrowser({
   };
 
   const resetAllFilters = (): void => {
-    setSearchInput("");
+    setDraft(null);
+    if (searchField.current) searchField.current.value = "";
     setBudgetCapMajor(null);
     startTransition(() => {
       router.push(basePath);
@@ -167,7 +175,10 @@ export function ShopBrowser({
 
   const handleSearchSubmit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
-    navigateWith({ q: searchInput });
+    const q = new FormData(event.currentTarget).get("q");
+    if (typeof q !== "string") return;
+    setDraft(null);
+    navigateWith({ q });
   };
 
   const showOriginCards =
@@ -188,10 +199,7 @@ export function ShopBrowser({
     activeChips.push({
       id: "q",
       label: `${copy.shop.searchLabel}: ${filters.q}`,
-      onRemove: () => {
-        setSearchInput("");
-        navigateWith({ q: "" });
-      },
+      onRemove: () => navigateWith({ q: "" }),
     });
   }
   if (filters.origin) {
@@ -274,7 +282,10 @@ export function ShopBrowser({
       </div>
 
       {/* Keyword search inside catalog */}
-      <form onSubmit={handleSearchSubmit} className="mt-4">
+      <form action={basePath} method="get" onSubmit={handleSearchSubmit} className="mt-4">
+        {Array.from(searchParams, ([name, value]) => (
+          <input type="hidden" key={name} name={name} value={value} />
+        ))}
         <label
           htmlFor={searchInputId}
           className="block text-xs font-bold tracking-wider text-[#0f2140]"
@@ -285,8 +296,11 @@ export function ShopBrowser({
           <input
             id={searchInputId}
             type="search"
-            value={searchInput}
-            onChange={(event) => setSearchInput(event.target.value)}
+            ref={searchField}
+            key={filters.q}
+            name="q"
+            defaultValue={draft?.query === filters.q ? draft.text : filters.q}
+            onChange={(event) => setDraft({ query: filters.q, text: event.currentTarget.value })}
             placeholder={text.search}
             className="min-h-11 min-w-0 flex-1 rounded-lg border border-[#d6d0c4] bg-white px-3 text-sm text-[#0f2140] focus:border-[#0f2140] focus:outline-none"
           />
