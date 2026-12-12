@@ -366,6 +366,9 @@
       "AgentReportOrderItem": {
         "additionalProperties": false,
         "properties": {
+          "acquisition_code": {
+            "type": "string"
+          },
           "agent_commission_hkd_minor": {
             "format": "int64",
             "type": "integer"
@@ -477,6 +480,7 @@
           }
         },
         "required": [
+          "acquisition_code",
           "id",
           "order_number",
           "status",
@@ -645,6 +649,10 @@
       "AttributedOrder": {
         "additionalProperties": false,
         "properties": {
+          "acquisition_code": {
+            "description": "First referral recorded at checkout",
+            "type": "string"
+          },
           "commission_status": {
             "description": "pending, available, settled, or cancelled",
             "type": "string"
@@ -733,6 +741,7 @@
           }
         },
         "required": [
+          "acquisition_code",
           "id",
           "order_number",
           "status",
@@ -884,7 +893,7 @@
             "type": "string"
           },
           "referred_by_code": {
-            "description": "Binding referral code",
+            "description": "First acquisition code",
             "type": "string"
           }
         },
@@ -2604,6 +2613,9 @@
       "CustomerOrderMini": {
         "additionalProperties": false,
         "properties": {
+          "acquisition_code": {
+            "type": "string"
+          },
           "created_at": {
             "format": "date-time",
             "type": "string"
@@ -2651,6 +2663,7 @@
           "total_minor",
           "tracking_number",
           "referral_code",
+          "acquisition_code",
           "discount_code",
           "created_at"
         ],
@@ -2763,7 +2776,7 @@
             "type": "string"
           },
           "referred_by_code": {
-            "description": "Permanently bound partner referral code",
+            "description": "First acquisition code",
             "type": "string"
           }
         },
@@ -5032,6 +5045,9 @@
             "readOnly": true,
             "type": "string"
           },
+          "acquisition_code": {
+            "type": "string"
+          },
           "agent_id": {
             "description": "Attributed affiliate agent ID (0 when organic)",
             "format": "int64",
@@ -5237,6 +5253,7 @@
           }
         },
         "required": [
+          "acquisition_code",
           "refund_approved",
           "exchange_pending",
           "expired_by_worker",
@@ -8678,7 +8695,9 @@
             "type": "string"
           },
           "assigned_agent_id": {
+            "description": "Omit to preserve assignment. Zero explicitly unassigns.",
             "format": "int64",
+            "minimum": 0,
             "type": "integer"
           },
           "is_active": {

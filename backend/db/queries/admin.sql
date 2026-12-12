@@ -322,7 +322,8 @@ SELECT
     hkd_exchange_rate_ppm,
     settlement_hkd_minor,
     payment_contacts,
-    discount_id
+    discount_id,
+    acquisition_code
 FROM orders
 WHERE order_number = @order_number::text;
 
@@ -392,7 +393,8 @@ RETURNING
     hkd_exchange_rate_ppm,
     settlement_hkd_minor,
     payment_contacts,
-    discount_id;
+    discount_id,
+    acquisition_code;
 
 -- name: InsertAuditLog :exec
 INSERT INTO audit_logs (

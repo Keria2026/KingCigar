@@ -174,7 +174,8 @@ SELECT
     hkd_exchange_rate_ppm,
     settlement_hkd_minor,
     payment_contacts,
-    discount_id
+    discount_id,
+    acquisition_code
 FROM orders
 WHERE order_number = $1::text
 `
@@ -224,6 +225,7 @@ func (q *Queries) GetAdminOrderByNumber(ctx context.Context, orderNumber string)
 		&i.SettlementHkdMinor,
 		&i.PaymentContacts,
 		&i.DiscountID,
+		&i.AcquisitionCode,
 	)
 	return i, err
 }
@@ -1316,7 +1318,8 @@ RETURNING
     hkd_exchange_rate_ppm,
     settlement_hkd_minor,
     payment_contacts,
-    discount_id
+    discount_id,
+    acquisition_code
 `
 
 type UpdateAdminOrderFulfillmentParams struct {
@@ -1376,6 +1379,7 @@ func (q *Queries) UpdateAdminOrderFulfillment(ctx context.Context, arg UpdateAdm
 		&i.SettlementHkdMinor,
 		&i.PaymentContacts,
 		&i.DiscountID,
+		&i.AcquisitionCode,
 	)
 	return i, err
 }

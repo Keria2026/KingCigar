@@ -44,7 +44,8 @@ SELECT
     hkd_exchange_rate_ppm,
     settlement_hkd_minor,
     payment_contacts,
-    discount_id
+    discount_id,
+    acquisition_code
 FROM orders
 WHERE idempotency_key = @idempotency_key::text;
 
@@ -90,7 +91,8 @@ SELECT
     hkd_exchange_rate_ppm,
     settlement_hkd_minor,
     payment_contacts,
-    discount_id
+    discount_id,
+    acquisition_code
 FROM orders
 WHERE order_number = @order_number::text
   AND LOWER(customer_email) = LOWER(@customer_email::text);
@@ -230,6 +232,7 @@ INSERT INTO orders (
     payment_session_url,
     payment_contacts,
     discount_id,
+    acquisition_code,
     tracking_carrier,
     tracking_number,
     customer_id,
@@ -268,6 +271,7 @@ INSERT INTO orders (
     @payment_session_url,
     @payment_contacts,
     sqlc.narg(discount_id)::bigint,
+    @acquisition_code,
     @tracking_carrier,
     @tracking_number,
     @customer_id,
@@ -322,7 +326,8 @@ RETURNING
     hkd_exchange_rate_ppm,
     settlement_hkd_minor,
     payment_contacts,
-    discount_id;
+    discount_id,
+    acquisition_code;
 
 -- name: InsertOrderItem :one
 INSERT INTO order_items (

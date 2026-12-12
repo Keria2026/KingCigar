@@ -76,6 +76,7 @@ type CustomerOrderMini struct {
 	TotalMinor      int64     `json:"total_minor"`
 	TrackingNumber  string    `json:"tracking_number"`
 	ReferralCode    string    `json:"referral_code"`
+	AcquisitionCode string    `json:"acquisition_code"`
 	DiscountCode    string    `json:"discount_code"`
 	CreatedAt       time.Time `json:"created_at"`
 }
@@ -90,7 +91,7 @@ type CustomerDetail struct {
 type UpdateCustomerCRMInput struct {
 	Tags            []string `json:"tags" nullable:"false"`
 	Notes           string   `json:"notes" maxLength:"1000"`
-	AssignedAgentID *int64   `json:"assigned_agent_id,omitempty"`
+	AssignedAgentID *int64   `json:"assigned_agent_id,omitempty" minimum:"0" doc:"Omit to preserve assignment. Zero explicitly unassigns."`
 	IsActive        bool     `json:"is_active"`
 }
 
@@ -400,6 +401,7 @@ func (s *Service) GetCustomerDetail(ctx context.Context, customerID int64, limit
 			TotalMinor:      o.TotalMinor,
 			TrackingNumber:  o.TrackingNumber,
 			ReferralCode:    o.ReferralCode,
+			AcquisitionCode: o.AcquisitionCode,
 			DiscountCode:    o.DiscountCode,
 			CreatedAt:       o.CreatedAt.UTC(),
 		})
@@ -447,12 +449,20 @@ func (s *Service) UpdateCustomerCRM(ctx context.Context, customerID int64, in Up
 	var agID *int64
 	if in.AssignedAgentID != nil && *in.AssignedAgentID > 0 {
 		val := *in.AssignedAgentID
+		assigned, err := queries.GetAgentByID(ctx, val)
+		if errors.Is(err, pgx.ErrNoRows) || err == nil && assigned.Status != "active" {
+			return CustomerDetail{}, fmt.Errorf("%w: 请指定有效代理", ErrInvalidInput)
+		}
+		if err != nil {
+			return CustomerDetail{}, err
+		}
 		agID = &val
 	}
 	if _, err := queries.UpdateAdminCustomerCRM(ctx, sqlcgen.UpdateAdminCustomerCRMParams{
 		Tags:            tags,
 		Notes:           strings.TrimSpace(in.Notes),
 		AssignedAgentID: agID,
+		SetAssignment:   in.AssignedAgentID != nil,
 		IsActive:        in.IsActive,
 		ID:              customerID,
 	}); err != nil {
@@ -462,8 +472,8 @@ func (s *Service) UpdateCustomerCRM(ctx context.Context, customerID int64, in Up
 		return CustomerDetail{}, fmt.Errorf("update customer crm %d: %w", customerID, err)
 	}
 	meta := map[string]string{"is_active": fmt.Sprint(in.IsActive)}
-	if agID != nil {
-		meta["assigned_agent_id"] = fmt.Sprint(*agID)
+	if in.AssignedAgentID != nil {
+		meta["assigned_agent_id"] = fmt.Sprint(*in.AssignedAgentID)
 	}
 	if err := recordAudit(ctx, queries, "customer.updated", "customer", fmt.Sprint(customerID), "Updated customer CRM notes and agent assignment", meta); err != nil {
 		return CustomerDetail{}, err

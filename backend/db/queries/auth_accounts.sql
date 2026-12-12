@@ -218,7 +218,8 @@ SELECT
     hkd_exchange_rate_ppm,
     settlement_hkd_minor,
     payment_contacts,
-    discount_id
+    discount_id,
+    acquisition_code
 FROM orders
 WHERE (customer_id = @customer_id OR (customer_id IS NULL AND LOWER(customer_email) = LOWER(@email::text)))
   AND (NOT @with_returns::boolean OR EXISTS(SELECT 1 FROM order_returns r WHERE r.order_id=orders.id))
@@ -296,7 +297,7 @@ SELECT pg_advisory_xact_lock(hashtextextended(@email::text, 51941));
 -- name: BindCustomerAgentIfUnset :one
 UPDATE customers
 SET assigned_agent_id = COALESCE(assigned_agent_id, @agent_id),
-    referred_by_code = CASE WHEN assigned_agent_id IS NULL THEN @referral_code ELSE referred_by_code END,
+    referred_by_code = CASE WHEN assigned_agent_id IS NULL AND referred_by_code='' THEN @referral_code ELSE referred_by_code END,
     updated_at = NOW()
 WHERE id = @customer_id
 RETURNING *;

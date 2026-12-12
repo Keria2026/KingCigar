@@ -178,6 +178,10 @@ export function OrderDetailDialog({
               <p className="mt-0.5 text-xs text-slate-600">
                 {order.customer_phone} · {order.customer_email}
               </p>
+              <p className="mt-1 text-xs text-slate-600">
+                {zh ? "首次推荐" : "First referral"} · {order.acquisition_code || "—"}　
+                {zh ? "本单成交代理" : "Selling partner"} · {order.referral_code || "—"}
+              </p>
             </div>
             <Badge
               className={

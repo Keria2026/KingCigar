@@ -62,6 +62,7 @@ type OrderListResult struct {
 
 // OrderDetail wraps a full frozen order snapshot with valid next state-machine transitions.
 type OrderDetail struct {
+	AcquisitionCode string     `json:"acquisition_code"`
 	RefundApproved  bool       `json:"refund_approved"`
 	ExchangePending bool       `json:"exchange_pending"`
 	ExpiredByWorker bool       `json:"expired_by_worker"`

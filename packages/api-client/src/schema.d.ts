@@ -1501,6 +1501,7 @@ export interface components {
             summary: components["schemas"]["AgentProfitSummary"];
         };
         AgentReportOrderItem: {
+            acquisition_code: string;
             /** Format: int64 */
             agent_commission_hkd_minor: number;
             /** Format: int64 */
@@ -1616,6 +1617,8 @@ export interface components {
             width: number;
         };
         AttributedOrder: {
+            /** @description First referral recorded at checkout */
+            acquisition_code: string;
             /** @description pending, available, settled, or cancelled */
             commission_status: string;
             /** @description direct or upstream_difference */
@@ -1746,7 +1749,7 @@ export interface components {
             orders_count: number;
             /** @description Contact phone */
             phone: string;
-            /** @description Binding referral code */
+            /** @description First acquisition code */
             referred_by_code: string;
         };
         BrandDetails: {
@@ -2531,6 +2534,7 @@ export interface components {
             orders: components["schemas"]["CustomerOrderMini"][];
         };
         CustomerOrderMini: {
+            acquisition_code: string;
             /** Format: date-time */
             created_at: string;
             discount_code: string;
@@ -2599,7 +2603,7 @@ export interface components {
             marketing_opt_in: boolean;
             /** @description Mobile phone */
             phone: string;
-            /** @description Permanently bound partner referral code */
+            /** @description First acquisition code */
             referred_by_code: string;
         };
         CustomerSummary: {
@@ -3575,6 +3579,7 @@ export interface components {
              * @example https://example.com/schemas/OrderDetail.json
              */
             readonly $schema?: string;
+            acquisition_code: string;
             /**
              * Format: int64
              * @description Attributed affiliate agent ID (0 when organic)
@@ -5349,7 +5354,10 @@ export interface components {
              * @example https://example.com/schemas/UpdateCustomerCRMInput.json
              */
             readonly $schema?: string;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Omit to preserve assignment. Zero explicitly unassigns.
+             */
             assigned_agent_id?: number;
             is_active: boolean;
             notes: string;

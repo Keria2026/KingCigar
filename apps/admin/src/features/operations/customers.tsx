@@ -3,12 +3,13 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ActionDialog } from "../../components/ui/admin-dialog";
+import { AdminSelect } from "../../components/ui/admin-select";
 import { Badge } from "../../components/ui/badge";
 import { FilterSearch, ListPanel } from "../../components/ui/list-panel";
 import { PageGuideButton } from "../../components/ui/page-guide";
 import { adminApiClient } from "../../lib/api";
 import { ORDER_STATUS_BADGES, statusLabel } from "../../lib/badges";
-import { useAdminLang, useAdminSearchTarget } from "../layout/admin-shell";
+import { useAdminLang, useAdminSearchTarget, useAdminSession } from "../layout/admin-shell";
 import { ActionForm, formText, requireSuccess, TextField } from "./action-form";
 import { PageControls } from "./page-controls";
 import { QueryResult } from "./query-result";
@@ -19,6 +20,7 @@ export function CustomersPage() {
   const { target, clearTarget } = useAdminSearchTarget();
   const zh = lang === "zh";
   const [search, setSearch] = useState("");
+  const writable = useAdminSession().can("customers:write");
 
   useEffect(() => {
     if (target?.layer === "customers") {
@@ -102,8 +104,15 @@ export function CustomersPage() {
                   ),
                 },
                 {
-                  label: zh ? "归属代理" : "Partner",
-                  cell: (r) => r.assigned_agent_name || "—",
+                  label: zh ? "当前绑定代理" : "Current partner",
+                  cell: (r) => (
+                    <div>
+                      {r.assigned_agent_name || "—"}
+                      <span className="block font-mono text-xs text-slate-600">
+                        {r.assigned_agent_code}
+                      </span>
+                    </div>
+                  ),
                 },
                 {
                   label: zh ? "标签" : "Tags",
@@ -135,47 +144,49 @@ export function CustomersPage() {
                           <CustomerDetail id={r.id} close={close} refresh={customers.refetch} />
                         )}
                       </ActionDialog>
-                      <ActionDialog
-                        title={`${zh ? "删除客户" : "Delete customer"} · ${r.full_name || r.email}`}
-                        label={
-                          <>
-                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>{zh ? "删除" : "Delete"}</span>
-                          </>
-                        }
-                        variant="danger"
-                        disabled={r.orders_count > 0}
-                        buttonTitle={
-                          r.orders_count > 0
-                            ? zh
-                              ? "该客户存在历史订单，不可物理删除，请点「档案」改为停用账户"
-                              : "Customers with orders cannot be deleted; disable the account in Profile instead"
-                            : undefined
-                        }
-                      >
-                        {(close) => (
-                          <ActionForm
-                            onSuccess={close}
-                            label={zh ? "确认删除客户" : "Confirm delete"}
-                            submitVariant="danger"
-                            successMessage={zh ? "无单客户账号已删除" : "Customer deleted"}
-                            refresh={customers.refetch}
-                            action={async () => {
-                              requireSuccess(
-                                await adminApiClient.DELETE("/v1/admin/customers/{id}", {
-                                  params: { path: { id: r.id } },
-                                }),
-                              );
-                            }}
-                          >
-                            <p className="col-span-full text-sm text-slate-700">
-                              {zh
-                                ? `确定永久删除无历史订单的客户「${r.full_name || r.email}（${r.email}）」吗？此操作不可撤销。`
-                                : `Permanently delete zero-order customer "${r.full_name || r.email} (${r.email})"? This cannot be undone.`}
-                            </p>
-                          </ActionForm>
-                        )}
-                      </ActionDialog>
+                      {writable && (
+                        <ActionDialog
+                          title={`${zh ? "删除客户" : "Delete customer"} · ${r.full_name || r.email}`}
+                          label={
+                            <>
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>{zh ? "删除" : "Delete"}</span>
+                            </>
+                          }
+                          variant="danger"
+                          disabled={r.orders_count > 0}
+                          buttonTitle={
+                            r.orders_count > 0
+                              ? zh
+                                ? "该客户存在历史订单，不可物理删除，请点「档案」改为停用账户"
+                                : "Customers with orders cannot be deleted; disable the account in Profile instead"
+                              : undefined
+                          }
+                        >
+                          {(close) => (
+                            <ActionForm
+                              onSuccess={close}
+                              label={zh ? "确认删除客户" : "Confirm delete"}
+                              submitVariant="danger"
+                              successMessage={zh ? "无单客户账号已删除" : "Customer deleted"}
+                              refresh={customers.refetch}
+                              action={async () => {
+                                requireSuccess(
+                                  await adminApiClient.DELETE("/v1/admin/customers/{id}", {
+                                    params: { path: { id: r.id } },
+                                  }),
+                                );
+                              }}
+                            >
+                              <p className="col-span-full text-sm text-slate-700">
+                                {zh
+                                  ? `确定永久删除无历史订单的客户「${r.full_name || r.email}（${r.email}）」吗？此操作不可撤销。`
+                                  : `Permanently delete zero-order customer "${r.full_name || r.email} (${r.email})"? This cannot be undone.`}
+                              </p>
+                            </ActionForm>
+                          )}
+                        </ActionDialog>
+                      )}
                     </div>
                   ),
                 },
@@ -263,6 +274,17 @@ function CustomerDetailContent({
   onSaved: () => void;
 }) {
   const [isActive, setIsActive] = useState(customer.is_active);
+  const writable = useAdminSession().can("customers:write");
+  const [assignment, setAssignment] = useState(customer.assigned_agent_id);
+  const agents = useQuery({
+    queryKey: ["operations", "agents"],
+    enabled: writable,
+    queryFn: async () => {
+      const result = await adminApiClient.GET("/v1/admin/agents");
+      requireSuccess(result);
+      return result.data?.agents ?? [];
+    },
+  });
 
   return (
     <>
@@ -276,44 +298,77 @@ function CustomerDetailContent({
           {formatMinorAmount(customer.lifetime_hkd_minor, "HKD", lang)} · {customer.orders_count}{" "}
           {zh ? "笔订单" : "orders"}
         </p>
+        <p className="mt-2">
+          {zh ? "首次推荐" : "First referral"} · {customer.referred_by_code || "—"}　
+          {zh ? "当前绑定" : "Current partner"} · {customer.assigned_agent_code || "—"}
+        </p>
+        {!writable && <p>{customer.notes}</p>}
       </div>
 
-      <ActionForm
-        onSuccess={close}
-        refresh={onSaved}
-        action={async (form) => {
-          requireSuccess(
-            await adminApiClient.PATCH("/v1/admin/customers/{id}", {
-              params: { path: { id: customer.id } },
-              body: {
-                notes: formText(form, "note"),
-                tags: formText(form, "tags")
-                  .split(/[,，]/)
-                  .map((tag) => tag.trim())
-                  .filter(Boolean),
-                ...(customer.assigned_agent_id
-                  ? { assigned_agent_id: customer.assigned_agent_id }
-                  : {}),
-                is_active: isActive,
-              },
-            }),
-          );
-        }}
-      >
-        <TextField name="note" label={zh ? "客户备注" : "Notes"} value={customer.notes} />
-        <TextField
-          name="tags"
-          label={zh ? "客户标签（逗号分隔）" : "Tags (comma-separated)"}
-          value={customer.tags.join(", ")}
-        />
-        <div className="col-span-full">
-          <Switch
-            checked={isActive}
-            onCheckedChange={setIsActive}
-            label={zh ? "启用客户账户" : "Active customer account"}
+      {writable && (
+        <ActionForm
+          onSuccess={close}
+          refresh={onSaved}
+          action={async (form) => {
+            requireSuccess(
+              await adminApiClient.PATCH("/v1/admin/customers/{id}", {
+                params: { path: { id: customer.id } },
+                body: {
+                  notes: formText(form, "note"),
+                  tags: formText(form, "tags")
+                    .split(/[,，]/)
+                    .map((tag) => tag.trim())
+                    .filter(Boolean),
+                  ...(assignment !== customer.assigned_agent_id
+                    ? { assigned_agent_id: assignment }
+                    : {}),
+                  is_active: isActive,
+                },
+              }),
+            );
+          }}
+        >
+          <div className="col-span-full grid gap-1">
+            <QueryResult query={agents} skeletonRows={1}>
+              {(items) => (
+                <AdminSelect
+                  name="agent"
+                  label={zh ? "绑定代理" : "Assigned partner"}
+                  value={String(assignment)}
+                  onValueChange={(value) => setAssignment(Number(value))}
+                  options={[
+                    { value: "0", label: zh ? "不绑定代理" : "Unassigned" },
+                    ...items
+                      .filter((a) => a.status === "active" || a.id === customer.assigned_agent_id)
+                      .map((a) => ({
+                        value: String(a.id),
+                        label: `${a.display_name} · ${a.agent_code}`,
+                      })),
+                  ]}
+                />
+              )}
+            </QueryResult>
+            <p className="text-xs text-slate-600">
+              {zh
+                ? "改绑或解除只影响新订单，首次推荐和历史分佣记录保留。"
+                : "Changes affect future orders only. First referral and prior commissions are preserved."}
+            </p>
+          </div>
+          <TextField name="note" label={zh ? "客户备注" : "Notes"} value={customer.notes} />
+          <TextField
+            name="tags"
+            label={zh ? "客户标签（逗号分隔）" : "Tags (comma-separated)"}
+            value={customer.tags.join(", ")}
           />
-        </div>
-      </ActionForm>
+          <div className="col-span-full">
+            <Switch
+              checked={isActive}
+              onCheckedChange={setIsActive}
+              label={zh ? "启用客户账户" : "Active customer account"}
+            />
+          </div>
+        </ActionForm>
+      )}
 
       <div className="space-y-2.5">
         <h3 className="text-sm font-semibold text-[#0f2140]">
@@ -338,6 +393,10 @@ function CustomerDetailContent({
                   {statusLabel(r.status, lang)}
                 </Badge>
               ),
+            },
+            {
+              label: zh ? "成交代理" : "Selling partner",
+              cell: (r) => r.referral_code || "—",
             },
             {
               label: zh ? "下单日期" : "Date",

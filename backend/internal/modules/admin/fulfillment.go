@@ -15,7 +15,7 @@ func fulfillmentDetail(ctx context.Context, q *sqlcgen.Queries, ord sqlcgen.Orde
 	if err != nil {
 		return OrderDetail{}, fmt.Errorf("lookup order controls: %w", err)
 	}
-	result := OrderDetail{Detail: order.MapOrderDetail(ord, items)}
+	result := OrderDetail{Detail: order.MapOrderDetail(ord, items), AcquisitionCode: ord.AcquisitionCode}
 	result.RefundApproved = rules.RefundApproved
 	result.ExchangePending = rules.ExchangePending
 	result.ExpiredByWorker = rules.ExpiredByWorker

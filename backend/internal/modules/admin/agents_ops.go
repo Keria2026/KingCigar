@@ -88,6 +88,7 @@ type AgentSubPartnerSummary struct {
 
 // AgentReportOrderItem exposes itemized HKD revenue, SKU cost, gross profit, commission splits, and net profit per order.
 type AgentReportOrderItem struct {
+	AcquisitionCode            string    `json:"acquisition_code"`
 	ID                         int64     `json:"id"`
 	OrderNumber                string    `json:"order_number"`
 	Status                     string    `json:"status"`
@@ -304,6 +305,7 @@ func (s *Service) GetAgentReport(ctx context.Context, in AgentReportInput) (Agen
 			TotalCommissionHKDMinor:    r.TotalCommissionHkdMinor,
 			NetProfitHKDMinor:          netProfit,
 			SourceAgentCode:            r.SourceAgentCode,
+			AcquisitionCode:            r.AcquisitionCode,
 			SourceAgentName:            r.SourceAgentName,
 			IsDirectOrder:              r.IsDirectOrder,
 			AgentCommissionID:          r.AgentCommissionID,

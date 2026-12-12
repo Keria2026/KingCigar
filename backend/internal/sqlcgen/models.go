@@ -300,6 +300,7 @@ type Order struct {
 	SettlementHkdMinor   int64
 	PaymentContacts      []byte
 	DiscountID           *int64
+	AcquisitionCode      string
 }
 
 type OrderItem struct {

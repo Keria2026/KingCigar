@@ -42,7 +42,7 @@ type CustomerProfile struct {
 	DefaultCity         string    `json:"default_city" doc:"Default city"`
 	DefaultAddressLine1 string    `json:"default_address_line1" doc:"Default street address"`
 	DefaultPostalCode   string    `json:"default_postal_code" doc:"Default postal code"`
-	ReferredByCode      string    `json:"referred_by_code" doc:"Permanently bound partner referral code"`
+	ReferredByCode      string    `json:"referred_by_code" doc:"First acquisition code"`
 	MarketingOptIn      bool      `json:"marketing_opt_in" doc:"Marketing preference"`
 	CreatedAt           time.Time `json:"created_at" doc:"Creation UTC timestamp"`
 }

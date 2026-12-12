@@ -301,8 +301,14 @@ function PartnerWorkspace({ token, signOut }: { token: string; signOut: () => vo
                       cell: (r) => r.customer_name,
                     },
                     {
-                      label: "归属",
-                      cell: (r) => (r.is_direct_order ? "直属" : r.source_agent_name),
+                      label: "订单归属",
+                      cell: (r) => (
+                        <div>
+                          成交 · {r.source_agent_code}（
+                          {r.is_direct_order ? "直属" : r.source_agent_name}）
+                          <small className="block">首次推荐 · {r.acquisition_code || "—"}</small>
+                        </div>
+                      ),
                     },
                     {
                       label: "状态",

@@ -28,6 +28,12 @@ export function readReferral() {
   return localStorage.getItem(referralKey) ?? "";
 }
 
+// A successful binding consumes the referrer. Do not silently rebind a
+// customer after an operator has later removed that assignment.
+export function consumeReferral(code: string) {
+  if (code && localStorage.getItem(referralKey) === code) localStorage.removeItem(referralKey);
+}
+
 export function readChannelSource() {
   captureReferral(window.location.search);
   return sessionStorage.getItem("utm_source") ?? "";

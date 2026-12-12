@@ -476,11 +476,14 @@ export function AgentReportDialog({
                     <div className="space-y-0.5 text-xs">
                       <div className="font-semibold text-[#0f2140]">{row.customer_name}</div>
                       <div className="text-slate-600">{row.customer_email}</div>
+                      <div>
+                        {zh ? "首次推荐" : "First referral"} · {row.acquisition_code || "—"}
+                      </div>
                       <div className="font-medium text-[#1e3872]">
                         {row.is_direct_order
                           ? zh
-                            ? "直推订单"
-                            : "Direct"
+                            ? `直推订单 · ${row.source_agent_code}`
+                            : `Direct · ${row.source_agent_code}`
                           : `${zh ? "团队下级" : "Sub"} · ${row.source_agent_name} (${row.source_agent_code})`}
                       </div>
                     </div>

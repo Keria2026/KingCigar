@@ -321,7 +321,7 @@ func (q *Queries) InsertAdminDiscount(ctx context.Context, arg InsertAdminDiscou
 const listAdminCustomerOrders = `-- name: ListAdminCustomerOrders :many
 SELECT
     id, order_number, status, shipping_country, shipping_city,
-    display_currency, total_minor, tracking_number, referral_code, discount_code, created_at
+    display_currency, total_minor, tracking_number, referral_code, acquisition_code, discount_code, created_at
 FROM orders
 WHERE customer_id = $1 OR (customer_id IS NULL AND LOWER(customer_email) = LOWER($2::text))
 ORDER BY created_at DESC, id DESC
@@ -345,6 +345,7 @@ type ListAdminCustomerOrdersRow struct {
 	TotalMinor      int64
 	TrackingNumber  string
 	ReferralCode    string
+	AcquisitionCode string
 	DiscountCode    string
 	CreatedAt       time.Time
 }
@@ -373,6 +374,7 @@ func (q *Queries) ListAdminCustomerOrders(ctx context.Context, arg ListAdminCust
 			&i.TotalMinor,
 			&i.TrackingNumber,
 			&i.ReferralCode,
+			&i.AcquisitionCode,
 			&i.DiscountCode,
 			&i.CreatedAt,
 		); err != nil {
@@ -402,6 +404,7 @@ WHERE (
     OR c.full_name ILIKE '%' || $1::text || '%'
     OR c.phone ILIKE '%' || $1::text || '%'
     OR c.default_city ILIKE '%' || $1::text || '%'
+    OR a.agent_code ILIKE '%' || $1::text || '%'
     OR c.referred_by_code ILIKE '%' || $1::text || '%'
 )
 ORDER BY lifetime_hkd_minor DESC, c.created_at DESC,c.id DESC
@@ -650,16 +653,17 @@ const updateAdminCustomerCRM = `-- name: UpdateAdminCustomerCRM :one
 UPDATE customers
 SET tags = $1::text[],
     notes = $2::text,
-    assigned_agent_id = $3,
-    is_active = $4::boolean,
+    assigned_agent_id = CASE WHEN $3::boolean THEN $4::bigint ELSE assigned_agent_id END,
+    is_active = $5::boolean,
     updated_at = NOW()
-WHERE id = $5
+WHERE id = $6
 RETURNING id, email, full_name, phone, tags, notes, assigned_agent_id, referred_by_code, is_active, created_at, updated_at
 `
 
 type UpdateAdminCustomerCRMParams struct {
 	Tags            []string
 	Notes           string
+	SetAssignment   bool
 	AssignedAgentID *int64
 	IsActive        bool
 	ID              int64
@@ -683,6 +687,7 @@ func (q *Queries) UpdateAdminCustomerCRM(ctx context.Context, arg UpdateAdminCus
 	row := q.db.QueryRow(ctx, updateAdminCustomerCRM,
 		arg.Tags,
 		arg.Notes,
+		arg.SetAssignment,
 		arg.AssignedAgentID,
 		arg.IsActive,
 		arg.ID,

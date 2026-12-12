@@ -453,7 +453,7 @@ SELECT count(*) OVER()::bigint AS matched_count,
     o.settlement_hkd_minor,
     ROUND(o.shipping_minor::numeric * o.hkd_exchange_rate_ppm / o.exchange_rate_ppm)::bigint AS shipping_hkd_minor,
     o.created_at,
-    COALESCE(src.agent_code, '')::text AS source_agent_code,
+    o.acquisition_code, o.referral_code AS source_agent_code,
     COALESCE(src.display_name, '')::text AS source_agent_name,
     (o.agent_id = $1::bigint)::boolean AS is_direct_order,
     COALESCE((SELECT SUM(oi.total_units)::bigint FROM order_items oi WHERE oi.order_id = o.id), 0)::bigint AS total_units,
@@ -513,6 +513,7 @@ type ListAdminAgentReportOrdersRow struct {
 	SettlementHkdMinor         int64
 	ShippingHkdMinor           int64
 	CreatedAt                  time.Time
+	AcquisitionCode            string
 	SourceAgentCode            string
 	SourceAgentName            string
 	IsDirectOrder              bool
@@ -559,6 +560,7 @@ func (q *Queries) ListAdminAgentReportOrders(ctx context.Context, arg ListAdminA
 			&i.SettlementHkdMinor,
 			&i.ShippingHkdMinor,
 			&i.CreatedAt,
+			&i.AcquisitionCode,
 			&i.SourceAgentCode,
 			&i.SourceAgentName,
 			&i.IsDirectOrder,
@@ -1077,7 +1079,7 @@ SELECT count(*) OVER()::bigint AS matched_count,
     o.referral_code,
     o.tracking_number,
     o.created_at,
-    COALESCE(src.agent_code, '')::text AS source_agent_code,
+    o.acquisition_code, o.referral_code AS source_agent_code,
     COALESCE(src.display_name, '')::text AS source_agent_name,
     (o.agent_id = $1)::boolean AS is_direct_order,
     COALESCE(ac.commission_chf_cents, 0)::bigint AS my_commission_chf_cents,
@@ -1116,6 +1118,7 @@ type ListOrdersByAgentTreeRow struct {
 	ReferralCode         string
 	TrackingNumber       string
 	CreatedAt            time.Time
+	AcquisitionCode      string
 	SourceAgentCode      string
 	SourceAgentName      string
 	IsDirectOrder        bool
@@ -1150,6 +1153,7 @@ func (q *Queries) ListOrdersByAgentTree(ctx context.Context, arg ListOrdersByAge
 			&i.ReferralCode,
 			&i.TrackingNumber,
 			&i.CreatedAt,
+			&i.AcquisitionCode,
 			&i.SourceAgentCode,
 			&i.SourceAgentName,
 			&i.IsDirectOrder,

@@ -50,6 +50,7 @@ WHERE (
     OR c.full_name ILIKE '%' || @query::text || '%'
     OR c.phone ILIKE '%' || @query::text || '%'
     OR c.default_city ILIKE '%' || @query::text || '%'
+    OR a.agent_code ILIKE '%' || @query::text || '%'
     OR c.referred_by_code ILIKE '%' || @query::text || '%'
 )
 ORDER BY lifetime_hkd_minor DESC, c.created_at DESC,c.id DESC;
@@ -58,7 +59,7 @@ ORDER BY lifetime_hkd_minor DESC, c.created_at DESC,c.id DESC;
 UPDATE customers
 SET tags = @tags::text[],
     notes = @notes::text,
-    assigned_agent_id = @assigned_agent_id,
+    assigned_agent_id = CASE WHEN @set_assignment::boolean THEN sqlc.narg(assigned_agent_id)::bigint ELSE assigned_agent_id END,
     is_active = @is_active::boolean,
     updated_at = NOW()
 WHERE id = @id
@@ -125,7 +126,7 @@ WHERE c.id = @id;
 -- name: ListAdminCustomerOrders :many
 SELECT
     id, order_number, status, shipping_country, shipping_city,
-    display_currency, total_minor, tracking_number, referral_code, discount_code, created_at
+    display_currency, total_minor, tracking_number, referral_code, acquisition_code, discount_code, created_at
 FROM orders
 WHERE customer_id = @customer_id OR (customer_id IS NULL AND LOWER(customer_email) = LOWER(@email::text))
 ORDER BY created_at DESC, id DESC

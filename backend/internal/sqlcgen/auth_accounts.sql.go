@@ -15,7 +15,7 @@ import (
 const bindCustomerAgentIfUnset = `-- name: BindCustomerAgentIfUnset :one
 UPDATE customers
 SET assigned_agent_id = COALESCE(assigned_agent_id, $1),
-    referred_by_code = CASE WHEN assigned_agent_id IS NULL THEN $2 ELSE referred_by_code END,
+    referred_by_code = CASE WHEN assigned_agent_id IS NULL AND referred_by_code='' THEN $2 ELSE referred_by_code END,
     updated_at = NOW()
 WHERE id = $3
 RETURNING id, email, password_hash, full_name, phone, default_country, default_state, default_city, default_address_line1, default_postal_code, tags, notes, assigned_agent_id, referred_by_code, marketing_opt_in, is_active, created_at, updated_at
@@ -467,7 +467,8 @@ SELECT
     hkd_exchange_rate_ppm,
     settlement_hkd_minor,
     payment_contacts,
-    discount_id
+    discount_id,
+    acquisition_code
 FROM orders
 WHERE (customer_id = $1 OR (customer_id IS NULL AND LOWER(customer_email) = LOWER($2::text)))
   AND (NOT $3::boolean OR EXISTS(SELECT 1 FROM order_returns r WHERE r.order_id=orders.id))
@@ -540,6 +541,7 @@ func (q *Queries) ListCustomerOrders(ctx context.Context, arg ListCustomerOrders
 			&i.SettlementHkdMinor,
 			&i.PaymentContacts,
 			&i.DiscountID,
+			&i.AcquisitionCode,
 		); err != nil {
 			return nil, err
 		}

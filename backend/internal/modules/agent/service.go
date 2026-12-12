@@ -89,7 +89,7 @@ type BoundCustomer struct {
 	DefaultCountry   string    `json:"default_country" doc:"Country"`
 	DefaultState     string    `json:"default_state" doc:"Province/state"`
 	DefaultCity      string    `json:"default_city" doc:"City"`
-	ReferredByCode   string    `json:"referred_by_code" doc:"Binding referral code"`
+	ReferredByCode   string    `json:"referred_by_code" doc:"First acquisition code"`
 	OrdersCount      int64     `json:"orders_count" doc:"Total orders placed"`
 	LifetimeCHFCents int64     `json:"lifetime_chf_cents" doc:"Paid order volume normalized to CHF cents"`
 	CreatedAt        time.Time `json:"created_at" doc:"Attribution UTC timestamp"`
@@ -97,6 +97,7 @@ type BoundCustomer struct {
 
 // AttributedOrder summarizes an order credited directly or via downstream sub-agent override.
 type AttributedOrder struct {
+	AcquisitionCode      string    `json:"acquisition_code" doc:"First referral recorded at checkout"`
 	ID                   int64     `json:"id" doc:"Order ID"`
 	OrderNumber          string    `json:"order_number" doc:"Public order reference"`
 	Status               string    `json:"status" doc:"Current order status"`
@@ -343,6 +344,7 @@ func (s *Service) ListOrders(ctx context.Context, agentID int64, limit, offset i
 			TotalMinor:           r.TotalMinor,
 			SettlementHKDMinor:   r.SettlementHkdMinor,
 			ReferralCode:         r.ReferralCode,
+			AcquisitionCode:      r.AcquisitionCode,
 			TrackingNumber:       r.TrackingNumber,
 			SourceAgentCode:      r.SourceAgentCode,
 			SourceAgentName:      r.SourceAgentName,

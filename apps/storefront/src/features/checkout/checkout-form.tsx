@@ -10,6 +10,7 @@ import { getDictionary, type StoreLocale } from "../../i18n/config";
 import { getStoreApiClient, type OrderDetailDTO } from "../../lib/api";
 import {
   clearCustomerSession,
+  consumeReferral,
   customerTokenKey,
   readChannelSource,
   readReferral,
@@ -254,6 +255,7 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
         if (controller.signal.aborted || sessionStorage.getItem(customerTokenKey) !== token) return;
         if (data) {
           finishReceipt(receipt.purchase, data.order_number);
+          if (!receipt.number) consumeReferral(data.referral_code);
           setCreatedOrder(data);
           clearCart(receipt.purchase);
         } else if (!purchase && receipt.number) setRecoveryFailed(true);
@@ -346,6 +348,7 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
     try {
       const client = getStoreApiClient();
       const token = sessionStorage.getItem(customerTokenKey);
+      const referral = readReferral();
       const res = await client.POST("/v1/orders", {
         params: {
           header: {
@@ -368,7 +371,7 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
           shipping_postal_code: shippingPostalCode.trim(),
           shipping_preference: shippingPreference,
           order_note: orderNote.trim(),
-          referral_code: readReferral(),
+          referral_code: referral,
           discount_code: quote.applied_discount_code,
           channel_code: "online_store",
           utm_source: readChannelSource(),
@@ -400,6 +403,7 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
         return;
       }
       finishReceipt(purchase, res.data.order_number);
+      consumeReferral(referral);
       setCreatedOrder(res.data);
       clearCart(purchase);
     } catch (err) {

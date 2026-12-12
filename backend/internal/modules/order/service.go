@@ -444,6 +444,7 @@ func (s *Service) CreateOrder(ctx context.Context, idempotencyKey string, in Cre
 		CustomerID:           attr.customerID,
 		AgentID:              attr.agentID,
 		ReferralCode:         attr.referralCode,
+		AcquisitionCode:      attr.acquisitionCode,
 		DiscountID:           discountID,
 		DiscountCode:         quote.AppliedDiscountCode,
 		PromoDiscountMinor:   quote.PromoDiscountMinor,
