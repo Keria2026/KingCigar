@@ -18,7 +18,7 @@ type OperatingReportInput struct {
 	Locale string `query:"locale" enum:"zh,en" default:"zh"`
 }
 
-// OperatingTotals summarizes settled orders and customer acquisition. All amounts are CNY fen.
+// OperatingTotals summarizes settled orders and customer acquisition. All amounts are HKD cents.
 type OperatingTotals struct {
 	Sales        int64 `json:"sales"`
 	Profit       int64 `json:"profit"`

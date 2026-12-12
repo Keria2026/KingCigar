@@ -75,7 +75,7 @@ func exerciseTrade(t *testing.T, buyer, admin, public session) {
 	})
 	sku := public.get(t, "products/oliva-serie-v-melanio-no-4")["sku"].(object)
 	items := []object{{"sku_id": sku["id"], "quantity": 1, "bundle_qty": 1}}
-	input := object{"items": items, "currency": "CNY", "locale": "zh", "discount_code": ""}
+	input := object{"items": items, "currency": "HKD", "locale": "zh", "discount_code": ""}
 	quote := buyer.call(t, "POST", "cart/quote", input)
 	input["customer_email"] = "qa.buyer@example.test"
 	input["customer_name"] = "陈先生"

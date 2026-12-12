@@ -595,6 +595,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/skus/price-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Convert unsaved SKU prices between HKD and USD */
+        post: operations["preview-admin-sku-prices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/skus/{id}": {
         parameters: {
             query?: never;
@@ -1300,9 +1317,9 @@ export interface components {
             agent_code: string;
             /**
              * Format: int64
-             * @description Payable commission in CNY fen
+             * @description Payable commission in HKD cents
              */
-            available_commission_cny_minor: number;
+            available_commission_hkd_minor: number;
             /** Format: date-time */
             created_at: string;
             /** Format: int64 */
@@ -1315,35 +1332,35 @@ export interface components {
             email: string;
             /**
              * Format: int64
-             * @description Estimated platform net profit in CNY fen
+             * @description Estimated platform net profit in HKD cents
              */
-            estimated_net_profit_cny_minor: number;
+            estimated_net_profit_hkd_minor: number;
             /** Format: int64 */
             id: number;
             /** Format: int64 */
             level: number;
             /**
              * Format: int64
-             * @description Paid direct + team commissions in CNY fen
+             * @description Paid direct + team commissions in HKD cents
              */
-            paid_commission_cny_minor: number;
+            paid_commission_hkd_minor: number;
             /**
              * Format: int64
-             * @description Paid direct + team SKU cost in CNY fen
+             * @description Paid direct + team SKU cost in HKD cents
              */
-            paid_cost_cny_minor: number;
+            paid_cost_hkd_minor: number;
             /** Format: int64 */
             paid_orders_count: number;
             /**
              * Format: int64
-             * @description Paid direct + team sales volume in CNY fen
+             * @description Paid direct + team sales volume in HKD cents
              */
-            paid_sales_cny_minor: number;
+            paid_sales_hkd_minor: number;
             /**
              * Format: int64
-             * @description Paid direct + team shipping fees in CNY fen
+             * @description Paid direct + team shipping fees in HKD cents
              */
-            paid_shipping_cny_minor: number;
+            paid_shipping_hkd_minor: number;
             parent_agent_code: string;
             /** Format: int64 */
             parent_agent_id: number;
@@ -1351,15 +1368,15 @@ export interface components {
             payout_account: string;
             /**
              * Format: int64
-             * @description Pending commission in CNY fen
+             * @description Pending commission in HKD cents
              */
-            pending_commission_cny_minor: number;
+            pending_commission_hkd_minor: number;
             phone: string;
             /**
              * Format: int64
-             * @description Settled commission in CNY fen
+             * @description Settled commission in HKD cents
              */
-            settled_commission_cny_minor: number;
+            settled_commission_hkd_minor: number;
             status: string;
             /** Format: int64 */
             team_orders_count: number;
@@ -1367,40 +1384,40 @@ export interface components {
             total_commission_chf_cents: number;
             /**
              * Format: int64
-             * @description Amount in CNY fen
+             * @description Amount in HKD cents
              */
-            total_commission_cny_minor: number;
+            total_commission_hkd_minor: number;
             wechat_id: string;
         };
         AgentProfitSummary: {
             /** Format: int64 */
-            agent_available_commission_cny_minor: number;
+            agent_available_commission_hkd_minor: number;
             /** Format: int64 */
-            agent_pending_commission_cny_minor: number;
+            agent_pending_commission_hkd_minor: number;
             /** Format: int64 */
-            agent_settled_commission_cny_minor: number;
+            agent_settled_commission_hkd_minor: number;
             /** Format: int64 */
             net_margin_bps: number;
             /** Format: int64 */
-            paid_cost_cny_minor: number;
+            paid_cost_hkd_minor: number;
             /** Format: int64 */
-            paid_direct_commission_cny_minor: number;
+            paid_direct_commission_hkd_minor: number;
             /** Format: int64 */
-            paid_gross_profit_cny_minor: number;
+            paid_gross_profit_hkd_minor: number;
             /** Format: int64 */
-            paid_merchandise_cny_minor: number;
+            paid_merchandise_hkd_minor: number;
             /** Format: int64 */
-            paid_net_profit_cny_minor: number;
+            paid_net_profit_hkd_minor: number;
             /** Format: int64 */
             paid_orders_count: number;
             /** Format: int64 */
-            paid_override_commission_cny_minor: number;
+            paid_override_commission_hkd_minor: number;
             /** Format: int64 */
-            paid_sales_cny_minor: number;
+            paid_sales_hkd_minor: number;
             /** Format: int64 */
-            paid_shipping_cny_minor: number;
+            paid_shipping_hkd_minor: number;
             /** Format: int64 */
-            paid_total_commission_cny_minor: number;
+            paid_total_commission_hkd_minor: number;
             /** Format: int64 */
             total_orders_count: number;
         };
@@ -1418,7 +1435,7 @@ export interface components {
         };
         AgentReportOrderItem: {
             /** Format: int64 */
-            agent_commission_cny_minor: number;
+            agent_commission_hkd_minor: number;
             /** Format: int64 */
             agent_commission_id: number;
             /** Format: int64 */
@@ -1428,40 +1445,40 @@ export interface components {
             /** Format: int64 */
             agent_paid_minor: number;
             /** Format: int64 */
-            cost_cny_minor: number;
+            cost_hkd_minor: number;
             /** Format: date-time */
             created_at: string;
             customer_email: string;
             customer_name: string;
             /** Format: int64 */
-            direct_commission_cny_minor: number;
+            direct_commission_hkd_minor: number;
             /** Format: int64 */
             direct_commission_rate_bps: number;
             display_currency: string;
             /** Format: int64 */
-            gross_profit_cny_minor: number;
+            gross_profit_hkd_minor: number;
             /** Format: int64 */
             id: number;
             is_direct_order: boolean;
             items_summary: string;
             /** Format: int64 */
-            merchandise_net_cny_minor: number;
+            merchandise_net_hkd_minor: number;
             /** Format: int64 */
-            net_profit_cny_minor: number;
+            net_profit_hkd_minor: number;
             order_number: string;
             /** Format: int64 */
-            override_commission_cny_minor: number;
+            override_commission_hkd_minor: number;
             /** Format: int64 */
             override_commission_rate_bps: number;
             /** Format: int64 */
-            settlement_cny_minor: number;
+            settlement_hkd_minor: number;
             /** Format: int64 */
-            shipping_cny_minor: number;
+            shipping_hkd_minor: number;
             source_agent_code: string;
             source_agent_name: string;
             status: string;
             /** Format: int64 */
-            total_commission_cny_minor: number;
+            total_commission_hkd_minor: number;
             /** Format: int64 */
             total_minor: number;
             /** Format: int64 */
@@ -1472,24 +1489,24 @@ export interface components {
             /** Format: int64 */
             direct_commission_bps: number;
             /** Format: int64 */
-            direct_commission_cny_minor: number;
+            direct_commission_hkd_minor: number;
             /** Format: int64 */
             direct_orders_count: number;
             display_name: string;
             /** Format: int64 */
-            gross_profit_cny_minor: number;
+            gross_profit_hkd_minor: number;
             /** Format: int64 */
             id: number;
             /** Format: int64 */
-            net_profit_cny_minor: number;
+            net_profit_hkd_minor: number;
             /** Format: int64 */
-            override_commission_cny_minor: number;
+            override_commission_hkd_minor: number;
             /** Format: int64 */
-            paid_cost_cny_minor: number;
+            paid_cost_hkd_minor: number;
             /** Format: int64 */
             paid_orders_count: number;
             /** Format: int64 */
-            paid_sales_cny_minor: number;
+            paid_sales_hkd_minor: number;
             status: string;
         };
         Asset: {
@@ -1561,18 +1578,18 @@ export interface components {
             my_commission_chf_cents: number;
             /**
              * Format: int64
-             * @description Amount in CNY fen
+             * @description Amount in HKD cents
              */
-            my_commission_cny_minor: number;
+            my_commission_hkd_minor: number;
             /** @description Public order reference */
             order_number: string;
             /** @description Order referral code */
             referral_code: string;
             /**
              * Format: int64
-             * @description Amount in CNY fen
+             * @description Amount in HKD cents
              */
-            settlement_cny_minor: number;
+            settlement_hkd_minor: number;
             /** @description City */
             shipping_city: string;
             /** @description Country */
@@ -1848,6 +1865,8 @@ export interface components {
              */
             readonly $schema?: string;
             brands: components["schemas"]["CatalogBrand"][];
+            /** @description Localized active SKU counts by brand origin for the storefront directory */
+            origins?: components["schemas"]["StoreSearchOrigin"][] | null;
         };
         CommissionItem: {
             /**
@@ -1866,9 +1885,9 @@ export interface components {
             commission_chf_cents: number;
             /**
              * Format: int64
-             * @description Amount in CNY fen
+             * @description Amount in HKD cents
              */
-            commission_cny_minor: number;
+            commission_hkd_minor: number;
             commission_type: string;
             /** Format: date-time */
             created_at: string;
@@ -1878,7 +1897,7 @@ export interface components {
             order_id: number;
             order_number: string;
             /** Format: int64 */
-            paid_cny_minor: number;
+            paid_hkd_minor: number;
             /** Format: int64 */
             rate_bps: number;
             /** Format: date-time */
@@ -1895,7 +1914,7 @@ export interface components {
             readonly $schema?: string;
             /**
              * Format: int64
-             * @description Actual CNY fen paid
+             * @description Actual HKD cents paid
              */
             amount_minor: number;
             /** Format: date */
@@ -1925,9 +1944,9 @@ export interface components {
             commission_chf_cents: number;
             /**
              * Format: int64
-             * @description Amount in CNY fen
+             * @description Amount in HKD cents
              */
-            commission_cny_minor: number;
+            commission_hkd_minor: number;
             /** @description direct or upstream_difference */
             commission_type: string;
             /**
@@ -1948,7 +1967,7 @@ export interface components {
             /** @description Order number */
             order_number: string;
             /** Format: int64 */
-            paid_cny_minor: number;
+            paid_hkd_minor: number;
             /**
              * Format: int64
              * @description Commission rate in basis points
@@ -2088,7 +2107,7 @@ export interface components {
             channel_code: string;
             /**
              * @description ISO-4217 currency code
-             * @default CNY
+             * @default HKD
              */
             currency: string;
             /**
@@ -2231,21 +2250,21 @@ export interface components {
             available_stock: number;
             /**
              * Format: int64
-             * @description Sale price in CHF cents
+             * @description Sale price in HKD cents
              */
-            base_price_chf_cents: number;
+            base_price_hkd_minor: number;
             /** @description Brand for the new SKU */
             brand: string;
             /**
              * Format: int64
-             * @description Compare-at retail price in CHF cents
+             * @description Compare-at retail price in HKD cents
              */
-            compare_at_chf_cents: number;
+            compare_at_hkd_minor: number;
             /**
              * Format: int64
-             * @description Cost per unit in CHF cents
+             * @description Cost per unit in HKD cents
              */
-            cost_chf_cents: number;
+            cost_hkd_minor: number;
             /** @description Optional ordered SKU gallery object keys */
             gallery_image_keys: string[] | null;
             /**
@@ -2473,9 +2492,9 @@ export interface components {
             lifetime_chf_cents: number;
             /**
              * Format: int64
-             * @description Amount in CNY fen
+             * @description Amount in HKD cents
              */
-            lifetime_cny_minor: number;
+            lifetime_hkd_minor: number;
             marketing_opt_in: boolean;
             notes: string;
             /** Format: int64 */
@@ -2582,13 +2601,13 @@ export interface components {
             promo_discount_minor: number;
             /** @description Attributed partner referral code */
             referral_code: string;
-            /**
-             * Format: int64
-             * @description Amount in CNY fen
-             */
-            settlement_cny_minor: number;
             /** @description ISO-4217 settlement currency code */
             settlement_currency: string;
+            /**
+             * Format: int64
+             * @description Amount in HKD cents
+             */
+            settlement_hkd_minor: number;
             /** @description Street address */
             shipping_address_line1: string;
             /** @description City */
@@ -2680,7 +2699,7 @@ export interface components {
             /** Format: int32 */
             max_uses: number;
             /** Format: int64 */
-            min_order_chf_cents: number;
+            min_order_hkd_minor: number;
             status: string;
             title: string;
             /** Format: int32 */
@@ -2835,7 +2854,7 @@ export interface components {
              * @description Destination type
              * @enum {string}
              */
-            kind: "cigar_menu" | "brand" | "link";
+            kind: "cigar_menu" | "origin_menu" | "brand" | "link";
             /** @description Localized navigation label overrides */
             label?: {
                 [key: string]: string;
@@ -2846,6 +2865,8 @@ export interface components {
             catalog_links_configured?: boolean;
             /** @description Ordered primary navigation items */
             items: components["schemas"]["HeaderNavItem"][];
+            /** @description An operator has chosen whether to include the origin menu */
+            origin_menu_configured?: boolean;
         };
         HealthResponseBody: {
             /**
@@ -3469,13 +3490,13 @@ export interface components {
             promo_discount_minor: number;
             /** @description Attributed partner referral code */
             referral_code: string;
-            /**
-             * Format: int64
-             * @description Amount in CNY fen
-             */
-            settlement_cny_minor: number;
             /** @description ISO-4217 settlement currency code */
             settlement_currency: string;
+            /**
+             * Format: int64
+             * @description Amount in HKD cents
+             */
+            settlement_hkd_minor: number;
             /** @description Street address */
             shipping_address_line1: string;
             /** @description City */
@@ -3578,9 +3599,9 @@ export interface components {
             payment_provider: string;
             /**
              * Format: int64
-             * @description Amount in CNY fen
+             * @description Amount in HKD cents
              */
-            settlement_cny_minor: number;
+            settlement_hkd_minor: number;
             /** @description Destination city */
             shipping_city: string;
             /** @description ISO-3166-1 alpha-2 country */
@@ -3662,9 +3683,9 @@ export interface components {
             paid_revenue_chf_cents: number;
             /**
              * Format: int64
-             * @description Amount in CNY fen
+             * @description Amount in HKD cents
              */
-            paid_revenue_cny_minor: number;
+            paid_revenue_hkd_minor: number;
             /**
              * Format: int64
              * @description Orders currently awaiting payment
@@ -3727,9 +3748,9 @@ export interface components {
             available_commission_chf_cents: number;
             /**
              * Format: int64
-             * @description Amount in CNY fen
+             * @description Amount in HKD cents
              */
-            available_commission_cny_minor: number;
+            available_commission_hkd_minor: number;
             /**
              * Format: int64
              * @description Count of permanently locked direct customers
@@ -3747,9 +3768,9 @@ export interface components {
             pending_commission_chf_cents: number;
             /**
              * Format: int64
-             * @description Amount in CNY fen
+             * @description Amount in HKD cents
              */
-            pending_commission_cny_minor: number;
+            pending_commission_hkd_minor: number;
             /**
              * Format: int64
              * @description Already settled commission payouts in CHF cents
@@ -3757,9 +3778,9 @@ export interface components {
             settled_commission_chf_cents: number;
             /**
              * Format: int64
-             * @description Amount in CNY fen
+             * @description Amount in HKD cents
              */
-            settled_commission_cny_minor: number;
+            settled_commission_hkd_minor: number;
             /**
              * Format: int64
              * @description Count of downstream sub-agents under this partner
@@ -4238,7 +4259,7 @@ export interface components {
             readonly $schema?: string;
             /**
              * @description ISO-4217 currency
-             * @default CNY
+             * @default HKD
              */
             currency: string;
             /** @description Optional promotional coupon code */
@@ -4330,9 +4351,9 @@ export interface components {
             payment_provider: string;
             /**
              * Format: int64
-             * @description Amount in CNY fen
+             * @description Amount in HKD cents
              */
-            settlement_cny_minor: number;
+            settlement_hkd_minor: number;
             /** @description ISO-3166-1 alpha-2 country */
             shipping_country: string;
             /** @description Haitao packing mode */
@@ -4401,9 +4422,9 @@ export interface components {
             reason: string;
             /**
              * Format: int64
-             * @description Refund amount in CNY fen
+             * @description Refund amount in HKD cents
              */
-            refund_cny_minor: number;
+            refund_hkd_minor: number;
             /** Format: int64 */
             refund_minor: number;
             restock_items: boolean;
@@ -4542,9 +4563,9 @@ export interface components {
             available_stock: number;
             /**
              * Format: int64
-             * @description Base single-unit price in CHF cents
+             * @description Base single-unit price in HKD cents
              */
-            base_price_chf_cents: number;
+            base_price_hkd_minor: number;
             /** @description Whether SKU is active */
             is_active: boolean;
             /**
@@ -4585,19 +4606,19 @@ export interface components {
             available_stock: number;
             /**
              * Format: int64
-             * @description Sale price in CHF cents
+             * @description Sale price in HKD cents
              */
-            base_price_chf_cents: number;
+            base_price_hkd_minor: number;
             /**
              * Format: int64
-             * @description Compare-at retail price in CHF cents
+             * @description Compare-at retail price in HKD cents
              */
-            compare_at_chf_cents: number;
+            compare_at_hkd_minor: number;
             /**
              * Format: int64
-             * @description Unit cost in CHF cents
+             * @description Unit cost in HKD cents
              */
-            cost_chf_cents: number;
+            cost_hkd_minor: number;
             /**
              * Format: date-time
              * @description Creation UTC timestamp
@@ -4663,6 +4684,22 @@ export interface components {
              * @description Last update UTC timestamp
              */
             updated_at: string;
+        };
+        SKUPriceAmounts: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/SKUPriceAmounts.json
+             */
+            readonly $schema?: string;
+            /** Format: int64 */
+            compare_minor: number;
+            /** Format: int64 */
+            cost_minor: number;
+            /** @enum {string} */
+            currency: "HKD" | "USD";
+            /** Format: int64 */
+            sale_minor: number;
         };
         SKUSpecifications: {
             binder_origin: string;
@@ -4771,9 +4808,9 @@ export interface components {
             order_number: string;
             /**
              * Format: int64
-             * @description Order settlement total in CNY fen
+             * @description Order settlement total in HKD cents
              */
-            settlement_cny_minor: number;
+            settlement_hkd_minor: number;
             /** @description Order fulfillment status */
             status: string;
             /**
@@ -4810,9 +4847,9 @@ export interface components {
             available_stock: number;
             /**
              * Format: int64
-             * @description Single-unit base price in CHF cents
+             * @description Single-unit base price in HKD cents
              */
-            base_price_chf_cents: number;
+            base_price_hkd_minor: number;
             /**
              * Format: int64
              * @description SKU ID
@@ -4851,6 +4888,8 @@ export interface components {
         SettlementReceipt: {
             /** Format: int64 */
             amount_minor: number;
+            /** @description Currency paid on this receipt */
+            currency: string;
             end_day: string;
             /** Format: int64 */
             entries: number;
@@ -5014,9 +5053,9 @@ export interface components {
             override_earned_chf_cents: number;
             /**
              * Format: int64
-             * @description Amount in CNY fen
+             * @description Amount in HKD cents
              */
-            override_earned_cny_minor: number;
+            override_earned_hkd_minor: number;
             /** @description Contact phone */
             phone: string;
             /** @description active or suspended */
@@ -5234,20 +5273,20 @@ export interface components {
             available_stock?: number;
             /**
              * Format: int64
-             * @description Updated sale price in CHF cents
+             * @description Updated sale price in HKD cents
              */
-            base_price_chf_cents?: number;
+            base_price_hkd_minor?: number;
             brand?: string;
             /**
              * Format: int64
-             * @description Updated compare-at price in CHF cents
+             * @description Updated compare-at price in HKD cents
              */
-            compare_at_chf_cents?: number;
+            compare_at_hkd_minor?: number;
             /**
              * Format: int64
-             * @description Updated cost in CHF cents
+             * @description Updated cost in HKD cents
              */
-            cost_chf_cents?: number;
+            cost_hkd_minor?: number;
             /** @description Replacement ordered SKU gallery object keys */
             gallery_image_keys?: string[];
             /**
@@ -5312,19 +5351,25 @@ export interface components {
             readonly $schema?: string;
             code: string;
             /** @enum {string} */
-            discount_type: "percentage_bps" | "fixed_chf_cents" | "free_shipping";
+            discount_type: "percentage_bps" | "fixed_hkd_minor" | "free_shipping";
             is_automatic: boolean;
             /** Format: int32 */
             max_uses: number;
-            /** Format: int64 */
-            min_order_chf_cents: number;
+            /**
+             * Format: int64
+             * @description Minimum spend in HKD cents
+             */
+            min_order_hkd_minor: number;
             /**
              * @default active
              * @enum {string}
              */
             status: "active" | "disabled";
             title: string;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description HKD cents for fixed discounts, basis points for percentages
+             */
             value_int: number;
         };
         VerificationHTTPInputBody: {
@@ -5621,7 +5666,10 @@ export interface operations {
     };
     "list-catalog-brands": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Request the storefront origin directory in this locale */
+                locale?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -6879,6 +6927,39 @@ export interface operations {
             };
         };
     };
+    "preview-admin-sku-prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SKUPriceAmounts"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SKUPriceAmounts"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "delete-admin-sku": {
         parameters: {
             query?: never;
@@ -7769,7 +7850,10 @@ export interface operations {
     };
     "list-store-brands": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Request the storefront origin directory in this locale */
+                locale?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;

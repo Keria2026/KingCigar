@@ -7,14 +7,15 @@ import {
   NAVIGATION_REGION,
 } from "@repo/api-client/navigation";
 import type { FieldKey } from "@repo/api-client/storefront-fields";
-import { formatMinorAmount, LanguageMenu } from "@repo/ui";
+import { formatMinorAmount, LanguageMenu, Select } from "@repo/ui";
 import { ChevronDown, Heart, Menu, PackageSearch, ShieldCheck, ShoppingBag, X } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { type ReactElement, useEffect, useRef, useState } from "react";
 import { MediaImage } from "@/components/media-image";
 import { getDictionary, LOCALE_LABELS, LOCALES } from "../../i18n/config";
-import type { CatalogBrand } from "../../lib/api";
+import type { CatalogBrand, CatalogOrigin } from "../../lib/api";
+import { currencyOptions } from "../../lib/currency";
 import { brandLabel, discoveryText, groupBrands } from "../../lib/discovery";
 import { localizedOverride, storefrontHref } from "../../lib/home-layout";
 import { resolveMediaUrl } from "../../lib/media";
@@ -43,17 +44,29 @@ function buildLocaleHref(
 
 /**
  * Compact Swiss luxury cigar header with dark heritage utility bar, equal-height search/bag controls,
- * Radix currency switcher, path-preserving locale switcher, and hover-intent mega-menu.
+ * Currency selector, path-preserving locale switcher, and hover-intent mega-menu.
  */
 export function SiteHeader({
   announcement = "",
   brands,
+  origins,
 }: {
   announcement?: string;
   brands: CatalogBrand[];
+  origins: CatalogOrigin[];
 }): ReactElement {
   const pathname = usePathname();
-  const { locale, currency, totalUnits, quote, wishlistSlugs, openDrawer } = useCart();
+  const query = useSearchParams();
+  const {
+    locale,
+    currency,
+    changingCurrency,
+    selectCurrency,
+    totalUnits,
+    quote,
+    wishlistSlugs,
+    openDrawer,
+  } = useCart();
   const copy = getDictionary(locale);
   const { layout, theme, active: preview, editable, selectedRegion } = useVisualPreview();
   const editingNavigation = preview && selectedRegion.startsWith(NAVIGATION_REGION);
@@ -75,11 +88,18 @@ export function SiteHeader({
       alt="CIGAR WHARF · 雪茄码头"
       width={250}
       height={80}
-      className="h-12 w-auto sm:h-14"
+      className="h-auto max-h-11 w-auto object-contain lg:max-h-14"
     />
   );
-  const [megaOpen, setMegaOpen] = useState(false);
+  type Directory = "cigar_menu" | "origin_menu";
+  const [menu, setMenu] = useState<Directory | null>(null);
+  const headerRef = useRef<HTMLElement>(null);
+  const mobileTrigger = useRef<HTMLButtonElement>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const dismiss = () => {
+    setMobileMenuOpen(false);
+    setMenu(null);
+  };
   const closeTimerRef = useRef<number | null>(null);
 
   useEffect(
@@ -91,12 +111,49 @@ export function SiteHeader({
     [],
   );
 
-  const openMegaMenu = (): void => {
+  useEffect(() => {
+    if (!mobileMenuOpen && !menu) return;
+    function outside(event: Event) {
+      if (event.target instanceof Node && !headerRef.current?.contains(event.target)) {
+        setMobileMenuOpen(false);
+        setMenu(null);
+      }
+    }
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      if (mobileMenuOpen) {
+        setMobileMenuOpen(false);
+        mobileTrigger.current?.focus();
+      } else {
+        headerRef.current
+          ?.querySelector<HTMLButtonElement>('nav button[aria-expanded="true"]')
+          ?.focus();
+      }
+      setMenu(null);
+    }
+    const breakpoint = window.matchMedia("(min-width: 1024px)");
+    function reset() {
+      setMenu(null);
+      setMobileMenuOpen(false);
+    }
+    breakpoint.addEventListener("change", reset);
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      breakpoint.removeEventListener("change", reset);
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [menu, mobileMenuOpen]);
+
+  const openMegaMenu = (kind: Directory): void => {
     if (closeTimerRef.current !== null) {
       window.clearTimeout(closeTimerRef.current);
       closeTimerRef.current = null;
     }
-    setMegaOpen(true);
+    setMenu(kind);
   };
 
   const scheduleCloseMegaMenu = (): void => {
@@ -104,18 +161,19 @@ export function SiteHeader({
       window.clearTimeout(closeTimerRef.current);
     }
     closeTimerRef.current = window.setTimeout(() => {
-      setMegaOpen(false);
+      setMenu(null);
       closeTimerRef.current = null;
     }, 140);
   };
 
-  const hasMegaMenu = brands.length > 0;
   const navigation = headerNavItems(header).filter((item) => {
     if (!item.enabled) return false;
     if (item.kind === "brand") return brands.some((brand) => brand.name === item.brand_name);
-    return item.kind !== "cigar_menu" || hasMegaMenu;
+    if (item.kind === "origin_menu") return origins.length > 0;
+    return item.kind !== "cigar_menu" || brands.length > 0;
   });
-  const menuVisible = navigation.some((item) => item.kind === "cigar_menu");
+  const shop = navigation.find((item) => item.kind === "link" && item.href === "/shop");
+  const mobileItems = navigation.filter((item) => item !== shop);
   const drawerVisible = mobileMenuOpen || editingNavigation;
   const renderNavEntry = (item: HeaderNavItem, mobile: boolean): ReactElement => {
     const region = NAVIGATION_REGION + item.id;
@@ -129,20 +187,34 @@ export function SiteHeader({
       />
     );
     const selected = editingNavigation && selectedRegion === region;
-    const style = `${mobile ? "rounded-lg bg-[var(--store-main)] px-3.5 py-2.5" : "max-w-44 truncate py-0.5 transition hover:text-[#dcba83]"} ${selected ? "outline-2 outline-offset-2 outline-[#dcba83]" : ""}`;
-    if (item.kind === "cigar_menu") {
+    const style = `${mobile ? "flex min-h-12 min-w-0 items-center rounded-lg border border-white/10 bg-[var(--store-main)] px-3 py-2 text-left wrap-anywhere active:bg-white/15" : "max-w-44 truncate py-0.5 transition hover:text-[#dcba83]"} ${selected ? "outline-2 outline-offset-2 outline-[#dcba83]" : ""}`;
+    const { kind } = item;
+    if (kind === "cigar_menu" || kind === "origin_menu") {
       return (
         <button
           key={item.id}
           type="button"
           data-editor-region={region}
-          aria-expanded={megaOpen}
-          onMouseEnter={mobile || preview ? undefined : openMegaMenu}
+          aria-expanded={menu === kind}
+          aria-controls={mobile ? "mobile-directory" : "desktop-directory"}
+          onPointerEnter={
+            mobile || preview
+              ? undefined
+              : (event) => {
+                  if (event.pointerType === "mouse") openMegaMenu(kind);
+                }
+          }
           onClick={(event) => {
-            if (!mobile && !preview && event.detail > 0) openMegaMenu();
-            else setMegaOpen((open) => !open);
+            if (
+              !mobile &&
+              !preview &&
+              event.detail > 0 &&
+              window.matchMedia("(hover: hover)").matches
+            )
+              openMegaMenu(kind);
+            else setMenu((current) => (current === kind ? null : kind));
           }}
-          className={`${style} inline-flex cursor-pointer items-center gap-1 text-[#dcba83]`}
+          className={`${style} inline-flex cursor-pointer items-center gap-1 ${mobile ? "justify-between" : ""} ${menu === kind ? "text-[#f3d59f] border-[#dcba83]/55" : "text-[#dcba83]"}`}
         >
           {caption}
           <ChevronDown className="motion-chevron h-4 w-4" aria-hidden="true" />
@@ -178,10 +250,8 @@ export function SiteHeader({
         data-editor-region={region}
         href={href}
         title={label}
-        onClick={() => {
-          setMobileMenuOpen(false);
-          setMegaOpen(false);
-        }}
+        onClick={dismiss}
+        onPointerEnter={mobile ? undefined : () => setMenu(null)}
         className={style}
       >
         {caption}
@@ -196,11 +266,8 @@ export function SiteHeader({
         <Link
           key={brand.name}
           href={`/${locale}/shop?brand=${encodeURIComponent(brand.name)}`}
-          className="block rounded py-1.5 text-sm hover:underline focus-visible:underline"
-          onClick={() => {
-            setMegaOpen(false);
-            setMobileMenuOpen(false);
-          }}
+          className="block min-h-11 wrap-anywhere rounded py-2.5 text-sm hover:underline focus-visible:underline lg:min-h-0 lg:py-1.5"
+          onClick={dismiss}
         >
           {brandLabel(brand, locale)}
           {brand.name_en && brand.name_en !== brandLabel(brand, locale) && (
@@ -210,27 +277,52 @@ export function SiteHeader({
       ))}
     </section>
   ));
+  const directory =
+    menu === "origin_menu" ? (
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
+        {origins.map((origin) => (
+          <Link
+            key={origin.code}
+            onClick={dismiss}
+            href={`/${locale}/shop?origin=${encodeURIComponent(origin.code)}`}
+            className="flex min-h-12 min-w-0 items-center justify-between gap-1 rounded-lg border border-current/15 px-3 py-2 text-sm hover:bg-current/5 focus-visible:underline"
+          >
+            <span className="wrap-anywhere">{origin.label || origin.code}</span>
+            <span className="text-xs tabular-nums opacity-80">{origin.product_count}</span>
+          </Link>
+        ))}
+      </div>
+    ) : (
+      <div className="columns-2 gap-5 lg:columns-4 lg:gap-8 xl:columns-6">{brandLinks}</div>
+    );
   const languageOptions = LOCALES.map((code) => ({
     code,
     label: LOCALE_LABELS[code],
-    href: buildLocaleHref(pathname, locale, code),
+    href:
+      buildLocaleHref(pathname, locale, code) +
+      (pathname === `/${locale}/shop` && query.size ? `?${query}` : ""),
   }));
 
   return (
-    <header className="sticky top-0 z-40 shadow-[0_8px_24px_rgba(10,23,45,0.2)]">
+    <header
+      ref={headerRef}
+      data-utility={header.show_topbar}
+      className="store-header sticky top-0 z-40 shadow-[0_4px_14px_rgba(10,23,45,0.12)]"
+    >
       {/* Row 1: #0a172d Compact Utility & Locale/Currency Bar */}
       <div className={`bg-[var(--store-top)] text-white ${header.show_topbar ? "" : "hidden"}`}>
-        <div className="mc-container flex min-h-9 flex-wrap items-center justify-between gap-2 py-1 text-xs">
-          <p className="flex items-center gap-1.5 font-medium tracking-wide text-[#e8e2d5]">
+        <div className="mc-container store-utility flex min-h-9 flex-wrap items-center justify-between gap-2 py-1 text-xs">
+          <p className="hidden lg:flex items-center gap-1.5 font-medium tracking-wide text-[#e8e2d5]">
             <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#dcba83]" aria-hidden="true" />
             <span>{text("announcement", visibleAnnouncement || copy.topbarLeft)}</span>
           </p>
 
-          <div className="flex items-center gap-3">
+          <div className="store-tools ml-auto flex items-center justify-end gap-1 lg:gap-3">
             {header.show_account ? (
               <Link
+                onClick={dismiss}
                 href={`/${locale}/account`}
-                className="rounded px-1.5 py-1 text-slate-200 hover:bg-white/10 hover:text-[#dcba83]"
+                className="mr-auto flex min-w-0 items-center rounded px-1 py-1 text-slate-200 hover:bg-white/10 hover:text-[#dcba83]"
               >
                 {text("account", copy.accountLabel)}
               </Link>
@@ -238,12 +330,22 @@ export function SiteHeader({
             {header.show_order_tracking ? (
               <Link
                 href={`/${locale}/orders/track`}
-                className="hidden items-center gap-1 rounded px-1.5 py-1 text-slate-200 hover:bg-white/10 hover:text-[#dcba83] sm:inline-flex"
+                className="hidden items-center gap-1 rounded px-1.5 py-1 text-slate-200 hover:bg-white/10 hover:text-[#dcba83] lg:inline-flex"
               >
                 <PackageSearch className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{text("tracking", copy.trackOrder)}</span>
               </Link>
             ) : null}
+            <Select
+              size="sm"
+              tone="dark"
+              ariaLabel={{ zh: "计价币种", en: "Currency", ja: "表示通貨", ko: "통화" }[locale]}
+              value={currency}
+              onValueChange={selectCurrency}
+              disabled={changingCurrency}
+              options={currencyOptions}
+              className="w-[6.75rem] shrink-0 rounded-full border-white/15 bg-white/5 font-semibold tabular-nums hover:bg-white/10"
+            />
             {header.show_language ? (
               <LanguageMenu
                 label="Language"
@@ -258,7 +360,7 @@ export function SiteHeader({
 
       {/* Row 2: #222f4c Brand Crest, Search & Equal-Height Utility Controls */}
       <div className="border-b border-white/10 bg-[var(--store-main)] text-white">
-        <div className="mc-container flex min-h-[68px] flex-wrap lg:flex-nowrap items-center justify-between gap-4 py-2">
+        <div className="mc-container store-masthead flex lg:min-h-[68px] items-center justify-between gap-4 py-2">
           {header.show_search && (
             <StoreSearch
               key={pathname}
@@ -269,16 +371,18 @@ export function SiteHeader({
               inlinePlaceholder={
                 editable ? text("search", discoveryText[locale].search) : undefined
               }
-              onOpen={() => {
-                setMegaOpen(false);
-                setMobileMenuOpen(false);
-              }}
+              onOpen={dismiss}
             />
           )}
           {/* Mobile Menu Trigger */}
           <button
             type="button"
-            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            ref={mobileTrigger}
+            aria-controls="mobile-navigation"
+            onClick={() => {
+              setMenu(null);
+              setMobileMenuOpen((prev) => !prev);
+            }}
             aria-expanded={drawerVisible}
             data-editor-region={NAVIGATION_REGION}
             data-inline-control={preview ? "" : undefined}
@@ -294,7 +398,7 @@ export function SiteHeader({
 
           {/* Center: CIGAR WHARF anchor-and-cigar emblem */}
           {editable ? (
-            <div className="relative flex shrink-0 items-center justify-center">
+            <div className="store-logo relative flex min-w-0 items-center justify-center">
               {logo}
               <ImageControl
                 field={{ scope: "header", key: "logo_key" }}
@@ -304,22 +408,24 @@ export function SiteHeader({
           ) : (
             <Link
               href={`/${locale}`}
-              className="flex shrink-0 items-center justify-center transition hover:opacity-95"
+              onClick={dismiss}
+              className="store-logo flex min-w-0 items-center justify-center transition hover:opacity-95"
             >
               {logo}
             </Link>
           )}
 
           {/* Right: Equal-height (h-12 on desktop matching GlassSearch) Wishlist & Bag */}
-          <div className="flex items-center justify-end gap-2.5 lg:w-full lg:max-w-sm">
+          <div className="store-actions flex items-center justify-end gap-1 lg:gap-2.5 lg:w-full lg:max-w-sm">
             {header.show_wishlist ? (
               <Link
+                onClick={dismiss}
                 href={`/${locale}/wishlist`}
                 className="relative inline-flex h-11 items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 text-xs font-semibold text-slate-100 transition hover:border-[#dcba83]/60 hover:bg-white/10 hover:text-[#dcba83] lg:h-12"
                 aria-label={label("wishlist", copy.wishlistLabel)}
               >
                 <Heart className="h-4 w-4 text-[#dcba83]" aria-hidden="true" />
-                <span className="hidden sm:inline">{text("wishlist", copy.wishlistLabel)}</span>
+                <span className="hidden lg:inline">{text("wishlist", copy.wishlistLabel)}</span>
                 {wishlistSlugs.length > 0 ? (
                   <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#dcba83] px-1.5 text-xs font-bold text-[#0f2140] tabular-nums">
                     {wishlistSlugs.length}
@@ -332,13 +438,16 @@ export function SiteHeader({
               type="button"
               aria-label={`${label("cart", copy.cartLabel)} (${totalUnits})`}
               aria-haspopup="dialog"
-              onClick={openDrawer}
+              onClick={() => {
+                dismiss();
+                openDrawer();
+              }}
               className="kc-pressable inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border border-[#dcba83]/50 bg-[var(--store-nav)] px-4 text-xs font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] transition hover:border-[#dcba83] hover:bg-[#dcba83] hover:text-[#0f2140] lg:h-12"
             >
               <ShoppingBag className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="hidden sm:inline">{text("cart", copy.cartLabel)}</span>
+              <span className="hidden lg:inline">{text("cart", copy.cartLabel)}</span>
               {quote ? (
-                <span className="hidden font-mono text-xs tabular-nums md:inline">
+                <span className="hidden font-mono text-xs tabular-nums lg:inline">
                   {formatMinorAmount(quote.total_minor, quote.currency, locale)}
                 </span>
               ) : null}
@@ -356,17 +465,11 @@ export function SiteHeader({
         data-editor-region={NAVIGATION_REGION}
         className={`relative hidden border-b border-[#dcba83]/20 bg-[var(--store-nav)] text-white ${navigation.length ? "lg:block" : ""}`}
         onBlur={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget)) setMegaOpen(false);
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Escape" && megaOpen) {
-            event.currentTarget.querySelector<HTMLButtonElement>("button[aria-expanded]")?.focus();
-            setMegaOpen(false);
-          }
+          if (!event.currentTarget.contains(event.relatedTarget)) setMenu(null);
         }}
         onMouseLeave={scheduleCloseMegaMenu}
         onMouseEnter={() => {
-          if (megaOpen && closeTimerRef.current !== null) {
+          if (menu && closeTimerRef.current !== null) {
             window.clearTimeout(closeTimerRef.current);
             closeTimerRef.current = null;
           }
@@ -380,50 +483,80 @@ export function SiteHeader({
           />
         </div>
 
-        {/* Mega-Menu Dropdown */}
-        {menuVisible ? (
-          <div
-            data-open={megaOpen}
-            inert={!megaOpen}
-            className="motion-dropdown absolute inset-x-0 top-full border-t border-[#dcba83]/25 bg-white text-[#0f2140] shadow-[0_24px_48px_rgba(10,23,45,0.18)]"
-          >
-            <div className="mc-container max-h-[60vh] overflow-y-auto columns-4 gap-8 py-6 xl:columns-6">
-              {brandLinks}
-            </div>
+        <div
+          id="desktop-directory"
+          data-open={!!menu}
+          inert={!menu}
+          className="motion-dropdown absolute inset-x-0 top-full border-t border-[#dcba83]/25 bg-white text-[#0f2140] shadow-[0_24px_48px_rgba(10,23,45,0.18)]"
+        >
+          <div className="mc-container max-h-[60dvh] overflow-y-auto overscroll-contain py-6">
+            {directory}
           </div>
-        ) : null}
+        </div>
       </nav>
 
-      {/* Mobile Navigation Drawer */}
-      {drawerVisible ? (
-        <nav
-          aria-label="Mobile navigation"
-          data-editor-region={NAVIGATION_REGION}
-          className="motion-enter border-t border-white/10 bg-[var(--store-nav)] px-4 pb-5 pt-3 text-white lg:hidden"
-        >
-          <div className="grid grid-cols-2 gap-2 text-sm font-medium">
-            {navigation.map((item) => renderNavEntry(item, true))}
+      {mobileMenuOpen && !editingNavigation && (
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label={
+            { zh: "关闭导航", en: "Close navigation", ja: "メニューを閉じる", ko: "메뉴 닫기" }[
+              locale
+            ]
+          }
+          onClick={dismiss}
+          className="absolute inset-x-0 top-full h-dvh bg-[#0a172d]/30 lg:hidden"
+        />
+      )}
+      <nav
+        aria-label="Mobile navigation"
+        id="mobile-navigation"
+        data-editor-region={NAVIGATION_REGION}
+        data-open={drawerVisible}
+        inert={!drawerVisible}
+        className="motion-dropdown absolute inset-x-0 top-full max-h-[calc(100dvh-100%)] overflow-y-auto overscroll-contain border-t border-white/10 bg-[var(--store-nav)] text-white shadow-xl lg:hidden"
+      >
+        {drawerVisible && (
+          <div className="mc-container grid grid-cols-2 gap-2 py-3 text-sm font-medium">
+            {mobileItems.map((item) => renderNavEntry(item, true))}
             <RegionSettings
               region={NAVIGATION_REGION}
               label={locale === "zh" ? "导航设置" : "Navigation settings"}
             />
-            {menuVisible && megaOpen ? (
-              <div className="col-span-2 max-h-[45dvh] overflow-y-auto columns-2 gap-5 border-y border-white/20 px-2 py-2">
-                {brandLinks}
-              </div>
-            ) : null}
-            {header.show_order_tracking ? (
+            <div
+              id="mobile-directory"
+              className={
+                menu
+                  ? "col-span-2 max-h-[min(34dvh,20rem)] overflow-y-auto overscroll-contain border-y border-white/15 py-2"
+                  : "hidden"
+              }
+            >
+              {menu && directory}
+            </div>
+            {header.show_order_tracking && (
               <Link
                 href={`/${locale}/orders/track`}
-                onClick={() => setMobileMenuOpen(false)}
-                className="rounded-lg bg-[var(--store-main)] px-3.5 py-2.5"
+                onClick={dismiss}
+                className="col-start-1 flex min-h-12 items-center gap-1.5 rounded-lg border border-white/15 px-3 py-2"
               >
+                <PackageSearch className="size-4 shrink-0 text-[#dcba83]" aria-hidden="true" />
                 {text("tracking", copy.trackOrder)}
               </Link>
-            ) : null}
+            )}
+            {shop && (
+              <div className="col-start-2 grid min-w-0 [&>a]:justify-center [&>a]:border-[#dcba83]/50 [&>a]:text-[#f2d29b]">
+                {renderNavEntry(shop, true)}
+              </div>
+            )}
+            {header.show_topbar && (
+              <p className="col-span-2 mt-1 flex items-center gap-2 wrap-anywhere px-1 py-1 text-xs leading-relaxed text-slate-300">
+                <ShieldCheck aria-hidden="true" className="size-4 shrink-0 text-[#dcba83]" />
+                {text("announcement", visibleAnnouncement || copy.topbarLeft)}
+              </p>
+            )}
           </div>
-        </nav>
-      ) : null}
+        )}
+      </nav>
     </header>
   );
 }

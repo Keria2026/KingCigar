@@ -66,9 +66,9 @@ type AgentCommission struct {
 	SettledAt          pgtype.Timestamptz
 	CreatedAt          time.Time
 	UpdatedAt          time.Time
-	CommissionCnyMinor int64
+	CommissionHkdMinor int64
 	AvailableAt        pgtype.Timestamptz
-	PaidCnyMinor       int64
+	PaidHkdMinor       int64
 }
 
 type AgentTree struct {
@@ -118,12 +118,19 @@ type CommissionSettlement struct {
 	PaidDay     pgtype.Date
 	AmountMinor int64
 	CreatedAt   time.Time
+	Currency    string
 }
 
 type CommissionSettlementItem struct {
 	SettlementID int64
 	CommissionID int64
 	AmountMinor  int64
+}
+
+type CurrencyArchive30 struct {
+	Source   string
+	SourceID int64
+	Amounts  []byte
 }
 
 type Customer struct {
@@ -161,7 +168,7 @@ type Discount struct {
 	Title            string
 	DiscountType     string
 	ValueInt         int64
-	MinOrderChfCents int64
+	MinOrderHkdMinor int64
 	MaxUses          int32
 	UsedCount        int32
 	IsAutomatic      bool
@@ -233,8 +240,8 @@ type Order struct {
 	DiscountCode         string
 	PromoDiscountMinor   int64
 	ChannelCode          string
-	CnyExchangeRatePpm   int64
-	SettlementCnyMinor   int64
+	HkdExchangeRatePpm   int64
+	SettlementHkdMinor   int64
 	PaymentContacts      []byte
 	DiscountID           *int64
 }
@@ -253,8 +260,8 @@ type OrderItem struct {
 	UnitPriceMinor    int64
 	BundleSavingMinor int64
 	LineTotalMinor    int64
-	UnitCostChfCents  int64
-	LineCostCnyMinor  int64
+	UnitCostHkdMinor  int64
+	LineCostHkdMinor  int64
 }
 
 type OrderReturn struct {
@@ -350,9 +357,9 @@ type ProductSku struct {
 	SticksCount       int16
 	PackagingLabelZh  string
 	PackagingLabelEn  string
-	BasePriceChfCents int64
-	CompareAtChfCents int64
-	CostChfCents      int64
+	BasePriceHkdMinor int64
+	CompareAtHkdMinor int64
+	CostHkdMinor      int64
 	AvailableStock    int32
 	LowStockThreshold int32
 	ImageKey          string
@@ -363,6 +370,7 @@ type ProductSku struct {
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
 	ListedAt          time.Time
+	BasePriceChfCents int64
 }
 
 type ProductTranslation struct {

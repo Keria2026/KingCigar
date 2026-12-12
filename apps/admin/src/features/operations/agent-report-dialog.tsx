@@ -34,37 +34,39 @@ function CommissionBreakdownCell({
   lang: "zh" | "en";
 }): ReactElement {
   const zh = lang === "zh";
-  const fmt = (minor: number) => formatMinorAmount(minor, "CNY", lang);
+  const fmt = (minor: number) => formatMinorAmount(minor, "HKD", lang);
 
   return (
     <div className="space-y-1 text-xs tabular-nums">
-      {row.direct_commission_cny_minor > 0 ? (
+      {row.direct_commission_hkd_minor > 0 ? (
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-slate-600">
             {zh ? "直推" : "Direct"} ({formatBpsPercent(row.direct_commission_rate_bps)}):
           </span>
           <span className="font-semibold text-[#0f2140]">
-            {fmt(row.direct_commission_cny_minor)}
+            {fmt(row.direct_commission_hkd_minor)}
           </span>
         </div>
       ) : null}
-      {row.override_commission_cny_minor > 0 ? (
+      {row.override_commission_hkd_minor > 0 ? (
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-slate-600">
             {zh ? "上级级差佣金" : "Upstream share"} (
             {formatBpsPercent(row.override_commission_rate_bps)}):
           </span>
           <span className="font-semibold text-[#0f2140]">
-            {fmt(row.override_commission_cny_minor)}
+            {fmt(row.override_commission_hkd_minor)}
           </span>
         </div>
       ) : null}
-      {row.total_commission_cny_minor === 0 ? <span className="text-slate-500">¥0.00</span> : null}
+      {row.total_commission_hkd_minor === 0 ? (
+        <span className="text-slate-500">HK$0.00</span>
+      ) : null}
       {row.agent_commission_id > 0 ? (
         <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
           <Badge className="border-[#e2ddd2] bg-[#faf8f4] text-[#0f2140]">
             {zh ? "本代理：" : "Partner: "}
-            {fmt(row.agent_commission_cny_minor)} · {statusLabel(row.agent_commission_status, lang)}
+            {fmt(row.agent_commission_hkd_minor)} · {statusLabel(row.agent_commission_status, lang)}
             {row.agent_paid_minor > 0 && ` · ${zh ? "已付" : "Paid"} ${fmt(row.agent_paid_minor)}`}
           </Badge>
           {row.agent_commission_status === "available" &&
@@ -92,7 +94,7 @@ function CommissionBreakdownCell({
   );
 }
 
-/** Centered modal displaying per-agent order details, COGS, gross/net profit, and commission splits in CNY. */
+/** Centered modal displaying per-agent order details, COGS, gross/net profit, and commission splits in HKD. */
 export function AgentReportDialog({
   agentId,
   onClose,
@@ -108,7 +110,7 @@ export function AgentReportDialog({
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [settleError, setSettleError] = useState("");
 
-  const fmt = (minor: number) => formatMinorAmount(minor, "CNY", lang);
+  const fmt = (minor: number) => formatMinorAmount(minor, "HKD", lang);
 
   useEffect(() => {
     if (agentId !== null) {
@@ -231,10 +233,10 @@ export function AgentReportDialog({
           <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <div className="rounded-xl border border-stone-200 bg-white p-3.5">
               <dt className="text-xs text-slate-600">
-                {zh ? "有效成交额（人民币）" : "Paid sales (CNY)"}
+                {zh ? "有效成交额（港币）" : "Paid sales (HKD)"}
               </dt>
               <dd className="mt-1.5 text-lg font-bold text-[#0f2140] tabular-nums">
-                {fmt(report.summary.paid_sales_cny_minor)}
+                {fmt(report.summary.paid_sales_hkd_minor)}
               </dd>
               <p className="mt-1 text-xs text-slate-600 tabular-nums">
                 {zh
@@ -248,10 +250,10 @@ export function AgentReportDialog({
                 {zh ? "SKU 商品成本（COGS）" : "Merchandise COGS"}
               </dt>
               <dd className="mt-1.5 text-lg font-bold text-[#0f2140] tabular-nums">
-                {fmt(report.summary.paid_cost_cny_minor)}
+                {fmt(report.summary.paid_cost_hkd_minor)}
               </dd>
               <p className="mt-1 text-xs text-slate-600 tabular-nums">
-                {zh ? "商品净收入" : "Net goods"} {fmt(report.summary.paid_merchandise_cny_minor)}
+                {zh ? "商品净收入" : "Net goods"} {fmt(report.summary.paid_merchandise_hkd_minor)}
               </p>
             </div>
 
@@ -260,7 +262,7 @@ export function AgentReportDialog({
                 {zh ? "商品毛利（扣成本）" : "Gross profit"}
               </dt>
               <dd className="mt-1.5 text-lg font-bold text-[#0f2140] tabular-nums">
-                {fmt(report.summary.paid_gross_profit_cny_minor)}
+                {fmt(report.summary.paid_gross_profit_hkd_minor)}
               </dd>
               <p className="mt-1 text-xs text-slate-600">
                 {zh ? "已付款及履约订单合计" : "Paid & fulfilling orders"}
@@ -272,11 +274,11 @@ export function AgentReportDialog({
                 {zh ? "提成分配支出（全链路）" : "Total commissions"}
               </dt>
               <dd className="mt-1.5 text-lg font-bold text-[#0f2140] tabular-nums">
-                {fmt(report.summary.paid_total_commission_cny_minor)}
+                {fmt(report.summary.paid_total_commission_hkd_minor)}
               </dd>
               <p className="mt-1 text-xs text-slate-600 tabular-nums">
-                {zh ? "待结" : "Due"} {fmt(report.summary.agent_available_commission_cny_minor)} ·{" "}
-                {zh ? "已结" : "Paid"} {fmt(report.summary.agent_settled_commission_cny_minor)}
+                {zh ? "待结" : "Due"} {fmt(report.summary.agent_available_commission_hkd_minor)} ·{" "}
+                {zh ? "已结" : "Paid"} {fmt(report.summary.agent_settled_commission_hkd_minor)}
               </p>
             </div>
 
@@ -286,12 +288,12 @@ export function AgentReportDialog({
               </dt>
               <dd
                 className={`mt-1.5 text-lg font-bold tabular-nums ${
-                  report.summary.paid_net_profit_cny_minor >= 0
+                  report.summary.paid_net_profit_hkd_minor >= 0
                     ? "text-emerald-800"
                     : "text-rose-700"
                 }`}
               >
-                {fmt(report.summary.paid_net_profit_cny_minor)}
+                {fmt(report.summary.paid_net_profit_hkd_minor)}
               </dd>
               <p className="mt-1 text-xs font-semibold text-[#6a4c28] tabular-nums">
                 {zh ? "净利率" : "Margin"} {formatBpsPercent(report.summary.net_margin_bps)}
@@ -327,40 +329,40 @@ export function AgentReportDialog({
                   {
                     label: zh ? "有效成交额" : "Sales",
                     align: "right",
-                    sortValue: (sub) => sub.paid_sales_cny_minor,
-                    cell: (sub) => fmt(sub.paid_sales_cny_minor),
+                    sortValue: (sub) => sub.paid_sales_hkd_minor,
+                    cell: (sub) => fmt(sub.paid_sales_hkd_minor),
                   },
                   {
                     label: zh ? "商品成本" : "COGS",
                     align: "right",
-                    sortValue: (sub) => sub.paid_cost_cny_minor,
-                    cell: (sub) => fmt(sub.paid_cost_cny_minor),
+                    sortValue: (sub) => sub.paid_cost_hkd_minor,
+                    cell: (sub) => fmt(sub.paid_cost_hkd_minor),
                   },
                   {
                     label: zh ? "下级直推提成" : "Direct comm.",
                     align: "right",
-                    cell: (sub) => fmt(sub.direct_commission_cny_minor),
+                    cell: (sub) => fmt(sub.direct_commission_hkd_minor),
                   },
                   {
                     label: zh ? "本代理级差佣金" : "Upstream share",
                     align: "right",
                     cell: (sub) => (
                       <span className="font-medium text-[#6a4c28]">
-                        {fmt(sub.override_commission_cny_minor)}
+                        {fmt(sub.override_commission_hkd_minor)}
                       </span>
                     ),
                   },
                   {
                     label: zh ? "平台净利" : "Net profit",
                     align: "right",
-                    sortValue: (sub) => sub.net_profit_cny_minor,
+                    sortValue: (sub) => sub.net_profit_hkd_minor,
                     cell: (sub) => (
                       <span
                         className={`font-semibold ${
-                          sub.net_profit_cny_minor >= 0 ? "text-emerald-800" : "text-rose-700"
+                          sub.net_profit_hkd_minor >= 0 ? "text-emerald-800" : "text-rose-700"
                         }`}
                       >
-                        {fmt(sub.net_profit_cny_minor)}
+                        {fmt(sub.net_profit_hkd_minor)}
                       </span>
                     ),
                   },
@@ -477,17 +479,17 @@ export function AgentReportDialog({
                   ),
                 },
                 {
-                  label: zh ? "成交额 (CNY)" : "Sales (CNY)",
+                  label: zh ? "成交额 (HKD)" : "Sales (HKD)",
                   align: "right",
-                  sortValue: (row) => row.settlement_cny_minor,
+                  sortValue: (row) => row.settlement_hkd_minor,
                   cell: (row) => (
                     <div className="space-y-0.5 text-xs">
                       <div className="font-semibold text-[#0f2140]">
-                        {fmt(row.settlement_cny_minor)}
+                        {fmt(row.settlement_hkd_minor)}
                       </div>
-                      {row.shipping_cny_minor > 0 ? (
+                      {row.shipping_hkd_minor > 0 ? (
                         <div className="text-slate-600">
-                          {zh ? "含运费" : "Ship"} {fmt(row.shipping_cny_minor)}
+                          {zh ? "含运费" : "Ship"} {fmt(row.shipping_hkd_minor)}
                         </div>
                       ) : null}
                     </div>
@@ -496,18 +498,18 @@ export function AgentReportDialog({
                 {
                   label: zh ? "商品成本" : "COGS",
                   align: "right",
-                  sortValue: (row) => row.cost_cny_minor,
+                  sortValue: (row) => row.cost_hkd_minor,
                   cell: (row) => (
-                    <span className="text-xs text-slate-700">{fmt(row.cost_cny_minor)}</span>
+                    <span className="text-xs text-slate-700">{fmt(row.cost_hkd_minor)}</span>
                   ),
                 },
                 {
                   label: zh ? "商品毛利" : "Gross",
                   align: "right",
-                  sortValue: (row) => row.gross_profit_cny_minor,
+                  sortValue: (row) => row.gross_profit_hkd_minor,
                   cell: (row) => (
                     <span className="text-xs font-medium text-[#0f2140]">
-                      {fmt(row.gross_profit_cny_minor)}
+                      {fmt(row.gross_profit_hkd_minor)}
                     </span>
                   ),
                 },
@@ -528,14 +530,14 @@ export function AgentReportDialog({
                 {
                   label: zh ? "平台净利" : "Net profit",
                   align: "right",
-                  sortValue: (row) => row.net_profit_cny_minor,
+                  sortValue: (row) => row.net_profit_hkd_minor,
                   cell: (row) => (
                     <span
                       className={`text-xs font-bold ${
-                        row.net_profit_cny_minor >= 0 ? "text-emerald-800" : "text-rose-700"
+                        row.net_profit_hkd_minor >= 0 ? "text-emerald-800" : "text-rose-700"
                       }`}
                     >
-                      {fmt(row.net_profit_cny_minor)}
+                      {fmt(row.net_profit_hkd_minor)}
                     </span>
                   ),
                 },
@@ -544,8 +546,8 @@ export function AgentReportDialog({
 
             <p className="text-xs leading-relaxed text-slate-600">
               {zh
-                ? "口径说明：汇总 KPI 统计「已付款 / 待发货 / 已发货 / 已送达」订单；商品净收入 = 实付人民币金额 - 运费，商品毛利 = 商品净收入 - 下单时点 SKU 成本快照，平台净利 = 商品毛利 - 订单直推与上级级差佣金合计。"
-                : "KPI totals include paid, processing, shipped, and delivered orders. Net profit = (Paid CNY - Shipping - SKU COGS snapshot) - Total direct & override commissions."}
+                ? "口径说明：汇总 KPI 统计「已付款 / 待发货 / 已发货 / 已送达」订单；商品净收入 = 实付港币金额 - 运费，商品毛利 = 商品净收入 - 下单时点 SKU 成本快照，平台净利 = 商品毛利 - 订单直推与上级级差佣金合计。"
+                : "KPI totals include paid, processing, shipped, and delivered orders. Net profit = (Paid HKD - Shipping - SKU COGS snapshot) - Total direct & override commissions."}
             </p>
           </section>
         </div>

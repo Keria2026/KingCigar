@@ -35,7 +35,7 @@ func TestAgentOrderProfitReportAndRolesLifecycle(t *testing.T) {
 
 	ctx := t.Context()
 	adminSvc := admin.NewService(pool, nil, "test_secret")
-	orderSvc := order.NewService(pool, payment.NewStaticResolver(payment.NewHostedDemoProvider("test")), nil, "zh", "CNY", true, nil)
+	orderSvc := order.NewService(pool, payment.NewStaticResolver(payment.NewHostedDemoProvider("test")), nil, "zh", "HKD", true, nil)
 
 	// 1. Insert isolated Level-1 parent and Level-2 child agent plus an isolated active SKU with known cost.
 	suffix := strings.ToUpper(strings.ReplaceAll(uuid.NewString()[:6], "-", ""))
@@ -46,7 +46,7 @@ func TestAgentOrderProfitReportAndRolesLifecycle(t *testing.T) {
 		INSERT INTO product_skus (
 			product_id, sku_code, sticks_count,
 			packaging_label_zh, packaging_label_en,
-			base_price_chf_cents, compare_at_chf_cents, cost_chf_cents, available_stock, is_active
+			base_price_hkd_minor, compare_at_hkd_minor, cost_hkd_minor, available_stock, is_active
 		) VALUES ($1, $2, 10, '测试 10 支盒装', 'Test Box 10', 40017, 45000, 18000, 20, TRUE)
 		RETURNING id
 	`, productID, skuCode).Scan(&skuID)
@@ -105,7 +105,7 @@ func TestAgentOrderProfitReportAndRolesLifecycle(t *testing.T) {
 
 	createdOrder, err := orderSvc.CreateOrder(ctx, "idem-report-"+suffix, order.CreateOrderInput{
 		Locale:             "zh",
-		Currency:           "CNY",
+		Currency:           "HKD",
 		CustomerEmail:      buyerEmail,
 		CustomerName:       "核算测试客户",
 		CustomerPhone:      "+8613800138111",
@@ -144,19 +144,19 @@ func TestAgentOrderProfitReportAndRolesLifecycle(t *testing.T) {
 		t.Fatalf("unexpected L2 order counts: summary=%+v len=%d", leafReport.Summary, len(leafReport.Orders))
 	}
 	ordReport := leafReport.Orders[0]
-	if ordReport.CostCNYMinor <= 0 {
-		t.Fatalf("expected positive snapshotted SKU cost in CNY, got %d", ordReport.CostCNYMinor)
+	if ordReport.CostHKDMinor <= 0 {
+		t.Fatalf("expected positive snapshotted SKU cost in HKD, got %d", ordReport.CostHKDMinor)
 	}
-	if ordReport.DirectCommissionCNYMinor <= 0 || ordReport.OverrideCommissionCNYMinor <= 0 {
-		t.Fatalf("expected direct (%d) and upstream difference (%d) commissions", ordReport.DirectCommissionCNYMinor, ordReport.OverrideCommissionCNYMinor)
+	if ordReport.DirectCommissionHKDMinor <= 0 || ordReport.OverrideCommissionHKDMinor <= 0 {
+		t.Fatalf("expected direct (%d) and upstream difference (%d) commissions", ordReport.DirectCommissionHKDMinor, ordReport.OverrideCommissionHKDMinor)
 	}
-	wantGross := ordReport.MerchandiseNetCNYMinor - ordReport.CostCNYMinor
-	if ordReport.GrossProfitCNYMinor != wantGross {
-		t.Fatalf("gross profit = %d, want %d", ordReport.GrossProfitCNYMinor, wantGross)
+	wantGross := ordReport.MerchandiseNetHKDMinor - ordReport.CostHKDMinor
+	if ordReport.GrossProfitHKDMinor != wantGross {
+		t.Fatalf("gross profit = %d, want %d", ordReport.GrossProfitHKDMinor, wantGross)
 	}
-	wantNet := ordReport.GrossProfitCNYMinor - ordReport.TotalCommissionCNYMinor
-	if ordReport.NetProfitCNYMinor != wantNet {
-		t.Fatalf("net profit = %d, want %d", ordReport.NetProfitCNYMinor, wantNet)
+	wantNet := ordReport.GrossProfitHKDMinor - ordReport.TotalCommissionHKDMinor
+	if ordReport.NetProfitHKDMinor != wantNet {
+		t.Fatalf("net profit = %d, want %d", ordReport.NetProfitHKDMinor, wantNet)
 	}
 	if ordReport.AgentCommissionStatus != "available" || !ordReport.IsDirectOrder {
 		t.Fatalf("expected L2 order to be direct & commission available, got %+v", ordReport)
@@ -177,7 +177,7 @@ func TestAgentOrderProfitReportAndRolesLifecycle(t *testing.T) {
 	}
 
 	// Final cents telescope from rounded budgets. Editing the third level after checkout leaves this order frozen.
-	net := ordReport.MerchandiseNetCNYMinor
+	net := ordReport.MerchandiseNetHKDMinor
 	budget := func(rate int64) int64 { return (net*rate + 5000) / 10000 }
 	for _, want := range []struct {
 		id     int64
@@ -187,11 +187,11 @@ func TestAgentOrderProfitReportAndRolesLifecycle(t *testing.T) {
 		{l3.ID, 200, budget(200)}, {l2.ID, 300, budget(500) - budget(200)}, {l1.ID, 1500, budget(2000) - budget(500)},
 	} {
 		entries, listErr := partners.ListCommissions(ctx, want.id)
-		if listErr != nil || len(entries) != 1 || entries[0].CommissionCNYMinor != want.amount || entries[0].RateBPS != want.rate || entries[0].Status != "available" {
+		if listErr != nil || len(entries) != 1 || entries[0].CommissionHKDMinor != want.amount || entries[0].RateBPS != want.rate || entries[0].Status != "available" {
 			t.Fatalf("unexpected payout for %d: %+v %v", want.id, entries, listErr)
 		}
 	}
-	if ordReport.TotalCommissionCNYMinor != budget(2000) || l1Report.Agent.TeamOrdersCount != 1 || l1Report.SubAgents[0].PaidOrdersCount != 1 {
+	if ordReport.TotalCommissionHKDMinor != budget(2000) || l1Report.Agent.TeamOrdersCount != 1 || l1Report.SubAgents[0].PaidOrdersCount != 1 {
 		t.Fatalf("root budget or team counts incorrect: %+v", l1Report.Summary)
 	}
 	// 2. Test Role create/update/delete lifecycle + validation.

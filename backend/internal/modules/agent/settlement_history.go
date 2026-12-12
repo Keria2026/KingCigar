@@ -16,6 +16,7 @@ type SettlementReceipt struct {
 	EndDay      string `json:"end_day"`
 	PaidDay     string `json:"paid_day"`
 	AmountMinor int64  `json:"amount_minor"`
+	Currency    string `json:"currency" doc:"Currency paid on this receipt"`
 	Entries     int64  `json:"entries"`
 }
 

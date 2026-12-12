@@ -51,7 +51,7 @@ func TestOperationalDeletesAndSafetyGuards(t *testing.T) {
 
 	sku, err := svc.CreateSKU(ctx, "zh", admin.CreateSKUInput{
 		Brand: "COHIBA", Title: "Delete test " + suffix, SKUCode: "DEL-SKU-" + suffix,
-		PackagingLabelZh: "单支", BasePriceCHFCents: 25000, CompareAtCHFCents: 25000,
+		PackagingLabelZh: "单支", BasePriceHKDMinor: 25000, CompareAtHKDMinor: 25000,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -68,7 +68,7 @@ func TestOperationalDeletesAndSafetyGuards(t *testing.T) {
 		Title:            "测试优惠码",
 		DiscountType:     "percentage_bps",
 		ValueInt:         500,
-		MinOrderCHFCents: 0,
+		MinOrderHKDMinor: 0,
 		MaxUses:          10,
 		Status:           "disabled",
 	})
@@ -193,13 +193,13 @@ func TestOperationalDeletesAndSafetyGuards(t *testing.T) {
 			customer_email, customer_name, customer_phone,
 			shipping_country, shipping_state, shipping_city, shipping_address_line1, shipping_postal_code,
 			shipping_preference, display_currency, settlement_currency, exchange_rate_ppm,
-			cny_exchange_rate_ppm,
+			hkd_exchange_rate_ppm,
 			subtotal_minor, total_minor, payment_provider, payment_session_url, expires_at
 		) VALUES (
 			$1, $2, 'pending_payment',
 			'del-order@cigarharbor.example', '作废测试', '13900000000',
 			'CN', 'Shanghai', 'Shanghai', 'Test Rd 1', '200000',
-			'standard_sealed', 'CNY', 'CNY', 1000000,
+			'standard_sealed', 'HKD', 'HKD', 1000000,
 			1000000,
 			10000, 10000, 'hosted_demo', '/pay/test', NOW() + INTERVAL '30 minutes'
 		) RETURNING id

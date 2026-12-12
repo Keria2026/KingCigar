@@ -170,7 +170,7 @@ func TestCommerceAPI(t *testing.T) {
 		}
 	}))
 	t.Cleanup(storage.Close)
-	cfg := config.Config{AppEnv: "development", AuthSecret: "test-only", WebhookSecret: webhookKey, DefaultLocale: "zh", DefaultCurrency: "CNY",
+	cfg := config.Config{AppEnv: "development", AuthSecret: "test-only", WebhookSecret: webhookKey, DefaultLocale: "zh", DefaultCurrency: "HKD",
 		PrimaryAdminPassword: password, SMTPHost: "127.0.0.1", SMTPPort: port, SMTPFrom: "store@example.test",
 		MediaUploads: true, S3Endpoint: storage.URL, S3Bucket: "images", S3Region: "auto", S3AccessKeyID: "test", S3SecretAccessKey: "local-key", MediaCDNBaseURL: storage.URL + "/images"}
 	router, err := newHandler(t.Context(), cfg, slog.Default(), pool)
@@ -188,7 +188,7 @@ func TestCommerceAPI(t *testing.T) {
 	t.Run("operations", func(t *testing.T) { exerciseOperations(t, public, admin) })
 	t.Run("boundaries", func(t *testing.T) { exerciseBoundaries(t, public, admin) })
 	t.Run("coupon reservation", func(t *testing.T) {
-		coupon := object{"code": "ONCE", "title": "One use", "discount_type": "fixed_chf_cents", "value_int": 300, "min_order_chf_cents": 0, "max_uses": 1, "is_automatic": false, "status": "active"}
+		coupon := object{"code": "ONCE", "title": "One use", "discount_type": "fixed_hkd_minor", "value_int": 300, "min_order_hkd_minor": 0, "max_uses": 1, "is_automatic": false, "status": "active"}
 		first := admin.call(t, "POST", "admin/discounts", coupon)
 		body := checkoutBody(t, public)
 		body["discount_code"] = "once"
@@ -232,5 +232,5 @@ func TestCommerceAPI(t *testing.T) {
 func checkoutBody(t *testing.T, public session) object {
 	t.Helper()
 	sku := public.get(t, "products/oliva-serie-v-melanio-no-4")["sku"].(object)
-	return object{"currency": "CNY", "channel_code": "online_store", "shipping_country": "CN", "locale": "zh", "shipping_preference": "standard_sealed", "order_note": "", "discount_code": "", "referral_code": "", "customer_email": "shop@example.test", "customer_name": "Buyer", "customer_phone": "12345678", "shipping_state": "广东", "shipping_city": "深圳", "shipping_address_line1": "南山路 1 号", "shipping_postal_code": "518000", "items": []object{{"sku_id": sku["id"], "quantity": 1, "bundle_qty": 1}}}
+	return object{"currency": "HKD", "channel_code": "online_store", "shipping_country": "CN", "locale": "zh", "shipping_preference": "standard_sealed", "order_note": "", "discount_code": "", "referral_code": "", "customer_email": "shop@example.test", "customer_name": "Buyer", "customer_phone": "12345678", "shipping_state": "广东", "shipping_city": "深圳", "shipping_address_line1": "南山路 1 号", "shipping_postal_code": "518000", "items": []object{{"sku_id": sku["id"], "quantity": 1, "bundle_qty": 1}}}
 }

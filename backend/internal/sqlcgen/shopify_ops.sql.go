@@ -245,9 +245,9 @@ func (q *Queries) IncrementSalesChannelOrders(ctx context.Context, code string) 
 }
 
 const insertAdminDiscount = `-- name: InsertAdminDiscount :one
-INSERT INTO discounts (code, title, discount_type, value_int, min_order_chf_cents, max_uses, is_automatic, status)
+INSERT INTO discounts (code, title, discount_type, value_int, min_order_hkd_minor, max_uses, is_automatic, status)
 VALUES (UPPER(TRIM($1::text)), $2, $3, $4, $5, $6, $7, $8)
-RETURNING id, code, title, discount_type, value_int, min_order_chf_cents, max_uses, used_count, is_automatic, status, starts_at, ends_at, created_at
+RETURNING id, code, title, discount_type, value_int, min_order_hkd_minor, max_uses, used_count, is_automatic, status, starts_at, ends_at, created_at
 `
 
 type InsertAdminDiscountParams struct {
@@ -255,7 +255,7 @@ type InsertAdminDiscountParams struct {
 	Title            string
 	DiscountType     string
 	ValueInt         int64
-	MinOrderChfCents int64
+	MinOrderHkdMinor int64
 	MaxUses          int32
 	IsAutomatic      bool
 	Status           string
@@ -267,7 +267,7 @@ type InsertAdminDiscountRow struct {
 	Title            string
 	DiscountType     string
 	ValueInt         int64
-	MinOrderChfCents int64
+	MinOrderHkdMinor int64
 	MaxUses          int32
 	UsedCount        int32
 	IsAutomatic      bool
@@ -283,7 +283,7 @@ func (q *Queries) InsertAdminDiscount(ctx context.Context, arg InsertAdminDiscou
 		arg.Title,
 		arg.DiscountType,
 		arg.ValueInt,
-		arg.MinOrderChfCents,
+		arg.MinOrderHkdMinor,
 		arg.MaxUses,
 		arg.IsAutomatic,
 		arg.Status,
@@ -295,7 +295,7 @@ func (q *Queries) InsertAdminDiscount(ctx context.Context, arg InsertAdminDiscou
 		&i.Title,
 		&i.DiscountType,
 		&i.ValueInt,
-		&i.MinOrderChfCents,
+		&i.MinOrderHkdMinor,
 		&i.MaxUses,
 		&i.UsedCount,
 		&i.IsAutomatic,
@@ -376,8 +376,8 @@ SELECT
     COALESCE(a.agent_code, '')::text AS assigned_agent_code,
     COALESCE(a.display_name, '')::text AS assigned_agent_name,
     COUNT(o.id)::bigint AS orders_count,
-    COALESCE(SUM(CASE WHEN o.status IN ('paid','processing','shipped','delivered') THEN (o.total_minor * 1000000 + (o.exchange_rate_ppm / 2)) / o.exchange_rate_ppm ELSE 0 END), 0)::bigint AS lifetime_chf_cents,
-    COALESCE(SUM(o.settlement_cny_minor) FILTER (WHERE o.status IN ('paid','processing','shipped','delivered')), 0)::bigint AS lifetime_cny_minor
+    COALESCE(SUM(CASE WHEN o.status IN ('paid','processing','shipped','delivered') THEN ROUND(o.total_minor::numeric * 1000000 / o.exchange_rate_ppm) ELSE 0 END), 0)::bigint AS lifetime_chf_cents,
+    COALESCE(SUM(o.settlement_hkd_minor) FILTER (WHERE o.status IN ('paid','processing','shipped','delivered')), 0)::bigint AS lifetime_hkd_minor
 FROM customers c
 LEFT JOIN agents a ON a.id = c.assigned_agent_id
 LEFT JOIN orders o ON o.customer_id = c.id OR LOWER(o.customer_email) = LOWER(c.email)
@@ -389,7 +389,7 @@ WHERE (
     OR c.referred_by_code ILIKE '%' || $1::text || '%'
 )
 GROUP BY c.id, a.agent_code, a.display_name
-ORDER BY lifetime_cny_minor DESC, c.created_at DESC
+ORDER BY lifetime_hkd_minor DESC, c.created_at DESC
 LIMIT 150
 `
 
@@ -412,7 +412,7 @@ type ListAdminCustomersRow struct {
 	AssignedAgentName string
 	OrdersCount       int64
 	LifetimeChfCents  int64
-	LifetimeCnyMinor  int64
+	LifetimeHkdMinor  int64
 }
 
 func (q *Queries) ListAdminCustomers(ctx context.Context, query string) ([]ListAdminCustomersRow, error) {
@@ -443,7 +443,7 @@ func (q *Queries) ListAdminCustomers(ctx context.Context, query string) ([]ListA
 			&i.AssignedAgentName,
 			&i.OrdersCount,
 			&i.LifetimeChfCents,
-			&i.LifetimeCnyMinor,
+			&i.LifetimeHkdMinor,
 		); err != nil {
 			return nil, err
 		}
@@ -456,7 +456,7 @@ func (q *Queries) ListAdminCustomers(ctx context.Context, query string) ([]ListA
 }
 
 const listAdminDiscounts = `-- name: ListAdminDiscounts :many
-SELECT id, code, title, discount_type, value_int, min_order_chf_cents, max_uses, used_count, is_automatic, status, starts_at, ends_at, created_at
+SELECT id, code, title, discount_type, value_int, min_order_hkd_minor, max_uses, used_count, is_automatic, status, starts_at, ends_at, created_at
 FROM discounts
 ORDER BY id DESC
 `
@@ -467,7 +467,7 @@ type ListAdminDiscountsRow struct {
 	Title            string
 	DiscountType     string
 	ValueInt         int64
-	MinOrderChfCents int64
+	MinOrderHkdMinor int64
 	MaxUses          int32
 	UsedCount        int32
 	IsAutomatic      bool
@@ -492,7 +492,7 @@ func (q *Queries) ListAdminDiscounts(ctx context.Context) ([]ListAdminDiscountsR
 			&i.Title,
 			&i.DiscountType,
 			&i.ValueInt,
-			&i.MinOrderChfCents,
+			&i.MinOrderHkdMinor,
 			&i.MaxUses,
 			&i.UsedCount,
 			&i.IsAutomatic,
@@ -515,7 +515,7 @@ const listAdminOrderReturns = `-- name: ListAdminOrderReturns :many
 SELECT
     r.id, r.return_number, r.order_id, r.order_number, r.customer_email,
     r.return_type, r.reason, r.status, r.refund_minor, r.currency, r.restock_items, r.admin_note, r.created_at, r.updated_at,
-    ROUND(r.refund_minor::numeric * o.cny_exchange_rate_ppm / o.exchange_rate_ppm)::bigint AS refund_cny_minor
+    ROUND(r.refund_minor::numeric * o.hkd_exchange_rate_ppm / o.exchange_rate_ppm)::bigint AS refund_hkd_minor
 FROM order_returns r
 JOIN orders o ON o.id = r.order_id
 ORDER BY r.created_at DESC, r.id DESC
@@ -537,7 +537,7 @@ type ListAdminOrderReturnsRow struct {
 	AdminNote      string
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
-	RefundCnyMinor int64
+	RefundHkdMinor int64
 }
 
 func (q *Queries) ListAdminOrderReturns(ctx context.Context) ([]ListAdminOrderReturnsRow, error) {
@@ -564,7 +564,7 @@ func (q *Queries) ListAdminOrderReturns(ctx context.Context) ([]ListAdminOrderRe
 			&i.AdminNote,
 			&i.CreatedAt,
 			&i.UpdatedAt,
-			&i.RefundCnyMinor,
+			&i.RefundHkdMinor,
 		); err != nil {
 			return nil, err
 		}
@@ -676,13 +676,13 @@ SET code = UPPER(TRIM($1::text)),
     title = $2::text,
     discount_type = $3::text,
     value_int = $4::bigint,
-    min_order_chf_cents = $5::bigint,
+    min_order_hkd_minor = $5::bigint,
     max_uses = $6::int,
     is_automatic = $7::boolean,
     status = $8::text,
     updated_at = NOW()
 WHERE id = $9
-RETURNING id, code, title, discount_type, value_int, min_order_chf_cents, max_uses, used_count, is_automatic, status, starts_at, ends_at, created_at
+RETURNING id, code, title, discount_type, value_int, min_order_hkd_minor, max_uses, used_count, is_automatic, status, starts_at, ends_at, created_at
 `
 
 type UpdateAdminDiscountParams struct {
@@ -690,7 +690,7 @@ type UpdateAdminDiscountParams struct {
 	Title            string
 	DiscountType     string
 	ValueInt         int64
-	MinOrderChfCents int64
+	MinOrderHkdMinor int64
 	MaxUses          int32
 	IsAutomatic      bool
 	Status           string
@@ -703,7 +703,7 @@ type UpdateAdminDiscountRow struct {
 	Title            string
 	DiscountType     string
 	ValueInt         int64
-	MinOrderChfCents int64
+	MinOrderHkdMinor int64
 	MaxUses          int32
 	UsedCount        int32
 	IsAutomatic      bool
@@ -719,7 +719,7 @@ func (q *Queries) UpdateAdminDiscount(ctx context.Context, arg UpdateAdminDiscou
 		arg.Title,
 		arg.DiscountType,
 		arg.ValueInt,
-		arg.MinOrderChfCents,
+		arg.MinOrderHkdMinor,
 		arg.MaxUses,
 		arg.IsAutomatic,
 		arg.Status,
@@ -732,7 +732,7 @@ func (q *Queries) UpdateAdminDiscount(ctx context.Context, arg UpdateAdminDiscou
 		&i.Title,
 		&i.DiscountType,
 		&i.ValueInt,
-		&i.MinOrderChfCents,
+		&i.MinOrderHkdMinor,
 		&i.MaxUses,
 		&i.UsedCount,
 		&i.IsAutomatic,
@@ -754,7 +754,7 @@ FROM orders o
 WHERE r.id = $4 AND o.id = r.order_id
 RETURNING r.id, r.return_number, r.order_id, r.order_number, r.customer_email,
           r.return_type, r.reason, r.status, r.refund_minor, r.currency, r.restock_items, r.admin_note, r.created_at, r.updated_at,
-          ROUND(r.refund_minor::numeric * o.cny_exchange_rate_ppm / o.exchange_rate_ppm)::bigint AS refund_cny_minor
+          ROUND(r.refund_minor::numeric * o.hkd_exchange_rate_ppm / o.exchange_rate_ppm)::bigint AS refund_hkd_minor
 `
 
 type UpdateAdminOrderReturnParams struct {
@@ -779,7 +779,7 @@ type UpdateAdminOrderReturnRow struct {
 	AdminNote      string
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
-	RefundCnyMinor int64
+	RefundHkdMinor int64
 }
 
 func (q *Queries) UpdateAdminOrderReturn(ctx context.Context, arg UpdateAdminOrderReturnParams) (UpdateAdminOrderReturnRow, error) {
@@ -805,7 +805,7 @@ func (q *Queries) UpdateAdminOrderReturn(ctx context.Context, arg UpdateAdminOrd
 		&i.AdminNote,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.RefundCnyMinor,
+		&i.RefundHkdMinor,
 	)
 	return i, err
 }

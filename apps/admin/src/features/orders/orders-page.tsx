@@ -188,10 +188,15 @@ export function OrdersPage(): ReactElement {
                 {
                   label: zh ? "结算金额" : "Settlement",
                   align: "right",
-                  sortValue: (ord) => ord.settlement_cny_minor,
+                  sortValue: (ord) => ord.settlement_hkd_minor,
                   cell: (ord) => (
                     <span className="font-semibold text-[#0f2140]">
-                      {formatMinorAmount(ord.settlement_cny_minor, "CNY", lang)}
+                      {formatMinorAmount(ord.settlement_hkd_minor, "HKD", lang)}
+                      {ord.display_currency !== "HKD" && (
+                        <span className="block text-xs font-normal text-slate-600">
+                          {formatMinorAmount(ord.total_minor, ord.display_currency, lang)}
+                        </span>
+                      )}
                     </span>
                   ),
                 },

@@ -39,7 +39,7 @@ This document captures the reverse-engineered UX, CSS design tokens, mega-menu t
 
 ### 3-Row Header & Conversion Sections
 1. **Top Bar (`#0a172d`, min-height `30px`)**: Heritage statement + social links + Haitao shipping/FAQ links.
-2. **Main Header (`#222f4c`, height `96px`)**: Centered vintage gentleman crest (`雪茄码头`) + right-side Currency selector (`CNY ¥` / `CHF ₣` / `USD $` / `EUR €` / `HKD HK$`), Order Lookup, Wishlist count, and white-bordered `[0]` Cart Drawer trigger.
+2. **Main Header (`#222f4c`, height `96px`)**: Centered vintage gentleman crest (`雪茄码头`) + right-side Currency selector (`HK$ HKD` by default or `US$ USD`, next to the language selector), Order Lookup, Wishlist count, and white-bordered `[0]` Cart Drawer trigger.
 3. **Bottom Navigation (`#19263f`, min-height `36px`)**: `商店`, `新闻 [热门]`, `促销活动`, `品牌` (multi-column mega-menu), `类别` (dropdown), `雪茄志`, Language selector (`zh` / `en` / `fr` / `de`), Search drawer trigger.
 4. **Homepage Flow**: Full-bleed Hero Slider → 3-column Quick Action Strip → Swiss Official Import & Haitao Narrative → 5-col `新品上架` → 5-col `特别优惠` → 5-col `雪茄类别` → 3-col `瑞士品质与海淘服务` → 4-col `雪茄志 · 最新资讯` → Official Partner Crest Strip → 3-col `#222f4c` Footer with Chinese & Global Payment Badges (`银联 UnionPay`, `支付宝 Alipay`, `微信支付 WeChat Pay`, `Visa`, `Mastercard`, `Amex`, `Twint`).
 
@@ -47,9 +47,9 @@ This document captures the reverse-engineered UX, CSS design tokens, mega-menu t
 
 ## 3. Integer Pricing, Haitao Rebate, Shipping & Tier Rules (Zero Floats)
 
-All prices in PostgreSQL (`product_skus`) are stored in **CHF cents (`base_price_chf_cents BIGINT`)** and converted deterministically to display currencies (`CNY`, `CHF`, `USD`, `EUR`, `HKD`) via `exchange_rate_ppm`:
-- `converted_minor = (chf_cents * exchange_rate_ppm + 500_000) / 1_000_000`
-- Seeded rates relative to `CHF = 1_000_000 ppm`: `CNY = 8_150_000`, `USD = 1_130_000`, `EUR = 1_060_000`, `HKD = 8_800_000`.
+Catalog prices, costs and fixed discounts use integer HKD cents. Migration 30 rebases the former CNY amounts at `880 / 815`. The generated `base_price_chf_cents` is available for reconciliation.
+- The CHF-relative HKD and USD presets are `8_800_000` and `1_130_000` ppm. An HKD amount converts directly to the selected currency using `round_half_up(hkd_minor * exchange_rate_ppm / 8_800_000)`. A positive SKU price has a minimum of one minor unit.
+- Checkout saves the selected currency and rate. Collect and refund the original amount in that currency. Report the whole paid total in HKD using the order's own exchange-rate snapshot.
 
 1. **Multi-Unit Bundle Rebates (`bundle_qty` 1..5 per SKU line)**:
    - `1` unit: `0 bps` (`0%`)
@@ -58,13 +58,13 @@ All prices in PostgreSQL (`product_skus`) are stored in **CHF cents (`base_price
    - `4` units: `650 bps` (`6.5%` bundle rebate)
    - `5` units: `800 bps` (`8%` bundle rebate)
 2. **Order-Level Automatic Haitao Tier Discounts** (evaluated on net merchandise after bundle rebates):
-   - `>= CHF 300.00` (`30_000` CHF cents converted, ~`¥2,445`): `5% OFF` (`500 bps`)
-   - `>= CHF 600.00` (`60_000` CHF cents converted, ~`¥4,890`): `10% OFF` (`1000 bps`)
+   - `>= HK$2,591.41`: `5% OFF` (`500 bps`)
+   - `>= HK$5,182.82`: `10% OFF` (`1000 bps`)
 3. **Swiss Bonded Registered Air Mail & Free Shipping**:
-   - Net subtotal `>= CHF 185.00` (`18_500` CHF cents converted, ~`¥1,508`): **`0` (Free Registered Priority Air Mail)**
-   - Below threshold: `CHF 28.00` (`2_800` CHF cents converted, ~`¥228.20`) flat international insured shipping.
+   - Net subtotal `>= HK$1,619.63`: **`0` (Free Registered Priority Air Mail)**
+   - Below threshold: `HK$246.18` flat international insured shipping.
 4. **Complimentary Humidor Travel Gift (`free_gift_included`)**:
-   - Unlocked automatically when `total_units >= 2` or net subtotal `>= CHF 300.00` equivalent (complimentary Spanish cedar spill + Boveda 69% 2-way humidification pack).
+   - Unlocked automatically when `total_units >= 2` or subtotal after bundle savings `>= HK$2,591.41` equivalent (complimentary Spanish cedar spill + Boveda 69% 2-way humidification pack).
 
 ---
 

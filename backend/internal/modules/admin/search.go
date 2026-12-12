@@ -23,7 +23,7 @@ type SearchOrderItem struct {
 	CustomerPhone      string `json:"customer_phone" doc:"Recipient phone number"`
 	DisplayCurrency    string `json:"display_currency" doc:"ISO-4217 checkout currency"`
 	TotalMinor         int64  `json:"total_minor" doc:"Order total in checkout minor units"`
-	SettlementCNYMinor int64  `json:"settlement_cny_minor" doc:"Order settlement total in CNY fen"`
+	SettlementHKDMinor int64  `json:"settlement_hkd_minor" doc:"Order settlement total in HKD cents"`
 }
 
 // SearchSKUItem represents one matching SKU variant for admin command search.
@@ -33,7 +33,7 @@ type SearchSKUItem struct {
 	ProductTitle      string `json:"product_title" doc:"Localized listing title"`
 	PackagingLabel    string `json:"packaging_label" doc:"Localized packaging label"`
 	AvailableStock    int32  `json:"available_stock" doc:"Current sellable stock"`
-	BasePriceCHFCents int64  `json:"base_price_chf_cents" doc:"Single-unit base price in CHF cents"`
+	BasePriceHKDMinor int64  `json:"base_price_hkd_minor" doc:"Single-unit base price in HKD cents"`
 	IsActive          bool   `json:"is_active" doc:"Whether SKU is active"`
 }
 
@@ -180,7 +180,7 @@ func (s *Service) SearchAdmin(ctx context.Context, locale, query string, limit i
 				CustomerPhone:      r.CustomerPhone,
 				DisplayCurrency:    r.DisplayCurrency,
 				TotalMinor:         r.TotalMinor,
-				SettlementCNYMinor: r.SettlementCnyMinor,
+				SettlementHKDMinor: r.SettlementHkdMinor,
 			})
 		}
 	}
@@ -201,7 +201,7 @@ func (s *Service) SearchAdmin(ctx context.Context, locale, query string, limit i
 				ProductTitle:      r.ProductTitle,
 				PackagingLabel:    r.PackagingLabel,
 				AvailableStock:    r.AvailableStock,
-				BasePriceCHFCents: r.BasePriceChfCents,
+				BasePriceHKDMinor: r.BasePriceHkdMinor,
 				IsActive:          r.IsActive,
 			})
 		}

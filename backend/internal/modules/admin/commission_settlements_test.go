@@ -34,12 +34,12 @@ func TestPartialCommissionSettlement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO orders(order_number,idempotency_key,status,customer_email,customer_name,shipping_country,shipping_state,shipping_city,shipping_address_line1,shipping_postal_code,display_currency,exchange_rate_ppm,subtotal_minor,shipping_minor,total_minor,payment_provider,payment_session_url,expires_at,cny_exchange_rate_ppm,agent_id)
- SELECT $1||n,$1||n,'paid','fixture@example.test','Test','CN','','','','','CNY',1000000,100000,0,100000,'test','',now(),1000000,$2 FROM generate_series(1,4) n`, key, id)
+	_, err = tx.Exec(ctx, `INSERT INTO orders(order_number,idempotency_key,status,customer_email,customer_name,shipping_country,shipping_state,shipping_city,shipping_address_line1,shipping_postal_code,display_currency,exchange_rate_ppm,subtotal_minor,shipping_minor,total_minor,payment_provider,payment_session_url,expires_at,hkd_exchange_rate_ppm,agent_id)
+ SELECT $1||n,$1||n,'paid','fixture@example.test','Test','CN','','','','','HKD',1000000,100000,0,100000,'test','',now(),1000000,$2 FROM generate_series(1,4) n`, key, id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO agent_commissions(order_id,order_number,beneficiary_agent_id,commission_type,rate_bps,base_amount_chf_cents,commission_chf_cents,commission_cny_minor,status,available_at)
+	_, err = tx.Exec(ctx, `INSERT INTO agent_commissions(order_id,order_number,beneficiary_agent_id,commission_type,rate_bps,base_amount_chf_cents,commission_chf_cents,commission_hkd_minor,status,available_at)
  SELECT id,order_number,$1,'direct',1000,100000,50000,50000,CASE WHEN right(order_number,1)='4' THEN 'pending' ELSE 'available' END,
  CASE right(order_number,1) WHEN '1' THEN '2020-01-01 15:59Z'::timestamptz WHEN '2' THEN '2020-01-01 16:00Z'::timestamptz WHEN '3' THEN '2020-02-01 01:00Z'::timestamptz END FROM orders WHERE agent_id=$1`, id)
 	if err != nil {
@@ -92,7 +92,7 @@ func TestPartialCommissionSettlement(t *testing.T) {
 		t.Fatalf("partial settlement: %+v", s)
 	}
 	stats, err := sqlcgen.New(pool).GetAgentOverviewStats(ctx, &id)
-	if err != nil || stats.AvailableCommissionCnyMinor != 90000 || stats.SettledCommissionCnyMinor != 60000 {
+	if err != nil || stats.AvailableCommissionHkdMinor != 90000 || stats.SettledCommissionHkdMinor != 60000 {
 		t.Fatalf("partner balance: %+v %v", stats, err)
 	}
 	pay.RequestKey = uuid.New()

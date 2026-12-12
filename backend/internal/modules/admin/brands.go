@@ -2,10 +2,13 @@ package admin
 
 import (
 	"context"
+	"math"
 	"net/http"
 	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/king-cigar/backend/internal/modules/catalog"
+	"github.com/king-cigar/backend/internal/platform/i18n"
 	"github.com/king-cigar/backend/internal/sqlcgen"
 )
 
@@ -19,7 +22,8 @@ type CatalogBrand struct {
 }
 type catalogBrandList struct {
 	Body struct {
-		Brands []CatalogBrand `json:"brands" nullable:"false"`
+		Brands  []CatalogBrand              `json:"brands" nullable:"false"`
+		Origins []catalog.StoreSearchOrigin `json:"origins,omitempty" doc:"Localized active SKU counts by brand origin for the storefront directory"`
 	}
 }
 
@@ -40,7 +44,9 @@ func (h *Handler) registerBrandRoutes(api huma.API) {
 		id, path string
 		public   bool
 	}{{"list-catalog-brands", "/v1/admin/brands", false}, {"list-store-brands", "/v1/brands", true}} {
-		huma.Register(api, huma.Operation{OperationID: route.id, Method: http.MethodGet, Path: route.path}, func(ctx context.Context, _ *struct{}) (*catalogBrandList, error) {
+		huma.Register(api, huma.Operation{OperationID: route.id, Method: http.MethodGet, Path: route.path}, func(ctx context.Context, in *struct {
+			Locale string `query:"locale" doc:"Request the storefront origin directory in this locale"`
+		}) (*catalogBrandList, error) {
 			out := &catalogBrandList{}
 			out.Body.Brands = []CatalogBrand{}
 			if h.svc.pool == nil {
@@ -50,6 +56,19 @@ func (h *Handler) registerBrandRoutes(api huma.API) {
 			list := q.ListCatalogBrands
 			if route.public {
 				list = q.ListStoreBrands
+				if in.Locale != "" {
+					origins, err := q.CountActiveSKUsByOrigin(ctx, sqlcgen.CountActiveSKUsByOriginParams{
+						Locale: i18n.NormalizeLocale(in.Locale), RowLimit: math.MaxInt32,
+					})
+					if err != nil {
+						return nil, huma.Error500InternalServerError("could not list origins")
+					}
+					for _, row := range origins {
+						out.Body.Origins = append(out.Body.Origins, catalog.StoreSearchOrigin{
+							Code: row.OriginCountry, Label: row.Label, ProductCount: row.SkuCount,
+						})
+					}
+				}
 			}
 			rows, err := list(ctx)
 			if err != nil {

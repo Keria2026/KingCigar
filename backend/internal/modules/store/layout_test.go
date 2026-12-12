@@ -115,6 +115,8 @@ func TestHomepageHeaderNavigation(t *testing.T) {
 		{"empty navigation", []store.HeaderNavItem{}, true},
 		{"menu links and brand names", []store.HeaderNavItem{menu, link, brand}, true},
 		{"duplicate IDs", []store.HeaderNavItem{link, link}, false},
+		{"brand and origin menus", []store.HeaderNavItem{menu, {ID: "origins", Kind: "origin_menu"}}, true},
+		{"duplicate origin menus", []store.HeaderNavItem{{ID: "origins", Kind: "origin_menu"}, {ID: "more", Kind: "origin_menu"}}, false},
 		{"duplicate dropdowns", []store.HeaderNavItem{menu, {ID: "more", Kind: "cigar_menu"}}, false},
 		{"missing brand", []store.HeaderNavItem{{ID: "more", Kind: "brand"}}, false},
 		{"blank brand name", []store.HeaderNavItem{{ID: "more", Kind: "brand", BrandName: " "}}, false},

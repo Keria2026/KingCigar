@@ -30,8 +30,8 @@ func TestBrandSKUsHaveIndependentListings(t *testing.T) {
 	brand := "test-" + uuid.NewString()
 	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DELETE FROM catalog_brands WHERE name=$1", brand) })
 	ops := admin.NewService(pool, nil, "test")
-	shop := catalog.NewService(sqlcgen.New(pool), "zh", "CNY")
-	_, err = ops.CreateSKU(ctx, "zh", admin.CreateSKUInput{Brand: brand, Title: "未注册品牌", SKUCode: uuid.NewString(), PackagingLabelZh: "单支", BasePriceCHFCents: 100, CompareAtCHFCents: 100})
+	shop := catalog.NewService(sqlcgen.New(pool), "zh", "HKD")
+	_, err = ops.CreateSKU(ctx, "zh", admin.CreateSKUInput{Brand: brand, Title: "未注册品牌", SKUCode: uuid.NewString(), PackagingLabelZh: "单支", BasePriceHKDMinor: 100, CompareAtHKDMinor: 100})
 	if !errors.Is(err, admin.ErrInvalidInput) {
 		t.Fatalf("unregistered brand: %v", err)
 	}
@@ -42,7 +42,7 @@ func TestBrandSKUsHaveIndependentListings(t *testing.T) {
 	for i, title := range []string{"单支", "原盒"} {
 		input := admin.CreateSKUInput{
 			Brand: brand, Title: title, SKUCode: uuid.NewString(), PackagingLabelZh: title,
-			SticksCount: 1 + i*9, BasePriceCHFCents: int64(100 + i*100), CompareAtCHFCents: 300, AvailableStock: int32(4 + i),
+			SticksCount: 1 + i*9, BasePriceHKDMinor: int64(100 + i*100), CompareAtHKDMinor: 300, AvailableStock: int32(4 + i),
 		}
 		sku, createErr := ops.CreateSKU(ctx, "zh", input)
 		if createErr != nil {
@@ -50,8 +50,8 @@ func TestBrandSKUsHaveIndependentListings(t *testing.T) {
 		}
 		items = append(items, sku)
 		t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DELETE FROM products WHERE slug=$1", sku.ProductSlug) })
-		detail, getErr := shop.GetProduct(ctx, sku.ProductSlug, "zh", "CNY")
-		if getErr != nil || detail.Title != title || detail.SKU.ID != sku.ID || detail.SKU.SalePriceMinor != sku.BasePriceCHFCents {
+		detail, getErr := shop.GetProduct(ctx, sku.ProductSlug, "zh", "HKD")
+		if getErr != nil || detail.Title != title || detail.SKU.ID != sku.ID || detail.SKU.SalePriceMinor != sku.BasePriceHKDMinor {
 			t.Fatalf("unexpected detail for %s: %+v, %v", title, detail, getErr)
 		}
 	}
@@ -62,7 +62,7 @@ func TestBrandSKUsHaveIndependentListings(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, query := range []string{"寻货测试", "discovery", "珍藏"} {
-		result, searchErr := shop.SearchStore(ctx, "zh", "CNY", query+" "+items[1].SKUCode, 5)
+		result, searchErr := shop.SearchStore(ctx, "zh", "HKD", query+" "+items[1].SKUCode, 5)
 		if searchErr != nil || len(result.Products) != 1 {
 			t.Fatalf("unexpected search result for %s: %+v, %v", query, result, searchErr)
 		}
@@ -71,7 +71,7 @@ func TestBrandSKUsHaveIndependentListings(t *testing.T) {
 			t.Fatalf("incorrect SKU suggestion: %+v", found)
 		}
 	}
-	list, _, _, err := shop.ListProducts(ctx, "zh", "CNY", catalog.ProductFilterOptions{Brand: brand})
+	list, _, _, err := shop.ListProducts(ctx, "zh", "HKD", catalog.ProductFilterOptions{Brand: brand})
 	if err != nil || len(list) != 2 || list[0].Slug == list[1].Slug {
 		t.Fatalf("expected two independent listings: %+v, %v", list, err)
 	}
@@ -81,7 +81,7 @@ func TestBrandSKUsHaveIndependentListings(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer func() { _ = tx.Rollback(ctx) }()
-		catalogService := catalog.NewService(sqlcgen.New(tx), "zh", "CNY")
+		catalogService := catalog.NewService(sqlcgen.New(tx), "zh", "HKD")
 		update := func(sql string, args ...any) {
 			t.Helper()
 			if _, err := tx.Exec(ctx, sql, args...); err != nil {
@@ -91,7 +91,7 @@ func TestBrandSKUsHaveIndependentListings(t *testing.T) {
 		check := func(opts catalog.ProductFilterOptions, ids ...int64) {
 			t.Helper()
 			opts.Brand = brand
-			cards, _, _, err := catalogService.ListProducts(ctx, "zh", "CNY", opts)
+			cards, _, _, err := catalogService.ListProducts(ctx, "zh", "HKD", opts)
 			if err != nil || len(cards) != len(ids) {
 				t.Fatalf("section %+v: got %d cards, want %d: %v", opts, len(cards), len(ids), err)
 			}
@@ -112,9 +112,9 @@ func TestBrandSKUsHaveIndependentListings(t *testing.T) {
 		update("UPDATE product_skus SET is_active=true WHERE id=$1", second)
 		check(newest, second, first)
 		// Both reductions display as 10%, but the second is the deeper discount.
-		update("UPDATE product_skus SET base_price_chf_cents=CASE WHEN id=$1 THEN 899 ELSE 891 END, compare_at_chf_cents=1000 WHERE id IN ($1,$2)", first, second)
+		update("UPDATE product_skus SET base_price_hkd_minor=CASE WHEN id=$1 THEN 899 ELSE 891 END, compare_at_hkd_minor=1000 WHERE id IN ($1,$2)", first, second)
 		check(sale, second, first)
-		update("UPDATE product_skus SET compare_at_chf_cents=base_price_chf_cents WHERE id=$1", second)
+		update("UPDATE product_skus SET compare_at_hkd_minor=base_price_hkd_minor WHERE id=$1", second)
 		check(sale, first)
 		update("UPDATE products SET status='draft' WHERE slug=$1", items[0].ProductSlug)
 		check(sale)
@@ -129,10 +129,10 @@ func TestBrandSKUsHaveIndependentListings(t *testing.T) {
 	if updated.IsActive {
 		t.Fatal("disabled SKU was returned as active")
 	}
-	if _, err = shop.GetProduct(ctx, items[0].ProductSlug, "zh", "CNY"); !errors.Is(err, catalog.ErrNotFound) {
+	if _, err = shop.GetProduct(ctx, items[0].ProductSlug, "zh", "HKD"); !errors.Is(err, catalog.ErrNotFound) {
 		t.Fatalf("hidden SKU still public: %v", err)
 	}
-	list, _, _, err = shop.ListProducts(ctx, "zh", "CNY", catalog.ProductFilterOptions{Brand: brand})
+	list, _, _, err = shop.ListProducts(ctx, "zh", "HKD", catalog.ProductFilterOptions{Brand: brand})
 	if err != nil || len(list) != 1 || list[0].SKUID != items[1].ID {
 		t.Fatalf("unexpected remaining listings: %+v, %v", list, err)
 	}
@@ -153,7 +153,7 @@ func TestSKUOriginFollowsCurrentBrand(t *testing.T) {
 	}
 	t.Cleanup(pool.Close)
 	q := sqlcgen.New(pool)
-	shop := catalog.NewService(q, "zh", "CNY")
+	shop := catalog.NewService(q, "zh", "HKD")
 	ops := admin.NewService(pool, nil, "test")
 	brand, other := uuid.NewString(), uuid.NewString()
 	custom := "试验产地 & " + other
@@ -165,7 +165,7 @@ func TestSKUOriginFollowsCurrentBrand(t *testing.T) {
 	}
 	sku, err := ops.CreateSKU(ctx, "zh", admin.CreateSKUInput{
 		Brand: brand, Title: "测试单支", SKUCode: uuid.NewString(), PackagingLabelZh: "单支",
-		SticksCount: 1, BasePriceCHFCents: 100, CompareAtCHFCents: 100, AvailableStock: 1, IsActive: new(true),
+		SticksCount: 1, BasePriceHKDMinor: 100, CompareAtHKDMinor: 100, AvailableStock: 1, IsActive: new(true),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -173,11 +173,11 @@ func TestSKUOriginFollowsCurrentBrand(t *testing.T) {
 	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DELETE FROM products WHERE slug=$1", sku.ProductSlug) })
 	assertOrigin := func(currentBrand, key, label string) {
 		t.Helper()
-		detail, err := shop.GetProduct(ctx, sku.ProductSlug, "zh", "CNY")
+		detail, err := shop.GetProduct(ctx, sku.ProductSlug, "zh", "HKD")
 		if err != nil || detail.OriginCountry != key || detail.OriginLabel != label {
 			t.Fatalf("detail origin: got %q/%q, want %q/%q: %v", detail.OriginCountry, detail.OriginLabel, key, label, err)
 		}
-		rows, facets, _, err := shop.ListProducts(ctx, "zh", "CNY", catalog.ProductFilterOptions{Brand: currentBrand, OriginCountry: key})
+		rows, facets, _, err := shop.ListProducts(ctx, "zh", "HKD", catalog.ProductFilterOptions{Brand: currentBrand, OriginCountry: key})
 		if err != nil || len(rows) != 1 || rows[0].OriginCountry != key || rows[0].OriginLabel != label {
 			t.Fatalf("unexpected listing: %+v, %v", rows, err)
 		}
@@ -190,7 +190,7 @@ func TestSKUOriginFollowsCurrentBrand(t *testing.T) {
 		if len(facets.Origins) != 1 || facets.Origins[0].Value != key || facets.Origins[0].Label != label || facets.Origins[0].Count != 1 {
 			t.Fatalf("unexpected origin facets: %+v", facets.Origins)
 		}
-		hits, err := shop.SearchStore(ctx, "zh", "CNY", label+" "+sku.SKUCode, 3)
+		hits, err := shop.SearchStore(ctx, "zh", "HKD", label+" "+sku.SKUCode, 3)
 		if err != nil || len(hits.Products) != 1 || hits.Products[0].OriginCountry != key {
 			t.Fatalf("unexpected search: %+v, %v", hits, err)
 		}
@@ -201,7 +201,7 @@ func TestSKUOriginFollowsCurrentBrand(t *testing.T) {
 	}
 	assertOrigin(brand, "NI", "尼加拉瓜")
 	for _, oldKey := range []string{"CU", "FR"} {
-		rows, _, _, err := shop.ListProducts(ctx, "zh", "CNY", catalog.ProductFilterOptions{Brand: brand, OriginCountry: oldKey})
+		rows, _, _, err := shop.ListProducts(ctx, "zh", "HKD", catalog.ProductFilterOptions{Brand: brand, OriginCountry: oldKey})
 		if err != nil || len(rows) != 0 {
 			t.Fatalf("old origin %s still matches: %+v, %v", oldKey, rows, err)
 		}
@@ -210,7 +210,7 @@ func TestSKUOriginFollowsCurrentBrand(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertOrigin(other, custom, custom)
-	result, err := shop.SearchStore(ctx, "zh", "CNY", custom, 3)
+	result, err := shop.SearchStore(ctx, "zh", "HKD", custom, 3)
 	if err != nil || len(result.Origins) != 1 || result.Origins[0].Code != custom || result.Origins[0].ProductCount != 1 {
 		t.Fatalf("unexpected origin suggestion: %+v, %v", result.Origins, err)
 	}
@@ -218,7 +218,7 @@ func TestSKUOriginFollowsCurrentBrand(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertOrigin(other, "", "")
-	result, err = shop.SearchStore(ctx, "zh", "CNY", custom, 3)
+	result, err = shop.SearchStore(ctx, "zh", "HKD", custom, 3)
 	if err != nil || len(result.Origins) != 0 || len(result.Products) != 0 {
 		t.Fatalf("cleared origin still returned: %+v, %v", result, err)
 	}

@@ -41,7 +41,7 @@ export const ZH_COPY: StorefrontCopy = {
       badge: "SWISS BONDED · 日内瓦 18°C / 69% RH",
       headline: "瑞士日内瓦自由港恒湿直邮中国",
       subheadline:
-        "全站统一人民币透明直采标价，订单同仓内置 Boveda 69% 保湿袋，提供瑞士邮政转中国 EMS 原盒密封或智能分箱服务。",
+        "全站支持港币和美元计价，订单同仓内置 Boveda 69% 保湿袋，提供瑞士邮政转中国 EMS 原盒密封或智能分箱服务。",
       ctaLabel: "浏览全站名茄目录",
       ctaHref: "/shop",
       secondaryCtaLabel: "查看海淘清关方案",
@@ -53,7 +53,7 @@ export const ZH_COPY: StorefrontCopy = {
       badge: "INTERTABAK AG · 瑞士哈伯纳斯总代货源",
       headline: "高希霸 · 蒙特 · 帕特加斯 瑞士行货",
       subheadline:
-        "每盒均带有 Intertabak AG 正品进口标签与 Habanos 官网可查防伪序列号，满 ¥3,000 免国际空运挂号运费并享多箱阶梯优惠。",
+        "每盒均带有 Intertabak AG 正品进口标签与 Habanos 官网可查防伪序列号，多箱购买可享阶梯优惠，满额免国际空运挂号运费。",
       ctaLabel: "探索古巴雪茄",
       ctaHref: "/shop?origin=CU",
       secondaryCtaLabel: "查看高希霸 Behike 52",
@@ -77,7 +77,7 @@ export const ZH_COPY: StorefrontCopy = {
     {
       badge: "03 / 海淘友好",
       title: "智能分箱 · 银联/支付宝收银",
-      subtitle: "结账可选原盒密封或智能分箱发运，满 ¥3,000 免瑞士挂号直邮运费",
+      subtitle: "结账可选原盒密封或智能分箱发运，满额免瑞士挂号直邮运费",
       href: "/pages/shipping-customs",
     },
   ],
@@ -90,7 +90,7 @@ export const ZH_COPY: StorefrontCopy = {
     ctaHref: "/pages/authenticity",
     guarantees: [
       { title: "Intertabak AG 认证", detail: "古巴雪茄原盒带双封条及瑞士官方橘标" },
-      { title: "满 ¥3,000 包邮", detail: "Swiss Post 瑞士邮政直邮中国全程可追" },
+      { title: "满额包邮", detail: "Swiss Post 瑞士邮政直邮中国全程可追" },
       { title: "多盒阶梯礼遇", detail: "单笔满额自动享 5% 或 10% 额外立减" },
       { title: "免费雪松木配件", detail: "2盒以上组合或满额赠 Boveda+雪松木火条" },
     ],
@@ -132,7 +132,7 @@ export const ZH_COPY: StorefrontCopy = {
   },
   shop: {
     title: "全部雪茄与奢华配件",
-    subtitle: "瑞士保税现货 · 人民币明码标价与多维条件筛选",
+    subtitle: "瑞士保税现货 · 港币及美元明码标价",
     breadcrumbHome: "首页",
     breadcrumbShop: "全部商品",
     filterHeading: "条件筛选",
@@ -220,7 +220,7 @@ export const ZH_COPY: StorefrontCopy = {
   },
   checkout: {
     title: "海淘安全结账 · 日内瓦直邮",
-    subtitle: "支持人民币直观结算 · 下单后自动锁定库存 30 分钟",
+    subtitle: "支持港币或美元结算 · 下单后自动锁定库存 30 分钟",
     contactHeading: "1. 收件人与通关联系方式",
     shippingHeading: "2. 中国/海外收货地址",
     packingHeading: "3. 海淘包装与发运偏好",
@@ -302,7 +302,7 @@ export const ZH_COPY: StorefrontCopy = {
   },
   wishlist: {
     title: "我的雪茄心愿单",
-    subtitle: "收藏您关注的珍稀型号与陈年配额款，随时查看人民币实时价格与库存。",
+    subtitle: "收藏您关注的珍稀型号与陈年配额款，随时查看实时价格与库存。",
     emptyTitle: "您的心愿单暂无藏品",
     emptyBody: "浏览全站商品并点击卡片右上角收藏图标，即可在此保存心仪雪茄。",
   },

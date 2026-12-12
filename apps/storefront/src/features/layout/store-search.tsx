@@ -71,7 +71,7 @@ export function StoreSearch({
     })
     .slice(0, 4);
   const row =
-    "block rounded px-2 py-2 text-sm text-[#19263f] hover:bg-stone-100 focus-visible:bg-stone-100";
+    "block min-h-11 rounded px-2 py-2.5 text-sm lg:min-h-0 lg:py-2 text-[#19263f] hover:bg-stone-100 focus-visible:bg-stone-100";
   const heading = "px-2 pt-2 text-xs font-semibold text-stone-500";
   return (
     <search className="relative z-20 order-last w-full lg:order-first lg:max-w-sm">
@@ -107,7 +107,7 @@ export function StoreSearch({
       >
         <div
           data-glass-host=""
-          className="store-search-field relative flex items-center rounded-xl border border-white/25 bg-white text-[#19263f]"
+          className="store-search-field relative flex items-center overflow-clip rounded-xl border border-white/25 bg-white text-[#19263f]"
         >
           <GlassLayer material="tinted" swell={false} />
           {inlinePlaceholder ? (
@@ -135,12 +135,16 @@ export function StoreSearch({
               className="min-w-0 flex-1 bg-transparent px-3 py-2.5 text-sm outline-none"
             />
           )}
-          <button aria-label={copy.searchButton} className="p-2.5" type="submit">
+          <button
+            aria-label={copy.searchButton}
+            className="grid size-11 shrink-0 place-items-center"
+            type="submit"
+          >
             <Search className="size-5" />
           </button>
         </div>
         {open && query && (
-          <div className="absolute top-full mt-1 max-h-[55dvh] w-full overflow-y-auto rounded-lg border border-stone-200 bg-white p-2 text-[#19263f] shadow-xl">
+          <div className="absolute top-full mt-1 max-h-[min(55dvh,calc(100dvh-164px))] w-full overflow-y-auto overscroll-contain wrap-anywhere rounded-lg border border-stone-200 bg-white p-2 text-[#19263f] shadow-xl">
             {results?.products.length ? (
               <>
                 <p className={heading}>{text.products}</p>

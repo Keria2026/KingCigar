@@ -100,7 +100,7 @@ func Load() (Config, error) {
 		SMTPPassword:         os.Getenv("SMTP_PASSWORD"),
 		SMTPImplicitTLS:      smtpImplicitTLS,
 		DefaultLocale:        envOrDefault("DEFAULT_LOCALE", "zh"),
-		DefaultCurrency:      strings.ToUpper(envOrDefault("DEFAULT_CURRENCY", "CNY")),
+		DefaultCurrency:      strings.ToUpper(envOrDefault("DEFAULT_CURRENCY", "HKD")),
 		WebhookSecret:        envOrDefault("WEBHOOK_SECRET", "dev_king_cigar_webhook_secret_change_me"),
 		AuthSecret:           envOrDefault("AUTH_SECRET", "dev_king_cigar_auth_secret_change_me"),
 		PrimaryAdminPassword: os.Getenv("PRIMARY_ADMIN_PASSWORD"),
@@ -132,8 +132,8 @@ func (c Config) validate() error {
 		return errors.New("DATABASE_URL is required")
 	}
 
-	if len(c.DefaultCurrency) != 3 {
-		return fmt.Errorf("invalid DEFAULT_CURRENCY %q: must be 3-letter ISO-4217 code", c.DefaultCurrency)
+	if c.DefaultCurrency != "HKD" {
+		return fmt.Errorf("invalid DEFAULT_CURRENCY %q: catalog default must be HKD", c.DefaultCurrency)
 	}
 
 	if c.DefaultLocale == "" {

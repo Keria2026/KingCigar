@@ -25,7 +25,7 @@ func TestOrderHubPublishSubscribe(t *testing.T) {
 		OrderNumber:     "KC-20261206-TEST01",
 		Status:          "pending_payment",
 		TotalMinor:      663410,
-		DisplayCurrency: "CNY",
+		DisplayCurrency: "HKD",
 		PaymentProvider: "hosted_demo",
 	})
 

@@ -12,21 +12,23 @@ const (
 	MaxExactMinor int64 = (1 << 53) - 1
 	// PPMScale represents 1.0 in parts per million for currency exchange rates (base currency = CHF).
 	PPMScale int64 = 1_000_000
+	// HKDRatePPM is the CHF-relative catalog denominator fixed by migration 30.
+	HKDRatePPM int64 = 8_800_000
 	// BPSScale represents 100% in basis points for percentage discounts.
 	BPSScale int64 = 10_000
 
-	// FreeShippingThresholdCHFCents is ¥1,500.00 in CNY minor units for complimentary Swiss Registered Air Mail.
-	FreeShippingThresholdCHFCents int64 = 150_000
-	// StandardShippingCHFCents is ¥228.00 flat Swiss Post Priority / EMS insured shipping below the threshold.
-	StandardShippingCHFCents int64 = 22_800
+	// FreeShippingThresholdHKDMinor is HK$1,619.63 in HKD minor units for complimentary Swiss Registered Air Mail.
+	FreeShippingThresholdHKDMinor int64 = 161_963
+	// StandardShippingHKDMinor is HK$246.18 flat Swiss Post Priority / EMS insured shipping below the threshold.
+	StandardShippingHKDMinor int64 = 24_618
 
-	// Tier1ThresholdCHFCents is ¥2,400.00 in CNY minor units for the 5% automatic Haitao order discount.
-	Tier1ThresholdCHFCents int64 = 240_000
+	// Tier1ThresholdHKDMinor is HK$2,591.41 in HKD minor units for the 5% automatic Haitao order discount.
+	Tier1ThresholdHKDMinor int64 = 259_141
 	// Tier1DiscountBPS is 5% (500 bps).
 	Tier1DiscountBPS = 500
 
-	// Tier2ThresholdCHFCents is ¥4,800.00 in CNY minor units for the 10% automatic Haitao order discount.
-	Tier2ThresholdCHFCents int64 = 480_000
+	// Tier2ThresholdHKDMinor is HK$5,182.82 in HKD minor units for the 10% automatic Haitao order discount.
+	Tier2ThresholdHKDMinor int64 = 518_282
 	// Tier2DiscountBPS is 10% (1000 bps).
 	Tier2DiscountBPS = 1_000
 
@@ -56,8 +58,8 @@ type QuoteLineInput struct {
 	PackagingLabel    string
 	PrimaryImageKey   string
 	SticksCount       int
-	BasePriceCHFCents int64
-	CostCHFCents      int64
+	BasePriceHKDMinor int64
+	CostHKDMinor      int64
 	BundleQty         int
 	Quantity          int
 }
@@ -74,7 +76,7 @@ type QuotedLine struct {
 	Quantity          int    `json:"quantity" minimum:"1" doc:"Number of bundles ordered"`
 	TotalUnits        int    `json:"total_units" minimum:"1" doc:"Total SKU units (bundle_qty * quantity)"`
 	UnitPriceMinor    int64  `json:"unit_price_minor" doc:"Converted single-unit base price in minor units"`
-	UnitCostCHFCents  int64  `json:"-"`
+	UnitCostHKDMinor  int64  `json:"-"`
 	BundleSavingMinor int64  `json:"bundle_saving_minor" doc:"Bundle savings applied to this line"`
 	LineTotalMinor    int64  `json:"line_total_minor" doc:"Line net total in minor units after bundle savings"`
 	Currency          string `json:"currency" minLength:"3" maxLength:"3" doc:"ISO-4217 uppercase currency code"`
@@ -105,12 +107,12 @@ type CartQuote struct {
 	NextTierDiscountBPS        int          `json:"next_tier_discount_bps" doc:"Discount bps unlocked at next threshold (0 when max reached)"`
 }
 
-// PromoDiscount represents an optional validated discount rule normalized cleanly in CHF integers.
+// PromoDiscount represents an optional validated discount rule normalized in HKD minor units.
 type PromoDiscount struct {
 	Code             string
 	Type             string
 	ValueInt         int64
-	MinOrderCHFCents int64
+	MinOrderHKDMinor int64
 }
 
 // Use the fast path for ordinary amounts. Widen only when the intermediate
@@ -133,14 +135,28 @@ func roundedProduct(value, multiplier, divisor int64) int64 {
 	return result.Int64()
 }
 
-// ConvertFromCHFCents converts an integer CHF-cents value using integer parts-per-million scaling with half-up rounding.
-func ConvertFromCHFCents(chfCents int64, ratePPM int64) int64 {
-	return roundedProduct(chfCents, ratePPM, PPMScale)
-}
-
 // ConvertToCHFCents converts a display currency minor-unit integer back into CHF cents using half-up integer rounding.
 func ConvertToCHFCents(displayMinor int64, ratePPM int64) int64 {
 	return roundedProduct(displayMinor, PPMScale, ratePPM)
+}
+
+// FromHKDMinor converts the entered HKD price to the requested currency
+// directly, without first rounding the amount to whole CHF cents.
+func FromHKDMinor(hkdMinor, ratePPM int64) int64 {
+	return roundedProduct(hkdMinor, ratePPM, HKDRatePPM)
+}
+
+// ToHKDMinor converts a quoted amount back to the exact catalog denomination.
+func ToHKDMinor(displayMinor, ratePPM int64) int64 {
+	return roundedProduct(displayMinor, HKDRatePPM, ratePPM)
+}
+
+// UnitPriceMinor prevents a positive catalog price rounding to a free item.
+func UnitPriceMinor(hkdMinor, ratePPM int64) int64 {
+	if hkdMinor <= 0 || ratePPM <= 0 {
+		return 0
+	}
+	return max(1, FromHKDMinor(hkdMinor, ratePPM))
 }
 
 // BundleRebateBPS returns the integer basis-point bundle discount for purchasing 1..5 units of a SKU.
@@ -161,6 +177,17 @@ func BundleRebateBPS(units int) (int, error) {
 	}
 }
 
+// MarginBPS calculates a signed margin without overflowing on large HKD totals.
+func MarginBPS(profit, revenue int64) int64 {
+	if revenue <= 0 {
+		return 0
+	}
+	if profit < 0 {
+		return -roundedProduct(-profit, BPSScale, revenue)
+	}
+	return roundedProduct(profit, BPSScale, revenue)
+}
+
 // DiscountPercent returns the integer discount percentage (0..100) relative to compare-at price.
 func DiscountPercent(saleMinor, compareAtMinor int64) int {
 	if saleMinor < 0 || compareAtMinor <= 0 || saleMinor >= compareAtMinor {
@@ -176,9 +203,9 @@ func DiscountPercent(saleMinor, compareAtMinor int64) int {
 }
 
 // BuildBundleTiers computes all 5 multi-unit bundle tiers in the target currency.
-func BuildBundleTiers(baseCHFCents, compareAtCHFCents, ratePPM int64, currency string, sticksCount int) []BundleTier {
-	unitMinor := ConvertFromCHFCents(baseCHFCents, ratePPM)
-	compareUnitMinor := ConvertFromCHFCents(compareAtCHFCents, ratePPM)
+func BuildBundleTiers(baseHKDMinor, compareAtHKDMinor, ratePPM int64, currency string, sticksCount int) []BundleTier {
+	unitMinor := UnitPriceMinor(baseHKDMinor, ratePPM)
+	compareUnitMinor := UnitPriceMinor(compareAtHKDMinor, ratePPM)
 
 	tiers := make([]BundleTier, 0, 5)
 	for qty := 1; qty <= 5; qty++ {
@@ -207,7 +234,7 @@ func BuildBundleTiers(baseCHFCents, compareAtCHFCents, ratePPM int64, currency s
 			BundleSavingMinor:   savingMinor,
 			RebateBPS:           bps,
 			Currency:            currency,
-			IncludesFreeGift:    qty >= FreeGiftMinUnits || totalMinor >= ConvertFromCHFCents(Tier1ThresholdCHFCents, ratePPM),
+			IncludesFreeGift:    qty >= FreeGiftMinUnits || totalMinor >= FromHKDMinor(Tier1ThresholdHKDMinor, ratePPM),
 			IsPopular:           qty == 2,
 		})
 	}
@@ -232,7 +259,7 @@ func CalculateQuoteWithPromo(
 	}
 
 	quoted := make([]QuotedLine, 0, len(lines))
-	var subtotalMinor int64
+	var subtotalMinor, totalCostHKDMinor int64
 	var bundleDiscountMinor int64
 	var totalUnits int
 	var totalSticks int
@@ -246,9 +273,9 @@ func CalculateQuoteWithPromo(
 			return CartQuote{}, err
 		}
 
-		unitMinor := ConvertFromCHFCents(line.BasePriceCHFCents, ratePPM)
+		unitMinor := UnitPriceMinor(line.BasePriceHKDMinor, ratePPM)
 		lineUnits := line.BundleQty * line.Quantity
-		if unitMinor <= 0 || unitMinor > (MaxExactMinor-subtotalMinor)/int64(lineUnits) || line.CostCHFCents < 0 || line.CostCHFCents > MaxExactMinor/int64(lineUnits) {
+		if unitMinor <= 0 || unitMinor > (MaxExactMinor-subtotalMinor)/int64(lineUnits) || line.CostHKDMinor < 0 || line.CostHKDMinor > (MaxExactMinor-totalCostHKDMinor)/int64(lineUnits) {
 			return CartQuote{}, fmt.Errorf("sku %d amount is outside the supported range", line.SKUID)
 		}
 		lineGross := unitMinor * int64(lineUnits)
@@ -266,6 +293,7 @@ func CalculateQuoteWithPromo(
 		}
 
 		subtotalMinor += lineGross
+		totalCostHKDMinor += line.CostHKDMinor * int64(lineUnits)
 		bundleDiscountMinor += lineBundleSaving
 		totalUnits += lineUnits
 		totalSticks += lineUnits * sticks
@@ -281,7 +309,7 @@ func CalculateQuoteWithPromo(
 			Quantity:          line.Quantity,
 			TotalUnits:        lineUnits,
 			UnitPriceMinor:    unitMinor,
-			UnitCostCHFCents:  line.CostCHFCents,
+			UnitCostHKDMinor:  line.CostHKDMinor,
 			BundleSavingMinor: lineBundleSaving,
 			LineTotalMinor:    lineTotal,
 			Currency:          currency,
@@ -289,10 +317,10 @@ func CalculateQuoteWithPromo(
 	}
 
 	afterBundleMinor := subtotalMinor - bundleDiscountMinor
-	tier1Minor := ConvertFromCHFCents(Tier1ThresholdCHFCents, ratePPM)
-	tier2Minor := ConvertFromCHFCents(Tier2ThresholdCHFCents, ratePPM)
-	freeShipThreshold := ConvertFromCHFCents(FreeShippingThresholdCHFCents, ratePPM)
-	stdShipMinor := ConvertFromCHFCents(StandardShippingCHFCents, ratePPM)
+	tier1Minor := FromHKDMinor(Tier1ThresholdHKDMinor, ratePPM)
+	tier2Minor := FromHKDMinor(Tier2ThresholdHKDMinor, ratePPM)
+	freeShipThreshold := FromHKDMinor(FreeShippingThresholdHKDMinor, ratePPM)
+	stdShipMinor := FromHKDMinor(StandardShippingHKDMinor, ratePPM)
 
 	tierBPS := 0
 	var nextThreshold int64
@@ -322,10 +350,10 @@ func CalculateQuoteWithPromo(
 		if promo == nil {
 			discountMsg = "优惠码无效或已过期"
 		} else {
-			if promo.ValueInt < 0 || (promo.Type == "percentage_bps" && promo.ValueInt > BPSScale) || promo.MinOrderCHFCents < 0 {
+			if promo.ValueInt < 0 || (promo.Type == "percentage_bps" && promo.ValueInt > BPSScale) || promo.MinOrderHKDMinor < 0 {
 				return CartQuote{}, fmt.Errorf("invalid promotion value")
 			}
-			minOrderMinor := ConvertFromCHFCents(promo.MinOrderCHFCents, ratePPM)
+			minOrderMinor := FromHKDMinor(promo.MinOrderHKDMinor, ratePPM)
 			if afterTierMinor < minOrderMinor {
 				discountMsg = "未满足该优惠码最低订单门槛"
 			} else {
@@ -334,8 +362,8 @@ func CalculateQuoteWithPromo(
 				case "percentage_bps":
 					promoDiscountMinor = min(afterTierMinor, roundedProduct(afterTierMinor, promo.ValueInt, BPSScale))
 					discountMsg = fmt.Sprintf("已应用优惠码 %s", promo.Code)
-				case "fixed_chf_cents":
-					promoDiscountMinor = min(afterTierMinor, ConvertFromCHFCents(promo.ValueInt, ratePPM))
+				case "fixed_hkd_minor":
+					promoDiscountMinor = min(afterTierMinor, FromHKDMinor(promo.ValueInt, ratePPM))
 					discountMsg = fmt.Sprintf("已应用立减码 %s", promo.Code)
 				case "free_shipping":
 					freeShippingOverride = true
@@ -360,6 +388,9 @@ func CalculateQuoteWithPromo(
 		return CartQuote{}, fmt.Errorf("quote exceeds supported amount")
 	}
 	totalMinor := merchandiseNet + shippingMinor
+	if ToHKDMinor(totalMinor, ratePPM) > MaxExactMinor {
+		return CartQuote{}, fmt.Errorf("HKD settlement exceeds supported amount")
+	}
 
 	var amountToNext int64
 	if nextThreshold > afterBundleMinor {

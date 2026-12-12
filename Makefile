@@ -10,7 +10,7 @@ SQLC := $(shell command -v mise >/dev/null 2>&1 && echo "mise exec -- sqlc" || e
 GOLANGCI_LINT := $(shell command -v mise >/dev/null 2>&1 && echo "mise exec -- golangci-lint" || echo "golangci-lint")
 GOOSE := $(shell command -v mise >/dev/null 2>&1 && echo "mise exec -- goose" || echo "goose")
 
-.PHONY: help up down migrate-up migrate-down migrate-status gen check test test-e2e coverage coverage-go coverage-web build dev
+.PHONY: help up down migrate-up migrate-down migrate-status gen check test test-e2e test-traffic coverage coverage-go coverage-web coverage-controls build dev
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -58,6 +58,9 @@ test: ## Run Go (-race) and frontend unit tests
 test-e2e: ## Run Playwright end-to-end tests
 	bun run --filter @repo/storefront test:e2e
 
+test-traffic: ## Simulate 192 independent shoppers and reconcile receipts and inventory
+	env -i HOME="$$HOME" PATH="$$PATH" E2E_DAILY_USERS=192 bash scripts/coverage-web.sh
+
 coverage: coverage-go coverage-web ## Enforce >80% Go and frontend application coverage
 
 coverage-go: ## Measure Go statements including generated queries and HTTP integrations
@@ -68,6 +71,9 @@ coverage-go: ## Measure Go statements including generated queries and HTTP integ
 
 coverage-web: ## Run instrumented Bun + Chrome tests with isolated Docker services
 	env -i HOME="$$HOME" PATH="$$PATH" bash scripts/coverage-web.sh
+
+coverage-controls: ## Exercise customer, operator and partner UI events in a disposable stack
+	env -i HOME="$$HOME" PATH="$$PATH" CW_CONTROLS=1 E2E_EXERCISE_MANUAL=1 E2E_MOBILE_BUYER=1 bash scripts/coverage-web.sh
 
 build: ## Build Go binaries and frontend apps
 	@echo "==> Building Go binaries"

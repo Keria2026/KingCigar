@@ -51,9 +51,9 @@ type SKUItem struct {
 	PackagingLabel    string            `json:"packaging_label" doc:"Localized active packaging label"`
 	PackagingLabelZh  string            `json:"packaging_label_zh" doc:"Simplified Chinese packaging label"`
 	PackagingLabelEn  string            `json:"packaging_label_en" doc:"English packaging label"`
-	BasePriceCHFCents int64             `json:"base_price_chf_cents" doc:"Sale price in CHF cents"`
-	CompareAtCHFCents int64             `json:"compare_at_chf_cents" doc:"Compare-at retail price in CHF cents"`
-	CostCHFCents      int64             `json:"cost_chf_cents" doc:"Unit cost in CHF cents"`
+	BasePriceHKDMinor int64             `json:"base_price_hkd_minor" doc:"Sale price in HKD cents"`
+	CompareAtHKDMinor int64             `json:"compare_at_hkd_minor" doc:"Compare-at retail price in HKD cents"`
+	CostHKDMinor      int64             `json:"cost_hkd_minor" doc:"Unit cost in HKD cents"`
 	DiscountPercent   int               `json:"discount_percent" doc:"Calculated retail discount percentage"`
 	AvailableStock    int32             `json:"available_stock" doc:"Current sellable units in stock"`
 	LowStockThreshold int32             `json:"low_stock_threshold" doc:"Alert threshold for low stock"`
@@ -72,9 +72,9 @@ type CreateSKUInput struct {
 	SticksCount       int                `json:"sticks_count" minimum:"1" maximum:"500" default:"1" doc:"Cigars included per SKU unit"`
 	PackagingLabelZh  string             `json:"packaging_label_zh" minLength:"1" maxLength:"120" doc:"Simplified Chinese packaging label"`
 	PackagingLabelEn  string             `json:"packaging_label_en" maxLength:"120" doc:"English packaging label (defaults to Chinese)"`
-	BasePriceCHFCents int64              `json:"base_price_chf_cents" minimum:"1" doc:"Sale price in CHF cents"`
-	CompareAtCHFCents int64              `json:"compare_at_chf_cents" minimum:"1" doc:"Compare-at retail price in CHF cents"`
-	CostCHFCents      int64              `json:"cost_chf_cents" minimum:"0" doc:"Cost per unit in CHF cents"`
+	BasePriceHKDMinor int64              `json:"base_price_hkd_minor" minimum:"1" doc:"Sale price in HKD cents"`
+	CompareAtHKDMinor int64              `json:"compare_at_hkd_minor" minimum:"1" doc:"Compare-at retail price in HKD cents"`
+	CostHKDMinor      int64              `json:"cost_hkd_minor" minimum:"0" doc:"Cost per unit in HKD cents"`
 	AvailableStock    int32              `json:"available_stock" minimum:"0" doc:"Initial available stock count"`
 	LowStockThreshold *int32             `json:"low_stock_threshold,omitempty" nullable:"false" minimum:"0" default:"5" doc:"Low stock alert threshold"`
 	ImageKey          string             `json:"image_key" maxLength:"255" doc:"Optional SKU cover image relative object key"`
@@ -93,9 +93,9 @@ type UpdateSKUInput struct {
 	SticksCount       *int               `json:"sticks_count,omitempty" minimum:"1" maximum:"500" doc:"Updated cigar sticks count"`
 	PackagingLabelZh  *string            `json:"packaging_label_zh,omitempty" minLength:"1" maxLength:"120" doc:"Updated Chinese packaging label"`
 	PackagingLabelEn  *string            `json:"packaging_label_en,omitempty" maxLength:"120" doc:"Updated English packaging label"`
-	BasePriceCHFCents *int64             `json:"base_price_chf_cents,omitempty" minimum:"1" doc:"Updated sale price in CHF cents"`
-	CompareAtCHFCents *int64             `json:"compare_at_chf_cents,omitempty" minimum:"1" doc:"Updated compare-at price in CHF cents"`
-	CostCHFCents      *int64             `json:"cost_chf_cents,omitempty" minimum:"0" doc:"Updated cost in CHF cents"`
+	BasePriceHKDMinor *int64             `json:"base_price_hkd_minor,omitempty" minimum:"1" doc:"Updated sale price in HKD cents"`
+	CompareAtHKDMinor *int64             `json:"compare_at_hkd_minor,omitempty" minimum:"1" doc:"Updated compare-at price in HKD cents"`
+	CostHKDMinor      *int64             `json:"cost_hkd_minor,omitempty" minimum:"0" doc:"Updated cost in HKD cents"`
 	AvailableStock    *int32             `json:"available_stock,omitempty" minimum:"0" doc:"Updated available stock"`
 	LowStockThreshold *int32             `json:"low_stock_threshold,omitempty" minimum:"0" doc:"Updated low stock alert threshold"`
 	ImageKey          *string            `json:"image_key,omitempty" maxLength:"255" doc:"Updated SKU cover image relative object key"`
@@ -205,7 +205,7 @@ func (s *Service) CreateSKU(ctx context.Context, locale string, in CreateSKUInpu
 	if skuCode == "" || labelZh == "" {
 		return SKUItem{}, fmt.Errorf("%w: sku_code and packaging_label_zh are required", ErrInvalidInput)
 	}
-	if in.CompareAtCHFCents > pricing.MaxExactMinor/5 || in.CostCHFCents > pricing.MaxExactMinor || in.BasePriceCHFCents <= 0 || in.CompareAtCHFCents < in.BasePriceCHFCents || in.CostCHFCents < 0 {
+	if in.CompareAtHKDMinor > pricing.MaxExactMinor/5 || in.CostHKDMinor > pricing.MaxExactMinor || in.BasePriceHKDMinor <= 0 || in.CompareAtHKDMinor < in.BasePriceHKDMinor || in.CostHKDMinor < 0 {
 		return SKUItem{}, fmt.Errorf("%w: invalid or out-of-range sale price, compare-at price or unit cost", ErrInvalidInput)
 	}
 	threshold := int32(5)
@@ -268,9 +268,9 @@ func (s *Service) CreateSKU(ctx context.Context, locale string, in CreateSKUInpu
 		SticksCount:       int16(sticksCount),
 		PackagingLabelZh:  labelZh,
 		PackagingLabelEn:  labelEn,
-		BasePriceChfCents: in.BasePriceCHFCents,
-		CompareAtChfCents: in.CompareAtCHFCents,
-		CostChfCents:      in.CostCHFCents,
+		BasePriceHkdMinor: in.BasePriceHKDMinor,
+		CompareAtHkdMinor: in.CompareAtHKDMinor,
+		CostHkdMinor:      in.CostHKDMinor,
 		AvailableStock:    in.AvailableStock,
 		LowStockThreshold: threshold,
 		ImageKey:          imageKey,
@@ -289,7 +289,7 @@ func (s *Service) CreateSKU(ctx context.Context, locale string, in CreateSKUInpu
 	auditMeta := map[string]string{
 		"sku_code":             skuCode,
 		"product_id":           strconv.FormatInt(listingID, 10),
-		"base_price_chf_cents": strconv.FormatInt(in.BasePriceCHFCents, 10),
+		"base_price_hkd_minor": strconv.FormatInt(in.BasePriceHKDMinor, 10),
 		"available_stock":      strconv.FormatInt(int64(in.AvailableStock), 10),
 	}
 	if imageKey != "" {
@@ -364,17 +364,17 @@ func (s *Service) UpdateSKU(ctx context.Context, skuID int64, locale string, in 
 		return SKUItem{}, fmt.Errorf("%w: sku_code and packaging_label_zh cannot be empty", ErrInvalidInput)
 	}
 
-	basePrice := curr.BasePriceChfCents
-	if in.BasePriceCHFCents != nil {
-		basePrice = *in.BasePriceCHFCents
+	basePrice := curr.BasePriceHkdMinor
+	if in.BasePriceHKDMinor != nil {
+		basePrice = *in.BasePriceHKDMinor
 	}
-	compareAt := curr.CompareAtChfCents
-	if in.CompareAtCHFCents != nil {
-		compareAt = *in.CompareAtCHFCents
+	compareAt := curr.CompareAtHkdMinor
+	if in.CompareAtHKDMinor != nil {
+		compareAt = *in.CompareAtHKDMinor
 	}
-	cost := curr.CostChfCents
-	if in.CostCHFCents != nil {
-		cost = *in.CostCHFCents
+	cost := curr.CostHkdMinor
+	if in.CostHKDMinor != nil {
+		cost = *in.CostHKDMinor
 	}
 	if compareAt > pricing.MaxExactMinor/5 || cost > pricing.MaxExactMinor || basePrice <= 0 || compareAt < basePrice || cost < 0 {
 		return SKUItem{}, fmt.Errorf("%w: invalid or out-of-range sale price, compare-at price or unit cost", ErrInvalidInput)
@@ -462,9 +462,9 @@ func (s *Service) UpdateSKU(ctx context.Context, skuID int64, locale string, in 
 		SticksCount:       sticksCount,
 		PackagingLabelZh:  labelZh,
 		PackagingLabelEn:  labelEn,
-		BasePriceChfCents: basePrice,
-		CompareAtChfCents: compareAt,
-		CostChfCents:      cost,
+		BasePriceHkdMinor: basePrice,
+		CompareAtHkdMinor: compareAt,
+		CostHkdMinor:      cost,
 		AvailableStock:    stock,
 		LowStockThreshold: threshold,
 		ImageKey:          imageKey,
@@ -481,7 +481,7 @@ func (s *Service) UpdateSKU(ctx context.Context, skuID int64, locale string, in 
 
 	auditMeta := map[string]string{
 		"sku_code":             skuCode,
-		"base_price_chf_cents": strconv.FormatInt(basePrice, 10),
+		"base_price_hkd_minor": strconv.FormatInt(basePrice, 10),
 		"available_stock":      strconv.FormatInt(int64(stock), 10),
 		"is_active":            strconv.FormatBool(isActive),
 	}
@@ -694,10 +694,10 @@ func mapGetSKUItem(locale string, r sqlcgen.GetAdminSKUByIDRow) SKUItem {
 		PackagingLabel:    catalog.LocalizePackaging(locale, r.PackagingLabelZh, r.PackagingLabelEn),
 		PackagingLabelZh:  r.PackagingLabelZh,
 		PackagingLabelEn:  r.PackagingLabelEn,
-		BasePriceCHFCents: r.BasePriceChfCents,
-		CompareAtCHFCents: r.CompareAtChfCents,
-		CostCHFCents:      r.CostChfCents,
-		DiscountPercent:   pricing.DiscountPercent(r.BasePriceChfCents, r.CompareAtChfCents),
+		BasePriceHKDMinor: r.BasePriceHkdMinor,
+		CompareAtHKDMinor: r.CompareAtHkdMinor,
+		CostHKDMinor:      r.CostHkdMinor,
+		DiscountPercent:   pricing.DiscountPercent(r.BasePriceHkdMinor, r.CompareAtHkdMinor),
 		AvailableStock:    r.AvailableStock,
 		LowStockThreshold: r.LowStockThreshold,
 		IsLowStock:        r.IsActive && r.AvailableStock <= r.LowStockThreshold,

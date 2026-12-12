@@ -271,7 +271,7 @@ export function PreviewRegion({
             event.stopPropagation();
             openSettings(id);
           }}
-          className="cw-region-settings !bottom-1 !right-1 !z-50"
+          className={`cw-region-settings !bottom-1 !z-50 ${id === "header" ? "!left-1 !right-auto" : "!right-1"}`}
         >
           {label} · {document.documentElement.lang === "zh" ? "设置" : "Settings"}
         </button>

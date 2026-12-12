@@ -67,7 +67,7 @@ test.describe
   .serial("雪茄码头 Full-Scenario Real-User E2E", () => {
     let createdOrderNumber = "";
 
-    test("1. Storefront homepage, unified CNY pricing, path-preserving language switch, brand menu & SKU search", async ({
+    test("1. Storefront homepage, default HKD pricing, path-preserving language switch, brand menu & SKU search", async ({
       page,
     }) => {
       const guard = await setupPage(page);
@@ -80,9 +80,9 @@ test.describe
       // Zero visible raw browser <select> elements on the homepage.
       await expect(page.locator('select:not([aria-hidden="true"])')).toHaveCount(0);
 
-      // Verify unified CNY pricing across storefront (no multi-currency CHF/USD switcher).
-      await expect(banner).not.toContainText("¥ CNY");
-      await expect(page.locator("article").first()).toContainText("¥");
+      // New visitors see prices in HKD.
+      await expect(banner.getByRole("combobox", { name: "计价币种" })).toContainText("HKD");
+      await expect(page.locator("article").first()).toContainText("HK$");
       await expect(page.locator("article").first()).not.toContainText(/CHF|瑞士法郎/);
 
       // Browse the alphabetical brand directory.
@@ -171,16 +171,23 @@ test.describe
       await page.keyboard.press("Escape");
       await expect(quickDialog).toBeHidden();
 
-      // Switch to Mobile viewport (390×844) and verify collapsible mobile filter toggle + zero horizontal overflow.
+      // Switch to Mobile viewport (390×844) and verify mobile filter drawer + zero horizontal overflow.
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto(`${STOREFRONT_URL}/zh/shop`, { waitUntil: "networkidle" });
       await expect(sidebar).toBeHidden();
       const mobileFilterToggle = page.locator('button[aria-expanded="false"]', { hasText: /筛选/ });
       await expect(mobileFilterToggle).toBeVisible();
       await mobileFilterToggle.click();
-      await expect(sidebar).toBeVisible();
-      await origins.getByRole("button", { name: /古巴/ }).click();
+      const filters = page.getByRole("dialog", { name: "条件筛选" });
+      await expect(filters).toBeVisible();
+      await filters
+        .getByRole("group", { name: "产地", exact: true })
+        .getByRole("button", { name: /古巴/ })
+        .click();
       await expect(page).toHaveURL(/origin=CU/);
+      await filters.getByRole("button", { name: /查看 .*款精选商品/ }).click();
+      await expect(filters).toBeHidden();
+      await expect(mobileFilterToggle).toBeFocused();
 
       const bagButton = page
         .getByRole("banner")
@@ -523,7 +530,7 @@ test.describe
       const skuDialog = page.locator("dialog[open]").first();
       await expect(skuDialog).toBeVisible();
       await expect(skuDialog.getByLabel(/条形码|包装编码|重量|克重|Weight/i)).toHaveCount(0);
-      await expect(skuDialog).toContainText("销售价（人民币 ¥）");
+      await expect(skuDialog).toContainText("销售价（港币 HK$）");
       await expect(skuDialog.getByRole("combobox", { name: "品牌", exact: true })).toContainText(
         brandName,
       );
@@ -531,7 +538,7 @@ test.describe
       await skuDialog.getByLabel("SKU 展示名称").fill(TEST_SKU_CODE);
       await skuDialog.getByLabel(/销售价/).fill("235.50");
       await expect(skuDialog).toContainText("预估单件毛利");
-      await expect(skuDialog).toContainText("¥");
+      await expect(skuDialog).toContainText("HK$");
       await expect(skuDialog).not.toContainText("CHF");
       await expect(skuDialog.locator('[role="switch"]')).toHaveCount(1);
 
@@ -548,12 +555,12 @@ test.describe
       await skuDialog.getByRole("button", { name: "保存 SKU 规格" }).click();
       await expect(skuDialog).toBeHidden();
 
-      // Verify new SKU appears in table with CNY price, then delete it via confirmation dialog to leave DB clean.
+      // Verify new SKU appears in table with HKD price, then delete it via confirmation dialog to leave DB clean.
       const skuSearch = page.locator('input[aria-label="搜索 SKU"]');
       await skuSearch.fill(TEST_SKU_CODE);
       const createdSkuRow = page.locator("tr", { hasText: TEST_SKU_CODE });
       await expect(createdSkuRow).toBeVisible();
-      await expect(createdSkuRow).toContainText("¥");
+      await expect(createdSkuRow).toContainText("HK$");
       await createdSkuRow.getByRole("button", { name: /编辑/ }).click();
       await skuDialog.getByText("进阶信息（选填）", { exact: true }).click();
       await expect(skuDialog.getByLabel("制造商", { exact: true })).toHaveValue("测试制造商");
@@ -601,7 +608,7 @@ test.describe
       await expect(page.getByRole("button", { name: "新增营销活动" })).toHaveCount(0);
       await page.getByRole("button", { name: "新增优惠码" }).click();
       const discountDialog = page.locator("dialog[open]").first();
-      await expect(discountDialog).toContainText("最低消费门槛（人民币 ¥）");
+      await expect(discountDialog).toContainText("最低消费门槛（港币 HK$）");
       await discountDialog.getByRole("button", { name: "取消" }).click();
       await expect(discountDialog).toBeHidden();
 

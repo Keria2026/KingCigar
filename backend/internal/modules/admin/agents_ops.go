@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/king-cigar/backend/internal/modules/agent"
+	"github.com/king-cigar/backend/internal/modules/pricing"
 	"github.com/king-cigar/backend/internal/platform/auth"
 	"github.com/king-cigar/backend/internal/sqlcgen"
 )
@@ -35,36 +36,36 @@ type AgentItem struct {
 	DirectOrdersCount           int64     `json:"direct_orders_count"`
 	TeamOrdersCount             int64     `json:"team_orders_count"`
 	PaidOrdersCount             int64     `json:"paid_orders_count"`
-	PaidSalesCNYMinor           int64     `json:"paid_sales_cny_minor" doc:"Paid direct + team sales volume in CNY fen"`
-	PaidShippingCNYMinor        int64     `json:"paid_shipping_cny_minor" doc:"Paid direct + team shipping fees in CNY fen"`
-	PaidCostCNYMinor            int64     `json:"paid_cost_cny_minor" doc:"Paid direct + team SKU cost in CNY fen"`
-	PaidCommissionCNYMinor      int64     `json:"paid_commission_cny_minor" doc:"Paid direct + team commissions in CNY fen"`
-	EstimatedNetProfitCNYMinor  int64     `json:"estimated_net_profit_cny_minor" doc:"Estimated platform net profit in CNY fen"`
+	PaidSalesHKDMinor           int64     `json:"paid_sales_hkd_minor" doc:"Paid direct + team sales volume in HKD cents"`
+	PaidShippingHKDMinor        int64     `json:"paid_shipping_hkd_minor" doc:"Paid direct + team shipping fees in HKD cents"`
+	PaidCostHKDMinor            int64     `json:"paid_cost_hkd_minor" doc:"Paid direct + team SKU cost in HKD cents"`
+	PaidCommissionHKDMinor      int64     `json:"paid_commission_hkd_minor" doc:"Paid direct + team commissions in HKD cents"`
+	EstimatedNetProfitHKDMinor  int64     `json:"estimated_net_profit_hkd_minor" doc:"Estimated platform net profit in HKD cents"`
 	TotalCommissionCHFCents     int64     `json:"total_commission_chf_cents"`
-	TotalCommissionCNYMinor     int64     `json:"total_commission_cny_minor" doc:"Amount in CNY fen"`
-	PendingCommissionCNYMinor   int64     `json:"pending_commission_cny_minor" doc:"Pending commission in CNY fen"`
-	AvailableCommissionCNYMinor int64     `json:"available_commission_cny_minor" doc:"Payable commission in CNY fen"`
-	SettledCommissionCNYMinor   int64     `json:"settled_commission_cny_minor" doc:"Settled commission in CNY fen"`
+	TotalCommissionHKDMinor     int64     `json:"total_commission_hkd_minor" doc:"Amount in HKD cents"`
+	PendingCommissionHKDMinor   int64     `json:"pending_commission_hkd_minor" doc:"Pending commission in HKD cents"`
+	AvailableCommissionHKDMinor int64     `json:"available_commission_hkd_minor" doc:"Payable commission in HKD cents"`
+	SettledCommissionHKDMinor   int64     `json:"settled_commission_hkd_minor" doc:"Settled commission in HKD cents"`
 	CreatedAt                   time.Time `json:"created_at"`
 }
 
-// AgentProfitSummary aggregates exact integer CNY revenue, cost, gross profit, commission splits, and net profit for one agent.
+// AgentProfitSummary aggregates exact integer HKD revenue, cost, gross profit, commission splits, and net profit for one agent.
 type AgentProfitSummary struct {
 	TotalOrdersCount               int64 `json:"total_orders_count"`
 	PaidOrdersCount                int64 `json:"paid_orders_count"`
-	PaidSalesCNYMinor              int64 `json:"paid_sales_cny_minor"`
-	PaidShippingCNYMinor           int64 `json:"paid_shipping_cny_minor"`
-	PaidMerchandiseCNYMinor        int64 `json:"paid_merchandise_cny_minor"`
-	PaidCostCNYMinor               int64 `json:"paid_cost_cny_minor"`
-	PaidGrossProfitCNYMinor        int64 `json:"paid_gross_profit_cny_minor"`
-	PaidDirectCommissionCNYMinor   int64 `json:"paid_direct_commission_cny_minor"`
-	PaidOverrideCommissionCNYMinor int64 `json:"paid_override_commission_cny_minor"`
-	PaidTotalCommissionCNYMinor    int64 `json:"paid_total_commission_cny_minor"`
-	PaidNetProfitCNYMinor          int64 `json:"paid_net_profit_cny_minor"`
+	PaidSalesHKDMinor              int64 `json:"paid_sales_hkd_minor"`
+	PaidShippingHKDMinor           int64 `json:"paid_shipping_hkd_minor"`
+	PaidMerchandiseHKDMinor        int64 `json:"paid_merchandise_hkd_minor"`
+	PaidCostHKDMinor               int64 `json:"paid_cost_hkd_minor"`
+	PaidGrossProfitHKDMinor        int64 `json:"paid_gross_profit_hkd_minor"`
+	PaidDirectCommissionHKDMinor   int64 `json:"paid_direct_commission_hkd_minor"`
+	PaidOverrideCommissionHKDMinor int64 `json:"paid_override_commission_hkd_minor"`
+	PaidTotalCommissionHKDMinor    int64 `json:"paid_total_commission_hkd_minor"`
+	PaidNetProfitHKDMinor          int64 `json:"paid_net_profit_hkd_minor"`
 	NetMarginBPS                   int64 `json:"net_margin_bps"`
-	AgentPendingCommissionCNYMinor int64 `json:"agent_pending_commission_cny_minor"`
-	AgentAvailableCommissionCNYMin int64 `json:"agent_available_commission_cny_minor"`
-	AgentSettledCommissionCNYMinor int64 `json:"agent_settled_commission_cny_minor"`
+	AgentPendingCommissionHKDMinor int64 `json:"agent_pending_commission_hkd_minor"`
+	AgentAvailableCommissionHKDMin int64 `json:"agent_available_commission_hkd_minor"`
+	AgentSettledCommissionHKDMinor int64 `json:"agent_settled_commission_hkd_minor"`
 }
 
 // AgentSubPartnerSummary breaks down sales, cost, profit, and override commissions per direct sub-agent.
@@ -76,15 +77,15 @@ type AgentSubPartnerSummary struct {
 	Status                     string `json:"status"`
 	DirectOrdersCount          int64  `json:"direct_orders_count"`
 	PaidOrdersCount            int64  `json:"paid_orders_count"`
-	PaidSalesCNYMinor          int64  `json:"paid_sales_cny_minor"`
-	PaidCostCNYMinor           int64  `json:"paid_cost_cny_minor"`
-	GrossProfitCNYMinor        int64  `json:"gross_profit_cny_minor"`
-	DirectCommissionCNYMinor   int64  `json:"direct_commission_cny_minor"`
-	OverrideCommissionCNYMinor int64  `json:"override_commission_cny_minor"`
-	NetProfitCNYMinor          int64  `json:"net_profit_cny_minor"`
+	PaidSalesHKDMinor          int64  `json:"paid_sales_hkd_minor"`
+	PaidCostHKDMinor           int64  `json:"paid_cost_hkd_minor"`
+	GrossProfitHKDMinor        int64  `json:"gross_profit_hkd_minor"`
+	DirectCommissionHKDMinor   int64  `json:"direct_commission_hkd_minor"`
+	OverrideCommissionHKDMinor int64  `json:"override_commission_hkd_minor"`
+	NetProfitHKDMinor          int64  `json:"net_profit_hkd_minor"`
 }
 
-// AgentReportOrderItem exposes itemized CNY revenue, SKU cost, gross profit, commission splits, and net profit per order.
+// AgentReportOrderItem exposes itemized HKD revenue, SKU cost, gross profit, commission splits, and net profit per order.
 type AgentReportOrderItem struct {
 	ID                         int64     `json:"id"`
 	OrderNumber                string    `json:"order_number"`
@@ -93,19 +94,19 @@ type AgentReportOrderItem struct {
 	CustomerEmail              string    `json:"customer_email"`
 	DisplayCurrency            string    `json:"display_currency"`
 	TotalMinor                 int64     `json:"total_minor"`
-	SettlementCNYMinor         int64     `json:"settlement_cny_minor"`
-	ShippingCNYMinor           int64     `json:"shipping_cny_minor"`
-	MerchandiseNetCNYMinor     int64     `json:"merchandise_net_cny_minor"`
+	SettlementHKDMinor         int64     `json:"settlement_hkd_minor"`
+	ShippingHKDMinor           int64     `json:"shipping_hkd_minor"`
+	MerchandiseNetHKDMinor     int64     `json:"merchandise_net_hkd_minor"`
 	TotalUnits                 int64     `json:"total_units"`
 	ItemsSummary               string    `json:"items_summary"`
-	CostCNYMinor               int64     `json:"cost_cny_minor"`
-	GrossProfitCNYMinor        int64     `json:"gross_profit_cny_minor"`
-	DirectCommissionCNYMinor   int64     `json:"direct_commission_cny_minor"`
+	CostHKDMinor               int64     `json:"cost_hkd_minor"`
+	GrossProfitHKDMinor        int64     `json:"gross_profit_hkd_minor"`
+	DirectCommissionHKDMinor   int64     `json:"direct_commission_hkd_minor"`
 	DirectCommissionRateBPS    int       `json:"direct_commission_rate_bps"`
-	OverrideCommissionCNYMinor int64     `json:"override_commission_cny_minor"`
+	OverrideCommissionHKDMinor int64     `json:"override_commission_hkd_minor"`
 	OverrideCommissionRateBPS  int       `json:"override_commission_rate_bps"`
-	TotalCommissionCNYMinor    int64     `json:"total_commission_cny_minor"`
-	NetProfitCNYMinor          int64     `json:"net_profit_cny_minor"`
+	TotalCommissionHKDMinor    int64     `json:"total_commission_hkd_minor"`
+	NetProfitHKDMinor          int64     `json:"net_profit_hkd_minor"`
 	SourceAgentCode            string    `json:"source_agent_code"`
 	SourceAgentName            string    `json:"source_agent_name"`
 	IsDirectOrder              bool      `json:"is_direct_order"`
@@ -113,7 +114,7 @@ type AgentReportOrderItem struct {
 	AgentCommissionType        string    `json:"agent_commission_type"`
 	AgentCommissionRateBPS     int       `json:"agent_commission_rate_bps"`
 	AgentPaidMinor             int64     `json:"agent_paid_minor"`
-	AgentCommissionCNYMinor    int64     `json:"agent_commission_cny_minor"`
+	AgentCommissionHKDMinor    int64     `json:"agent_commission_hkd_minor"`
 	AgentCommissionStatus      string    `json:"agent_commission_status"`
 	CreatedAt                  time.Time `json:"created_at"`
 }
@@ -164,8 +165,8 @@ type CommissionItem struct {
 	RateBPS            int        `json:"rate_bps"`
 	BaseAmountCHFCents int64      `json:"base_amount_chf_cents"`
 	CommissionCHFCents int64      `json:"commission_chf_cents"`
-	CommissionCNYMinor int64      `json:"commission_cny_minor" doc:"Amount in CNY fen"`
-	PaidCNYMinor       int64      `json:"paid_cny_minor"`
+	CommissionHKDMinor int64      `json:"commission_hkd_minor" doc:"Amount in HKD cents"`
+	PaidHKDMinor       int64      `json:"paid_hkd_minor"`
 	Status             string     `json:"status"`
 	SettledAt          *time.Time `json:"settled_at,omitempty"`
 	CreatedAt          time.Time  `json:"created_at"`
@@ -186,8 +187,8 @@ func (s *Service) ListAgents(ctx context.Context) ([]AgentItem, error) {
 		if r.ParentAgentID != nil {
 			parentID = *r.ParentAgentID
 		}
-		merchandiseNet := max(r.PaidSalesCnyMinor-r.PaidShippingCnyMinor, 0)
-		estNetProfit := merchandiseNet - r.PaidCostCnyMinor - r.PaidCommissionCnyMinor
+		merchandiseNet := max(r.PaidSalesHkdMinor-r.PaidShippingHkdMinor, 0)
+		estNetProfit := merchandiseNet - r.PaidCostHkdMinor - r.PaidCommissionHkdMinor
 		out = append(out, AgentItem{
 			ID:                          r.ID,
 			AgentCode:                   r.AgentCode,
@@ -206,16 +207,16 @@ func (s *Service) ListAgents(ctx context.Context) ([]AgentItem, error) {
 			DirectOrdersCount:           r.DirectOrdersCount,
 			TeamOrdersCount:             r.TeamOrdersCount,
 			PaidOrdersCount:             r.PaidOrdersCount,
-			PaidSalesCNYMinor:           r.PaidSalesCnyMinor,
-			PaidShippingCNYMinor:        r.PaidShippingCnyMinor,
-			PaidCostCNYMinor:            r.PaidCostCnyMinor,
-			PaidCommissionCNYMinor:      r.PaidCommissionCnyMinor,
-			EstimatedNetProfitCNYMinor:  estNetProfit,
+			PaidSalesHKDMinor:           r.PaidSalesHkdMinor,
+			PaidShippingHKDMinor:        r.PaidShippingHkdMinor,
+			PaidCostHKDMinor:            r.PaidCostHkdMinor,
+			PaidCommissionHKDMinor:      r.PaidCommissionHkdMinor,
+			EstimatedNetProfitHKDMinor:  estNetProfit,
 			TotalCommissionCHFCents:     r.TotalCommissionChfCents,
-			TotalCommissionCNYMinor:     r.TotalCommissionCnyMinor,
-			PendingCommissionCNYMinor:   r.PendingCommissionCnyMinor,
-			AvailableCommissionCNYMinor: r.AvailableCommissionCnyMinor,
-			SettledCommissionCNYMinor:   r.SettledCommissionCnyMinor,
+			TotalCommissionHKDMinor:     r.TotalCommissionHkdMinor,
+			PendingCommissionHKDMinor:   r.PendingCommissionHkdMinor,
+			AvailableCommissionHKDMinor: r.AvailableCommissionHkdMinor,
+			SettledCommissionHKDMinor:   r.SettledCommissionHkdMinor,
 			CreatedAt:                   r.CreatedAt.UTC(),
 		})
 	}
@@ -256,28 +257,28 @@ func (s *Service) GetAgentReport(ctx context.Context, agentID int64) (AgentRepor
 
 	summary := AgentProfitSummary{
 		TotalOrdersCount:               int64(len(orderRows)),
-		AgentPendingCommissionCNYMinor: targetAgent.PendingCommissionCNYMinor,
-		AgentAvailableCommissionCNYMin: targetAgent.AvailableCommissionCNYMinor,
-		AgentSettledCommissionCNYMinor: targetAgent.SettledCommissionCNYMinor,
+		AgentPendingCommissionHKDMinor: targetAgent.PendingCommissionHKDMinor,
+		AgentAvailableCommissionHKDMin: targetAgent.AvailableCommissionHKDMinor,
+		AgentSettledCommissionHKDMinor: targetAgent.SettledCommissionHKDMinor,
 	}
 
 	reportOrders := make([]AgentReportOrderItem, 0, len(orderRows))
 	for _, r := range orderRows {
-		merchandiseNet := max(r.SettlementCnyMinor-r.ShippingCnyMinor, 0)
-		grossProfit := merchandiseNet - r.CostCnyMinor
-		netProfit := grossProfit - r.TotalCommissionCnyMinor
+		merchandiseNet := max(r.SettlementHkdMinor-r.ShippingHkdMinor, 0)
+		grossProfit := merchandiseNet - r.CostHkdMinor
+		netProfit := grossProfit - r.TotalCommissionHkdMinor
 
 		if isPaidOrderStatus(r.Status) {
 			summary.PaidOrdersCount++
-			summary.PaidSalesCNYMinor += r.SettlementCnyMinor
-			summary.PaidShippingCNYMinor += r.ShippingCnyMinor
-			summary.PaidMerchandiseCNYMinor += merchandiseNet
-			summary.PaidCostCNYMinor += r.CostCnyMinor
-			summary.PaidGrossProfitCNYMinor += grossProfit
-			summary.PaidDirectCommissionCNYMinor += r.DirectCommissionCnyMinor
-			summary.PaidOverrideCommissionCNYMinor += r.OverrideCommissionCnyMinor
-			summary.PaidTotalCommissionCNYMinor += r.TotalCommissionCnyMinor
-			summary.PaidNetProfitCNYMinor += netProfit
+			summary.PaidSalesHKDMinor += r.SettlementHkdMinor
+			summary.PaidShippingHKDMinor += r.ShippingHkdMinor
+			summary.PaidMerchandiseHKDMinor += merchandiseNet
+			summary.PaidCostHKDMinor += r.CostHkdMinor
+			summary.PaidGrossProfitHKDMinor += grossProfit
+			summary.PaidDirectCommissionHKDMinor += r.DirectCommissionHkdMinor
+			summary.PaidOverrideCommissionHKDMinor += r.OverrideCommissionHkdMinor
+			summary.PaidTotalCommissionHKDMinor += r.TotalCommissionHkdMinor
+			summary.PaidNetProfitHKDMinor += netProfit
 		}
 
 		reportOrders = append(reportOrders, AgentReportOrderItem{
@@ -288,50 +289,39 @@ func (s *Service) GetAgentReport(ctx context.Context, agentID int64) (AgentRepor
 			CustomerEmail:              r.CustomerEmail,
 			DisplayCurrency:            strings.TrimSpace(r.DisplayCurrency),
 			TotalMinor:                 r.TotalMinor,
-			SettlementCNYMinor:         r.SettlementCnyMinor,
-			ShippingCNYMinor:           r.ShippingCnyMinor,
-			MerchandiseNetCNYMinor:     merchandiseNet,
+			SettlementHKDMinor:         r.SettlementHkdMinor,
+			ShippingHKDMinor:           r.ShippingHkdMinor,
+			MerchandiseNetHKDMinor:     merchandiseNet,
 			TotalUnits:                 r.TotalUnits,
 			ItemsSummary:               r.ItemsSummary,
-			CostCNYMinor:               r.CostCnyMinor,
-			GrossProfitCNYMinor:        grossProfit,
-			DirectCommissionCNYMinor:   r.DirectCommissionCnyMinor,
+			CostHKDMinor:               r.CostHkdMinor,
+			GrossProfitHKDMinor:        grossProfit,
+			DirectCommissionHKDMinor:   r.DirectCommissionHkdMinor,
 			DirectCommissionRateBPS:    int(r.DirectCommissionRateBps),
-			OverrideCommissionCNYMinor: r.OverrideCommissionCnyMinor,
+			OverrideCommissionHKDMinor: r.OverrideCommissionHkdMinor,
 			OverrideCommissionRateBPS:  int(r.OverrideCommissionRateBps),
-			TotalCommissionCNYMinor:    r.TotalCommissionCnyMinor,
-			NetProfitCNYMinor:          netProfit,
+			TotalCommissionHKDMinor:    r.TotalCommissionHkdMinor,
+			NetProfitHKDMinor:          netProfit,
 			SourceAgentCode:            r.SourceAgentCode,
 			SourceAgentName:            r.SourceAgentName,
 			IsDirectOrder:              r.IsDirectOrder,
 			AgentCommissionID:          r.AgentCommissionID,
 			AgentCommissionType:        r.AgentCommissionType,
 			AgentCommissionRateBPS:     int(r.AgentCommissionRateBps),
-			AgentCommissionCNYMinor:    r.AgentCommissionCnyMinor,
+			AgentCommissionHKDMinor:    r.AgentCommissionHkdMinor,
 			AgentPaidMinor:             r.AgentPaidMinor,
 			AgentCommissionStatus:      r.AgentCommissionStatus,
 			CreatedAt:                  r.CreatedAt.UTC(),
 		})
 	}
 
-	if summary.PaidMerchandiseCNYMinor > 0 {
-		absProfit := summary.PaidNetProfitCNYMinor
-		negative := absProfit < 0
-		if negative {
-			absProfit = -absProfit
-		}
-		marginBPS := (absProfit*10_000 + summary.PaidMerchandiseCNYMinor/2) / summary.PaidMerchandiseCNYMinor
-		if negative {
-			marginBPS = -marginBPS
-		}
-		summary.NetMarginBPS = marginBPS
-	}
+	summary.NetMarginBPS = pricing.MarginBPS(summary.PaidNetProfitHKDMinor, summary.PaidMerchandiseHKDMinor)
 
 	subAgents := make([]AgentSubPartnerSummary, 0, len(subRows))
 	for _, sr := range subRows {
-		subMerchNet := max(sr.PaidSalesCnyMinor-sr.PaidShippingCnyMinor, 0)
-		subGross := subMerchNet - sr.PaidCostCnyMinor
-		subNet := subGross - sr.TotalCommissionCnyMinor
+		subMerchNet := max(sr.PaidSalesHkdMinor-sr.PaidShippingHkdMinor, 0)
+		subGross := subMerchNet - sr.PaidCostHkdMinor
+		subNet := subGross - sr.TotalCommissionHkdMinor
 		subAgents = append(subAgents, AgentSubPartnerSummary{
 			ID:                         sr.ID,
 			AgentCode:                  sr.AgentCode,
@@ -340,12 +330,12 @@ func (s *Service) GetAgentReport(ctx context.Context, agentID int64) (AgentRepor
 			Status:                     sr.Status,
 			DirectOrdersCount:          sr.DirectOrdersCount,
 			PaidOrdersCount:            sr.PaidOrdersCount,
-			PaidSalesCNYMinor:          sr.PaidSalesCnyMinor,
-			PaidCostCNYMinor:           sr.PaidCostCnyMinor,
-			GrossProfitCNYMinor:        subGross,
-			DirectCommissionCNYMinor:   sr.DirectCommissionCnyMinor,
-			OverrideCommissionCNYMinor: sr.OverrideCommissionCnyMinor,
-			NetProfitCNYMinor:          subNet,
+			PaidSalesHKDMinor:          sr.PaidSalesHkdMinor,
+			PaidCostHKDMinor:           sr.PaidCostHkdMinor,
+			GrossProfitHKDMinor:        subGross,
+			DirectCommissionHKDMinor:   sr.DirectCommissionHkdMinor,
+			OverrideCommissionHKDMinor: sr.OverrideCommissionHkdMinor,
+			NetProfitHKDMinor:          subNet,
 		})
 	}
 
@@ -504,10 +494,10 @@ func (s *Service) ListAllCommissions(ctx context.Context, agentID int64, status 
 			RateBPS:            int(r.RateBps),
 			BaseAmountCHFCents: r.BaseAmountChfCents,
 			CommissionCHFCents: r.CommissionChfCents,
-			CommissionCNYMinor: r.CommissionCnyMinor,
+			CommissionHKDMinor: r.CommissionHkdMinor,
 			Status:             r.Status,
 			SettledAt:          settledPtr,
-			PaidCNYMinor:       r.PaidCnyMinor,
+			PaidHKDMinor:       r.PaidHkdMinor,
 			CreatedAt:          r.CreatedAt.UTC(),
 		})
 	}
@@ -533,16 +523,16 @@ func (s *Service) SettleCommission(ctx context.Context, commissionID int64) (Com
 		return CommissionItem{}, fmt.Errorf("settle commission %d: %w", commissionID, err)
 	}
 	today := settlementToday()
-	batch, err := queries.InsertSettlement(ctx, sqlcgen.InsertSettlementParams{AgentID: row.BeneficiaryAgentID, StartDay: row.StartDay, EndDay: row.StartDay, PaidDay: today, AmountMinor: row.CommissionCnyMinor, RequestKey: uuid.New()})
+	batch, err := queries.InsertSettlement(ctx, sqlcgen.InsertSettlementParams{AgentID: row.BeneficiaryAgentID, StartDay: row.StartDay, EndDay: row.StartDay, PaidDay: today, AmountMinor: row.CommissionHkdMinor, RequestKey: uuid.New()})
 	if err != nil {
 		return CommissionItem{}, err
 	}
-	if err := applyCommissionPayment(ctx, queries, batch, row.ID, row.CommissionCnyMinor, today); err != nil {
+	if err := applyCommissionPayment(ctx, queries, batch, row.ID, row.CommissionHkdMinor, today); err != nil {
 		return CommissionItem{}, err
 	}
 	if err := recordAudit(ctx, queries, "commission.settled", "agent_commission", fmt.Sprint(row.ID),
 		fmt.Sprintf("Settled commission for %s", row.OrderNumber),
-		map[string]string{"currency": "CNY", "amount_minor": fmt.Sprint(row.CommissionCnyMinor)}); err != nil {
+		map[string]string{"currency": "HKD", "amount_minor": fmt.Sprint(row.CommissionHkdMinor)}); err != nil {
 		return CommissionItem{}, fmt.Errorf("audit commission settlement: %w", err)
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -554,5 +544,5 @@ func (s *Service) SettleCommission(ctx context.Context, commissionID int64) (Com
 			return it, nil
 		}
 	}
-	return CommissionItem{ID: row.ID, OrderNumber: row.OrderNumber, CommissionCHFCents: row.CommissionChfCents, CommissionCNYMinor: row.CommissionCnyMinor, PaidCNYMinor: row.CommissionCnyMinor, Status: "settled"}, nil
+	return CommissionItem{ID: row.ID, OrderNumber: row.OrderNumber, CommissionCHFCents: row.CommissionChfCents, CommissionHKDMinor: row.CommissionHkdMinor, PaidHKDMinor: row.CommissionHkdMinor, Status: "settled"}, nil
 }

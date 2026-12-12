@@ -74,15 +74,15 @@ SELECT
     (SELECT COUNT(*)::bigint FROM orders o WHERE o.agent_id = a.id) AS direct_orders_count,
     (SELECT COUNT(*)::bigint FROM orders o JOIN agent_tree t ON t.descendant_id=o.agent_id WHERE t.ancestor_id=a.id AND t.descendant_id<>a.id) AS team_orders_count,
     (SELECT COUNT(*)::bigint FROM orders o JOIN agent_tree t ON t.descendant_id=o.agent_id WHERE t.ancestor_id=a.id AND o.status IN ('paid', 'processing', 'shipped', 'delivered')) AS paid_orders_count,
-    COALESCE((SELECT SUM(o.settlement_cny_minor)::bigint FROM orders o JOIN agent_tree t ON t.descendant_id=o.agent_id WHERE t.ancestor_id=a.id AND o.status IN ('paid', 'processing', 'shipped', 'delivered')), 0)::bigint AS paid_sales_cny_minor,
-    COALESCE((SELECT SUM(ROUND(o.shipping_minor::numeric * o.cny_exchange_rate_ppm / o.exchange_rate_ppm)::bigint)::bigint FROM orders o JOIN agent_tree t ON t.descendant_id=o.agent_id WHERE t.ancestor_id=a.id AND o.status IN ('paid', 'processing', 'shipped', 'delivered')), 0)::bigint AS paid_shipping_cny_minor,
-    COALESCE((SELECT SUM(oi.line_cost_cny_minor)::bigint FROM order_items oi INNER JOIN orders o ON o.id = oi.order_id JOIN agent_tree t ON t.descendant_id=o.agent_id WHERE t.ancestor_id=a.id AND o.status IN ('paid', 'processing', 'shipped', 'delivered')), 0)::bigint AS paid_cost_cny_minor,
-    COALESCE((SELECT SUM(ac.commission_cny_minor)::bigint FROM agent_commissions ac INNER JOIN orders o ON o.id = ac.order_id JOIN agent_tree t ON t.descendant_id=o.agent_id WHERE t.ancestor_id=a.id AND o.status IN ('paid', 'processing', 'shipped', 'delivered') AND ac.status <> 'cancelled'), 0)::bigint AS paid_commission_cny_minor,
+    COALESCE((SELECT SUM(o.settlement_hkd_minor)::bigint FROM orders o JOIN agent_tree t ON t.descendant_id=o.agent_id WHERE t.ancestor_id=a.id AND o.status IN ('paid', 'processing', 'shipped', 'delivered')), 0)::bigint AS paid_sales_hkd_minor,
+    COALESCE((SELECT SUM(ROUND(o.shipping_minor::numeric * o.hkd_exchange_rate_ppm / o.exchange_rate_ppm)::bigint)::bigint FROM orders o JOIN agent_tree t ON t.descendant_id=o.agent_id WHERE t.ancestor_id=a.id AND o.status IN ('paid', 'processing', 'shipped', 'delivered')), 0)::bigint AS paid_shipping_hkd_minor,
+    COALESCE((SELECT SUM(oi.line_cost_hkd_minor)::bigint FROM order_items oi INNER JOIN orders o ON o.id = oi.order_id JOIN agent_tree t ON t.descendant_id=o.agent_id WHERE t.ancestor_id=a.id AND o.status IN ('paid', 'processing', 'shipped', 'delivered')), 0)::bigint AS paid_cost_hkd_minor,
+    COALESCE((SELECT SUM(ac.commission_hkd_minor)::bigint FROM agent_commissions ac INNER JOIN orders o ON o.id = ac.order_id JOIN agent_tree t ON t.descendant_id=o.agent_id WHERE t.ancestor_id=a.id AND o.status IN ('paid', 'processing', 'shipped', 'delivered') AND ac.status <> 'cancelled'), 0)::bigint AS paid_commission_hkd_minor,
     COALESCE((SELECT SUM(ac.commission_chf_cents)::bigint FROM agent_commissions ac WHERE ac.beneficiary_agent_id = a.id AND ac.status <> 'cancelled'), 0)::bigint AS total_commission_chf_cents,
-    COALESCE((SELECT SUM(ac.commission_cny_minor)::bigint FROM agent_commissions ac WHERE ac.beneficiary_agent_id = a.id AND ac.status <> 'cancelled'), 0)::bigint AS total_commission_cny_minor,
-    COALESCE((SELECT SUM(ac.commission_cny_minor)::bigint FROM agent_commissions ac WHERE ac.beneficiary_agent_id = a.id AND ac.status = 'pending'), 0)::bigint AS pending_commission_cny_minor,
-    COALESCE((SELECT SUM(ac.commission_cny_minor-ac.paid_cny_minor)::bigint FROM agent_commissions ac WHERE ac.beneficiary_agent_id = a.id AND ac.status = 'available'), 0)::bigint AS available_commission_cny_minor,
-    COALESCE((SELECT SUM(ac.paid_cny_minor)::bigint FROM agent_commissions ac WHERE ac.beneficiary_agent_id = a.id), 0)::bigint AS settled_commission_cny_minor
+    COALESCE((SELECT SUM(ac.commission_hkd_minor)::bigint FROM agent_commissions ac WHERE ac.beneficiary_agent_id = a.id AND ac.status <> 'cancelled'), 0)::bigint AS total_commission_hkd_minor,
+    COALESCE((SELECT SUM(ac.commission_hkd_minor)::bigint FROM agent_commissions ac WHERE ac.beneficiary_agent_id = a.id AND ac.status = 'pending'), 0)::bigint AS pending_commission_hkd_minor,
+    COALESCE((SELECT SUM(ac.commission_hkd_minor-ac.paid_hkd_minor)::bigint FROM agent_commissions ac WHERE ac.beneficiary_agent_id = a.id AND ac.status = 'available'), 0)::bigint AS available_commission_hkd_minor,
+    COALESCE((SELECT SUM(ac.paid_hkd_minor)::bigint FROM agent_commissions ac WHERE ac.beneficiary_agent_id = a.id), 0)::bigint AS settled_commission_hkd_minor
 FROM agents a
 LEFT JOIN agents p ON p.id = a.parent_agent_id
 ORDER BY a.level ASC, a.id ASC;
@@ -104,7 +104,7 @@ SELECT
     (SELECT COUNT(*)::bigint FROM customers c WHERE c.assigned_agent_id = a.id) AS customer_count,
     (SELECT COUNT(*)::bigint FROM orders o WHERE o.agent_id = a.id) AS orders_count,
     COALESCE((SELECT SUM(ac.commission_chf_cents)::bigint FROM agent_commissions ac WHERE ac.source_agent_id IN (SELECT descendant_id FROM agent_tree WHERE ancestor_id=a.id) AND ac.beneficiary_agent_id = @parent_agent_id AND ac.commission_type = 'upstream_difference' AND ac.status <> 'cancelled'), 0)::bigint AS override_earned_chf_cents,
-    COALESCE((SELECT SUM(ac.commission_cny_minor)::bigint FROM agent_commissions ac WHERE ac.source_agent_id IN (SELECT descendant_id FROM agent_tree WHERE ancestor_id=a.id) AND ac.beneficiary_agent_id = @parent_agent_id AND ac.commission_type = 'upstream_difference' AND ac.status <> 'cancelled'), 0)::bigint AS override_earned_cny_minor
+    COALESCE((SELECT SUM(ac.commission_hkd_minor)::bigint FROM agent_commissions ac WHERE ac.source_agent_id IN (SELECT descendant_id FROM agent_tree WHERE ancestor_id=a.id) AND ac.beneficiary_agent_id = @parent_agent_id AND ac.commission_type = 'upstream_difference' AND ac.status <> 'cancelled'), 0)::bigint AS override_earned_hkd_minor
 FROM agents a
 WHERE a.parent_agent_id = @parent_agent_id
 ORDER BY a.id ASC;
@@ -186,7 +186,7 @@ INSERT INTO agent_commissions (
     rate_bps,
     base_amount_chf_cents,
     commission_chf_cents,
-    commission_cny_minor,
+    commission_hkd_minor,
     status
 ) VALUES (
     @order_id,
@@ -197,7 +197,7 @@ INSERT INTO agent_commissions (
     @rate_bps,
     @base_amount_chf_cents,
     @commission_chf_cents,
-    @commission_cny_minor,
+    @commission_hkd_minor,
     @status
 )
 ON CONFLICT (order_id, beneficiary_agent_id, commission_type) DO NOTHING;
@@ -209,11 +209,11 @@ SELECT
     (SELECT COUNT(*)::bigint FROM orders WHERE agent_id = @agent_id) AS direct_orders_count,
     (SELECT COUNT(*)::bigint FROM orders o JOIN agent_tree t ON t.descendant_id=o.agent_id WHERE t.ancestor_id= @agent_id AND t.descendant_id<>t.ancestor_id) AS team_orders_count,
     COALESCE((SELECT SUM(commission_chf_cents)::bigint FROM agent_commissions WHERE beneficiary_agent_id = @agent_id AND status = 'pending'), 0)::bigint AS pending_commission_chf_cents,
-    COALESCE((SELECT SUM(commission_cny_minor)::bigint FROM agent_commissions WHERE beneficiary_agent_id = @agent_id AND status = 'pending'), 0)::bigint AS pending_commission_cny_minor,
-    COALESCE((SELECT SUM(commission_chf_cents-(CASE WHEN status='settled' THEN commission_chf_cents ELSE coalesce(round(commission_chf_cents::numeric*paid_cny_minor/nullif(commission_cny_minor,0)),0)::bigint END))::bigint FROM agent_commissions WHERE beneficiary_agent_id = @agent_id AND status = 'available'), 0)::bigint AS available_commission_chf_cents,
-    COALESCE((SELECT SUM(commission_cny_minor-paid_cny_minor)::bigint FROM agent_commissions WHERE beneficiary_agent_id = @agent_id AND status = 'available'), 0)::bigint AS available_commission_cny_minor,
-    COALESCE((SELECT SUM(CASE WHEN status='settled' THEN commission_chf_cents ELSE coalesce(round(commission_chf_cents::numeric*paid_cny_minor/nullif(commission_cny_minor,0)),0)::bigint END)::bigint FROM agent_commissions WHERE beneficiary_agent_id = @agent_id), 0)::bigint AS settled_commission_chf_cents,
-    COALESCE((SELECT SUM(paid_cny_minor)::bigint FROM agent_commissions WHERE beneficiary_agent_id = @agent_id), 0)::bigint AS settled_commission_cny_minor;
+    COALESCE((SELECT SUM(commission_hkd_minor)::bigint FROM agent_commissions WHERE beneficiary_agent_id = @agent_id AND status = 'pending'), 0)::bigint AS pending_commission_hkd_minor,
+    COALESCE((SELECT SUM(commission_chf_cents-(CASE WHEN status='settled' THEN commission_chf_cents ELSE coalesce(round(commission_chf_cents::numeric*paid_hkd_minor/nullif(commission_hkd_minor,0)),0)::bigint END))::bigint FROM agent_commissions WHERE beneficiary_agent_id = @agent_id AND status = 'available'), 0)::bigint AS available_commission_chf_cents,
+    COALESCE((SELECT SUM(commission_hkd_minor-paid_hkd_minor)::bigint FROM agent_commissions WHERE beneficiary_agent_id = @agent_id AND status = 'available'), 0)::bigint AS available_commission_hkd_minor,
+    COALESCE((SELECT SUM(CASE WHEN status='settled' THEN commission_chf_cents ELSE coalesce(round(commission_chf_cents::numeric*paid_hkd_minor/nullif(commission_hkd_minor,0)),0)::bigint END)::bigint FROM agent_commissions WHERE beneficiary_agent_id = @agent_id), 0)::bigint AS settled_commission_chf_cents,
+    COALESCE((SELECT SUM(paid_hkd_minor)::bigint FROM agent_commissions WHERE beneficiary_agent_id = @agent_id), 0)::bigint AS settled_commission_hkd_minor;
 
 -- name: ListCustomersByAgent :many
 SELECT
@@ -227,7 +227,7 @@ SELECT
     c.referred_by_code,
     c.created_at,
     COUNT(o.id)::bigint AS orders_count,
-    COALESCE(SUM(CASE WHEN o.status IN ('paid','processing','shipped','delivered') THEN (o.total_minor * 1000000 + (o.exchange_rate_ppm / 2)) / o.exchange_rate_ppm ELSE 0 END), 0)::bigint AS lifetime_chf_cents
+    COALESCE(SUM(CASE WHEN o.status IN ('paid','processing','shipped','delivered') THEN ROUND(o.total_minor::numeric * 1000000 / o.exchange_rate_ppm) ELSE 0 END), 0)::bigint AS lifetime_chf_cents
 FROM customers c
 LEFT JOIN orders o ON o.customer_id = c.id
 WHERE c.assigned_agent_id = @agent_id
@@ -245,7 +245,7 @@ SELECT
     o.shipping_city,
     o.display_currency,
     o.total_minor,
-    o.settlement_cny_minor,
+    o.settlement_hkd_minor,
     o.exchange_rate_ppm,
     o.referral_code,
     o.tracking_number,
@@ -254,7 +254,7 @@ SELECT
     COALESCE(src.display_name, '')::text AS source_agent_name,
     (o.agent_id = @agent_id)::boolean AS is_direct_order,
     COALESCE(ac.commission_chf_cents, 0)::bigint AS my_commission_chf_cents,
-    COALESCE(ac.commission_cny_minor, 0)::bigint AS my_commission_cny_minor,
+    COALESCE(ac.commission_hkd_minor, 0)::bigint AS my_commission_hkd_minor,
     COALESCE(ac.status, '')::text AS commission_status,
     COALESCE(ac.commission_type, '')::text AS commission_type
 FROM orders o
@@ -280,9 +280,9 @@ SELECT
     ac.rate_bps,
     ac.base_amount_chf_cents,
     ac.commission_chf_cents,
-    ac.commission_cny_minor,
+    ac.commission_hkd_minor,
     ac.status,
-    ac.paid_cny_minor,
+    ac.paid_hkd_minor,
     ac.settled_at,
     ac.created_at
 FROM agent_commissions ac
@@ -294,9 +294,9 @@ ORDER BY ac.created_at DESC, ac.id DESC
 LIMIT 200;
 
 -- name: LockSingleCommission :one
-SELECT id,order_number,beneficiary_agent_id,commission_cny_minor,commission_chf_cents,
+SELECT id,order_number,beneficiary_agent_id,commission_hkd_minor,commission_chf_cents,
  to_char(timezone('Asia/Shanghai',available_at),'YYYY-MM-DD')::text AS start_day
-FROM agent_commissions WHERE id = @id AND status='available' AND paid_cny_minor=0 FOR UPDATE;
+FROM agent_commissions WHERE id = @id AND status='available' AND paid_hkd_minor=0 FOR UPDATE;
 
 -- name: ListAdminAgentReportOrders :many
 SELECT
@@ -307,35 +307,35 @@ SELECT
     o.customer_email,
     o.display_currency,
     o.total_minor,
-    o.settlement_cny_minor,
-    ROUND(o.shipping_minor::numeric * o.cny_exchange_rate_ppm / o.exchange_rate_ppm)::bigint AS shipping_cny_minor,
+    o.settlement_hkd_minor,
+    ROUND(o.shipping_minor::numeric * o.hkd_exchange_rate_ppm / o.exchange_rate_ppm)::bigint AS shipping_hkd_minor,
     o.created_at,
     COALESCE(src.agent_code, '')::text AS source_agent_code,
     COALESCE(src.display_name, '')::text AS source_agent_name,
     (o.agent_id = @agent_id::bigint)::boolean AS is_direct_order,
     COALESCE((SELECT SUM(oi.total_units)::bigint FROM order_items oi WHERE oi.order_id = o.id), 0)::bigint AS total_units,
     COALESCE((SELECT STRING_AGG(oi.product_title || ' (' || oi.packaging_label || ') ×' || oi.total_units, '；' ORDER BY oi.id) FROM order_items oi WHERE oi.order_id = o.id), '')::text AS items_summary,
-    COALESCE((SELECT SUM(oi.line_cost_cny_minor)::bigint FROM order_items oi WHERE oi.order_id = o.id), 0)::bigint AS cost_cny_minor,
-    COALESCE((SELECT SUM(ac.commission_cny_minor)::bigint FROM agent_commissions ac WHERE ac.order_id = o.id AND ac.commission_type = 'direct' AND ac.status <> 'cancelled'), 0)::bigint AS direct_commission_cny_minor,
+    COALESCE((SELECT SUM(oi.line_cost_hkd_minor)::bigint FROM order_items oi WHERE oi.order_id = o.id), 0)::bigint AS cost_hkd_minor,
+    COALESCE((SELECT SUM(ac.commission_hkd_minor)::bigint FROM agent_commissions ac WHERE ac.order_id = o.id AND ac.commission_type = 'direct' AND ac.status <> 'cancelled'), 0)::bigint AS direct_commission_hkd_minor,
     COALESCE((SELECT MAX(ac.rate_bps)::int FROM agent_commissions ac WHERE ac.order_id = o.id AND ac.commission_type = 'direct' AND ac.status <> 'cancelled'), 0)::int AS direct_commission_rate_bps,
-    COALESCE((SELECT SUM(ac.commission_cny_minor)::bigint FROM agent_commissions ac WHERE ac.order_id = o.id AND ac.commission_type = 'upstream_difference' AND ac.status <> 'cancelled'), 0)::bigint AS override_commission_cny_minor,
+    COALESCE((SELECT SUM(ac.commission_hkd_minor)::bigint FROM agent_commissions ac WHERE ac.order_id = o.id AND ac.commission_type = 'upstream_difference' AND ac.status <> 'cancelled'), 0)::bigint AS override_commission_hkd_minor,
     COALESCE((SELECT SUM(ac.rate_bps)::int FROM agent_commissions ac WHERE ac.order_id = o.id AND ac.commission_type = 'upstream_difference' AND ac.status <> 'cancelled'), 0)::int AS override_commission_rate_bps,
-    COALESCE((SELECT SUM(ac.commission_cny_minor)::bigint FROM agent_commissions ac WHERE ac.order_id = o.id AND ac.status <> 'cancelled'), 0)::bigint AS total_commission_cny_minor,
+    COALESCE((SELECT SUM(ac.commission_hkd_minor)::bigint FROM agent_commissions ac WHERE ac.order_id = o.id AND ac.status <> 'cancelled'), 0)::bigint AS total_commission_hkd_minor,
     COALESCE(my_ac.id, 0)::bigint AS agent_commission_id,
-    COALESCE(my_ac.paid_cny_minor,0)::bigint AS agent_paid_minor,
+    COALESCE(my_ac.paid_hkd_minor,0)::bigint AS agent_paid_minor,
     COALESCE(my_ac.commission_type, '')::text AS agent_commission_type,
     COALESCE(my_ac.rate_bps, 0)::int AS agent_commission_rate_bps,
-    COALESCE(my_ac.commission_cny_minor, 0)::bigint AS agent_commission_cny_minor,
+    COALESCE(my_ac.commission_hkd_minor, 0)::bigint AS agent_commission_hkd_minor,
     COALESCE(my_ac.status, '')::text AS agent_commission_status
 FROM orders o
 LEFT JOIN agents src ON src.id = o.agent_id
 LEFT JOIN LATERAL (
     SELECT
         ac.id,
-        ac.paid_cny_minor,
+        ac.paid_hkd_minor,
         ac.commission_type,
         ac.rate_bps,
-        ac.commission_cny_minor,
+        ac.commission_hkd_minor,
         ac.status
     FROM agent_commissions ac
     WHERE ac.order_id = o.id
@@ -356,17 +356,17 @@ SELECT
     a.status,
     (SELECT COUNT(*)::bigint FROM orders o WHERE o.agent_id = a.id) AS direct_orders_count,
     (SELECT COUNT(*)::bigint FROM orders o WHERE o.agent_id IN (SELECT descendant_id FROM agent_tree WHERE ancestor_id=a.id) AND o.status IN ('paid', 'processing', 'shipped', 'delivered')) AS paid_orders_count,
-    COALESCE((SELECT SUM(o.settlement_cny_minor)::bigint FROM orders o WHERE o.agent_id IN (SELECT descendant_id FROM agent_tree WHERE ancestor_id=a.id) AND o.status IN ('paid', 'processing', 'shipped', 'delivered')), 0)::bigint AS paid_sales_cny_minor,
-    COALESCE((SELECT SUM(ROUND(o.shipping_minor::numeric * o.cny_exchange_rate_ppm / o.exchange_rate_ppm)::bigint)::bigint FROM orders o WHERE o.agent_id IN (SELECT descendant_id FROM agent_tree WHERE ancestor_id=a.id) AND o.status IN ('paid', 'processing', 'shipped', 'delivered')), 0)::bigint AS paid_shipping_cny_minor,
-    COALESCE((SELECT SUM(oi.line_cost_cny_minor)::bigint FROM order_items oi INNER JOIN orders o ON o.id = oi.order_id WHERE o.agent_id IN (SELECT descendant_id FROM agent_tree WHERE ancestor_id=a.id) AND o.status IN ('paid', 'processing', 'shipped', 'delivered')), 0)::bigint AS paid_cost_cny_minor,
-    COALESCE((SELECT SUM(ac.commission_cny_minor)::bigint FROM agent_commissions ac INNER JOIN orders o ON o.id = ac.order_id WHERE o.agent_id IN (SELECT descendant_id FROM agent_tree WHERE ancestor_id=a.id) AND o.status IN ('paid', 'processing', 'shipped', 'delivered') AND ac.commission_type = 'direct' AND ac.status <> 'cancelled'), 0)::bigint AS direct_commission_cny_minor,
-    COALESCE((SELECT SUM(ac.commission_cny_minor)::bigint FROM agent_commissions ac INNER JOIN orders o ON o.id = ac.order_id WHERE o.agent_id IN (SELECT descendant_id FROM agent_tree WHERE ancestor_id=a.id) AND o.status IN ('paid', 'processing', 'shipped', 'delivered') AND ac.commission_type = 'upstream_difference' AND ac.beneficiary_agent_id = @parent_agent_id::bigint AND ac.status <> 'cancelled'), 0)::bigint AS override_commission_cny_minor,
-    COALESCE((SELECT SUM(ac.commission_cny_minor) FROM agent_commissions ac JOIN orders o ON o.id=ac.order_id
+    COALESCE((SELECT SUM(o.settlement_hkd_minor)::bigint FROM orders o WHERE o.agent_id IN (SELECT descendant_id FROM agent_tree WHERE ancestor_id=a.id) AND o.status IN ('paid', 'processing', 'shipped', 'delivered')), 0)::bigint AS paid_sales_hkd_minor,
+    COALESCE((SELECT SUM(ROUND(o.shipping_minor::numeric * o.hkd_exchange_rate_ppm / o.exchange_rate_ppm)::bigint)::bigint FROM orders o WHERE o.agent_id IN (SELECT descendant_id FROM agent_tree WHERE ancestor_id=a.id) AND o.status IN ('paid', 'processing', 'shipped', 'delivered')), 0)::bigint AS paid_shipping_hkd_minor,
+    COALESCE((SELECT SUM(oi.line_cost_hkd_minor)::bigint FROM order_items oi INNER JOIN orders o ON o.id = oi.order_id WHERE o.agent_id IN (SELECT descendant_id FROM agent_tree WHERE ancestor_id=a.id) AND o.status IN ('paid', 'processing', 'shipped', 'delivered')), 0)::bigint AS paid_cost_hkd_minor,
+    COALESCE((SELECT SUM(ac.commission_hkd_minor)::bigint FROM agent_commissions ac INNER JOIN orders o ON o.id = ac.order_id WHERE o.agent_id IN (SELECT descendant_id FROM agent_tree WHERE ancestor_id=a.id) AND o.status IN ('paid', 'processing', 'shipped', 'delivered') AND ac.commission_type = 'direct' AND ac.status <> 'cancelled'), 0)::bigint AS direct_commission_hkd_minor,
+    COALESCE((SELECT SUM(ac.commission_hkd_minor)::bigint FROM agent_commissions ac INNER JOIN orders o ON o.id = ac.order_id WHERE o.agent_id IN (SELECT descendant_id FROM agent_tree WHERE ancestor_id=a.id) AND o.status IN ('paid', 'processing', 'shipped', 'delivered') AND ac.commission_type = 'upstream_difference' AND ac.beneficiary_agent_id = @parent_agent_id::bigint AND ac.status <> 'cancelled'), 0)::bigint AS override_commission_hkd_minor,
+    COALESCE((SELECT SUM(ac.commission_hkd_minor) FROM agent_commissions ac JOIN orders o ON o.id=ac.order_id
         JOIN agent_tree t ON t.descendant_id=o.agent_id WHERE t.ancestor_id=a.id AND o.status IN ('paid','processing','shipped','delivered')
-        AND ac.status<>'cancelled'),0)::bigint AS total_commission_cny_minor
+        AND ac.status<>'cancelled'),0)::bigint AS total_commission_hkd_minor
 FROM agents a
 WHERE a.parent_agent_id = @parent_agent_id::bigint
-ORDER BY paid_sales_cny_minor DESC, a.id ASC;
+ORDER BY paid_sales_hkd_minor DESC, a.id ASC;
 
 -- name: GetAdminAgentForUpdate :one
 SELECT

@@ -20,7 +20,7 @@ export function ProductBuyBox({
   product: ProductDetailDTO;
   locale: StoreLocale;
 }): ReactElement {
-  const { addItem, remainingQuantity, isWishlisted, toggleWishlist } = useCart();
+  const { hydrated, addItem, remainingQuantity, isWishlisted, toggleWishlist } = useCart();
   const copy = getDictionary(locale);
 
   const activeSku = product.sku;
@@ -75,10 +75,10 @@ export function ProductBuyBox({
   };
 
   return (
-    <div className="rounded-2xl border border-[#e5e1d8] bg-[#faf8f4] p-5 sm:p-6">
+    <div className="rounded-2xl border border-[#e5e1d8] bg-[#faf8f4] p-3 sm:p-6">
       {/* Live Price Banner */}
       <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#e8e3d9] pb-4">
-        <div className="flex items-baseline gap-3 tabular-nums">
+        <div className="flex flex-wrap items-baseline gap-3 tabular-nums">
           <span className="text-2xl font-bold text-[#0f2140] sm:text-3xl">
             {formatMinorAmount(displayTotalMinor, displayCurrency, locale)}
           </span>
@@ -164,7 +164,7 @@ export function ProductBuyBox({
       ) : null}
 
       {/* Uniform 48px Height Quantity & Action Row */}
-      <div className="mt-6 flex flex-wrap items-center gap-2.5">
+      <div className="sku-buy mt-5 flex flex-wrap items-center gap-2.5">
         <QuantityStepper
           locale={locale}
           value={quantity}
@@ -176,7 +176,7 @@ export function ProductBuyBox({
         <GlassActionButton
           material="tinted"
           size="lg"
-          disabled={maxOrderableBundles === 0}
+          disabled={!hydrated || maxOrderableBundles === 0}
           resetAfter={1800}
           resetKey={`${activeSku.id}-${selectedBundleQty}`}
           onAction={handleAddToCart}
@@ -198,6 +198,7 @@ export function ProductBuyBox({
 
         <button
           type="button"
+          disabled={!hydrated}
           aria-pressed={wishlisted}
           aria-label={copy.wishlistLabel}
           onClick={() => toggleWishlist(product.slug)}

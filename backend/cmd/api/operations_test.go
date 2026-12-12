@@ -62,7 +62,7 @@ func exerciseOperations(t *testing.T, public, admin session) {
 	})
 	t.Run("channels", func(t *testing.T) {
 		admin.call(t, "PATCH", "admin/channels/online_store", object{"is_enabled": true, "auto_sync_stock": true, "custom_utm_param": "qa"})
-		discount := object{"code": "WELCOMEQA", "title": "Welcome", "discount_type": "percentage_bps", "value_int": 500, "min_order_chf_cents": 0, "max_uses": 1, "is_automatic": false, "status": "active"}
+		discount := object{"code": "WELCOMEQA", "title": "Welcome", "discount_type": "percentage_bps", "value_int": 500, "min_order_hkd_minor": 0, "max_uses": 1, "is_automatic": false, "status": "active"}
 		item := admin.call(t, "POST", "admin/discounts", discount)
 		path := "admin/discounts/" + field(t, item, "id")
 		discount["value_int"] = 800
@@ -82,7 +82,7 @@ func exerciseOperations(t *testing.T, public, admin session) {
 	})
 	t.Run("payments", func(t *testing.T) {
 		const path = "admin/payment-providers/"
-		gateway := object{"code": "qa_gateway", "provider_type": "custom_hosted", "display_name": "QA", "is_enabled": true, "mode": "sandbox", "api_base_url": "https://example.test/api", "checkout_base_url": "https://example.test/checkout", "config": object{"redirect_external": "true"}, "public_key": "demo", "webhook_secret": "never-echo-the-secret", "secret_key": "never-echo-private-key", "sort_order": 7, "supported_currencies": []string{"CNY", "USD"}}
+		gateway := object{"code": "qa_gateway", "provider_type": "custom_hosted", "display_name": "QA", "is_enabled": true, "mode": "sandbox", "api_base_url": "https://example.test/api", "checkout_base_url": "https://example.test/checkout", "config": object{"redirect_external": "true"}, "public_key": "demo", "webhook_secret": "never-echo-the-secret", "secret_key": "never-echo-private-key", "sort_order": 7, "supported_currencies": []string{"HKD", "USD"}}
 		provider := admin.call(t, "POST", path[:len(path)-1], gateway)
 		if strings.Contains(fmt.Sprint(provider), "never-echo") {
 			t.Error("credential returned to client")
@@ -107,6 +107,7 @@ func exerciseOperations(t *testing.T, public, admin session) {
 		for _, fld := range []string{"clear_webhook_secret", "clear_secret_key"} {
 			admin.call(t, "PATCH", providerPath, object{fld: true}, 422)
 		}
+		admin.call(t, "PATCH", providerPath, object{"supported_currencies": []string{"HKD"}}, 422)
 		admin.call(t, "POST", path+"hosted_demo/activate", nil)
 		admin.call(t, "PATCH", providerPath, object{"clear_secret_key": true, "clear_webhook_secret": true, "is_enabled": false})
 		admin.call(t, "POST", providerPath+"/activate", nil, 409)

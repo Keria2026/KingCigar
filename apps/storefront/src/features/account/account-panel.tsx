@@ -239,6 +239,7 @@ export function AccountPanel({
         },
       });
       if (result.response.status === 401) signOut();
+      if (result.response.status === 409) await orders.refetch();
       if (!result.data) {
         throw new Error(result.error?.detail ?? t.requestFailed);
       }
@@ -280,7 +281,7 @@ export function AccountPanel({
   };
 
   return (
-    <section className="mc-container mx-auto max-w-4xl py-10">
+    <section className="mc-container mx-auto max-w-4xl wrap-anywhere py-5 md:py-10">
       <header className="mb-7 flex flex-wrap items-center justify-between gap-4 border-b border-[#e5e1d8] pb-5">
         <div>
           <h1 className="font-serif text-3xl font-semibold text-[#0f2140] sm:text-4xl">
@@ -344,7 +345,9 @@ export function AccountPanel({
             const orderReturns = history.returns.filter(
               (ticket) => ticket.order_number === order.order_number,
             );
-            const canReturn = ["paid", "processing", "shipped", "delivered"].includes(order.status);
+            const canReturn =
+              ["paid", "processing", "shipped", "delivered"].includes(order.status) &&
+              orderReturns.every((ticket) => ticket.status === "rejected");
             const isFormOpen = activeReturnOrder === order.order_number;
 
             return (
@@ -384,7 +387,10 @@ export function AccountPanel({
                         key={ticket.id}
                         className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#0f2140]"
                       >
-                        <span className="font-mono font-semibold">{ticket.return_number}</span>
+                        <span>
+                          {ticket.return_type === "exchange" ? t.exchange : t.refund} ·{" "}
+                          <span className="font-mono font-semibold">{ticket.return_number}</span>
+                        </span>
                         <span className="rounded-full border border-[#d9d2c5] bg-white px-2.5 py-0.5 font-semibold text-[#0f2140]">
                           {returnStatusLabel(ticket.status, locale)}
                         </span>

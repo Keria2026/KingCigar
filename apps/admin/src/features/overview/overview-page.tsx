@@ -68,7 +68,7 @@ export function OverviewPage(): ReactElement {
               {[
                 {
                   label: copy.kpiRevenue,
-                  value: formatMinorAmount(stats.paid_revenue_cny_minor, "CNY", lang),
+                  value: formatMinorAmount(stats.paid_revenue_hkd_minor, "HKD", lang),
                 },
                 { label: copy.kpiOrders, value: stats.total_orders },
                 { label: copy.kpiPending, value: stats.pending_orders },
@@ -183,10 +183,10 @@ export function OverviewPage(): ReactElement {
                     {
                       label: zh ? "结算金额" : "Settlement",
                       align: "right",
-                      sortValue: (row) => row.settlement_cny_minor,
+                      sortValue: (row) => row.settlement_hkd_minor,
                       cell: (row) => (
                         <span className="whitespace-nowrap font-mono font-semibold text-[#0f2140] tabular-nums">
-                          {formatMinorAmount(row.settlement_cny_minor, "CNY", lang)}
+                          {formatMinorAmount(row.settlement_hkd_minor, "HKD", lang)}
                         </span>
                       ),
                     },

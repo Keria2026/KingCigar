@@ -204,9 +204,17 @@ export function OrderDetailDialog({
           </ul>
 
           <dl className="space-y-2 border-t border-stone-200 px-1 pt-3 text-sm tabular-nums">
+            {order.display_currency !== "HKD" && (
+              <div className="flex items-center justify-between gap-3">
+                <dt>
+                  {zh ? "订单原币金额" : "Order total"} ({order.display_currency})
+                </dt>
+                <dd>{formatMinorAmount(order.total_minor, order.display_currency, lang)}</dd>
+              </div>
+            )}
             <div className="flex items-center justify-between gap-3 font-bold text-[#0f2140]">
-              <dt>{zh ? "人民币结算金额" : "Settlement (CNY)"}</dt>
-              <dd>{formatMinorAmount(order.settlement_cny_minor, "CNY", lang)}</dd>
+              <dt>{zh ? "港币结算金额" : "Settlement (HKD)"}</dt>
+              <dd>{formatMinorAmount(order.settlement_hkd_minor, "HKD", lang)}</dd>
             </div>
           </dl>
 

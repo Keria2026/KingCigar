@@ -11,8 +11,8 @@ import { readReferral } from "./session";
 import { TurnstileWidget } from "./turnstile-widget";
 
 const inputClass =
-  "h-11 w-full rounded-md border border-[var(--mc-border)] bg-white px-3.5 text-base text-[var(--mc-ink)] placeholder:text-[#8c8276] focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[var(--mc-navy)]";
-const labelClass = "block text-sm font-medium text-[var(--mc-ink)]";
+  "h-11 min-w-0 w-full rounded-md border border-[var(--mc-border)] bg-white px-3.5 text-base text-[var(--mc-ink)] placeholder:text-[#8c8276] focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[var(--mc-navy)]";
+const labelClass = "block min-w-0 text-sm font-medium text-[var(--mc-ink)]";
 const CODE_COOLDOWN_MS = 60_000;
 const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
 
@@ -260,7 +260,11 @@ export function AccountAuthForm({
           </p>
         </header>
 
-        <form onSubmit={submit} className="grid gap-4" aria-busy={session.isPending}>
+        <form
+          onSubmit={submit}
+          className="account-auth grid min-w-0 grid-cols-1 gap-4"
+          aria-busy={session.isPending}
+        >
           {register && (
             <label className={labelClass}>
               {t.nameLabel}
@@ -276,7 +280,7 @@ export function AccountAuthForm({
           )}
 
           <div
-            className={`grid items-end gap-2 ${register ? "min-[440px]:grid-cols-[minmax(0,1fr)_auto]" : ""}`}
+            className={`grid grid-cols-1 items-end gap-2 ${register ? "min-[440px]:grid-cols-[minmax(0,1fr)_auto]" : ""}`}
           >
             <label className={`min-w-0 ${labelClass}`}>
               {t.emailLabel}
@@ -297,7 +301,7 @@ export function AccountAuthForm({
             {register && (
               <Button
                 variant="secondary"
-                className="h-11 rounded-md px-3.5"
+                className="h-11 max-w-full overflow-clip rounded-md px-3.5"
                 disabled={
                   verification.isPending ||
                   session.isPending ||
@@ -401,7 +405,7 @@ export function AccountAuthForm({
           )}
           <Button
             type="submit"
-            className="mt-1 h-12 w-full rounded-md"
+            className="mt-1 h-12 w-full overflow-clip rounded-md"
             disabled={session.isPending}
           >
             {session.isPending ? t.pleaseWait : title}

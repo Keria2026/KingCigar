@@ -169,6 +169,14 @@ func (h *Handler) Register(api huma.API) {
 	}, h.listSKUs)
 
 	huma.Register(api, huma.Operation{
+		OperationID: "preview-admin-sku-prices",
+		Method:      http.MethodPost,
+		Path:        "/v1/admin/skus/price-preview",
+		Summary:     "Convert unsaved SKU prices between HKD and USD",
+		Tags:        []string{"Admin"},
+	}, h.previewSKUPrices)
+
+	huma.Register(api, huma.Operation{
 		OperationID:   "create-admin-sku",
 		Method:        http.MethodPost,
 		Path:          "/v1/admin/skus",

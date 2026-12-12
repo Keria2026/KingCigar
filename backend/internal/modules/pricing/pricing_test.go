@@ -6,27 +6,27 @@ import (
 	"github.com/king-cigar/backend/internal/modules/pricing"
 )
 
-func TestConvertFromCHFCents(t *testing.T) {
+func TestFromHKDMinor(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
 		name     string
-		chfCents int64
+		hkdMinor int64
 		ratePPM  int64
 		want     int64
 	}{
-		{name: "CHF parity", chfCents: 81400, ratePPM: 1_000_000, want: 81400},
-		{name: "CNY conversion", chfCents: 81400, ratePPM: 8_150_000, want: 663410},
-		{name: "Half-up rounding", chfCents: 1, ratePPM: 1_500_000, want: 2},
-		{name: "Zero input", chfCents: 0, ratePPM: 8_150_000, want: 0},
+		{name: "HKD parity", hkdMinor: 81400, ratePPM: pricing.HKDRatePPM, want: 81400},
+		{name: "USD price", hkdMinor: 88000, ratePPM: 1_130_000, want: 11300},
+		{name: "Half-up rounding", hkdMinor: 19800, ratePPM: 1_130_000, want: 2543},
+		{name: "Zero input", hkdMinor: 0, ratePPM: 1_130_000, want: 0},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			got := pricing.ConvertFromCHFCents(tc.chfCents, tc.ratePPM)
+			got := pricing.FromHKDMinor(tc.hkdMinor, tc.ratePPM)
 			if got != tc.want {
-				t.Fatalf("ConvertFromCHFCents(%d, %d) = %d, want %d", tc.chfCents, tc.ratePPM, got, tc.want)
+				t.Fatalf("FromHKDMinor(%d, %d) = %d, want %d", tc.hkdMinor, tc.ratePPM, got, tc.want)
 			}
 		})
 	}
@@ -44,21 +44,21 @@ func TestCalculateQuoteHaitaoRules(t *testing.T) {
 				ProductTitle:      "Test Single",
 				PackagingLabel:    "Single",
 				SticksCount:       1,
-				BasePriceCHFCents: 35860, // ¥358.60 -> below ¥1,500 free shipping
+				BasePriceHKDMinor: 35860, // HK$358.60 -> below HK$1,500 free shipping
 				BundleQty:         1,
 				Quantity:          1,
 			},
-		}, pricing.PPMScale, "CNY")
+		}, pricing.HKDRatePPM, "HKD")
 		if err != nil {
 			t.Fatalf("CalculateQuote error: %v", err)
 		}
-		if q.ShippingMinor != pricing.StandardShippingCHFCents {
-			t.Fatalf("ShippingMinor = %d, want %d", q.ShippingMinor, pricing.StandardShippingCHFCents)
+		if q.ShippingMinor != pricing.StandardShippingHKDMinor {
+			t.Fatalf("ShippingMinor = %d, want %d", q.ShippingMinor, pricing.StandardShippingHKDMinor)
 		}
 		if q.FreeGiftIncluded {
 			t.Fatal("expected FreeGiftIncluded = false for single low-value item")
 		}
-		wantTotal := int64(35860) + pricing.StandardShippingCHFCents
+		wantTotal := int64(35860) + pricing.StandardShippingHKDMinor
 		if q.TotalMinor != wantTotal {
 			t.Fatalf("TotalMinor = %d, want %d", q.TotalMinor, wantTotal)
 		}
@@ -73,11 +73,11 @@ func TestCalculateQuoteHaitaoRules(t *testing.T) {
 				ProductTitle:      "Robusto Box",
 				PackagingLabel:    "Box of 20",
 				SticksCount:       20,
-				BasePriceCHFCents: 663410, // ¥6,634.10
+				BasePriceHKDMinor: 663410, // HK$6,634.10
 				BundleQty:         2,
 				Quantity:          1,
 			},
-		}, pricing.PPMScale, "CNY")
+		}, pricing.HKDRatePPM, "HKD")
 		if err != nil {
 			t.Fatalf("CalculateQuote error: %v", err)
 		}
@@ -98,7 +98,7 @@ func TestCalculateQuoteHaitaoRules(t *testing.T) {
 
 func TestLargeIntegerQuotesAndPromotions(t *testing.T) {
 	const large int64 = 100_000_000_000_000
-	if got := pricing.ConvertFromCHFCents(large, 8_150_000); got != 815_000_000_000_000 {
+	if got := pricing.FromHKDMinor(large, 1_130_000); got != 12_840_909_090_909 {
 		t.Errorf("integer conversion overflow: %d", got)
 	}
 	if got := pricing.ConvertToCHFCents(815_000_000_000_000, 8_150_000); got != large {
@@ -113,26 +113,58 @@ func TestLargeIntegerQuotesAndPromotions(t *testing.T) {
 	if pricing.DiscountPercent(-5, 1) != 0 || pricing.DiscountPercent(1, 0) != 0 {
 		t.Error("invalid promotion displayed")
 	}
-	line := pricing.QuoteLineInput{SKUID: 1, BasePriceCHFCents: large, BundleQty: 1, Quantity: 15}
+	line := pricing.QuoteLineInput{SKUID: 1, BasePriceHKDMinor: large, BundleQty: 1, Quantity: 15}
 	promo := pricing.PromoDiscount{Code: "BIG", Type: "percentage_bps", ValueInt: 9000}
-	q, err := pricing.CalculateQuoteWithPromo([]pricing.QuoteLineInput{line}, pricing.PPMScale, "CNY", &promo, promo.Code)
+	q, err := pricing.CalculateQuoteWithPromo([]pricing.QuoteLineInput{line}, pricing.HKDRatePPM, "HKD", &promo, promo.Code)
 	if err != nil || q.TotalMinor != 135_000_000_000_000 || q.PromoDiscountMinor != 1_215_000_000_000_000 {
 		t.Errorf("rounded percentage: %d / %d %v", q.TotalMinor, q.PromoDiscountMinor, err)
 	}
 	for _, bad := range []pricing.QuoteLineInput{
-		{BundleQty: 1, Quantity: 0}, {BundleQty: 1, Quantity: 51, BasePriceCHFCents: 1}, {BundleQty: 6, Quantity: 1}, {BundleQty: 1, Quantity: 1, BasePriceCHFCents: -1}, {BundleQty: 5, Quantity: 50, BasePriceCHFCents: large},
+		{BundleQty: 1, Quantity: 0}, {BundleQty: 1, Quantity: 51, BasePriceHKDMinor: 1}, {BundleQty: 6, Quantity: 1}, {BundleQty: 1, Quantity: 1, BasePriceHKDMinor: -1}, {BundleQty: 5, Quantity: 50, BasePriceHKDMinor: large},
 	} {
-		if _, err := pricing.CalculateQuote([]pricing.QuoteLineInput{bad}, pricing.PPMScale, "CNY"); err == nil {
+		if _, err := pricing.CalculateQuote([]pricing.QuoteLineInput{bad}, pricing.HKDRatePPM, "HKD"); err == nil {
 			t.Errorf("accepted invalid line %+v", bad)
 		}
 	}
-	if _, err := pricing.CalculateQuote(nil, 0, "CNY"); err == nil {
+	if _, err := pricing.CalculateQuote(nil, 0, "HKD"); err == nil {
 		t.Error("accepted zero rate")
 	}
-	line.BasePriceCHFCents = 100
-	for _, rule := range []pricing.PromoDiscount{{Code: "invalid", Type: "unknown"}, {Code: "invalid", Type: "percentage_bps", ValueInt: 10001}, {Code: "invalid", Type: "fixed_chf_cents", ValueInt: -1}} {
-		if _, err := pricing.CalculateQuoteWithPromo([]pricing.QuoteLineInput{line}, pricing.PPMScale, "CNY", &rule, rule.Code); err == nil {
+	line.BasePriceHKDMinor = 100
+	for _, rule := range []pricing.PromoDiscount{{Code: "invalid", Type: "unknown"}, {Code: "invalid", Type: "percentage_bps", ValueInt: 10001}, {Code: "invalid", Type: "fixed_hkd_minor", ValueInt: -1}} {
+		if _, err := pricing.CalculateQuoteWithPromo([]pricing.QuoteLineInput{line}, pricing.HKDRatePPM, "HKD", &rule, rule.Code); err == nil {
 			t.Errorf("invalid discount %+v", rule)
 		}
+	}
+}
+
+func TestUSDPricingAndSettlementBounds(t *testing.T) {
+	t.Parallel()
+	const usd = 1_130_000
+	line := pricing.QuoteLineInput{SKUID: 1, BasePriceHKDMinor: 88_000, CostHKDMinor: 22_000, BundleQty: 1, Quantity: 1}
+	promo := pricing.PromoDiscount{Code: "FIXED", Type: "fixed_hkd_minor", ValueInt: 8_800, MinOrderHKDMinor: 88_000}
+	q, err := pricing.CalculateQuoteWithPromo([]pricing.QuoteLineInput{line}, usd, "USD", &promo, promo.Code)
+	if err != nil || q.SubtotalMinor != 11300 || q.ShippingMinor != 3161 || q.PromoDiscountMinor != 1130 || q.TotalMinor != 13331 || q.Lines[0].UnitCostHKDMinor != 22000 {
+		t.Fatalf("wrong USD quote: %+v %v", q, err)
+	}
+	if pricing.UnitPriceMinor(1, usd) != 1 || pricing.UnitPriceMinor(0, usd) != 0 || pricing.FromHKDMinor(19800, usd) != 2543 || pricing.ToHKDMinor(8247, usd) != 64224 {
+		t.Fatal("incorrect currency rounding")
+	}
+	line.Quantity = 2
+	line.BasePriceHKDMinor = pricing.MaxExactMinor
+	if _, err := pricing.CalculateQuote([]pricing.QuoteLineInput{line}, usd, "USD"); err == nil {
+		t.Fatal("accepted USD total too large for HKD settlement")
+	}
+	line.Quantity = 1
+	line.BasePriceHKDMinor = 100
+	line.CostHKDMinor = pricing.MaxExactMinor
+	if _, err := pricing.CalculateQuote([]pricing.QuoteLineInput{line, line}, usd, "USD"); err == nil {
+		t.Fatal("accepted combined HKD costs above supported range")
+	}
+}
+
+func TestMarginBPS(t *testing.T) {
+	const sales int64 = 8_000_000_000_000_000
+	if pricing.MarginBPS(sales/2, sales) != 5000 || pricing.MarginBPS(-sales/2, sales) != -5000 || pricing.MarginBPS(-1, 20000) != -1 || pricing.MarginBPS(1, 0) != 0 {
+		t.Fatal("incorrect HKD profit margin")
 	}
 }

@@ -11,9 +11,11 @@ import {
   useEffect,
   useMemo,
   useState,
+  useTransition,
 } from "react";
-import type { StoreLocale } from "../../i18n/config";
+import { getDictionary, type StoreLocale } from "../../i18n/config";
 import { type CartQuoteDTO, getStoreApiClient } from "../../lib/api";
+import type { StoreCurrency } from "../../lib/currency";
 import { additionalBundles, type CartQuantity, MAX_CART_LINES, orderLines } from "./cart-stock";
 
 interface LocalCartItem extends CartQuantity {
@@ -26,8 +28,11 @@ interface LocalCartItem extends CartQuantity {
 }
 
 interface CartContextValue {
+  hydrated: boolean;
   locale: StoreLocale;
-  currency: "CNY";
+  currency: StoreCurrency;
+  changingCurrency: boolean;
+  selectCurrency: (code: StoreCurrency) => void;
   items: LocalCartItem[];
   totalUnits: number;
   isDrawerOpen: boolean;
@@ -45,8 +50,10 @@ interface CartContextValue {
   toggleWishlist: (slug: string) => void;
 }
 
-const currency = "CNY" as const;
+import { changeCurrency } from "./change-currency";
 
+const CART_NOTICE = "cart-added";
+const WISHLIST_NOTICE = "wishlist-updated";
 const CART_STORAGE_KEY = "king_cigar_cart_v1";
 const WISHLIST_STORAGE_KEY = "king_cigar_wishlist_v1";
 
@@ -90,11 +97,27 @@ function isCartItem(value: unknown): value is LocalCartItem {
 /** Provides cart items, live backend quote synchronization, and wishlist persistence. */
 export function CartProvider({
   locale,
+  currency,
   children,
 }: {
   locale: StoreLocale;
+  currency: StoreCurrency;
   children: ReactNode;
 }): ReactElement {
+  const [changingCurrency, startCurrencyChange] = useTransition();
+  const selectCurrency = useCallback(
+    (code: StoreCurrency) => {
+      if (changingCurrency || currency === code) return;
+      startCurrencyChange(async () => {
+        try {
+          await changeCurrency(code);
+        } catch {
+          toast.error(getDictionary(locale).cart.quoteFailed);
+        }
+      });
+    },
+    [changingCurrency, currency, locale],
+  );
   const [items, setItems] = useState<LocalCartItem[]>([]);
   const [wishlistSlugs, setWishlistSlugs] = useState<string[]>([]);
   const [hydrated, setHydrated] = useState(false);
@@ -160,7 +183,9 @@ export function CartProvider({
               ? "장바구니에 담았습니다"
               : "Added to bag",
         {
-          description: `${incoming.title} · ${incoming.packagingLabel}`,
+          id: CART_NOTICE,
+          duration: 3500,
+          description: incoming.title,
           action: {
             label:
               locale === "zh"
@@ -224,6 +249,7 @@ export function CartProvider({
               : locale === "ko"
                 ? "위시리스트에 저장했습니다"
                 : "Saved to wishlist",
+        { id: WISHLIST_NOTICE, duration: 2200 },
       );
     },
     [locale, wishlistSlugs],
@@ -257,10 +283,17 @@ export function CartProvider({
     () => ({
       locale,
       currency,
+      changingCurrency,
+      hydrated,
+      selectCurrency,
       items,
       totalUnits,
       isDrawerOpen,
-      openDrawer: () => setDrawerOpen(true),
+      openDrawer: () => {
+        toast.dismiss(CART_NOTICE);
+        toast.dismiss(WISHLIST_NOTICE);
+        setDrawerOpen(true);
+      },
       closeDrawer: () => setDrawerOpen(false),
       addItem,
       remainingQuantity: (skuId, bundleQty, stock) =>
@@ -269,7 +302,7 @@ export function CartProvider({
       removeItem,
       clearCart,
       quote:
-        items.length === 0 || !quoteQuery.isSuccess || quoteQuery.isFetching
+        changingCurrency || items.length === 0 || !quoteQuery.isSuccess || quoteQuery.isFetching
           ? null
           : quoteQuery.data,
       quoteFailed: quoteQuery.isError || (quoteQuery.isSuccess && !quoteQuery.data),
@@ -279,6 +312,10 @@ export function CartProvider({
     }),
     [
       locale,
+      currency,
+      changingCurrency,
+      hydrated,
+      selectCurrency,
       items,
       totalUnits,
       isDrawerOpen,

@@ -120,7 +120,7 @@ function PartnerWorkspace({ token, signOut }: { token: string; signOut: () => vo
                 <h1 className="text-lg font-bold text-[#0f2140]">代理分销工作台</h1>
                 <PageGuideButton page="partner" />
               </div>
-              <p className="text-xs text-slate-600">推广链接、成交归因与人民币佣金结算</p>
+              <p className="text-xs text-slate-600">推广链接、成交归因与港币佣金结算</p>
             </div>
           </div>
 
@@ -169,19 +169,19 @@ function PartnerWorkspace({ token, signOut }: { token: string; signOut: () => vo
                   <div className="rounded-xl border border-[#ece8df] bg-[#faf8f4] p-4">
                     <dt className="text-xs font-medium text-slate-600">待确认佣金</dt>
                     <dd className="mt-1.5 text-2xl font-bold text-[#0f2140] tabular-nums">
-                      {formatMinorAmount(stats.pending_commission_cny_minor, "CNY", "zh")}
+                      {formatMinorAmount(stats.pending_commission_hkd_minor, "HKD", "zh")}
                     </dd>
                   </div>
                   <div className="rounded-xl border border-[#dcba83]/70 bg-[#fdfaf3] p-4">
                     <dt className="text-xs font-medium text-[#7c6131]">可结算佣金</dt>
                     <dd className="mt-1.5 text-2xl font-bold text-[#0f2140] tabular-nums">
-                      {formatMinorAmount(stats.available_commission_cny_minor, "CNY", "zh")}
+                      {formatMinorAmount(stats.available_commission_hkd_minor, "HKD", "zh")}
                     </dd>
                   </div>
                   <div className="rounded-xl border border-[#ece8df] bg-[#faf8f4] p-4">
                     <dt className="text-xs font-medium text-slate-600">已结算佣金</dt>
                     <dd className="mt-1.5 text-2xl font-bold text-emerald-800 tabular-nums">
-                      {formatMinorAmount(stats.settled_commission_cny_minor, "CNY", "zh")}
+                      {formatMinorAmount(stats.settled_commission_hkd_minor, "HKD", "zh")}
                     </dd>
                   </div>
                 </dl>
@@ -301,12 +301,12 @@ function PartnerWorkspace({ token, signOut }: { token: string; signOut: () => vo
                       ),
                     },
                     {
-                      label: "金额 (CNY)",
+                      label: "金额 (HKD)",
                       align: "right",
-                      sortValue: (r) => r.settlement_cny_minor,
+                      sortValue: (r) => r.settlement_hkd_minor,
                       cell: (r) => (
                         <span className="font-semibold">
-                          {formatMinorAmount(r.settlement_cny_minor, "CNY", "zh")}
+                          {formatMinorAmount(r.settlement_hkd_minor, "HKD", "zh")}
                         </span>
                       ),
                     },
@@ -330,7 +330,7 @@ function PartnerWorkspace({ token, signOut }: { token: string; signOut: () => vo
                         {
                           label: "实付金额",
                           align: "right",
-                          cell: (r) => formatMinorAmount(r.amount_minor, "CNY", "zh"),
+                          cell: (r) => formatMinorAmount(r.amount_minor, r.currency, "zh"),
                         },
                         { label: "结算单号", cell: (r) => `#${r.id}` },
                       ]}
@@ -379,14 +379,14 @@ function PartnerWorkspace({ token, signOut }: { token: string; signOut: () => vo
                       cell: (r) => (r.commission_type === "direct" ? "直属佣金" : "级差佣金"),
                     },
                     {
-                      label: "金额 (CNY)",
+                      label: "金额 (HKD)",
                       align: "right",
-                      sortValue: (r) => r.commission_cny_minor,
+                      sortValue: (r) => r.commission_hkd_minor,
                       cell: (r) => (
                         <span className="font-semibold">
-                          {formatMinorAmount(r.commission_cny_minor, "CNY", "zh")}
+                          {formatMinorAmount(r.commission_hkd_minor, "HKD", "zh")}
                           <small className="block text-slate-600">
-                            已付 {formatMinorAmount(r.paid_cny_minor, "CNY", "zh")}
+                            已付 {formatMinorAmount(r.paid_hkd_minor, "HKD", "zh")}
                           </small>
                         </span>
                       ),
@@ -395,7 +395,7 @@ function PartnerWorkspace({ token, signOut }: { token: string; signOut: () => vo
                       label: "状态",
                       cell: (r) => (
                         <Badge className="border-[#e2ddd2] bg-[#faf8f4] text-[#0f2140]">
-                          {r.status === "available" && r.paid_cny_minor > 0
+                          {r.status === "available" && r.paid_hkd_minor > 0
                             ? "部分已付"
                             : statusLabel(r.status)}
                         </Badge>

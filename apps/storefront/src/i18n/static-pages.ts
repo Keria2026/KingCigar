@@ -275,7 +275,7 @@ const STATIC_PAGES_ZH: Record<string, StaticPolicyPage> = {
     sections: [
       {
         heading: "国际运费与满额包邮标准",
-        body: "人民币订单满 ¥1,500 自动免除 Swiss Post International 挂号空运运费；未满门槛按统一低费率 ¥228 计费。通常发往中国一线城市约 8–14 个工作日。",
+        body: "港币和美元订单满额可免 Swiss Post International 挂号空运费。购物袋会按所选币种显示运费及免邮差额。通常发往中国一线城市约 8–14 个工作日。",
       },
       {
         heading: "三种海淘封装策略说明",
@@ -352,7 +352,7 @@ const STATIC_PAGES_EN: Record<string, StaticPolicyPage> = {
     sections: [
       {
         heading: "Complimentary Threshold & Transit",
-        body: "Orders exceeding ¥1,500 CNY qualify automatically for free Swiss Post Registered Air Mail delivery across China and worldwide.",
+        body: "Orders in HKD and USD qualify for free Swiss Post Registered Air Mail when the threshold shown in your bag is met.",
       },
       {
         heading: "Three Bonded Packing Modes",
@@ -425,7 +425,7 @@ const STATIC_PAGES_JA: Record<string, StaticPolicyPage> = {
     sections: [
       {
         heading: "国際配送料と送料無料ライン",
-        body: "基準額以上の人民元（CNY）ご注文は Swiss Post International 書留航空便の送料が自動無料となります。基準額未満の場合は一律定額送料が適用されます。",
+        body: "基準額以上の香港ドル・米ドルでのご注文は Swiss Post International 書留航空便の送料が自動無料となります。基準額未満の場合は一律定額送料が適用されます。",
       },
       {
         heading: "3種類の保税梱包モード",
@@ -498,7 +498,7 @@ const STATIC_PAGES_KO: Record<string, StaticPolicyPage> = {
     sections: [
       {
         heading: "국제 배송비 및 무료배송 기준",
-        body: "기준 금액 이상의 위안화(CNY) 주문은 Swiss Post International 등기 항공우편 배송비가 자동으로 무료 적용됩니다.",
+        body: "기준 금액 이상의 홍콩 달러 및 미국 달러 주문은 Swiss Post International 등기 항공우편 배송비가 자동으로 무료 적용됩니다.",
       },
       {
         heading: "3가지 보세 포장 모드",

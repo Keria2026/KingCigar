@@ -33,7 +33,7 @@ func (q *Queries) DeductSKUStock(ctx context.Context, arg DeductSKUStockParams) 
 }
 
 const getActiveDiscountByCode = `-- name: GetActiveDiscountByCode :one
-SELECT id, code, title, discount_type, value_int, min_order_chf_cents, max_uses, used_count, is_automatic, status, starts_at, ends_at, created_at, updated_at
+SELECT id, code, title, discount_type, value_int, min_order_hkd_minor, max_uses, used_count, is_automatic, status, starts_at, ends_at, created_at, updated_at
 FROM discounts
 WHERE code = UPPER($1::text)
   AND status = 'active'
@@ -51,7 +51,7 @@ func (q *Queries) GetActiveDiscountByCode(ctx context.Context, code string) (Dis
 		&i.Title,
 		&i.DiscountType,
 		&i.ValueInt,
-		&i.MinOrderChfCents,
+		&i.MinOrderHkdMinor,
 		&i.MaxUses,
 		&i.UsedCount,
 		&i.IsAutomatic,
@@ -126,8 +126,8 @@ SELECT
     discount_code,
     promo_discount_minor,
     channel_code,
-    cny_exchange_rate_ppm,
-    settlement_cny_minor,
+    hkd_exchange_rate_ppm,
+    settlement_hkd_minor,
     payment_contacts,
     discount_id
 FROM orders
@@ -175,8 +175,8 @@ func (q *Queries) GetOrderByIdempotencyKey(ctx context.Context, idempotencyKey s
 		&i.DiscountCode,
 		&i.PromoDiscountMinor,
 		&i.ChannelCode,
-		&i.CnyExchangeRatePpm,
-		&i.SettlementCnyMinor,
+		&i.HkdExchangeRatePpm,
+		&i.SettlementHkdMinor,
 		&i.PaymentContacts,
 		&i.DiscountID,
 	)
@@ -222,8 +222,8 @@ SELECT
     discount_code,
     promo_discount_minor,
     channel_code,
-    cny_exchange_rate_ppm,
-    settlement_cny_minor,
+    hkd_exchange_rate_ppm,
+    settlement_hkd_minor,
     payment_contacts,
     discount_id
 FROM orders
@@ -277,8 +277,8 @@ func (q *Queries) GetOrderByNumberAndEmail(ctx context.Context, arg GetOrderByNu
 		&i.DiscountCode,
 		&i.PromoDiscountMinor,
 		&i.ChannelCode,
-		&i.CnyExchangeRatePpm,
-		&i.SettlementCnyMinor,
+		&i.HkdExchangeRatePpm,
+		&i.SettlementHkdMinor,
 		&i.PaymentContacts,
 		&i.DiscountID,
 	)
@@ -415,7 +415,7 @@ INSERT INTO orders (
     promo_discount_minor,
     channel_code,
     expires_at,
-    cny_exchange_rate_ppm
+    hkd_exchange_rate_ppm
 ) VALUES (
     $1,
     $2,
@@ -453,8 +453,8 @@ INSERT INTO orders (
     $34,
     $35,
     $36,
-    CASE WHEN $14::char(3) = 'CNY' THEN $16
-         ELSE (SELECT exchange_rate_ppm FROM store_currencies WHERE code = 'CNY')
+    CASE WHEN $14::char(3) = 'HKD' THEN $16
+         ELSE (SELECT exchange_rate_ppm FROM store_currencies WHERE code = 'HKD')
     END
 )
 RETURNING
@@ -495,8 +495,8 @@ RETURNING
     discount_code,
     promo_discount_minor,
     channel_code,
-    cny_exchange_rate_ppm,
-    settlement_cny_minor,
+    hkd_exchange_rate_ppm,
+    settlement_hkd_minor,
     payment_contacts,
     discount_id
 `
@@ -618,8 +618,8 @@ func (q *Queries) InsertOrder(ctx context.Context, arg InsertOrderParams) (Order
 		&i.DiscountCode,
 		&i.PromoDiscountMinor,
 		&i.ChannelCode,
-		&i.CnyExchangeRatePpm,
-		&i.SettlementCnyMinor,
+		&i.HkdExchangeRatePpm,
+		&i.SettlementHkdMinor,
 		&i.PaymentContacts,
 		&i.DiscountID,
 	)
@@ -640,8 +640,8 @@ INSERT INTO order_items (
     unit_price_minor,
     bundle_saving_minor,
     line_total_minor,
-    unit_cost_chf_cents,
-    line_cost_cny_minor
+    unit_cost_hkd_minor,
+    line_cost_hkd_minor
 ) VALUES (
     $1,
     $2,
@@ -672,8 +672,8 @@ RETURNING
     unit_price_minor,
     bundle_saving_minor,
     line_total_minor,
-    unit_cost_chf_cents,
-    line_cost_cny_minor
+    unit_cost_hkd_minor,
+    line_cost_hkd_minor
 `
 
 type InsertOrderItemParams struct {
@@ -689,8 +689,8 @@ type InsertOrderItemParams struct {
 	UnitPriceMinor    int64
 	BundleSavingMinor int64
 	LineTotalMinor    int64
-	UnitCostChfCents  int64
-	LineCostCnyMinor  int64
+	UnitCostHkdMinor  int64
+	LineCostHkdMinor  int64
 }
 
 func (q *Queries) InsertOrderItem(ctx context.Context, arg InsertOrderItemParams) (OrderItem, error) {
@@ -707,8 +707,8 @@ func (q *Queries) InsertOrderItem(ctx context.Context, arg InsertOrderItemParams
 		arg.UnitPriceMinor,
 		arg.BundleSavingMinor,
 		arg.LineTotalMinor,
-		arg.UnitCostChfCents,
-		arg.LineCostCnyMinor,
+		arg.UnitCostHkdMinor,
+		arg.LineCostHkdMinor,
 	)
 	var i OrderItem
 	err := row.Scan(
@@ -725,8 +725,8 @@ func (q *Queries) InsertOrderItem(ctx context.Context, arg InsertOrderItemParams
 		&i.UnitPriceMinor,
 		&i.BundleSavingMinor,
 		&i.LineTotalMinor,
-		&i.UnitCostChfCents,
-		&i.LineCostCnyMinor,
+		&i.UnitCostHkdMinor,
+		&i.LineCostHkdMinor,
 	)
 	return i, err
 }
@@ -773,8 +773,8 @@ SELECT
     unit_price_minor,
     bundle_saving_minor,
     line_total_minor,
-    unit_cost_chf_cents,
-    line_cost_cny_minor
+    unit_cost_hkd_minor,
+    line_cost_hkd_minor
 FROM order_items
 WHERE order_id = $1
 ORDER BY id ASC
@@ -803,8 +803,8 @@ func (q *Queries) ListOrderItemsByOrderID(ctx context.Context, orderID int64) ([
 			&i.UnitPriceMinor,
 			&i.BundleSavingMinor,
 			&i.LineTotalMinor,
-			&i.UnitCostChfCents,
-			&i.LineCostCnyMinor,
+			&i.UnitCostHkdMinor,
+			&i.LineCostHkdMinor,
 		); err != nil {
 			return nil, err
 		}
@@ -847,7 +847,7 @@ WHERE code = UPPER($1::text)
   AND starts_at <= NOW()
   AND (ends_at IS NULL OR ends_at >= NOW())
   AND (max_uses = 0 OR used_count < max_uses)
-RETURNING id, code, title, discount_type, value_int, min_order_chf_cents, max_uses, used_count, is_automatic, status, starts_at, ends_at, created_at, updated_at
+RETURNING id, code, title, discount_type, value_int, min_order_hkd_minor, max_uses, used_count, is_automatic, status, starts_at, ends_at, created_at, updated_at
 `
 
 func (q *Queries) ReserveCheckoutDiscount(ctx context.Context, code string) (Discount, error) {
@@ -859,7 +859,7 @@ func (q *Queries) ReserveCheckoutDiscount(ctx context.Context, code string) (Dis
 		&i.Title,
 		&i.DiscountType,
 		&i.ValueInt,
-		&i.MinOrderChfCents,
+		&i.MinOrderHkdMinor,
 		&i.MaxUses,
 		&i.UsedCount,
 		&i.IsAutomatic,

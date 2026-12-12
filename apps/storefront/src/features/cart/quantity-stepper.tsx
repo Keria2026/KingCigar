@@ -25,7 +25,7 @@ export function QuantityStepper({
       aria-label={t.quantityLabel}
       size={compact ? "sm" : "lg"}
       material="tinted"
-      className="border border-[#d6d0c4] bg-white text-[#0f2140]"
+      className="store-quantity border border-[#d6d0c4] bg-white text-[#0f2140]"
     >
       <GlassButtonGroupItem
         aria-label={t.decreaseQuantity}

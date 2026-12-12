@@ -1,11 +1,11 @@
 "use client";
 
-import { GlassSlideToConfirm, toast } from "@repo/liquid-glass";
+import { GlassSlideToConfirm } from "@repo/liquid-glass";
 import { Button, EmptyState, formatMinorAmount, RadioCardGroup, Select } from "@repo/ui";
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Lock, Package, ShieldCheck, ShoppingBag, Tag } from "lucide-react";
 import Link from "next/link";
-import { type FormEvent, type ReactElement, useEffect, useState } from "react";
+import { type FormEvent, type ReactElement, useEffect, useRef, useState } from "react";
 import { getDictionary, type StoreLocale } from "../../i18n/config";
 import { getStoreApiClient, type OrderDetailDTO } from "../../lib/api";
 import {
@@ -29,7 +29,7 @@ const SHIPPING_COUNTRIES = [
 ] as const;
 
 const INPUT_CLASS =
-  "mt-1.5 min-h-10 w-full rounded-lg border border-[#d6d0c4] bg-white px-3 py-2 text-sm text-[#0f2140] placeholder:text-slate-400 focus:border-[#0f2140] focus:outline-none";
+  "mt-1.5 min-h-11 min-w-0 w-full rounded-lg border border-[#d6d0c4] bg-white px-3 py-2 text-sm text-[#0f2140] placeholder:text-slate-400 focus:border-[#0f2140] focus:outline-none";
 
 const CHECKOUT_EXTRA: Record<
   StoreLocale,
@@ -38,6 +38,7 @@ const CHECKOUT_EXTRA: Record<
     applyCodeFirst: string;
     sessionExpired: string;
     orderCreateFailed: string;
+    insufficientStock: string;
     paymentConfirmFailed: string;
     orderStatus: string;
     slideError: string;
@@ -60,6 +61,7 @@ const CHECKOUT_EXTRA: Record<
     applyCodeFirst: "请先点击「应用」核算优惠码，或清空后继续。",
     sessionExpired: "登录已过期。请重新登录，或确认邮箱后再次提交游客订单。",
     orderCreateFailed: "下单失败，请重试",
+    insufficientStock: "部分商品库存不足。请在购物袋中调整数量，或稍后重试。",
     paymentConfirmFailed: "支付确认失败",
     orderStatus: "订单状态",
     slideError: "确认失败，请右滑重试",
@@ -82,6 +84,8 @@ const CHECKOUT_EXTRA: Record<
     sessionExpired:
       "Your session expired. Sign in again or check your email address and resubmit as a guest.",
     orderCreateFailed: "Order creation failed",
+    insufficientStock:
+      "Some items are low on stock. Adjust the quantities in your bag or try again later.",
     paymentConfirmFailed: "Payment confirmation failed",
     orderStatus: "Order status",
     slideError: "Failed — slide to retry",
@@ -104,6 +108,8 @@ const CHECKOUT_EXTRA: Record<
     sessionExpired:
       "ログインの有効期限が切れました。再ログインするか、メールアドレスを確認してゲストとして再送信してください。",
     orderCreateFailed: "注文の作成に失敗しました",
+    insufficientStock:
+      "一部の商品の在庫が不足しています。バッグ内の数量を変更するか、時間をおいて再度お試しください。",
     paymentConfirmFailed: "お支払いの確認に失敗しました",
     orderStatus: "注文ステータス",
     slideError: "確認に失敗しました。スライドして再試行",
@@ -126,6 +132,8 @@ const CHECKOUT_EXTRA: Record<
     sessionExpired:
       "로그인이 만료되었습니다. 다시 로그인하거나 이메일 주소를 확인한 후 비회원으로 주문을 다시 제출해 주세요.",
     orderCreateFailed: "주문 생성에 실패했습니다",
+    insufficientStock:
+      "일부 상품의 재고가 부족합니다. 장바구니에서 수량을 조정하거나 잠시 후 다시 시도해 주세요.",
     paymentConfirmFailed: "결제 확인에 실패했습니다",
     orderStatus: "주문 상태",
     slideError: "확인 실패 — 밀어서 다시 시도",
@@ -149,7 +157,7 @@ const CHECKOUT_EXTRA: Record<
  * inline promo code inside the order summary card, idempotent ordering, and GlassSlideToConfirm payment.
  */
 export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement {
-  const { currency, items, quote: baseQuote, quoteFailed, clearCart } = useCart();
+  const { currency, changingCurrency, items, quote: baseQuote, quoteFailed, clearCart } = useCart();
   const copy = getDictionary(locale);
   const extra = CHECKOUT_EXTRA[locale];
 
@@ -172,6 +180,13 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [createdOrder, setCreatedOrder] = useState<OrderDetailDTO | null>(null);
+  const receiptTitle = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (!createdOrder) return;
+    // The receipt replaces the form. Keep the payment controls clear of floating notices.
+    window.scrollTo({ top: 0, behavior: "instant" });
+    receiptTitle.current?.focus({ preventScroll: true });
+  }, [createdOrder]);
   const [idempotencyKey] = useState(() =>
     typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
       ? `kc-${crypto.randomUUID()}`
@@ -214,13 +229,14 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
           items: orderLines(items),
         },
       });
+      if (result.response.status === 409) throw new Error(extra.insufficientStock);
       if (!result.data) throw new Error(result.error?.detail ?? extra.discountCalcFailed);
       return result.data;
     },
   });
   // A failed background refetch can retain the previous total in the query cache.
   const discountResult = discounted.isSuccess && !discounted.isFetching ? discounted.data : null;
-  const quote = appliedCode ? discountResult : baseQuote;
+  const quote = changingCurrency ? null : appliedCode ? discountResult : baseQuote;
   const needsCode =
     discountCode.trim() !== appliedCode ||
     Boolean(appliedCode && !discountResult?.applied_discount_code);
@@ -276,16 +292,16 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
         setErrorMessage(extra.sessionExpired);
         return;
       }
+      if (res.response.status === 409) {
+        setErrorMessage(extra.insufficientStock);
+        return;
+      }
       if (res.error || !res.data) {
         setErrorMessage(res.error?.detail ?? extra.orderCreateFailed);
         return;
       }
       setCreatedOrder(res.data);
       clearCart();
-      window.scrollTo({ top: 0, behavior: "instant" });
-      toast.success(copy.checkout.orderCreatedTitle, {
-        description: res.data.order_number,
-      });
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : "Network error");
     } finally {
@@ -306,30 +322,32 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
     if (res.error || !res.data) {
       const msg = res.error?.detail ?? extra.paymentConfirmFailed;
       setErrorMessage(msg);
-      toast.error(msg);
       throw new Error(msg);
     }
     setCreatedOrder(res.data);
-    toast.success(copy.checkout.orderPaidTitle, {
-      description: res.data.order_number,
-    });
   };
 
   if (createdOrder) {
     const isPaid = createdOrder.status === "paid";
     return (
-      <div className="mc-container scroll-mt-44 py-10">
-        <div className="mx-auto max-w-2xl rounded-2xl border border-[#dcba83] bg-white p-8 shadow-sm">
+      <div className="mc-container scroll-mt-32 wrap-anywhere py-5 md:scroll-mt-44 md:py-10">
+        <div className="mx-auto max-w-2xl rounded-2xl border border-[#dcba83] bg-white p-4 shadow-sm sm:p-8">
           <div className="flex items-center gap-3.5">
             <CheckCircle2
               className={`h-8 w-8 shrink-0 ${isPaid ? "text-[#5f7d41]" : "text-[#7c6131]"}`}
               aria-hidden="true"
             />
             <div>
-              <h1 className="font-serif text-2xl font-semibold text-[#0f2140]">
+              <h1
+                ref={receiptTitle}
+                tabIndex={-1}
+                className="font-serif text-2xl font-semibold text-[#0f2140]"
+              >
                 {isPaid ? copy.checkout.orderPaidTitle : copy.checkout.orderCreatedTitle}
               </h1>
-              <p className="mt-1 text-sm text-slate-600">{copy.checkout.orderCreatedSubtitle}</p>
+              {!isPaid && (
+                <p className="mt-1 text-sm text-slate-600">{copy.checkout.orderCreatedSubtitle}</p>
+              )}
             </div>
           </div>
 
@@ -361,7 +379,10 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
           </dl>
 
           {errorMessage ? (
-            <p className="mt-4 rounded-lg bg-[#fdecec] p-3.5 text-sm font-medium text-[#ab0000]">
+            <p
+              role="alert"
+              className="mt-4 rounded-lg bg-[#fdecec] p-3.5 text-sm font-medium text-[#ab0000]"
+            >
               {errorMessage}
             </p>
           ) : null}
@@ -400,8 +421,8 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
   }
 
   return (
-    <div className="mc-container py-10">
-      <div className="mb-8 border-b border-[#e5e1d8] pb-5">
+    <div className="mc-container py-5 md:py-10">
+      <div className="mb-5 border-b border-[#e5e1d8] pb-4 md:mb-8">
         <h1 className="font-serif text-3xl font-semibold text-[#0f2140]">{copy.checkout.title}</h1>
         <p className="mt-1.5 text-sm text-slate-600">{copy.checkout.subtitle}</p>
       </div>
@@ -418,10 +439,13 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
           }
         />
       ) : (
-        <form onSubmit={(e) => void handleSubmitOrder(e)} className="grid gap-8 lg:grid-cols-12">
-          <div className="space-y-6 lg:col-span-7">
+        <form
+          onSubmit={(e) => void handleSubmitOrder(e)}
+          className="store-checkout grid min-w-0 grid-cols-1 gap-4 wrap-anywhere lg:grid-cols-12 lg:gap-8"
+        >
+          <div className="min-w-0 space-y-4 lg:col-span-7 lg:space-y-6">
             {/* Step 1: Contact */}
-            <section className="rounded-2xl border border-[#e5e1d8] bg-white p-6">
+            <section className="rounded-2xl border border-[#e5e1d8] bg-white p-4 sm:p-6">
               <h2 className="mb-4 font-serif text-xl font-semibold text-[#0f2140]">
                 {copy.checkout.contactHeading}
               </h2>
@@ -430,6 +454,7 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
                   <span className="font-semibold text-[#0f2140]">{copy.checkout.nameLabel} *</span>
                   <input
                     required
+                    autoComplete="name"
                     value={customerName}
                     placeholder={extra.namePlaceholder}
                     onChange={(event) => setCustomerName(event.target.value)}
@@ -440,6 +465,8 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
                   <span className="font-semibold text-[#0f2140]">{copy.checkout.phoneLabel} *</span>
                   <input
                     required
+                    type="tel"
+                    autoComplete="tel"
                     value={customerPhone}
                     placeholder="+86 138 0000 0000"
                     onChange={(event) => setCustomerPhone(event.target.value)}
@@ -451,6 +478,7 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
                   <input
                     type="email"
                     required
+                    autoComplete="email"
                     value={customerEmail}
                     readOnly={Boolean(accountEmail)}
                     placeholder="name@example.com"
@@ -462,7 +490,7 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
             </section>
 
             {/* Step 2: Shipping Address */}
-            <section className="rounded-2xl border border-[#e5e1d8] bg-white p-6">
+            <section className="rounded-2xl border border-[#e5e1d8] bg-white p-4 sm:p-6">
               <h2 className="mb-4 font-serif text-xl font-semibold text-[#0f2140]">
                 {copy.checkout.shippingHeading}
               </h2>
@@ -483,6 +511,7 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
                   <span className="font-semibold text-[#0f2140]">{copy.checkout.stateLabel} *</span>
                   <input
                     required
+                    autoComplete="address-level1"
                     value={shippingState}
                     placeholder={extra.statePlaceholder}
                     onChange={(event) => setShippingState(event.target.value)}
@@ -493,6 +522,7 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
                   <span className="font-semibold text-[#0f2140]">{copy.checkout.cityLabel} *</span>
                   <input
                     required
+                    autoComplete="address-level2"
                     value={shippingCity}
                     placeholder={extra.cityPlaceholder}
                     onChange={(event) => setShippingCity(event.target.value)}
@@ -505,6 +535,7 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
                   </span>
                   <input
                     required
+                    autoComplete="postal-code"
                     value={shippingPostalCode}
                     placeholder={extra.postalPlaceholder}
                     onChange={(event) => setShippingPostalCode(event.target.value)}
@@ -517,6 +548,7 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
                   </span>
                   <input
                     required
+                    autoComplete="street-address"
                     value={shippingAddressLine1}
                     placeholder={extra.addressPlaceholder}
                     onChange={(event) => setShippingAddressLine1(event.target.value)}
@@ -527,7 +559,7 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
             </section>
 
             {/* Step 3: Haitao Packing Mode (Tactile RadioCardGroup) */}
-            <section className="rounded-2xl border border-[#e5e1d8] bg-white p-6">
+            <section className="rounded-2xl border border-[#e5e1d8] bg-white p-4 sm:p-6">
               <h2 className="mb-4 font-serif text-xl font-semibold text-[#0f2140]">
                 {copy.checkout.packingHeading}
               </h2>
@@ -559,7 +591,7 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
 
           {/* Order Summary Column (with integrated inline Discount Code) */}
           <aside className="lg:col-span-5">
-            <div className="sticky top-28 rounded-2xl border border-[#e5e1d8] bg-[#faf8f4] p-6">
+            <div className="rounded-2xl border border-[#e5e1d8] bg-[#faf8f4] p-4 sm:p-6 lg:sticky lg:top-44">
               <h2 className="flex items-center gap-2 border-b border-[#e5e1d8] pb-3.5 font-serif text-xl font-semibold text-[#0f2140]">
                 <Package className="h-5 w-5 text-[#7c6131]" aria-hidden="true" />
                 <span>{copy.checkout.summaryHeading}</span>
@@ -600,7 +632,7 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
                   </span>
                   <div className="mt-2 flex gap-2">
                     <input
-                      className="min-h-10 flex-1 rounded-lg border border-[#d6d0c4] bg-white px-3 text-sm font-mono uppercase text-[#0f2140] placeholder:font-sans placeholder:normal-case placeholder:text-slate-400 focus:border-[#0f2140] focus:outline-none"
+                      className="min-h-11 min-w-0 flex-1 rounded-lg border border-[#d6d0c4] bg-white px-3 text-sm font-mono uppercase text-[#0f2140] placeholder:font-sans placeholder:normal-case placeholder:text-slate-400 focus:border-[#0f2140] focus:outline-none"
                       maxLength={40}
                       placeholder={extra.discountPlaceholder}
                       value={discountCode}

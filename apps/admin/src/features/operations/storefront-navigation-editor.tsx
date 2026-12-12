@@ -53,7 +53,8 @@ export function StorefrontNavigationEditor({
     if (!selected || kind === selected.kind) return;
     const base = { id: selected.id, label: selected.label, enabled: selected.enabled };
     if (kind === "brand") patch({ ...base, kind, brand_name: catalog[0]?.name ?? "" });
-    if (kind === "cigar_menu") patch({ ...base, kind });
+    if (kind === "cigar_menu" || kind === "origin_menu")
+      patch({ id: base.id, enabled: base.enabled, kind });
     if (kind === "link")
       patch({
         ...base,
@@ -213,6 +214,13 @@ export function StorefrontNavigationEditor({
                 label: zh ? "品牌索引下拉菜单" : "Brand directory",
                 disabled: items.some(
                   (item) => item.kind === "cigar_menu" && item.id !== selected.id,
+                ),
+              },
+              {
+                value: "origin_menu",
+                label: zh ? "产区分类下拉菜单" : "Origin directory",
+                disabled: items.some(
+                  (item) => item.kind === "origin_menu" && item.id !== selected.id,
                 ),
               },
             ]}

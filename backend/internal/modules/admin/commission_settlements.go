@@ -19,7 +19,7 @@ type CommissionPayment struct {
 	StartDay        string    `json:"start_day" format:"date"`
 	EndDay          string    `json:"end_day" format:"date"`
 	PaidDay         string    `json:"paid_day" format:"date"`
-	AmountMinor     int64     `json:"amount_minor" minimum:"1" doc:"Actual CNY fen paid"`
+	AmountMinor     int64     `json:"amount_minor" minimum:"1" doc:"Actual HKD cents paid"`
 	ExpectedBalance int64     `json:"expected_balance" minimum:"1" doc:"Period balance seen by the operator"`
 	RequestKey      uuid.UUID `json:"request_key" format:"uuid"`
 }
@@ -153,7 +153,7 @@ func (s *Service) recordCommissionPayment(ctx context.Context, agentID int64, in
 	}
 	old, err := q.FindSettlementRequest(ctx, sqlcgen.FindSettlementRequestParams{AgentID: agentID, RequestKey: in.RequestKey})
 	if err == nil {
-		if old.StartDay != in.StartDay || old.EndDay != in.EndDay || old.PaidDay != in.PaidDay || old.AmountMinor != in.AmountMinor {
+		if old.Currency != "HKD" || old.StartDay != in.StartDay || old.EndDay != in.EndDay || old.PaidDay != in.PaidDay || old.AmountMinor != in.AmountMinor {
 			return 0, fmt.Errorf("%w: payment reference already used", ErrConflict)
 		}
 		return old.ID, nil

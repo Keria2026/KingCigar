@@ -41,7 +41,7 @@ export function CartDrawer(): ReactElement | null {
 
   return (
     <Modal open={isDrawerOpen} label={copy.cart.drawerTitle} onClose={closeDrawer} placement="end">
-      <aside className="flex h-full w-full flex-col bg-white shadow-2xl">
+      <aside className="cart-panel flex h-full w-full flex-col bg-white shadow-2xl">
         <header className="flex items-center justify-between border-b border-[#e5e1d8] bg-[#222f4c] px-5 py-4 text-white">
           <div className="flex items-center gap-2.5">
             <ShoppingBag className="h-5 w-5 text-[#dcba83]" aria-hidden="true" />
@@ -53,7 +53,7 @@ export function CartDrawer(): ReactElement | null {
             type="button"
             onClick={closeDrawer}
             aria-label={copy.cart.closeLabel}
-            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-slate-200 transition hover:bg-white/10 hover:text-white"
+            className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg text-slate-200 transition hover:bg-white/10 hover:text-white"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -117,7 +117,7 @@ export function CartDrawer(): ReactElement | null {
               ) : null}
             </div>
 
-            <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4">
               {items.map((item) => {
                 const quoted = quote?.lines.find(
                   (line) => line.sku_id === item.skuId && line.bundle_qty === item.bundleQty,
@@ -156,7 +156,7 @@ export function CartDrawer(): ReactElement | null {
                           type="button"
                           onClick={() => removeItem(item.skuId, item.bundleQty)}
                           aria-label={copy.cart.removeItem}
-                          className="shrink-0 cursor-pointer rounded-md p-1.5 text-slate-500 transition hover:bg-rose-50 hover:text-[#ab0000]"
+                          className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-md text-slate-500 transition hover:bg-rose-50 hover:text-[#ab0000]"
                         >
                           <Trash2 className="h-4 w-4" aria-hidden="true" />
                         </button>
@@ -166,7 +166,7 @@ export function CartDrawer(): ReactElement | null {
                         {item.bundleQty > 1 ? ` · ×${item.bundleQty}` : ""}
                       </p>
 
-                      <div className="mt-2.5 flex items-center justify-between">
+                      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1">
                         <QuantityStepper
                           locale={locale}
                           value={item.quantity}
@@ -179,7 +179,7 @@ export function CartDrawer(): ReactElement | null {
                           onChange={(next) => updateItemQuantity(item.skuId, item.bundleQty, next)}
                         />
 
-                        <div className="text-right tabular-nums">
+                        <div className="ml-auto text-right tabular-nums">
                           {quoted ? (
                             <span className="text-sm font-bold text-[#0f2140]">
                               {formatMinorAmount(quoted.line_total_minor, quoted.currency, locale)}

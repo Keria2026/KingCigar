@@ -55,17 +55,17 @@ export function QuickViewModal({
 
   return (
     <Modal open={open} label={product.title} onClose={onClose}>
-      <div className="kc-modal-surface relative grid w-full max-w-3xl overflow-hidden rounded-2xl border border-[#e5e1d8] bg-white shadow-2xl md:grid-cols-2">
+      <div className="sku-sheet kc-modal-surface relative grid w-full max-w-3xl overflow-hidden rounded-2xl border border-[#e5e1d8] bg-white shadow-2xl md:grid-cols-2">
         <button
           type="button"
           onClick={onClose}
           aria-label="Close modal"
-          className="kc-pressable absolute right-3.5 top-3.5 z-10 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[#e5e1d8] bg-white/95 text-[#0f2140] shadow-xs hover:bg-[#dcba83]"
+          className="kc-pressable absolute right-3.5 top-3.5 z-10 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-[#e5e1d8] bg-white/95 text-[#0f2140] shadow-xs hover:bg-[#dcba83]"
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
 
-        <div className="flex items-center justify-center bg-[#f8f7f4] p-6">
+        <div className="sku-sheet-photo flex items-center justify-center bg-[#f8f7f4] p-6">
           <MediaImage
             width={320}
             height={320}
@@ -77,7 +77,7 @@ export function QuickViewModal({
           />
         </div>
 
-        <div className="flex flex-col justify-between p-6">
+        <div className="sku-sheet-copy flex min-w-0 flex-col justify-between wrap-anywhere p-6">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-[#7c6131]">
               {product.brand} · {product.origin_label}
@@ -93,6 +93,13 @@ export function QuickViewModal({
               <span>
                 {[
                   product.vitola,
+                  product.ring_gauge > 0 ? `RG ${product.ring_gauge}` : "",
+                  product.aficionado_score > 0
+                    ? `${copy.card.aficionadoShort} ${product.aficionado_score}`
+                    : "",
+                  product.journal_score > 0
+                    ? `${copy.card.journalShort} ${product.journal_score}`
+                    : "",
                   product.length_mm > 0 && product.diameter_tenths_mm > 0
                     ? `${product.length_mm}mm × ${formatTenths(product.diameter_tenths_mm)}mm`
                     : "",
@@ -102,7 +109,7 @@ export function QuickViewModal({
               </span>
             </div>
 
-            <div className="mt-4 flex items-baseline gap-2.5 tabular-nums">
+            <div className="mt-4 flex flex-wrap items-baseline gap-2.5 tabular-nums">
               <span className="text-xl font-bold text-[#0f2140]">
                 {formatMinorAmount(priceMinor, displayCurrency, locale)}
               </span>
@@ -121,14 +128,16 @@ export function QuickViewModal({
                   <Skeleton className="h-9 w-28 rounded-lg" />
                 </div>
               </div>
-            ) : activeSku ? (
+            ) : (
               <p className="mt-4 text-sm">
-                {activeSku.packaging_label} · {activeSku.sku_code}
+                {[activeSku?.packaging_label || product.packaging_label, activeSku?.sku_code]
+                  .filter(Boolean)
+                  .join(" · ")}
               </p>
-            ) : null}
+            )}
           </div>
 
-          <div className="mt-6 flex flex-col gap-2">
+          <div className="sku-sheet-actions mt-6 flex flex-col gap-2">
             <Button
               disabled={
                 remainingQuantity(

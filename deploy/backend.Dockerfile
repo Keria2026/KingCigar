@@ -3,7 +3,7 @@ WORKDIR /src
 COPY backend/go.mod backend/go.sum ./
 RUN go mod download
 COPY backend/ ./
-RUN CGO_ENABLED=0 go build -p 2 -trimpath -o /out/ ./cmd/api ./cmd/worker
+RUN CGO_ENABLED=0 go build -p 2 -trimpath -ldflags="-s -w" -o /out/ ./cmd/api ./cmd/worker
 RUN curl -fsSL --retry 3 https://github.com/pressly/goose/releases/download/v3.30.2/goose_linux_x86_64 -o /out/goose \
     && chmod 0755 /out/goose
 

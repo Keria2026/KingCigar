@@ -78,8 +78,8 @@
           "agent_code": {
             "type": "string"
           },
-          "available_commission_cny_minor": {
-            "description": "Payable commission in CNY fen",
+          "available_commission_hkd_minor": {
+            "description": "Payable commission in HKD cents",
             "format": "int64",
             "type": "integer"
           },
@@ -105,8 +105,8 @@
           "email": {
             "type": "string"
           },
-          "estimated_net_profit_cny_minor": {
-            "description": "Estimated platform net profit in CNY fen",
+          "estimated_net_profit_hkd_minor": {
+            "description": "Estimated platform net profit in HKD cents",
             "format": "int64",
             "type": "integer"
           },
@@ -118,13 +118,13 @@
             "format": "int64",
             "type": "integer"
           },
-          "paid_commission_cny_minor": {
-            "description": "Paid direct + team commissions in CNY fen",
+          "paid_commission_hkd_minor": {
+            "description": "Paid direct + team commissions in HKD cents",
             "format": "int64",
             "type": "integer"
           },
-          "paid_cost_cny_minor": {
-            "description": "Paid direct + team SKU cost in CNY fen",
+          "paid_cost_hkd_minor": {
+            "description": "Paid direct + team SKU cost in HKD cents",
             "format": "int64",
             "type": "integer"
           },
@@ -132,13 +132,13 @@
             "format": "int64",
             "type": "integer"
           },
-          "paid_sales_cny_minor": {
-            "description": "Paid direct + team sales volume in CNY fen",
+          "paid_sales_hkd_minor": {
+            "description": "Paid direct + team sales volume in HKD cents",
             "format": "int64",
             "type": "integer"
           },
-          "paid_shipping_cny_minor": {
-            "description": "Paid direct + team shipping fees in CNY fen",
+          "paid_shipping_hkd_minor": {
+            "description": "Paid direct + team shipping fees in HKD cents",
             "format": "int64",
             "type": "integer"
           },
@@ -155,16 +155,16 @@
           "payout_account": {
             "type": "string"
           },
-          "pending_commission_cny_minor": {
-            "description": "Pending commission in CNY fen",
+          "pending_commission_hkd_minor": {
+            "description": "Pending commission in HKD cents",
             "format": "int64",
             "type": "integer"
           },
           "phone": {
             "type": "string"
           },
-          "settled_commission_cny_minor": {
-            "description": "Settled commission in CNY fen",
+          "settled_commission_hkd_minor": {
+            "description": "Settled commission in HKD cents",
             "format": "int64",
             "type": "integer"
           },
@@ -179,8 +179,8 @@
             "format": "int64",
             "type": "integer"
           },
-          "total_commission_cny_minor": {
-            "description": "Amount in CNY fen",
+          "total_commission_hkd_minor": {
+            "description": "Amount in HKD cents",
             "format": "int64",
             "type": "integer"
           },
@@ -206,16 +206,16 @@
           "direct_orders_count",
           "team_orders_count",
           "paid_orders_count",
-          "paid_sales_cny_minor",
-          "paid_shipping_cny_minor",
-          "paid_cost_cny_minor",
-          "paid_commission_cny_minor",
-          "estimated_net_profit_cny_minor",
+          "paid_sales_hkd_minor",
+          "paid_shipping_hkd_minor",
+          "paid_cost_hkd_minor",
+          "paid_commission_hkd_minor",
+          "estimated_net_profit_hkd_minor",
           "total_commission_chf_cents",
-          "total_commission_cny_minor",
-          "pending_commission_cny_minor",
-          "available_commission_cny_minor",
-          "settled_commission_cny_minor",
+          "total_commission_hkd_minor",
+          "pending_commission_hkd_minor",
+          "available_commission_hkd_minor",
+          "settled_commission_hkd_minor",
           "created_at"
         ],
         "type": "object"
@@ -223,15 +223,15 @@
       "AgentProfitSummary": {
         "additionalProperties": false,
         "properties": {
-          "agent_available_commission_cny_minor": {
+          "agent_available_commission_hkd_minor": {
             "format": "int64",
             "type": "integer"
           },
-          "agent_pending_commission_cny_minor": {
+          "agent_pending_commission_hkd_minor": {
             "format": "int64",
             "type": "integer"
           },
-          "agent_settled_commission_cny_minor": {
+          "agent_settled_commission_hkd_minor": {
             "format": "int64",
             "type": "integer"
           },
@@ -239,23 +239,23 @@
             "format": "int64",
             "type": "integer"
           },
-          "paid_cost_cny_minor": {
+          "paid_cost_hkd_minor": {
             "format": "int64",
             "type": "integer"
           },
-          "paid_direct_commission_cny_minor": {
+          "paid_direct_commission_hkd_minor": {
             "format": "int64",
             "type": "integer"
           },
-          "paid_gross_profit_cny_minor": {
+          "paid_gross_profit_hkd_minor": {
             "format": "int64",
             "type": "integer"
           },
-          "paid_merchandise_cny_minor": {
+          "paid_merchandise_hkd_minor": {
             "format": "int64",
             "type": "integer"
           },
-          "paid_net_profit_cny_minor": {
+          "paid_net_profit_hkd_minor": {
             "format": "int64",
             "type": "integer"
           },
@@ -263,19 +263,19 @@
             "format": "int64",
             "type": "integer"
           },
-          "paid_override_commission_cny_minor": {
+          "paid_override_commission_hkd_minor": {
             "format": "int64",
             "type": "integer"
           },
-          "paid_sales_cny_minor": {
+          "paid_sales_hkd_minor": {
             "format": "int64",
             "type": "integer"
           },
-          "paid_shipping_cny_minor": {
+          "paid_shipping_hkd_minor": {
             "format": "int64",
             "type": "integer"
           },
-          "paid_total_commission_cny_minor": {
+          "paid_total_commission_hkd_minor": {
             "format": "int64",
             "type": "integer"
           },
@@ -287,19 +287,19 @@
         "required": [
           "total_orders_count",
           "paid_orders_count",
-          "paid_sales_cny_minor",
-          "paid_shipping_cny_minor",
-          "paid_merchandise_cny_minor",
-          "paid_cost_cny_minor",
-          "paid_gross_profit_cny_minor",
-          "paid_direct_commission_cny_minor",
-          "paid_override_commission_cny_minor",
-          "paid_total_commission_cny_minor",
-          "paid_net_profit_cny_minor",
+          "paid_sales_hkd_minor",
+          "paid_shipping_hkd_minor",
+          "paid_merchandise_hkd_minor",
+          "paid_cost_hkd_minor",
+          "paid_gross_profit_hkd_minor",
+          "paid_direct_commission_hkd_minor",
+          "paid_override_commission_hkd_minor",
+          "paid_total_commission_hkd_minor",
+          "paid_net_profit_hkd_minor",
           "net_margin_bps",
-          "agent_pending_commission_cny_minor",
-          "agent_available_commission_cny_minor",
-          "agent_settled_commission_cny_minor"
+          "agent_pending_commission_hkd_minor",
+          "agent_available_commission_hkd_minor",
+          "agent_settled_commission_hkd_minor"
         ],
         "type": "object"
       },
@@ -345,7 +345,7 @@
       "AgentReportOrderItem": {
         "additionalProperties": false,
         "properties": {
-          "agent_commission_cny_minor": {
+          "agent_commission_hkd_minor": {
             "format": "int64",
             "type": "integer"
           },
@@ -367,7 +367,7 @@
             "format": "int64",
             "type": "integer"
           },
-          "cost_cny_minor": {
+          "cost_hkd_minor": {
             "format": "int64",
             "type": "integer"
           },
@@ -381,7 +381,7 @@
           "customer_name": {
             "type": "string"
           },
-          "direct_commission_cny_minor": {
+          "direct_commission_hkd_minor": {
             "format": "int64",
             "type": "integer"
           },
@@ -392,7 +392,7 @@
           "display_currency": {
             "type": "string"
           },
-          "gross_profit_cny_minor": {
+          "gross_profit_hkd_minor": {
             "format": "int64",
             "type": "integer"
           },
@@ -406,18 +406,18 @@
           "items_summary": {
             "type": "string"
           },
-          "merchandise_net_cny_minor": {
+          "merchandise_net_hkd_minor": {
             "format": "int64",
             "type": "integer"
           },
-          "net_profit_cny_minor": {
+          "net_profit_hkd_minor": {
             "format": "int64",
             "type": "integer"
           },
           "order_number": {
             "type": "string"
           },
-          "override_commission_cny_minor": {
+          "override_commission_hkd_minor": {
             "format": "int64",
             "type": "integer"
           },
@@ -425,11 +425,11 @@
             "format": "int64",
             "type": "integer"
           },
-          "settlement_cny_minor": {
+          "settlement_hkd_minor": {
             "format": "int64",
             "type": "integer"
           },
-          "shipping_cny_minor": {
+          "shipping_hkd_minor": {
             "format": "int64",
             "type": "integer"
           },
@@ -442,7 +442,7 @@
           "status": {
             "type": "string"
           },
-          "total_commission_cny_minor": {
+          "total_commission_hkd_minor": {
             "format": "int64",
             "type": "integer"
           },
@@ -463,19 +463,19 @@
           "customer_email",
           "display_currency",
           "total_minor",
-          "settlement_cny_minor",
-          "shipping_cny_minor",
-          "merchandise_net_cny_minor",
+          "settlement_hkd_minor",
+          "shipping_hkd_minor",
+          "merchandise_net_hkd_minor",
           "total_units",
           "items_summary",
-          "cost_cny_minor",
-          "gross_profit_cny_minor",
-          "direct_commission_cny_minor",
+          "cost_hkd_minor",
+          "gross_profit_hkd_minor",
+          "direct_commission_hkd_minor",
           "direct_commission_rate_bps",
-          "override_commission_cny_minor",
+          "override_commission_hkd_minor",
           "override_commission_rate_bps",
-          "total_commission_cny_minor",
-          "net_profit_cny_minor",
+          "total_commission_hkd_minor",
+          "net_profit_hkd_minor",
           "source_agent_code",
           "source_agent_name",
           "is_direct_order",
@@ -483,7 +483,7 @@
           "agent_commission_type",
           "agent_commission_rate_bps",
           "agent_paid_minor",
-          "agent_commission_cny_minor",
+          "agent_commission_hkd_minor",
           "agent_commission_status",
           "created_at"
         ],
@@ -499,7 +499,7 @@
             "format": "int64",
             "type": "integer"
           },
-          "direct_commission_cny_minor": {
+          "direct_commission_hkd_minor": {
             "format": "int64",
             "type": "integer"
           },
@@ -510,7 +510,7 @@
           "display_name": {
             "type": "string"
           },
-          "gross_profit_cny_minor": {
+          "gross_profit_hkd_minor": {
             "format": "int64",
             "type": "integer"
           },
@@ -518,15 +518,15 @@
             "format": "int64",
             "type": "integer"
           },
-          "net_profit_cny_minor": {
+          "net_profit_hkd_minor": {
             "format": "int64",
             "type": "integer"
           },
-          "override_commission_cny_minor": {
+          "override_commission_hkd_minor": {
             "format": "int64",
             "type": "integer"
           },
-          "paid_cost_cny_minor": {
+          "paid_cost_hkd_minor": {
             "format": "int64",
             "type": "integer"
           },
@@ -534,7 +534,7 @@
             "format": "int64",
             "type": "integer"
           },
-          "paid_sales_cny_minor": {
+          "paid_sales_hkd_minor": {
             "format": "int64",
             "type": "integer"
           },
@@ -550,12 +550,12 @@
           "status",
           "direct_orders_count",
           "paid_orders_count",
-          "paid_sales_cny_minor",
-          "paid_cost_cny_minor",
-          "gross_profit_cny_minor",
-          "direct_commission_cny_minor",
-          "override_commission_cny_minor",
-          "net_profit_cny_minor"
+          "paid_sales_hkd_minor",
+          "paid_cost_hkd_minor",
+          "gross_profit_hkd_minor",
+          "direct_commission_hkd_minor",
+          "override_commission_hkd_minor",
+          "net_profit_hkd_minor"
         ],
         "type": "object"
       },
@@ -663,8 +663,8 @@
             "format": "int64",
             "type": "integer"
           },
-          "my_commission_cny_minor": {
-            "description": "Amount in CNY fen",
+          "my_commission_hkd_minor": {
+            "description": "Amount in HKD cents",
             "format": "int64",
             "type": "integer"
           },
@@ -676,8 +676,8 @@
             "description": "Order referral code",
             "type": "string"
           },
-          "settlement_cny_minor": {
-            "description": "Amount in CNY fen",
+          "settlement_hkd_minor": {
+            "description": "Amount in HKD cents",
             "format": "int64",
             "type": "integer"
           },
@@ -721,14 +721,14 @@
           "shipping_city",
           "display_currency",
           "total_minor",
-          "settlement_cny_minor",
+          "settlement_hkd_minor",
           "referral_code",
           "tracking_number",
           "source_agent_code",
           "source_agent_name",
           "is_direct_order",
           "my_commission_chf_cents",
-          "my_commission_cny_minor",
+          "my_commission_hkd_minor",
           "commission_status",
           "commission_type",
           "created_at"
@@ -1224,6 +1224,16 @@
               "$ref": "#/components/schemas/CatalogBrand"
             },
             "type": "array"
+          },
+          "origins": {
+            "description": "Localized active SKU counts by brand origin for the storefront directory",
+            "items": {
+              "$ref": "#/components/schemas/StoreSearchOrigin"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
         "required": [
@@ -1261,8 +1271,8 @@
             "format": "int64",
             "type": "integer"
           },
-          "commission_cny_minor": {
-            "description": "Amount in CNY fen",
+          "commission_hkd_minor": {
+            "description": "Amount in HKD cents",
             "format": "int64",
             "type": "integer"
           },
@@ -1284,7 +1294,7 @@
           "order_number": {
             "type": "string"
           },
-          "paid_cny_minor": {
+          "paid_hkd_minor": {
             "format": "int64",
             "type": "integer"
           },
@@ -1315,8 +1325,8 @@
           "rate_bps",
           "base_amount_chf_cents",
           "commission_chf_cents",
-          "commission_cny_minor",
-          "paid_cny_minor",
+          "commission_hkd_minor",
+          "paid_hkd_minor",
           "status",
           "created_at"
         ],
@@ -1335,7 +1345,7 @@
             "type": "string"
           },
           "amount_minor": {
-            "description": "Actual CNY fen paid",
+            "description": "Actual HKD cents paid",
             "format": "int64",
             "minimum": 1,
             "type": "integer"
@@ -1386,8 +1396,8 @@
             "format": "int64",
             "type": "integer"
           },
-          "commission_cny_minor": {
-            "description": "Amount in CNY fen",
+          "commission_hkd_minor": {
+            "description": "Amount in HKD cents",
             "format": "int64",
             "type": "integer"
           },
@@ -1414,7 +1424,7 @@
             "description": "Order number",
             "type": "string"
           },
-          "paid_cny_minor": {
+          "paid_hkd_minor": {
             "format": "int64",
             "type": "integer"
           },
@@ -1446,8 +1456,8 @@
           "rate_bps",
           "base_amount_chf_cents",
           "commission_chf_cents",
-          "commission_cny_minor",
-          "paid_cny_minor",
+          "commission_hkd_minor",
+          "paid_hkd_minor",
           "status",
           "created_at"
         ],
@@ -1749,7 +1759,7 @@
             "type": "string"
           },
           "currency": {
-            "default": "CNY",
+            "default": "HKD",
             "description": "ISO-4217 currency code",
             "maxLength": 3,
             "minLength": 3,
@@ -2083,8 +2093,8 @@
             "minimum": 0,
             "type": "integer"
           },
-          "base_price_chf_cents": {
-            "description": "Sale price in CHF cents",
+          "base_price_hkd_minor": {
+            "description": "Sale price in HKD cents",
             "format": "int64",
             "minimum": 1,
             "type": "integer"
@@ -2095,14 +2105,14 @@
             "minLength": 1,
             "type": "string"
           },
-          "compare_at_chf_cents": {
-            "description": "Compare-at retail price in CHF cents",
+          "compare_at_hkd_minor": {
+            "description": "Compare-at retail price in HKD cents",
             "format": "int64",
             "minimum": 1,
             "type": "integer"
           },
-          "cost_chf_cents": {
-            "description": "Cost per unit in CHF cents",
+          "cost_hkd_minor": {
+            "description": "Cost per unit in HKD cents",
             "format": "int64",
             "minimum": 0,
             "type": "integer"
@@ -2192,9 +2202,9 @@
           "sticks_count",
           "packaging_label_zh",
           "packaging_label_en",
-          "base_price_chf_cents",
-          "compare_at_chf_cents",
-          "cost_chf_cents",
+          "base_price_hkd_minor",
+          "compare_at_hkd_minor",
+          "cost_hkd_minor",
           "available_stock",
           "image_key",
           "gallery_image_keys",
@@ -2619,8 +2629,8 @@
             "format": "int64",
             "type": "integer"
           },
-          "lifetime_cny_minor": {
-            "description": "Amount in CNY fen",
+          "lifetime_hkd_minor": {
+            "description": "Amount in HKD cents",
             "format": "int64",
             "type": "integer"
           },
@@ -2665,7 +2675,7 @@
           "is_active",
           "orders_count",
           "lifetime_chf_cents",
-          "lifetime_cny_minor",
+          "lifetime_hkd_minor",
           "created_at"
         ],
         "type": "object"
@@ -2832,14 +2842,14 @@
             "description": "Attributed partner referral code",
             "type": "string"
           },
-          "settlement_cny_minor": {
-            "description": "Amount in CNY fen",
-            "format": "int64",
-            "type": "integer"
-          },
           "settlement_currency": {
             "description": "ISO-4217 settlement currency code",
             "type": "string"
+          },
+          "settlement_hkd_minor": {
+            "description": "Amount in HKD cents",
+            "format": "int64",
+            "type": "integer"
           },
           "shipping_address_line1": {
             "description": "Street address",
@@ -2931,7 +2941,7 @@
           "shipping_minor",
           "tax_minor",
           "total_minor",
-          "settlement_cny_minor",
+          "settlement_hkd_minor",
           "free_gift_included",
           "payment_provider",
           "payment_session_url",
@@ -3047,7 +3057,7 @@
             "format": "int32",
             "type": "integer"
           },
-          "min_order_chf_cents": {
+          "min_order_hkd_minor": {
             "format": "int64",
             "type": "integer"
           },
@@ -3072,7 +3082,7 @@
           "title",
           "discount_type",
           "value_int",
-          "min_order_chf_cents",
+          "min_order_hkd_minor",
           "max_uses",
           "used_count",
           "is_automatic",
@@ -3461,6 +3471,7 @@
             "description": "Destination type",
             "enum": [
               "cigar_menu",
+              "origin_menu",
               "brand",
               "link"
             ],
@@ -3495,6 +3506,10 @@
             },
             "maxItems": 24,
             "type": "array"
+          },
+          "origin_menu_configured": {
+            "description": "An operator has chosen whether to include the origin menu",
+            "type": "boolean"
           }
         },
         "required": [
@@ -4866,14 +4881,14 @@
             "description": "Attributed partner referral code",
             "type": "string"
           },
-          "settlement_cny_minor": {
-            "description": "Amount in CNY fen",
-            "format": "int64",
-            "type": "integer"
-          },
           "settlement_currency": {
             "description": "ISO-4217 settlement currency code",
             "type": "string"
+          },
+          "settlement_hkd_minor": {
+            "description": "Amount in HKD cents",
+            "format": "int64",
+            "type": "integer"
           },
           "shipping_address_line1": {
             "description": "Street address",
@@ -4966,7 +4981,7 @@
           "shipping_minor",
           "tax_minor",
           "total_minor",
-          "settlement_cny_minor",
+          "settlement_hkd_minor",
           "free_gift_included",
           "payment_provider",
           "payment_session_url",
@@ -5085,8 +5100,8 @@
             "description": "Assigned payment provider",
             "type": "string"
           },
-          "settlement_cny_minor": {
-            "description": "Amount in CNY fen",
+          "settlement_hkd_minor": {
+            "description": "Amount in HKD cents",
             "format": "int64",
             "type": "integer"
           },
@@ -5137,7 +5152,7 @@
           "shipping_preference",
           "display_currency",
           "total_minor",
-          "settlement_cny_minor",
+          "settlement_hkd_minor",
           "free_gift_included",
           "payment_provider",
           "tracking_carrier",
@@ -5264,8 +5279,8 @@
             "format": "int64",
             "type": "integer"
           },
-          "paid_revenue_cny_minor": {
-            "description": "Amount in CNY fen",
+          "paid_revenue_hkd_minor": {
+            "description": "Amount in HKD cents",
             "format": "int64",
             "type": "integer"
           },
@@ -5290,7 +5305,7 @@
           "total_orders",
           "pending_orders",
           "paid_revenue_chf_cents",
-          "paid_revenue_cny_minor",
+          "paid_revenue_hkd_minor",
           "active_skus",
           "low_stock_skus"
         ],
@@ -5394,8 +5409,8 @@
             "format": "int64",
             "type": "integer"
           },
-          "available_commission_cny_minor": {
-            "description": "Amount in CNY fen",
+          "available_commission_hkd_minor": {
+            "description": "Amount in HKD cents",
             "format": "int64",
             "type": "integer"
           },
@@ -5414,8 +5429,8 @@
             "format": "int64",
             "type": "integer"
           },
-          "pending_commission_cny_minor": {
-            "description": "Amount in CNY fen",
+          "pending_commission_hkd_minor": {
+            "description": "Amount in HKD cents",
             "format": "int64",
             "type": "integer"
           },
@@ -5424,8 +5439,8 @@
             "format": "int64",
             "type": "integer"
           },
-          "settled_commission_cny_minor": {
-            "description": "Amount in CNY fen",
+          "settled_commission_hkd_minor": {
+            "description": "Amount in HKD cents",
             "format": "int64",
             "type": "integer"
           },
@@ -5446,11 +5461,11 @@
           "direct_orders_count",
           "team_orders_count",
           "pending_commission_chf_cents",
-          "pending_commission_cny_minor",
+          "pending_commission_hkd_minor",
           "available_commission_chf_cents",
-          "available_commission_cny_minor",
+          "available_commission_hkd_minor",
           "settled_commission_chf_cents",
-          "settled_commission_cny_minor"
+          "settled_commission_hkd_minor"
         ],
         "type": "object"
       },
@@ -6327,7 +6342,7 @@
             "type": "string"
           },
           "currency": {
-            "default": "CNY",
+            "default": "HKD",
             "description": "ISO-4217 currency",
             "maxLength": 3,
             "minLength": 3,
@@ -6488,8 +6503,8 @@
             "description": "Payment provider identifier",
             "type": "string"
           },
-          "settlement_cny_minor": {
-            "description": "Amount in CNY fen",
+          "settlement_hkd_minor": {
+            "description": "Amount in HKD cents",
             "format": "int64",
             "type": "integer"
           },
@@ -6522,7 +6537,7 @@
           "shipping_preference",
           "display_currency",
           "total_minor",
-          "settlement_cny_minor",
+          "settlement_hkd_minor",
           "free_gift_included",
           "payment_provider",
           "created_at"
@@ -6649,8 +6664,8 @@
           "reason": {
             "type": "string"
           },
-          "refund_cny_minor": {
-            "description": "Refund amount in CNY fen",
+          "refund_hkd_minor": {
+            "description": "Refund amount in HKD cents",
             "format": "int64",
             "type": "integer"
           },
@@ -6681,7 +6696,7 @@
           "reason",
           "status",
           "refund_minor",
-          "refund_cny_minor",
+          "refund_hkd_minor",
           "currency",
           "restock_items",
           "admin_note",
@@ -6938,8 +6953,8 @@
             "format": "int32",
             "type": "integer"
           },
-          "base_price_chf_cents": {
-            "description": "Base single-unit price in CHF cents",
+          "base_price_hkd_minor": {
+            "description": "Base single-unit price in HKD cents",
             "format": "int64",
             "type": "integer"
           },
@@ -6986,7 +7001,7 @@
           "product_title",
           "packaging_label",
           "sticks_count",
-          "base_price_chf_cents",
+          "base_price_hkd_minor",
           "available_stock",
           "low_stock_threshold",
           "is_active"
@@ -7010,18 +7025,18 @@
             "format": "int32",
             "type": "integer"
           },
-          "base_price_chf_cents": {
-            "description": "Sale price in CHF cents",
+          "base_price_hkd_minor": {
+            "description": "Sale price in HKD cents",
             "format": "int64",
             "type": "integer"
           },
-          "compare_at_chf_cents": {
-            "description": "Compare-at retail price in CHF cents",
+          "compare_at_hkd_minor": {
+            "description": "Compare-at retail price in HKD cents",
             "format": "int64",
             "type": "integer"
           },
-          "cost_chf_cents": {
-            "description": "Unit cost in CHF cents",
+          "cost_hkd_minor": {
+            "description": "Unit cost in HKD cents",
             "format": "int64",
             "type": "integer"
           },
@@ -7136,9 +7151,9 @@
           "packaging_label",
           "packaging_label_zh",
           "packaging_label_en",
-          "base_price_chf_cents",
-          "compare_at_chf_cents",
-          "cost_chf_cents",
+          "base_price_hkd_minor",
+          "compare_at_hkd_minor",
+          "cost_hkd_minor",
           "discount_percent",
           "available_stock",
           "low_stock_threshold",
@@ -7146,6 +7161,52 @@
           "is_active",
           "created_at",
           "updated_at"
+        ],
+        "type": "object"
+      },
+      "SKUPriceAmounts": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/SKUPriceAmounts.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "compare_minor": {
+            "format": "int64",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "cost_minor": {
+            "format": "int64",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "currency": {
+            "enum": [
+              "HKD",
+              "USD"
+            ],
+            "type": "string"
+          },
+          "sale_minor": {
+            "format": "int64",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "currency",
+          "sale_minor",
+          "compare_minor",
+          "cost_minor"
         ],
         "type": "object"
       },
@@ -7410,8 +7471,8 @@
             "description": "Public order reference",
             "type": "string"
           },
-          "settlement_cny_minor": {
-            "description": "Order settlement total in CNY fen",
+          "settlement_hkd_minor": {
+            "description": "Order settlement total in HKD cents",
             "format": "int64",
             "type": "integer"
           },
@@ -7434,7 +7495,7 @@
           "customer_phone",
           "display_currency",
           "total_minor",
-          "settlement_cny_minor"
+          "settlement_hkd_minor"
         ],
         "type": "object"
       },
@@ -7508,8 +7569,8 @@
             "format": "int32",
             "type": "integer"
           },
-          "base_price_chf_cents": {
-            "description": "Single-unit base price in CHF cents",
+          "base_price_hkd_minor": {
+            "description": "Single-unit base price in HKD cents",
             "format": "int64",
             "type": "integer"
           },
@@ -7541,7 +7602,7 @@
           "product_title",
           "packaging_label",
           "available_stock",
-          "base_price_chf_cents",
+          "base_price_hkd_minor",
           "is_active"
         ],
         "type": "object"
@@ -7606,6 +7667,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "currency": {
+            "description": "Currency paid on this receipt",
+            "type": "string"
+          },
           "end_day": {
             "type": "string"
           },
@@ -7630,6 +7695,7 @@
           "end_day",
           "paid_day",
           "amount_minor",
+          "currency",
           "entries"
         ],
         "type": "object"
@@ -7932,8 +7998,8 @@
             "format": "int64",
             "type": "integer"
           },
-          "override_earned_cny_minor": {
-            "description": "Amount in CNY fen",
+          "override_earned_hkd_minor": {
+            "description": "Amount in HKD cents",
             "format": "int64",
             "type": "integer"
           },
@@ -7962,7 +8028,7 @@
           "customer_count",
           "orders_count",
           "override_earned_chf_cents",
-          "override_earned_cny_minor",
+          "override_earned_hkd_minor",
           "created_at"
         ],
         "type": "object"
@@ -8504,8 +8570,8 @@
             "minimum": 0,
             "type": "integer"
           },
-          "base_price_chf_cents": {
-            "description": "Updated sale price in CHF cents",
+          "base_price_hkd_minor": {
+            "description": "Updated sale price in HKD cents",
             "format": "int64",
             "minimum": 1,
             "type": "integer"
@@ -8515,14 +8581,14 @@
             "minLength": 1,
             "type": "string"
           },
-          "compare_at_chf_cents": {
-            "description": "Updated compare-at price in CHF cents",
+          "compare_at_hkd_minor": {
+            "description": "Updated compare-at price in HKD cents",
             "format": "int64",
             "minimum": 1,
             "type": "integer"
           },
-          "cost_chf_cents": {
-            "description": "Updated cost in CHF cents",
+          "cost_hkd_minor": {
+            "description": "Updated cost in HKD cents",
             "format": "int64",
             "minimum": 0,
             "type": "integer"
@@ -8662,7 +8728,7 @@
           "discount_type": {
             "enum": [
               "percentage_bps",
-              "fixed_chf_cents",
+              "fixed_hkd_minor",
               "free_shipping"
             ],
             "type": "string"
@@ -8675,8 +8741,10 @@
             "minimum": 0,
             "type": "integer"
           },
-          "min_order_chf_cents": {
+          "min_order_hkd_minor": {
+            "description": "Minimum spend in HKD cents",
             "format": "int64",
+            "maximum": 9007199254740991,
             "minimum": 0,
             "type": "integer"
           },
@@ -8694,7 +8762,9 @@
             "type": "string"
           },
           "value_int": {
+            "description": "HKD cents for fixed discounts, basis points for percentages",
             "format": "int64",
+            "maximum": 9007199254740991,
             "minimum": 0,
             "type": "integer"
           }
@@ -8704,7 +8774,7 @@
           "title",
           "discount_type",
           "value_int",
-          "min_order_chf_cents",
+          "min_order_hkd_minor",
           "max_uses",
           "is_automatic",
           "status"
@@ -9154,6 +9224,18 @@
     "/v1/admin/brands": {
       "get": {
         "operationId": "list-catalog-brands",
+        "parameters": [
+          {
+            "description": "Request the storefront origin directory in this locale",
+            "explode": false,
+            "in": "query",
+            "name": "locale",
+            "schema": {
+              "description": "Request the storefront origin directory in this locale",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -10888,6 +10970,47 @@
         ]
       }
     },
+    "/v1/admin/skus/price-preview": {
+      "post": {
+        "operationId": "preview-admin-sku-prices",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SKUPriceAmounts"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SKUPriceAmounts"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Convert unsaved SKU prices between HKD and USD",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
     "/v1/admin/skus/{id}": {
       "delete": {
         "description": "Deletes an SKU that has no historical order items.",
@@ -12112,6 +12235,18 @@
     "/v1/brands": {
       "get": {
         "operationId": "list-store-brands",
+        "parameters": [
+          {
+            "description": "Request the storefront origin directory in this locale",
+            "explode": false,
+            "in": "query",
+            "name": "locale",
+            "schema": {
+              "description": "Request the storefront origin directory in this locale",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -12684,7 +12819,7 @@
             "in": "query",
             "name": "currency",
             "schema": {
-              "default": "CNY",
+              "default": "HKD",
               "description": "Requested ISO-4217 currency code",
               "type": "string"
             }
@@ -12872,7 +13007,7 @@
             "in": "query",
             "name": "currency",
             "schema": {
-              "default": "CNY",
+              "default": "HKD",
               "description": "Requested ISO-4217 currency code",
               "type": "string"
             }
@@ -13088,7 +13223,7 @@
             "in": "query",
             "name": "currency",
             "schema": {
-              "default": "CNY",
+              "default": "HKD",
               "description": "Requested ISO-4217 currency code",
               "type": "string"
             }

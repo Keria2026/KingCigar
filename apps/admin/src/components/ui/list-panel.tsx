@@ -51,7 +51,7 @@ export function FilterSearch({
         start={<Search aria-hidden="true" />}
         placeholder={placeholder}
         value={value}
-        onChange={(event) => onChange(event.target.value)}
+        onValueChange={onChange}
       />
     </div>
   );

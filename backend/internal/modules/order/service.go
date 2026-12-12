@@ -8,7 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math/big"
+
 	"slices"
 	"strings"
 	"time"
@@ -58,7 +58,7 @@ type CartItemInput struct {
 // CreateOrderInput carries Chinese Haitao shipping info, fulfillment preferences, and cart items to place an order.
 type CreateOrderInput struct {
 	Locale                  string          `json:"locale" default:"zh" doc:"Storefront BCP-47 locale"`
-	Currency                string          `json:"currency" default:"CNY" minLength:"3" maxLength:"3" doc:"ISO-4217 currency code"`
+	Currency                string          `json:"currency" default:"HKD" minLength:"3" maxLength:"3" doc:"ISO-4217 currency code"`
 	CustomerEmail           string          `json:"customer_email" format:"email" doc:"Customer email for order tracking & customs notices"`
 	CustomerName            string          `json:"customer_name" minLength:"2" maxLength:"120" doc:"Recipient full name"`
 	CustomerPhone           string          `json:"customer_phone" minLength:"6" maxLength:"32" doc:"Recipient mobile phone for EMS / SF domestic delivery"`
@@ -117,7 +117,7 @@ type Detail struct {
 	ShippingMinor       int64             `json:"shipping_minor" doc:"Shipping fee in minor units"`
 	TaxMinor            int64             `json:"tax_minor" doc:"Tax amount in minor units"`
 	TotalMinor          int64             `json:"total_minor" doc:"Payable total in minor units"`
-	SettlementCNYMinor  int64             `json:"settlement_cny_minor" doc:"Amount in CNY fen"`
+	SettlementHKDMinor  int64             `json:"settlement_hkd_minor" doc:"Amount in HKD cents"`
 	FreeGiftIncluded    bool              `json:"free_gift_included" doc:"Whether complimentary humidor gift pack is included"`
 	PaymentProvider     string            `json:"payment_provider" doc:"Assigned payment provider"`
 	PaymentSessionURL   string            `json:"payment_session_url" doc:"Hosted payment or order tracking URL"`
@@ -163,7 +163,7 @@ func NewService(
 		scheduler:        scheduler,
 		events:           pub,
 		defaultLocale:    i18n.NormalizeLocale(defaultLocale),
-		defaultCurrency:  normalizeCurrencyCode(defaultCurrency, "CNY"),
+		defaultCurrency:  normalizeCurrencyCode(defaultCurrency, "HKD"),
 		allowDemoConfirm: allowDemoConfirm,
 	}
 }
@@ -462,8 +462,8 @@ func (s *Service) CreateOrder(ctx context.Context, idempotencyKey string, in Cre
 			UnitPriceMinor:    ql.UnitPriceMinor,
 			BundleSavingMinor: ql.BundleSavingMinor,
 			LineTotalMinor:    ql.LineTotalMinor,
-			UnitCostChfCents:  ql.UnitCostCHFCents,
-			LineCostCnyMinor:  costInCNY(ql.UnitCostCHFCents, ql.TotalUnits, insertedOrder.CnyExchangeRatePpm),
+			UnitCostHkdMinor:  ql.UnitCostHKDMinor,
+			LineCostHkdMinor:  ql.UnitCostHKDMinor * int64(ql.TotalUnits),
 		})
 		if itemErr != nil {
 			return Detail{}, fmt.Errorf("insert order item sku %d: %w", ql.SKUID, itemErr)
@@ -794,8 +794,8 @@ func buildQuoteLines(
 			PackagingLabel:    catalog.LocalizePackaging(locale, sku.PackagingLabelZh, sku.PackagingLabelEn),
 			PrimaryImageKey:   sku.PrimaryImageKey,
 			SticksCount:       int(sku.SticksCount),
-			BasePriceCHFCents: sku.BasePriceChfCents,
-			CostCHFCents:      sku.CostChfCents,
+			BasePriceHKDMinor: sku.BasePriceHkdMinor,
+			CostHKDMinor:      sku.CostHkdMinor,
 			BundleQty:         bundleQty,
 			Quantity:          item.Quantity,
 		})
@@ -816,19 +816,6 @@ func buildQuoteLines(
 	})
 
 	return lines, deductions, nil
-}
-
-func costInCNY(unitCostCHFCents int64, totalUnits int, cnyExchangeRatePPM int64) int64 {
-	if unitCostCHFCents <= 0 || totalUnits <= 0 || cnyExchangeRatePPM <= 0 {
-		return 0
-	}
-	numerator := big.NewInt(unitCostCHFCents)
-	numerator.Mul(numerator, big.NewInt(int64(totalUnits)))
-	numerator.Mul(numerator, big.NewInt(cnyExchangeRatePPM))
-	scale := big.NewInt(pricing.PPMScale)
-	half := new(big.Int).Rsh(scale, 1)
-	numerator.Add(numerator, half)
-	return numerator.Quo(numerator, scale).Int64()
 }
 
 func validateCreateInput(in CreateOrderInput) error {
@@ -934,7 +921,7 @@ func MapOrderDetail(ord sqlcgen.Order, items []sqlcgen.OrderItem) Detail {
 		ShippingMinor:       ord.ShippingMinor,
 		TaxMinor:            ord.TaxMinor,
 		TotalMinor:          ord.TotalMinor,
-		SettlementCNYMinor:  ord.SettlementCnyMinor,
+		SettlementHKDMinor:  ord.SettlementHkdMinor,
 		FreeGiftIncluded:    ord.FreeGiftIncluded,
 		PaymentProvider:     ord.PaymentProvider,
 		PaymentSessionURL:   ord.PaymentSessionUrl,

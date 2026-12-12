@@ -130,7 +130,7 @@ func TestGatewayDiagnosticsManualIM(t *testing.T) {
 		ProviderType:        payment.TypeManualIM,
 		Mode:                payment.ModeLive,
 		IsEnabled:           true,
-		SupportedCurrencies: []string{"CNY"},
+		SupportedCurrencies: []string{"HKD"},
 		Config:              map[string]string{"telegram_username": "kingcigar_cs"},
 	}, "fallback")
 

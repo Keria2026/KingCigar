@@ -125,7 +125,7 @@ export function applyFieldEdit(
         if (item.kind !== "link") return current;
         item.href = value;
       } else item.label = localized(item.label);
-      header.navigation = { items, catalog_links_configured: true };
+      header.navigation = { items, catalog_links_configured: true, origin_menu_configured: true };
       break;
     }
     case "section":

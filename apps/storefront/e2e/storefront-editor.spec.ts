@@ -218,6 +218,9 @@ test("edit primary navigation from the storefront preview and publish to desktop
     const menuLabel = preview.locator(
       '[data-editor-region="navigation:cigars"] [data-inline-field="label"]',
     );
+    await preview
+      .locator('[data-editor-region="navigation:origins"] [data-inline-field="label"]')
+      .fill("产地直达");
     await menuLabel.fill("雪茄分类");
     await page.getByRole("button", { name: "主导航入口", exact: true }).click();
     await page.getByRole("button", { name: "模块设置", exact: true }).click();
@@ -274,6 +277,8 @@ test("edit primary navigation from the storefront preview and publish to desktop
     const mobile = buyer.getByRole("navigation", { name: "Mobile navigation" });
     await expect(mobile.locator("[data-editor-region]").first()).toHaveText("品鉴指南");
     await expect(mobile.getByRole("link", { name: "古巴推荐" })).toHaveCount(0);
+    await mobile.getByRole("button", { name: "产地直达" }).click();
+    await expect(mobile.locator('a[href="/zh/shop?origin=CU"]')).toContainText("古巴");
     const menu = mobile.getByRole("button", { name: "雪茄分类" });
     await menu.click();
     await expect(menu).toHaveAttribute("aria-expanded", "true");

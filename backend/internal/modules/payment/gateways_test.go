@@ -40,7 +40,7 @@ func TestGatewayDiagnostics(t *testing.T) {
 		Mode:                payment.ModeSandbox,
 		IsEnabled:           true,
 		CheckoutBaseURL:     "https://intlmapi.alipay.com/gateway.do",
-		SupportedCurrencies: []string{"CNY", "HKD"},
+		SupportedCurrencies: []string{"HKD", "USD"},
 	}, "fallback")
 
 	if !res.OK {
@@ -64,7 +64,7 @@ func TestStripeCheckoutConfirmation(t *testing.T) {
 		{"payment_intent.succeeded", "", true},
 		{"checkout.session.expired", "unpaid", false},
 	} {
-		payload := []byte(fmt.Sprintf(`{"id":"event1","type":"%s","data":{"object":{"metadata":{"order_number":"TEST01"},"amount_received":900,"amount_total":900,"currency":"cny","payment_status":"%s"}}}`, tc.kind, tc.status))
+		payload := []byte(fmt.Sprintf(`{"id":"event1","type":"%s","data":{"object":{"metadata":{"order_number":"TEST01"},"amount_received":900,"amount_total":900,"currency":"hkd","payment_status":"%s"}}}`, tc.kind, tc.status))
 		ts := strconv.FormatInt(time.Now().Unix(), 10)
 		signature := "t=" + ts + ",v1=malformed,v1=" + sign.SignPayload([]byte(ts+"."+string(payload)))
 		event, err := p.VerifyWebhook(signature, payload)
