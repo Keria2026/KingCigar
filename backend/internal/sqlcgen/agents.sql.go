@@ -442,7 +442,7 @@ func (q *Queries) InsertAgentCommission(ctx context.Context, arg InsertAgentComm
 }
 
 const listAdminAgentReportOrders = `-- name: ListAdminAgentReportOrders :many
-SELECT
+SELECT count(*) OVER()::bigint AS matched_count,
     o.id,
     o.order_number,
     o.status,
@@ -487,11 +487,22 @@ LEFT JOIN LATERAL (
     LIMIT 1
 ) my_ac ON TRUE
 WHERE o.agent_id IN (SELECT descendant_id FROM agent_tree WHERE ancestor_id= $1::bigint)
+AND ($2::text='all' OR ($2='direct' AND o.agent_id = $1::bigint) OR ($2='team' AND o.agent_id <> $1::bigint))
+AND ($3::text='' OR o.status = $3::text)
 ORDER BY o.created_at DESC, o.id DESC
-LIMIT 200
+LIMIT $5::int OFFSET $4::int
 `
 
+type ListAdminAgentReportOrdersParams struct {
+	AgentID     int64
+	Scope       string
+	OrderStatus string
+	RowOffset   int32
+	RowLimit    int32
+}
+
 type ListAdminAgentReportOrdersRow struct {
+	MatchedCount               int64
 	ID                         int64
 	OrderNumber                string
 	Status                     string
@@ -521,8 +532,14 @@ type ListAdminAgentReportOrdersRow struct {
 	AgentCommissionStatus      string
 }
 
-func (q *Queries) ListAdminAgentReportOrders(ctx context.Context, agentID int64) ([]ListAdminAgentReportOrdersRow, error) {
-	rows, err := q.db.Query(ctx, listAdminAgentReportOrders, agentID)
+func (q *Queries) ListAdminAgentReportOrders(ctx context.Context, arg ListAdminAgentReportOrdersParams) ([]ListAdminAgentReportOrdersRow, error) {
+	rows, err := q.db.Query(ctx, listAdminAgentReportOrders,
+		arg.AgentID,
+		arg.Scope,
+		arg.OrderStatus,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -531,6 +548,7 @@ func (q *Queries) ListAdminAgentReportOrders(ctx context.Context, agentID int64)
 	for rows.Next() {
 		var i ListAdminAgentReportOrdersRow
 		if err := rows.Scan(
+			&i.MatchedCount,
 			&i.ID,
 			&i.OrderNumber,
 			&i.Status,
@@ -642,7 +660,7 @@ func (q *Queries) ListAdminSubAgentProfitStats(ctx context.Context, parentAgentI
 }
 
 const listAgentCommissions = `-- name: ListAgentCommissions :many
-SELECT
+SELECT count(*) OVER()::bigint AS matched_count,
     ac.id,
     ac.order_id,
     ac.order_number,
@@ -665,16 +683,21 @@ INNER JOIN agents ben ON ben.id = ac.beneficiary_agent_id
 LEFT JOIN agents src ON src.id = ac.source_agent_id
 WHERE ($1::bigint = 0 OR ac.beneficiary_agent_id = $1::bigint)
   AND ($2::text = '' OR ac.status = $2::text)
+  AND ($3::bigint=0 OR ac.id = $3::bigint)
 ORDER BY ac.created_at DESC, ac.id DESC
-LIMIT 200
+LIMIT $5::int OFFSET $4::int
 `
 
 type ListAgentCommissionsParams struct {
 	BeneficiaryAgentID int64
 	Status             string
+	EntryID            int64
+	RowOffset          int32
+	RowLimit           int32
 }
 
 type ListAgentCommissionsRow struct {
+	MatchedCount         int64
 	ID                   int64
 	OrderID              int64
 	OrderNumber          string
@@ -695,7 +718,13 @@ type ListAgentCommissionsRow struct {
 }
 
 func (q *Queries) ListAgentCommissions(ctx context.Context, arg ListAgentCommissionsParams) ([]ListAgentCommissionsRow, error) {
-	rows, err := q.db.Query(ctx, listAgentCommissions, arg.BeneficiaryAgentID, arg.Status)
+	rows, err := q.db.Query(ctx, listAgentCommissions,
+		arg.BeneficiaryAgentID,
+		arg.Status,
+		arg.EntryID,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -704,6 +733,7 @@ func (q *Queries) ListAgentCommissions(ctx context.Context, arg ListAgentCommiss
 	for rows.Next() {
 		var i ListAgentCommissionsRow
 		if err := rows.Scan(
+			&i.MatchedCount,
 			&i.ID,
 			&i.OrderID,
 			&i.OrderNumber,
@@ -757,6 +787,7 @@ SELECT
     COALESCE((SELECT SUM(ROUND(o.shipping_minor::numeric * o.hkd_exchange_rate_ppm / o.exchange_rate_ppm)::bigint)::bigint FROM orders o JOIN agent_tree t ON t.descendant_id=o.agent_id WHERE t.ancestor_id=a.id AND o.status IN ('paid', 'processing', 'shipped', 'delivered')), 0)::bigint AS paid_shipping_hkd_minor,
     COALESCE((SELECT SUM(oi.line_cost_hkd_minor)::bigint FROM order_items oi INNER JOIN orders o ON o.id = oi.order_id JOIN agent_tree t ON t.descendant_id=o.agent_id WHERE t.ancestor_id=a.id AND o.status IN ('paid', 'processing', 'shipped', 'delivered')), 0)::bigint AS paid_cost_hkd_minor,
     COALESCE((SELECT SUM(ac.commission_hkd_minor)::bigint FROM agent_commissions ac INNER JOIN orders o ON o.id = ac.order_id JOIN agent_tree t ON t.descendant_id=o.agent_id WHERE t.ancestor_id=a.id AND o.status IN ('paid', 'processing', 'shipped', 'delivered') AND ac.status <> 'cancelled'), 0)::bigint AS paid_commission_hkd_minor,
+    COALESCE((SELECT SUM(ac.commission_hkd_minor) FROM agent_commissions ac JOIN orders o ON o.id=ac.order_id JOIN agent_tree t ON t.descendant_id=o.agent_id WHERE t.ancestor_id=a.id AND o.status IN ('paid','processing','shipped','delivered') AND ac.status <> 'cancelled' AND ac.commission_type='direct'),0)::bigint AS paid_direct_commission_hkd_minor,
     COALESCE((SELECT SUM(ac.commission_chf_cents)::bigint FROM agent_commissions ac WHERE ac.beneficiary_agent_id = a.id AND ac.status <> 'cancelled'), 0)::bigint AS total_commission_chf_cents,
     COALESCE((SELECT SUM(ac.commission_hkd_minor)::bigint FROM agent_commissions ac WHERE ac.beneficiary_agent_id = a.id AND ac.status <> 'cancelled'), 0)::bigint AS total_commission_hkd_minor,
     COALESCE((SELECT SUM(ac.commission_hkd_minor)::bigint FROM agent_commissions ac WHERE ac.beneficiary_agent_id = a.id AND ac.status = 'pending'), 0)::bigint AS pending_commission_hkd_minor,
@@ -768,34 +799,35 @@ ORDER BY a.level ASC, a.id ASC
 `
 
 type ListAllAgentsRow struct {
-	ID                          int64
-	AgentCode                   string
-	Email                       string
-	DisplayName                 string
-	Phone                       string
-	WechatID                    string
-	Level                       int32
-	ParentAgentID               *int64
-	ParentAgentCode             string
-	ParentAgentName             string
-	DirectCommissionBps         int32
-	Status                      string
-	PayoutAccount               string
-	CreatedAt                   time.Time
-	UpdatedAt                   time.Time
-	CustomerCount               int64
-	DirectOrdersCount           int64
-	TeamOrdersCount             int64
-	PaidOrdersCount             int64
-	PaidSalesHkdMinor           int64
-	PaidShippingHkdMinor        int64
-	PaidCostHkdMinor            int64
-	PaidCommissionHkdMinor      int64
-	TotalCommissionChfCents     int64
-	TotalCommissionHkdMinor     int64
-	PendingCommissionHkdMinor   int64
-	AvailableCommissionHkdMinor int64
-	SettledCommissionHkdMinor   int64
+	ID                           int64
+	AgentCode                    string
+	Email                        string
+	DisplayName                  string
+	Phone                        string
+	WechatID                     string
+	Level                        int32
+	ParentAgentID                *int64
+	ParentAgentCode              string
+	ParentAgentName              string
+	DirectCommissionBps          int32
+	Status                       string
+	PayoutAccount                string
+	CreatedAt                    time.Time
+	UpdatedAt                    time.Time
+	CustomerCount                int64
+	DirectOrdersCount            int64
+	TeamOrdersCount              int64
+	PaidOrdersCount              int64
+	PaidSalesHkdMinor            int64
+	PaidShippingHkdMinor         int64
+	PaidCostHkdMinor             int64
+	PaidCommissionHkdMinor       int64
+	PaidDirectCommissionHkdMinor int64
+	TotalCommissionChfCents      int64
+	TotalCommissionHkdMinor      int64
+	PendingCommissionHkdMinor    int64
+	AvailableCommissionHkdMinor  int64
+	SettledCommissionHkdMinor    int64
 }
 
 func (q *Queries) ListAllAgents(ctx context.Context) ([]ListAllAgentsRow, error) {
@@ -831,6 +863,7 @@ func (q *Queries) ListAllAgents(ctx context.Context) ([]ListAllAgentsRow, error)
 			&i.PaidShippingHkdMinor,
 			&i.PaidCostHkdMinor,
 			&i.PaidCommissionHkdMinor,
+			&i.PaidDirectCommissionHkdMinor,
 			&i.TotalCommissionChfCents,
 			&i.TotalCommissionHkdMinor,
 			&i.PendingCommissionHkdMinor,
@@ -1029,7 +1062,7 @@ func (q *Queries) ListCustomersByAgent(ctx context.Context, agentID *int64) ([]L
 }
 
 const listOrdersByAgentTree = `-- name: ListOrdersByAgentTree :many
-SELECT
+SELECT count(*) OVER()::bigint AS matched_count,
     o.id,
     o.order_number,
     o.status,
@@ -1058,10 +1091,17 @@ LEFT JOIN agent_commissions ac
    AND ac.beneficiary_agent_id = $1
 WHERE o.agent_id IN (SELECT descendant_id FROM agent_tree WHERE ancestor_id= $1)
 ORDER BY o.created_at DESC, o.id DESC
-LIMIT 100
+LIMIT $3::int OFFSET $2::int
 `
 
+type ListOrdersByAgentTreeParams struct {
+	AgentID   *int64
+	RowOffset int32
+	RowLimit  int32
+}
+
 type ListOrdersByAgentTreeRow struct {
+	MatchedCount         int64
 	ID                   int64
 	OrderNumber          string
 	Status               string
@@ -1085,8 +1125,8 @@ type ListOrdersByAgentTreeRow struct {
 	CommissionType       string
 }
 
-func (q *Queries) ListOrdersByAgentTree(ctx context.Context, agentID *int64) ([]ListOrdersByAgentTreeRow, error) {
-	rows, err := q.db.Query(ctx, listOrdersByAgentTree, agentID)
+func (q *Queries) ListOrdersByAgentTree(ctx context.Context, arg ListOrdersByAgentTreeParams) ([]ListOrdersByAgentTreeRow, error) {
+	rows, err := q.db.Query(ctx, listOrdersByAgentTree, arg.AgentID, arg.RowOffset, arg.RowLimit)
 	if err != nil {
 		return nil, err
 	}
@@ -1095,6 +1135,7 @@ func (q *Queries) ListOrdersByAgentTree(ctx context.Context, agentID *int64) ([]
 	for rows.Next() {
 		var i ListOrdersByAgentTreeRow
 		if err := rows.Scan(
+			&i.MatchedCount,
 			&i.ID,
 			&i.OrderNumber,
 			&i.Status,

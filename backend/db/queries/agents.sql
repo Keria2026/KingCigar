@@ -78,6 +78,7 @@ SELECT
     COALESCE((SELECT SUM(ROUND(o.shipping_minor::numeric * o.hkd_exchange_rate_ppm / o.exchange_rate_ppm)::bigint)::bigint FROM orders o JOIN agent_tree t ON t.descendant_id=o.agent_id WHERE t.ancestor_id=a.id AND o.status IN ('paid', 'processing', 'shipped', 'delivered')), 0)::bigint AS paid_shipping_hkd_minor,
     COALESCE((SELECT SUM(oi.line_cost_hkd_minor)::bigint FROM order_items oi INNER JOIN orders o ON o.id = oi.order_id JOIN agent_tree t ON t.descendant_id=o.agent_id WHERE t.ancestor_id=a.id AND o.status IN ('paid', 'processing', 'shipped', 'delivered')), 0)::bigint AS paid_cost_hkd_minor,
     COALESCE((SELECT SUM(ac.commission_hkd_minor)::bigint FROM agent_commissions ac INNER JOIN orders o ON o.id = ac.order_id JOIN agent_tree t ON t.descendant_id=o.agent_id WHERE t.ancestor_id=a.id AND o.status IN ('paid', 'processing', 'shipped', 'delivered') AND ac.status <> 'cancelled'), 0)::bigint AS paid_commission_hkd_minor,
+    COALESCE((SELECT SUM(ac.commission_hkd_minor) FROM agent_commissions ac JOIN orders o ON o.id=ac.order_id JOIN agent_tree t ON t.descendant_id=o.agent_id WHERE t.ancestor_id=a.id AND o.status IN ('paid','processing','shipped','delivered') AND ac.status <> 'cancelled' AND ac.commission_type='direct'),0)::bigint AS paid_direct_commission_hkd_minor,
     COALESCE((SELECT SUM(ac.commission_chf_cents)::bigint FROM agent_commissions ac WHERE ac.beneficiary_agent_id = a.id AND ac.status <> 'cancelled'), 0)::bigint AS total_commission_chf_cents,
     COALESCE((SELECT SUM(ac.commission_hkd_minor)::bigint FROM agent_commissions ac WHERE ac.beneficiary_agent_id = a.id AND ac.status <> 'cancelled'), 0)::bigint AS total_commission_hkd_minor,
     COALESCE((SELECT SUM(ac.commission_hkd_minor)::bigint FROM agent_commissions ac WHERE ac.beneficiary_agent_id = a.id AND ac.status = 'pending'), 0)::bigint AS pending_commission_hkd_minor,
@@ -235,7 +236,7 @@ GROUP BY c.id
 ORDER BY c.created_at DESC;
 
 -- name: ListOrdersByAgentTree :many
-SELECT
+SELECT count(*) OVER()::bigint AS matched_count,
     o.id,
     o.order_number,
     o.status,
@@ -264,10 +265,10 @@ LEFT JOIN agent_commissions ac
    AND ac.beneficiary_agent_id = @agent_id
 WHERE o.agent_id IN (SELECT descendant_id FROM agent_tree WHERE ancestor_id= @agent_id)
 ORDER BY o.created_at DESC, o.id DESC
-LIMIT 100;
+LIMIT @row_limit::int OFFSET @row_offset::int;
 
 -- name: ListAgentCommissions :many
-SELECT
+SELECT count(*) OVER()::bigint AS matched_count,
     ac.id,
     ac.order_id,
     ac.order_number,
@@ -290,8 +291,9 @@ INNER JOIN agents ben ON ben.id = ac.beneficiary_agent_id
 LEFT JOIN agents src ON src.id = ac.source_agent_id
 WHERE (@beneficiary_agent_id::bigint = 0 OR ac.beneficiary_agent_id = @beneficiary_agent_id::bigint)
   AND (@status::text = '' OR ac.status = @status::text)
+  AND (@entry_id::bigint=0 OR ac.id = @entry_id::bigint)
 ORDER BY ac.created_at DESC, ac.id DESC
-LIMIT 200;
+LIMIT @row_limit::int OFFSET @row_offset::int;
 
 -- name: LockSingleCommission :one
 SELECT id,order_number,beneficiary_agent_id,commission_hkd_minor,commission_chf_cents,
@@ -299,7 +301,7 @@ SELECT id,order_number,beneficiary_agent_id,commission_hkd_minor,commission_chf_
 FROM agent_commissions WHERE id = @id AND status='available' AND paid_hkd_minor=0 FOR UPDATE;
 
 -- name: ListAdminAgentReportOrders :many
-SELECT
+SELECT count(*) OVER()::bigint AS matched_count,
     o.id,
     o.order_number,
     o.status,
@@ -344,8 +346,10 @@ LEFT JOIN LATERAL (
     LIMIT 1
 ) my_ac ON TRUE
 WHERE o.agent_id IN (SELECT descendant_id FROM agent_tree WHERE ancestor_id= @agent_id::bigint)
+AND (@scope::text='all' OR (@scope='direct' AND o.agent_id = @agent_id::bigint) OR (@scope='team' AND o.agent_id <> @agent_id::bigint))
+AND (@order_status::text='' OR o.status = @order_status::text)
 ORDER BY o.created_at DESC, o.id DESC
-LIMIT 200;
+LIMIT @row_limit::int OFFSET @row_offset::int;
 
 -- name: ListAdminSubAgentProfitStats :many
 SELECT

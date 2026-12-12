@@ -141,7 +141,7 @@ func TestAgentOrderProfitReportAndRolesLifecycle(t *testing.T) {
 	if err = partners.SetChildRate(ctx, l2.ID, l3.ID, 300); err != nil {
 		t.Fatal(err)
 	}
-	leafReport, err := adminSvc.GetAgentReport(ctx, l3.ID)
+	leafReport, err := adminSvc.GetAgentReport(ctx, admin.AgentReportInput{ID: l3.ID, Scope: "all", Limit: 100})
 	if err != nil {
 		t.Fatalf("GetAgentReport L2: %v", err)
 	}
@@ -167,7 +167,7 @@ func TestAgentOrderProfitReportAndRolesLifecycle(t *testing.T) {
 		t.Fatalf("expected L2 order to be direct & commission available, got %+v", ordReport)
 	}
 
-	l1Report, err := adminSvc.GetAgentReport(ctx, l1.ID)
+	l1Report, err := adminSvc.GetAgentReport(ctx, admin.AgentReportInput{ID: l1.ID, Scope: "all", Limit: 100})
 	if err != nil {
 		t.Fatalf("GetAgentReport L1: %v", err)
 	}
@@ -191,7 +191,7 @@ func TestAgentOrderProfitReportAndRolesLifecycle(t *testing.T) {
 	}{
 		{l3.ID, 200, budget(200)}, {l2.ID, 300, budget(500) - budget(200)}, {l1.ID, 1500, budget(2000) - budget(500)},
 	} {
-		entries, listErr := partners.ListCommissions(ctx, want.id)
+		entries, _, listErr := partners.ListCommissions(ctx, want.id, 100, 0)
 		if listErr != nil || len(entries) != 1 || entries[0].CommissionHKDMinor != want.amount || entries[0].RateBPS != want.rate || entries[0].Status != "available" {
 			t.Fatalf("unexpected payout for %d: %+v %v", want.id, entries, listErr)
 		}

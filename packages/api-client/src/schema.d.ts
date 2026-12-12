@@ -1378,6 +1378,8 @@ export interface components {
              */
             paid_cost_hkd_minor: number;
             /** Format: int64 */
+            paid_direct_commission_hkd_minor: number;
+            /** Format: int64 */
             paid_orders_count: number;
             /**
              * Format: int64
@@ -1457,6 +1459,8 @@ export interface components {
              */
             readonly $schema?: string;
             agent: components["schemas"]["AgentItem"];
+            /** Format: int64 */
+            matched_count: number;
             orders: components["schemas"]["AgentReportOrderItem"][];
             sub_agents: components["schemas"]["AgentSubPartnerSummary"][];
             summary: components["schemas"]["AgentProfitSummary"];
@@ -2044,6 +2048,8 @@ export interface components {
             readonly $schema?: string;
             /** @description Agent commission ledger */
             commissions: components["schemas"]["CommissionRow"][];
+            /** Format: int64 */
+            matched_count: number;
         };
         CompleteInput: {
             /**
@@ -3186,6 +3192,8 @@ export interface components {
              */
             readonly $schema?: string;
             commissions: components["schemas"]["CommissionItem"][];
+            /** Format: int64 */
+            matched_count: number;
         };
         ListCustomersResponseBody: {
             /**
@@ -3698,6 +3706,8 @@ export interface components {
              * @example https://example.com/schemas/OrdersResponseBody.json
              */
             readonly $schema?: string;
+            /** Format: int64 */
+            matched_count: number;
             /** @description Direct and downstream team orders */
             orders: components["schemas"]["AttributedOrder"][];
         };
@@ -5613,7 +5623,12 @@ export interface operations {
     };
     "get-admin-agent-report": {
         parameters: {
-            query?: never;
+            query?: {
+                scope?: "all" | "direct" | "team";
+                status?: string;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 id: number;
@@ -5907,6 +5922,8 @@ export interface operations {
     "list-admin-commissions": {
         parameters: {
             query?: {
+                limit?: number;
+                offset?: number;
                 agent_id?: number;
                 status?: string;
             };
@@ -7545,9 +7562,11 @@ export interface operations {
     };
     "list-agent-commissions": {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
             header: {
-                /** @description Partner Bearer JWT */
                 Authorization: string;
             };
             path?: never;
@@ -7609,9 +7628,11 @@ export interface operations {
     };
     "list-agent-orders": {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
             header: {
-                /** @description Partner Bearer JWT */
                 Authorization: string;
             };
             path?: never;

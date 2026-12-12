@@ -19,34 +19,35 @@ import (
 
 // AgentItem describes a hierarchical partner agent in the super-admin console.
 type AgentItem struct {
-	ID                          int64     `json:"id"`
-	AgentCode                   string    `json:"agent_code"`
-	Email                       string    `json:"email"`
-	DisplayName                 string    `json:"display_name"`
-	Phone                       string    `json:"phone"`
-	WechatID                    string    `json:"wechat_id"`
-	Level                       int       `json:"level"`
-	ParentAgentID               int64     `json:"parent_agent_id"`
-	ParentAgentCode             string    `json:"parent_agent_code"`
-	ParentAgentName             string    `json:"parent_agent_name"`
-	DirectCommissionBPS         int       `json:"direct_commission_bps"`
-	Status                      string    `json:"status"`
-	PayoutAccount               string    `json:"payout_account"`
-	CustomerCount               int64     `json:"customer_count"`
-	DirectOrdersCount           int64     `json:"direct_orders_count"`
-	TeamOrdersCount             int64     `json:"team_orders_count"`
-	PaidOrdersCount             int64     `json:"paid_orders_count"`
-	PaidSalesHKDMinor           int64     `json:"paid_sales_hkd_minor" doc:"Paid direct + team sales volume in HKD cents"`
-	PaidShippingHKDMinor        int64     `json:"paid_shipping_hkd_minor" doc:"Paid direct + team shipping fees in HKD cents"`
-	PaidCostHKDMinor            int64     `json:"paid_cost_hkd_minor" doc:"Paid direct + team SKU cost in HKD cents"`
-	PaidCommissionHKDMinor      int64     `json:"paid_commission_hkd_minor" doc:"Paid direct + team commissions in HKD cents"`
-	EstimatedNetProfitHKDMinor  int64     `json:"estimated_net_profit_hkd_minor" doc:"Estimated platform net profit in HKD cents"`
-	TotalCommissionCHFCents     int64     `json:"total_commission_chf_cents"`
-	TotalCommissionHKDMinor     int64     `json:"total_commission_hkd_minor" doc:"Amount in HKD cents"`
-	PendingCommissionHKDMinor   int64     `json:"pending_commission_hkd_minor" doc:"Pending commission in HKD cents"`
-	AvailableCommissionHKDMinor int64     `json:"available_commission_hkd_minor" doc:"Payable commission in HKD cents"`
-	SettledCommissionHKDMinor   int64     `json:"settled_commission_hkd_minor" doc:"Settled commission in HKD cents"`
-	CreatedAt                   time.Time `json:"created_at"`
+	ID                           int64     `json:"id"`
+	AgentCode                    string    `json:"agent_code"`
+	Email                        string    `json:"email"`
+	DisplayName                  string    `json:"display_name"`
+	Phone                        string    `json:"phone"`
+	WechatID                     string    `json:"wechat_id"`
+	Level                        int       `json:"level"`
+	ParentAgentID                int64     `json:"parent_agent_id"`
+	ParentAgentCode              string    `json:"parent_agent_code"`
+	ParentAgentName              string    `json:"parent_agent_name"`
+	DirectCommissionBPS          int       `json:"direct_commission_bps"`
+	Status                       string    `json:"status"`
+	PayoutAccount                string    `json:"payout_account"`
+	CustomerCount                int64     `json:"customer_count"`
+	DirectOrdersCount            int64     `json:"direct_orders_count"`
+	TeamOrdersCount              int64     `json:"team_orders_count"`
+	PaidOrdersCount              int64     `json:"paid_orders_count"`
+	PaidSalesHKDMinor            int64     `json:"paid_sales_hkd_minor" doc:"Paid direct + team sales volume in HKD cents"`
+	PaidShippingHKDMinor         int64     `json:"paid_shipping_hkd_minor" doc:"Paid direct + team shipping fees in HKD cents"`
+	PaidCostHKDMinor             int64     `json:"paid_cost_hkd_minor" doc:"Paid direct + team SKU cost in HKD cents"`
+	PaidDirectCommissionHKDMinor int64     `json:"paid_direct_commission_hkd_minor"`
+	PaidCommissionHKDMinor       int64     `json:"paid_commission_hkd_minor" doc:"Paid direct + team commissions in HKD cents"`
+	EstimatedNetProfitHKDMinor   int64     `json:"estimated_net_profit_hkd_minor" doc:"Estimated platform net profit in HKD cents"`
+	TotalCommissionCHFCents      int64     `json:"total_commission_chf_cents"`
+	TotalCommissionHKDMinor      int64     `json:"total_commission_hkd_minor" doc:"Amount in HKD cents"`
+	PendingCommissionHKDMinor    int64     `json:"pending_commission_hkd_minor" doc:"Pending commission in HKD cents"`
+	AvailableCommissionHKDMinor  int64     `json:"available_commission_hkd_minor" doc:"Payable commission in HKD cents"`
+	SettledCommissionHKDMinor    int64     `json:"settled_commission_hkd_minor" doc:"Settled commission in HKD cents"`
+	CreatedAt                    time.Time `json:"created_at"`
 }
 
 // AgentProfitSummary aggregates exact integer HKD revenue, cost, gross profit, commission splits, and net profit for one agent.
@@ -121,10 +122,11 @@ type AgentReportOrderItem struct {
 
 // AgentReport bundles agent profile metrics, profit/commission KPIs, sub-partner rollups, and order-level financials.
 type AgentReport struct {
-	Agent     AgentItem                `json:"agent"`
-	Summary   AgentProfitSummary       `json:"summary"`
-	SubAgents []AgentSubPartnerSummary `json:"sub_agents" nullable:"false"`
-	Orders    []AgentReportOrderItem   `json:"orders" nullable:"false"`
+	MatchedCount int64                    `json:"matched_count"`
+	Agent        AgentItem                `json:"agent"`
+	Summary      AgentProfitSummary       `json:"summary"`
+	SubAgents    []AgentSubPartnerSummary `json:"sub_agents" nullable:"false"`
+	Orders       []AgentReportOrderItem   `json:"orders" nullable:"false"`
 }
 
 // CreateAdminAgentInput lets super-admin create either a Level-1 master agent or direct sub-agent.
@@ -190,27 +192,27 @@ func (s *Service) ListAgents(ctx context.Context) ([]AgentItem, error) {
 		merchandiseNet := max(r.PaidSalesHkdMinor-r.PaidShippingHkdMinor, 0)
 		estNetProfit := merchandiseNet - r.PaidCostHkdMinor - r.PaidCommissionHkdMinor
 		out = append(out, AgentItem{
-			ID:                          r.ID,
-			AgentCode:                   r.AgentCode,
-			Email:                       r.Email,
-			DisplayName:                 r.DisplayName,
-			Phone:                       r.Phone,
-			WechatID:                    r.WechatID,
-			Level:                       int(r.Level),
-			ParentAgentID:               parentID,
-			ParentAgentCode:             r.ParentAgentCode,
-			ParentAgentName:             r.ParentAgentName,
-			DirectCommissionBPS:         int(r.DirectCommissionBps),
-			Status:                      r.Status,
-			PayoutAccount:               r.PayoutAccount,
-			CustomerCount:               r.CustomerCount,
-			DirectOrdersCount:           r.DirectOrdersCount,
-			TeamOrdersCount:             r.TeamOrdersCount,
-			PaidOrdersCount:             r.PaidOrdersCount,
-			PaidSalesHKDMinor:           r.PaidSalesHkdMinor,
-			PaidShippingHKDMinor:        r.PaidShippingHkdMinor,
-			PaidCostHKDMinor:            r.PaidCostHkdMinor,
-			PaidCommissionHKDMinor:      r.PaidCommissionHkdMinor,
+			ID:                     r.ID,
+			AgentCode:              r.AgentCode,
+			Email:                  r.Email,
+			DisplayName:            r.DisplayName,
+			Phone:                  r.Phone,
+			WechatID:               r.WechatID,
+			Level:                  int(r.Level),
+			ParentAgentID:          parentID,
+			ParentAgentCode:        r.ParentAgentCode,
+			ParentAgentName:        r.ParentAgentName,
+			DirectCommissionBPS:    int(r.DirectCommissionBps),
+			Status:                 r.Status,
+			PayoutAccount:          r.PayoutAccount,
+			CustomerCount:          r.CustomerCount,
+			DirectOrdersCount:      r.DirectOrdersCount,
+			TeamOrdersCount:        r.TeamOrdersCount,
+			PaidOrdersCount:        r.PaidOrdersCount,
+			PaidSalesHKDMinor:      r.PaidSalesHkdMinor,
+			PaidShippingHKDMinor:   r.PaidShippingHkdMinor,
+			PaidCostHKDMinor:       r.PaidCostHkdMinor,
+			PaidCommissionHKDMinor: r.PaidCommissionHkdMinor, PaidDirectCommissionHKDMinor: r.PaidDirectCommissionHkdMinor,
 			EstimatedNetProfitHKDMinor:  estNetProfit,
 			TotalCommissionCHFCents:     r.TotalCommissionChfCents,
 			TotalCommissionHKDMinor:     r.TotalCommissionHkdMinor,
@@ -224,7 +226,8 @@ func (s *Service) ListAgents(ctx context.Context) ([]AgentItem, error) {
 }
 
 // GetAgentReport returns order-level revenue, cost, profit, and commission split analytics for a partner agent.
-func (s *Service) GetAgentReport(ctx context.Context, agentID int64) (AgentReport, error) {
+func (s *Service) GetAgentReport(ctx context.Context, in AgentReportInput) (AgentReport, error) {
+	agentID := in.ID
 	if s.pool == nil || agentID <= 0 {
 		return AgentReport{}, ErrNotFound
 	}
@@ -246,7 +249,7 @@ func (s *Service) GetAgentReport(ctx context.Context, agentID int64) (AgentRepor
 	}
 
 	queries := sqlcgen.New(s.pool)
-	orderRows, err := queries.ListAdminAgentReportOrders(ctx, agentID)
+	orderRows, err := queries.ListAdminAgentReportOrders(ctx, sqlcgen.ListAdminAgentReportOrdersParams{AgentID: agentID, Scope: in.Scope, OrderStatus: in.Status, RowLimit: in.Limit, RowOffset: in.Offset})
 	if err != nil {
 		return AgentReport{}, fmt.Errorf("list agent %d report orders: %w", agentID, err)
 	}
@@ -255,8 +258,19 @@ func (s *Service) GetAgentReport(ctx context.Context, agentID int64) (AgentRepor
 		return AgentReport{}, fmt.Errorf("list agent %d sub-agent profit stats: %w", agentID, err)
 	}
 
+	var matched int64
+	if len(orderRows) > 0 {
+		matched = orderRows[0].MatchedCount
+	}
+	merchandise := max(targetAgent.PaidSalesHKDMinor-targetAgent.PaidShippingHKDMinor, 0)
 	summary := AgentProfitSummary{
-		TotalOrdersCount:               int64(len(orderRows)),
+		TotalOrdersCount: targetAgent.DirectOrdersCount + targetAgent.TeamOrdersCount,
+		PaidOrdersCount:  targetAgent.PaidOrdersCount, PaidSalesHKDMinor: targetAgent.PaidSalesHKDMinor,
+		PaidShippingHKDMinor: targetAgent.PaidShippingHKDMinor, PaidMerchandiseHKDMinor: merchandise,
+		PaidCostHKDMinor: targetAgent.PaidCostHKDMinor, PaidGrossProfitHKDMinor: merchandise - targetAgent.PaidCostHKDMinor,
+		PaidTotalCommissionHKDMinor: targetAgent.PaidCommissionHKDMinor, PaidDirectCommissionHKDMinor: targetAgent.PaidDirectCommissionHKDMinor,
+		PaidOverrideCommissionHKDMinor: targetAgent.PaidCommissionHKDMinor - targetAgent.PaidDirectCommissionHKDMinor,
+		PaidNetProfitHKDMinor:          targetAgent.EstimatedNetProfitHKDMinor,
 		AgentPendingCommissionHKDMinor: targetAgent.PendingCommissionHKDMinor,
 		AgentAvailableCommissionHKDMin: targetAgent.AvailableCommissionHKDMinor,
 		AgentSettledCommissionHKDMinor: targetAgent.SettledCommissionHKDMinor,
@@ -267,19 +281,6 @@ func (s *Service) GetAgentReport(ctx context.Context, agentID int64) (AgentRepor
 		merchandiseNet := max(r.SettlementHkdMinor-r.ShippingHkdMinor, 0)
 		grossProfit := merchandiseNet - r.CostHkdMinor
 		netProfit := grossProfit - r.TotalCommissionHkdMinor
-
-		if isPaidOrderStatus(r.Status) {
-			summary.PaidOrdersCount++
-			summary.PaidSalesHKDMinor += r.SettlementHkdMinor
-			summary.PaidShippingHKDMinor += r.ShippingHkdMinor
-			summary.PaidMerchandiseHKDMinor += merchandiseNet
-			summary.PaidCostHKDMinor += r.CostHkdMinor
-			summary.PaidGrossProfitHKDMinor += grossProfit
-			summary.PaidDirectCommissionHKDMinor += r.DirectCommissionHkdMinor
-			summary.PaidOverrideCommissionHKDMinor += r.OverrideCommissionHkdMinor
-			summary.PaidTotalCommissionHKDMinor += r.TotalCommissionHkdMinor
-			summary.PaidNetProfitHKDMinor += netProfit
-		}
 
 		reportOrders = append(reportOrders, AgentReportOrderItem{
 			ID:                         r.ID,
@@ -340,20 +341,12 @@ func (s *Service) GetAgentReport(ctx context.Context, agentID int64) (AgentRepor
 	}
 
 	return AgentReport{
-		Agent:     targetAgent,
-		Summary:   summary,
-		SubAgents: subAgents,
-		Orders:    reportOrders,
+		MatchedCount: matched,
+		Agent:        targetAgent,
+		Summary:      summary,
+		SubAgents:    subAgents,
+		Orders:       reportOrders,
 	}, nil
-}
-
-func isPaidOrderStatus(status string) bool {
-	switch status {
-	case "paid", "processing", "shipped", "delivered":
-		return true
-	default:
-		return false
-	}
 }
 
 // CreateAgent allows the super-admin to create a hierarchical partner account.
@@ -463,17 +456,17 @@ func (s *Service) UpdateAgent(ctx context.Context, agentID int64, in UpdateAdmin
 	return AgentItem{}, ErrNotFound
 }
 
-// ListAllCommissions lists store-wide direct and upstream commissions with status filtering.
-func (s *Service) ListAllCommissions(ctx context.Context, agentID int64, status string) ([]CommissionItem, error) {
+func (s *Service) listCommissions(ctx context.Context, in ListCommissionsInput, entryID int64) ([]CommissionItem, int64, error) {
 	if s.pool == nil {
-		return make([]CommissionItem, 0), nil
+		return []CommissionItem{}, 0, nil
 	}
-	rows, err := sqlcgen.New(s.pool).ListAgentCommissions(ctx, sqlcgen.ListAgentCommissionsParams{
-		BeneficiaryAgentID: agentID,
-		Status:             strings.TrimSpace(status),
-	})
+	rows, err := sqlcgen.New(s.pool).ListAgentCommissions(ctx, sqlcgen.ListAgentCommissionsParams{BeneficiaryAgentID: in.AgentID, Status: strings.TrimSpace(in.Status), EntryID: entryID, RowOffset: in.Offset, RowLimit: in.Limit})
 	if err != nil {
-		return nil, fmt.Errorf("list admin commissions: %w", err)
+		return nil, 0, fmt.Errorf("list admin commissions: %w", err)
+	}
+	var matched int64
+	if len(rows) > 0 {
+		matched = rows[0].MatchedCount
 	}
 	out := make([]CommissionItem, 0, len(rows))
 	for _, r := range rows {
@@ -501,7 +494,7 @@ func (s *Service) ListAllCommissions(ctx context.Context, agentID int64, status 
 			CreatedAt:          r.CreatedAt.UTC(),
 		})
 	}
-	return out, nil
+	return out, matched, nil
 }
 
 // SettleCommission transitions an available commission entry to settled and emits an audit log.
@@ -538,7 +531,10 @@ func (s *Service) SettleCommission(ctx context.Context, commissionID int64) (Com
 	if err := tx.Commit(ctx); err != nil {
 		return CommissionItem{}, fmt.Errorf("commit commission settlement: %w", err)
 	}
-	items, _ := s.ListAllCommissions(ctx, row.BeneficiaryAgentID, "")
+	items, _, err := s.listCommissions(ctx, ListCommissionsInput{AgentID: row.BeneficiaryAgentID, Limit: 1}, row.ID)
+	if err != nil {
+		return CommissionItem{}, err
+	}
 	for _, it := range items {
 		if it.ID == row.ID {
 			return it, nil

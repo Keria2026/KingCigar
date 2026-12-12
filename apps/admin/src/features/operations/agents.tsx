@@ -1,6 +1,6 @@
 import { GlassSlideToConfirm, toast } from "@repo/liquid-glass";
 import { Button, formatMinorAmount } from "@repo/ui";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { BarChart3, Trash2, UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ActionDialog } from "../../components/ui/admin-dialog";
@@ -19,6 +19,7 @@ import { useAdminLang, useAdminSearchTarget, useAdminSession } from "../layout/a
 import { ActionForm, formText, requireSuccess, SelectField, TextField } from "./action-form";
 import { AgentReportDialog } from "./agent-report-dialog";
 import { CommissionSettlementDialog } from "./commission-settlement-dialog";
+import { PageControls } from "./page-controls";
 import { QueryResult } from "./query-result";
 import { WorkspaceTable } from "./table";
 
@@ -57,12 +58,17 @@ export function AgentsPage() {
       return result.data?.agents ?? [];
     },
   });
+  const [ledgerOffset, setLedgerOffset] = useState(0);
+  const limit = 50;
   const ledger = useQuery({
-    queryKey: ["operations", "commissions"],
+    queryKey: ["operations", "commissions", ledgerOffset],
+    placeholderData: keepPreviousData,
     queryFn: async () => {
-      const result = await adminApiClient.GET("/v1/admin/commissions");
+      const result = await adminApiClient.GET("/v1/admin/commissions", {
+        params: { query: { offset: ledgerOffset, limit } },
+      });
       requireSuccess(result);
-      return result.data?.commissions ?? [];
+      return result.data;
     },
   });
 
@@ -366,8 +372,16 @@ export function AgentsPage() {
         <h2 className="text-lg font-semibold text-[#0f2140]">
           {zh ? "佣金结算流水" : "Commission Ledger"}
         </h2>
+        <PageControls
+          label={zh ? "佣金分页" : "Commission pages"}
+          total={ledger.data?.matched_count ?? 0}
+          offset={ledgerOffset}
+          onChange={setLedgerOffset}
+          limit={limit}
+          busy={ledger.isPlaceholderData}
+        />
         <QueryResult query={ledger} skeletonRows={4} skeletonColumns={6}>
-          {(rows) => (
+          {({ commissions: rows }) => (
             <WorkspaceTable
               rows={rows}
               rowKey={(r) => r.id}

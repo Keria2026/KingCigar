@@ -136,6 +136,8 @@ type AgentResponse struct {
 
 // ListCommissionsInput binds optional agent_id and status filters.
 type ListCommissionsInput struct {
+	Limit   int32  `query:"limit" default:"100" minimum:"1" maximum:"200"`
+	Offset  int32  `query:"offset" default:"0" minimum:"0"`
 	AgentID int64  `query:"agent_id" default:"0"`
 	Status  string `query:"status" default:""`
 }
@@ -143,13 +145,23 @@ type ListCommissionsInput struct {
 // ListCommissionsResponse wraps CommissionItem slice.
 type ListCommissionsResponse struct {
 	Body struct {
-		Commissions []CommissionItem `json:"commissions" nullable:"false"`
+		MatchedCount int64            `json:"matched_count"`
+		Commissions  []CommissionItem `json:"commissions" nullable:"false"`
 	}
 }
 
 // CommissionResponse wraps single CommissionItem.
 type CommissionResponse struct {
 	Body CommissionItem
+}
+
+// AgentReportInput filters and pages order lines, independently of full agent KPIs.
+type AgentReportInput struct {
+	ID     int64  `path:"id" minimum:"1"`
+	Scope  string `query:"scope" default:"all" enum:"all,direct,team"`
+	Status string `query:"status" default:"" maxLength:"30"`
+	Limit  int32  `query:"limit" default:"100" minimum:"1" maximum:"200"`
+	Offset int32  `query:"offset" default:"0" minimum:"0"`
 }
 
 // AgentReportResponse wraps AgentReport for order-level profit & commission analytics.
@@ -299,8 +311,8 @@ func (h *Handler) listAgents(ctx context.Context, _ *struct{}) (*ListAgentsRespo
 	return resp, nil
 }
 
-func (h *Handler) getAgentReport(ctx context.Context, in *IDPathInput) (*AgentReportResponse, error) {
-	report, err := h.svc.GetAgentReport(ctx, in.ID)
+func (h *Handler) getAgentReport(ctx context.Context, in *AgentReportInput) (*AgentReportResponse, error) {
+	report, err := h.svc.GetAgentReport(ctx, *in)
 	if err != nil {
 		return nil, h.mapMutationError(ctx, "get agent report failed", err)
 	}
@@ -324,11 +336,12 @@ func (h *Handler) updateAgent(ctx context.Context, in *UpdateAdminAgentHTTPInput
 }
 
 func (h *Handler) listCommissions(ctx context.Context, in *ListCommissionsInput) (*ListCommissionsResponse, error) {
-	items, err := h.svc.ListAllCommissions(ctx, in.AgentID, in.Status)
+	items, count, err := h.svc.listCommissions(ctx, *in, 0)
 	if err != nil {
 		return nil, h.mapMutationError(ctx, "list commissions failed", err)
 	}
 	resp := &ListCommissionsResponse{}
+	resp.Body.MatchedCount = count
 	resp.Body.Commissions = items
 	return resp, nil
 }

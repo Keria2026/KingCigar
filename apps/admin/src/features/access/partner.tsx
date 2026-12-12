@@ -10,6 +10,7 @@ import { PageGuideButton } from "../../components/ui/page-guide";
 import { adminApiClient, STOREFRONT_BASE_URL } from "../../lib/api";
 import { ORDER_STATUS_BADGES, statusLabel } from "../../lib/badges";
 import { ActionForm, requireSuccess } from "../operations/action-form";
+import { PageControls } from "../operations/page-controls";
 import { QueryResult } from "../operations/query-result";
 import { WorkspaceTable } from "../operations/table";
 import {
@@ -57,22 +58,29 @@ function PartnerWorkspace({ token, signOut }: { token: string; signOut: () => vo
       return result.data;
     },
   });
+  const [orderOffset, setOrderOffset] = useState(0);
+  const [ledgerOffset, setLedgerOffset] = useState(0);
+  const limit = 50;
   const orders = useQuery({
-    queryKey: ["partner", token, "orders"],
+    queryKey: ["partner", token, "orders", orderOffset],
     enabled: section === "orders",
     queryFn: async () => {
-      const result = await adminApiClient.GET("/v1/agent/orders", { params });
+      const result = await adminApiClient.GET("/v1/agent/orders", {
+        params: { ...params, query: { limit, offset: orderOffset } },
+      });
       if (!result.data) throw new Error(result.error?.detail ?? "无法加载订单。");
-      return result.data.orders;
+      return result.data;
     },
   });
   const commissions = useQuery({
-    queryKey: ["partner", token, "commissions"],
+    queryKey: ["partner", token, "commissions", ledgerOffset],
     enabled: section === "commissions",
     queryFn: async () => {
-      const result = await adminApiClient.GET("/v1/agent/commissions", { params });
+      const result = await adminApiClient.GET("/v1/agent/commissions", {
+        params: { ...params, query: { limit, offset: ledgerOffset } },
+      });
       if (!result.data) throw new Error(result.error?.detail ?? "无法加载佣金。");
-      return result.data.commissions;
+      return result.data;
     },
   });
   const [historyPages, setHistoryPages] = useState<number[]>([0]);
@@ -265,8 +273,17 @@ function PartnerWorkspace({ token, signOut }: { token: string; signOut: () => vo
 
         <div key={section} className="admin-view">
           {section === "orders" && (
+            <PageControls
+              label="订单分页"
+              offset={orderOffset}
+              onChange={setOrderOffset}
+              limit={limit}
+              total={orders.data?.matched_count ?? 0}
+            />
+          )}
+          {section === "orders" && (
             <QueryResult query={orders}>
-              {(rows) => (
+              {({ orders: rows }) => (
                 <WorkspaceTable
                   rows={rows}
                   rowKey={(r) => r.id}
@@ -357,8 +374,17 @@ function PartnerWorkspace({ token, signOut }: { token: string; signOut: () => vo
             </section>
           )}
           {section === "commissions" && (
+            <PageControls
+              label="佣金分页"
+              offset={ledgerOffset}
+              onChange={setLedgerOffset}
+              limit={limit}
+              total={commissions.data?.matched_count ?? 0}
+            />
+          )}
+          {section === "commissions" && (
             <QueryResult query={commissions}>
-              {(rows) => (
+              {({ commissions: rows }) => (
                 <WorkspaceTable
                   rows={rows}
                   rowKey={(r) => r.id}

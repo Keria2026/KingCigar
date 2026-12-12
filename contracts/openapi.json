@@ -139,6 +139,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "paid_direct_commission_hkd_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
           "paid_orders_count": {
             "format": "int64",
             "type": "integer"
@@ -220,6 +224,7 @@
           "paid_sales_hkd_minor",
           "paid_shipping_hkd_minor",
           "paid_cost_hkd_minor",
+          "paid_direct_commission_hkd_minor",
           "paid_commission_hkd_minor",
           "estimated_net_profit_hkd_minor",
           "total_commission_chf_cents",
@@ -329,6 +334,10 @@
           "agent": {
             "$ref": "#/components/schemas/AgentItem"
           },
+          "matched_count": {
+            "format": "int64",
+            "type": "integer"
+          },
           "orders": {
             "items": {
               "$ref": "#/components/schemas/AgentReportOrderItem"
@@ -346,6 +355,7 @@
           }
         },
         "required": [
+          "matched_count",
           "agent",
           "summary",
           "sub_agents",
@@ -1550,9 +1560,14 @@
               "$ref": "#/components/schemas/CommissionRow"
             },
             "type": "array"
+          },
+          "matched_count": {
+            "format": "int64",
+            "type": "integer"
           }
         },
         "required": [
+          "matched_count",
           "commissions"
         ],
         "type": "object"
@@ -4143,9 +4158,14 @@
               "$ref": "#/components/schemas/CommissionItem"
             },
             "type": "array"
+          },
+          "matched_count": {
+            "format": "int64",
+            "type": "integer"
           }
         },
         "required": [
+          "matched_count",
           "commissions"
         ],
         "type": "object"
@@ -5289,6 +5309,10 @@
             "readOnly": true,
             "type": "string"
           },
+          "matched_count": {
+            "format": "int64",
+            "type": "integer"
+          },
           "orders": {
             "description": "Direct and downstream team orders",
             "items": {
@@ -5298,6 +5322,7 @@
           }
         },
         "required": [
+          "matched_count",
           "orders"
         ],
         "type": "object"
@@ -9163,6 +9188,52 @@
               "minimum": 1,
               "type": "integer"
             }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "scope",
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "direct",
+                "team"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "maxLength": 30,
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 100,
+              "format": "int32",
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -9555,6 +9626,29 @@
       "get": {
         "operationId": "list-admin-commissions",
         "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 100,
+              "format": "int32",
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
           {
             "explode": false,
             "in": "query",
@@ -11943,13 +12037,34 @@
         "operationId": "list-agent-commissions",
         "parameters": [
           {
-            "description": "Partner Bearer JWT",
             "in": "header",
             "name": "Authorization",
             "required": true,
             "schema": {
-              "description": "Partner Bearer JWT",
               "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 100,
+              "format": "int32",
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
             }
           }
         ],
@@ -12029,13 +12144,34 @@
         "operationId": "list-agent-orders",
         "parameters": [
           {
-            "description": "Partner Bearer JWT",
             "in": "header",
             "name": "Authorization",
             "required": true,
             "schema": {
-              "description": "Partner Bearer JWT",
               "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 100,
+              "format": "int32",
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
             }
           }
         ],
