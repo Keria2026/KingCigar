@@ -10,13 +10,23 @@ SELECT coalesce(sum(f.sales),0)::bigint AS sales, coalesce(sum(f.profit),0)::big
        count(*) FILTER (WHERE f.agent_id IS NOT NULL)::bigint AS agent_orders,
        count(DISTINCT f.agent_id)::bigint AS active_agents,
        coalesce(sum(f.sales) FILTER (WHERE f.agent_id IS NOT NULL),0)::bigint AS agent_sales,
-       coalesce(sum(f.commission),0)::bigint AS commission
+       coalesce(sum(f.commission),0)::bigint AS commission,
+       (SELECT coalesce(sum(r.amount_minor),0)::bigint FROM commission_refund_reviews r WHERE r.created_at >= @start_at AND r.created_at < @end_at)::bigint AS refund_opened,
+       (SELECT coalesce(sum(r.amount_minor),0)::bigint FROM commission_refund_actions r WHERE r.created_at >= @start_at AND r.created_at < @end_at AND r.decision='absorb')::bigint AS refund_absorbed,
+       (SELECT coalesce(sum(r.amount_minor),0)::bigint FROM commission_refund_actions r WHERE r.created_at >= @start_at AND r.created_at < @end_at AND r.decision='offset')::bigint AS refund_offset,
+       ((SELECT coalesce(sum(r.amount_minor),0) FROM commission_refund_reviews r WHERE r.created_at < @end_at)
+         -(SELECT coalesce(sum(x.amount_minor),0) FROM commission_refund_actions x WHERE x.created_at < @end_at))::bigint AS refund_pending
 FROM report_paid_orders f WHERE f.created_at >= @start_at AND f.created_at < @end_at;
 
 -- name: ListOperatingTrend :many
+WITH movements AS (
+    SELECT p.created_at,p.sales,p.profit,1 AS orders FROM report_paid_orders p WHERE p.created_at >= @start_at::timestamptz AND p.created_at < @end_at::timestamptz
+    UNION ALL
+    SELECT a.created_at,0::bigint,-a.amount_minor,0 FROM commission_refund_actions a WHERE a.decision='absorb' AND a.created_at >= @start_at AND a.created_at < @end_at
+)
 SELECT floor(extract(epoch FROM (f.created_at - @start_at::timestamptz)) / @bucket_seconds::bigint)::integer AS slot,
-       sum(f.sales)::bigint AS sales, sum(f.profit)::bigint AS profit, count(*)::bigint AS orders
-FROM report_paid_orders f WHERE f.created_at >= @start_at AND f.created_at < @end_at::timestamptz
+       sum(f.sales)::bigint AS sales, sum(f.profit)::bigint AS profit, sum(f.orders)::bigint AS orders
+FROM movements f
 GROUP BY 1 ORDER BY 1;
 
 -- name: ListOperatingAgents :many

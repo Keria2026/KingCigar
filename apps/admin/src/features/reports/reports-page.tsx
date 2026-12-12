@@ -242,6 +242,30 @@ function ReportBody({ r, period, zh }: { r: Report; period: Period; zh: boolean 
         </section>
         <Turnover data={r.turnover} zh={zh} />
       </div>
+      <section className="report-panel">
+        <div className="report-section-head">
+          <h2>{zh ? "退单佣金核对" : "Refunded commissions"}</h2>
+          <span className="report-muted">{zh ? "按核对时间统计" : "By decision date"}</span>
+        </div>
+        <dl className="grid grid-cols-2 gap-4 py-3 sm:grid-cols-4">
+          {[
+            [zh ? "本期新增" : "Opened", money(c.refund_opened)],
+            [zh ? "平台承担" : "Absorbed", money(c.refund_absorbed)],
+            [zh ? "已确认抵扣" : "Offset", money(c.refund_offset)],
+            [zh ? "期末待核对" : "Pending at close", money(c.refund_pending)],
+          ].map(([label, value]) => (
+            <div key={label}>
+              <dt className="text-sm text-slate-600">{label}</dt>
+              <dd className="mt-1 font-semibold text-lg tabular-nums">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="report-foot">
+          {zh
+            ? "新增按退款日期归期。平台承担计入确认当期费用，抵扣冲减代理可结余额。期末待核对含往期未处理金额。"
+            : "New items follow refund dates. Approval of a platform expense reduces profit in that period. Offsets reduce commission payable. Pending includes unresolved prior periods."}
+        </p>
+      </section>
       <details className="report-notes">
         <summary>
           <Info size={15} />
@@ -256,8 +280,8 @@ function ReportBody({ r, period, zh }: { r: Report; period: Period; zh: boolean 
         </p>
         <p>
           {zh
-            ? "销售额含运费，只计已支付、处理中、已发货和已送达订单，排除已退款订单。经营利润按港币结算额扣除运费、下单时商品成本及未取消的各级佣金估算，未扣固定经营费用。"
-            : "Sales include shipping on paid, processing, shipped and delivered orders. Profit deducts shipping, frozen product costs and non-cancelled commissions, before overhead."}
+            ? "销售额含运费，只计已支付、处理中、已发货和已送达订单，排除已退款订单。经营利润按港币结算额扣除运费、下单时商品成本、未取消的各级佣金和本期确认承担的退单佣金估算，未扣固定经营费用。"
+            : "Sales include shipping on paid, processing, shipped and delivered orders. Profit deducts shipping, frozen product costs, non-cancelled commissions and approved refund expenses, before overhead."}
         </p>
         <p>
           {zh

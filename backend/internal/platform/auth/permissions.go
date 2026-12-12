@@ -35,7 +35,7 @@ var adminPermissionCatalog = []PermissionDefinition{
 	{Key: "payments:write", GroupKey: "payments", GroupLabel: "支付渠道", Label: "配置与切换支付网关", Description: "新增/编辑支付渠道、切换默认网关及连接测试"},
 	{Key: "agents:read", GroupKey: "agents", GroupLabel: "代理与佣金核算", Label: "查看代理业绩与订单利润", Description: "查看代理层级、每单成本毛利、提成分配与佣金流水"},
 	{Key: "agents:write", GroupKey: "agents", GroupLabel: "代理与佣金核算", Label: "创建与编辑代理", Description: "新增各级代理及调整佣金比例与账户状态"},
-	{Key: "commissions:settle", GroupKey: "agents", GroupLabel: "代理与佣金核算", Label: "结算代理佣金", Description: "将待结算佣金登记为已结算付款"},
+	{Key: "commissions:settle", GroupKey: "agents", GroupLabel: "代理与佣金核算", Label: "结算代理佣金", Description: "登记佣金付款，确认平台承担或抵扣退单佣金"},
 	{Key: "audit:read", GroupKey: "governance", GroupLabel: "审计与权限治理", Label: "查看操作记录", Description: "查看后台全量操作审计日志"},
 	{Key: "roles:manage", GroupKey: "governance", GroupLabel: "审计与权限治理", Label: "角色与权限管理", Description: "创建、编辑、删除自定义角色及分配操作权限范围"},
 	{Key: "staff:manage", GroupKey: "governance", GroupLabel: "审计与权限治理", Label: "管理员账号管理", Description: "新增员工管理员、分配角色、启停账号与重置密码"},
@@ -47,8 +47,11 @@ type adminRouteKey struct {
 }
 
 var adminRoutePermissions = map[adminRouteKey][]string{
-	{http.MethodGet, "/v1/admin/agents/{id}/settlements"}:  {"agents:read", "commissions:settle"},
-	{http.MethodPost, "/v1/admin/agents/{id}/settlements"}: {"commissions:settle"},
+	{http.MethodGet, "/v1/admin/commission-reviews"}:               {"agents:read", "commissions:settle"},
+	{http.MethodGet, "/v1/admin/commission-reviews/{id}/actions"}:  {"agents:read", "commissions:settle"},
+	{http.MethodPost, "/v1/admin/commission-reviews/{id}/actions"}: {"commissions:settle"},
+	{http.MethodGet, "/v1/admin/agents/{id}/settlements"}:          {"agents:read", "commissions:settle"},
+	{http.MethodPost, "/v1/admin/agents/{id}/settlements"}:         {"commissions:settle"},
 	// Session profile & unified RBAC-scoped command search
 	{http.MethodGet, "/v1/admin/me"}:     {},
 	{http.MethodGet, "/v1/admin/search"}: {},

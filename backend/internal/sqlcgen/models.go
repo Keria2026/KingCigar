@@ -116,6 +116,36 @@ type CheckoutReceipt struct {
 	ExpiresAt time.Time
 }
 
+type CommissionRefundAction struct {
+	ID                 int64
+	CommissionID       int64
+	AgentID            int64
+	RequestKey         uuid.UUID
+	Decision           string
+	AmountMinor        int64
+	Actor              string
+	Note               string
+	OffsetSettlementID *int64
+	CreatedAt          time.Time
+}
+
+type CommissionRefundBalance struct {
+	CommissionID int64
+	AgentID      int64
+	AmountMinor  int64
+	CreatedAt    time.Time
+	Pending      int64
+	Absorbed     int64
+	OffsetAmount int64
+}
+
+type CommissionRefundReview struct {
+	CommissionID int64
+	AgentID      int64
+	AmountMinor  int64
+	CreatedAt    time.Time
+}
+
 type CommissionSettlement struct {
 	ID          int64
 	AgentID     int64

@@ -187,7 +187,7 @@ function PartnerWorkspace({ token, signOut }: { token: string; signOut: () => vo
                     </dd>
                   </div>
                   <div className="rounded-xl border border-[#ece8df] bg-[#faf8f4] p-4">
-                    <dt className="text-xs font-medium text-slate-600">已结算佣金</dt>
+                    <dt className="text-xs font-medium text-slate-600">已结算佣金（含抵扣）</dt>
                     <dd className="mt-1.5 text-2xl font-bold text-emerald-800 tabular-nums">
                       {formatMinorAmount(stats.settled_commission_hkd_minor, "HKD", "zh")}
                     </dd>
@@ -334,7 +334,7 @@ function PartnerWorkspace({ token, signOut }: { token: string; signOut: () => vo
           )}
           {section === "commissions" && (
             <section className="space-y-3">
-              <h2 className="text-lg font-semibold">我的付款记录</h2>
+              <h2 className="text-lg font-semibold">我的结算记录</h2>
               <QueryResult query={history}>
                 {(data) => (
                   <>
@@ -343,9 +343,13 @@ function PartnerWorkspace({ token, signOut }: { token: string; signOut: () => vo
                       rowKey={(r) => r.id}
                       columns={[
                         { label: "结算周期", cell: (r) => `${r.start_day} — ${r.end_day}` },
-                        { label: "付款日", cell: (r) => r.paid_day },
                         {
-                          label: "实付金额",
+                          label: "方式",
+                          cell: (r) => (r.offset_order ? `非现金抵扣 · ${r.offset_order}` : "付款"),
+                        },
+                        { label: "结算日", cell: (r) => r.paid_day },
+                        {
+                          label: "结清金额",
                           align: "right",
                           cell: (r) => formatMinorAmount(r.amount_minor, r.currency, "zh"),
                         },
@@ -412,7 +416,7 @@ function PartnerWorkspace({ token, signOut }: { token: string; signOut: () => vo
                         <span className="font-semibold">
                           {formatMinorAmount(r.commission_hkd_minor, "HKD", "zh")}
                           <small className="block text-slate-600">
-                            已付 {formatMinorAmount(r.paid_hkd_minor, "HKD", "zh")}
+                            已结清（含抵扣） {formatMinorAmount(r.paid_hkd_minor, "HKD", "zh")}
                           </small>
                         </span>
                       ),
@@ -422,7 +426,7 @@ function PartnerWorkspace({ token, signOut }: { token: string; signOut: () => vo
                       cell: (r) => (
                         <Badge className="border-[#e2ddd2] bg-[#faf8f4] text-[#0f2140]">
                           {r.status === "available" && r.paid_hkd_minor > 0
-                            ? "部分已付"
+                            ? "部分结清"
                             : statusLabel(r.status)}
                         </Badge>
                       ),

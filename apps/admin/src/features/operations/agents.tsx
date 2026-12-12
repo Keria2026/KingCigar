@@ -18,6 +18,7 @@ import {
 import { useAdminLang, useAdminSearchTarget, useAdminSession } from "../layout/admin-shell";
 import { ActionForm, formText, requireSuccess, SelectField, TextField } from "./action-form";
 import { AgentReportDialog } from "./agent-report-dialog";
+import { CommissionReviews } from "./commission-reviews";
 import { CommissionSettlementDialog } from "./commission-settlement-dialog";
 import { PageControls } from "./page-controls";
 import { QueryResult } from "./query-result";
@@ -368,6 +369,7 @@ export function AgentsPage() {
         )}
       </QueryResult>
 
+      <CommissionReviews writable={canSettleCommissions} />
       <div className="space-y-3">
         <h2 className="text-lg font-semibold text-[#0f2140]">
           {zh ? "佣金结算流水" : "Commission Ledger"}
@@ -418,7 +420,8 @@ export function AgentsPage() {
                       {formatMinorAmount(r.commission_hkd_minor, "HKD", lang)}
                       {r.paid_hkd_minor > 0 && (
                         <small className="block text-slate-600">
-                          {zh ? "已付" : "Paid"} {formatMinorAmount(r.paid_hkd_minor, "HKD", lang)}
+                          {zh ? "已结清（含抵扣）" : "Cleared incl. offsets"}{" "}
+                          {formatMinorAmount(r.paid_hkd_minor, "HKD", lang)}
                         </small>
                       )}
                     </span>
@@ -430,8 +433,8 @@ export function AgentsPage() {
                     <Badge className="border-[#e2ddd2] bg-[#faf8f4] text-[#0f2140]">
                       {r.status === "available" && r.paid_hkd_minor > 0
                         ? zh
-                          ? "部分已付"
-                          : "Partially paid"
+                          ? "部分结清"
+                          : "Partially cleared"
                         : statusLabel(r.status, lang)}
                     </Badge>
                   ),

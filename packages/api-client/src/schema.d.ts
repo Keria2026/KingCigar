@@ -145,6 +145,41 @@ export interface paths {
         patch: operations["update-admin-channel"];
         trace?: never;
     };
+    "/v1/admin/commission-reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List cleared commissions on refunded orders */
+        get: operations["list-commission-reviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/commission-reviews/{id}/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the resolution history of a refunded commission */
+        get: operations["list-commission-review-actions"];
+        put?: never;
+        /** Absorb a refund expense or offset it against payable commission */
+        post: operations["resolve-commission-review"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/commissions": {
         parameters: {
             query?: never;
@@ -1965,6 +2000,54 @@ export interface components {
             /** Format: date */
             start_day: string;
         };
+        CommissionReview: {
+            /** Format: int64 */
+            absorbed: number;
+            agent_code: string;
+            /** Format: int64 */
+            agent_id: number;
+            /** Format: int64 */
+            amount_minor: number;
+            /** Format: int64 */
+            commission_id: number;
+            /** Format: date-time */
+            created_at: string;
+            display_name: string;
+            /** Format: int64 */
+            offset_amount: number;
+            order_number: string;
+            /** Format: int64 */
+            outstanding: number;
+            /** Format: int64 */
+            pending: number;
+            /** Format: int64 */
+            previously_offset: number;
+        };
+        CommissionReviewAction: {
+            actor: string;
+            /** Format: int64 */
+            amount_minor: number;
+            /** Format: date-time */
+            created_at: string;
+            decision: string;
+            /** Format: int64 */
+            id: number;
+            note: string;
+            /** Format: int64 */
+            settlement_id: number;
+        };
+        CommissionReviewSummary: {
+            /** Format: int64 */
+            absorbed: number;
+            /** Format: int64 */
+            offset_amount: number;
+            /** Format: int64 */
+            open_count: number;
+            /** Format: int64 */
+            pending: number;
+            /** Format: int64 */
+            total: number;
+        };
         CommissionRow: {
             /**
              * Format: int64
@@ -3385,6 +3468,14 @@ export interface components {
             /** Format: int64 */
             profit: number;
             /** Format: int64 */
+            refund_absorbed: number;
+            /** Format: int64 */
+            refund_offset: number;
+            /** Format: int64 */
+            refund_opened: number;
+            /** Format: int64 */
+            refund_pending: number;
+            /** Format: int64 */
             repeat_buyers: number;
             /** Format: int64 */
             sales: number;
@@ -4585,6 +4676,48 @@ export interface components {
              */
             rating: number;
         };
+        ReviewDecision: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ReviewDecision.json
+             */
+            readonly $schema?: string;
+            /** Format: int64 */
+            agent_id: number;
+            /** Format: int64 */
+            amount_minor: number;
+            /** @enum {string} */
+            decision: "absorb" | "offset";
+            /** Format: int64 */
+            expected_outstanding: number;
+            /** Format: int64 */
+            expected_pending: number;
+            note: string;
+            /** Format: uuid */
+            request_key: string;
+        };
+        ReviewHistoryResponseBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ReviewHistoryResponseBody.json
+             */
+            readonly $schema?: string;
+            actions: components["schemas"]["CommissionReviewAction"][];
+            /** Format: int64 */
+            next: number;
+        };
+        ReviewResponseBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ReviewResponseBody.json
+             */
+            readonly $schema?: string;
+            reviews: components["schemas"]["CommissionReview"][];
+            summary: components["schemas"]["CommissionReviewSummary"];
+        };
         RoleItem: {
             /**
              * Format: uri
@@ -4975,6 +5108,8 @@ export interface components {
             entries: number;
             /** Format: int64 */
             id: number;
+            /** @description Refunded order number for a non-cash offset, empty for a payment */
+            offset_order: string;
             paid_day: string;
             start_day: string;
         };
@@ -5906,6 +6041,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SalesChannelItem"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-commission-reviews": {
+        parameters: {
+            query?: {
+                agent_id?: number;
+                include_closed?: boolean;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewResponseBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-commission-review-actions": {
+        parameters: {
+            query?: {
+                before?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewHistoryResponseBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "resolve-commission-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewDecision"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentResponseBody"];
                 };
             };
             /** @description Error */

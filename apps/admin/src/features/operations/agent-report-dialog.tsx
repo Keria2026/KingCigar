@@ -68,7 +68,8 @@ function CommissionBreakdownCell({
           <Badge className="border-[#e2ddd2] bg-[#faf8f4] text-[#0f2140]">
             {zh ? "本代理：" : "Partner: "}
             {fmt(row.agent_commission_hkd_minor)} · {statusLabel(row.agent_commission_status, lang)}
-            {row.agent_paid_minor > 0 && ` · ${zh ? "已付" : "Paid"} ${fmt(row.agent_paid_minor)}`}
+            {row.agent_paid_minor > 0 &&
+              ` · ${zh ? "已结清（含抵扣）" : "Cleared incl. offsets"} ${fmt(row.agent_paid_minor)}`}
           </Badge>
           {row.agent_commission_status === "available" &&
           row.agent_paid_minor === 0 &&
@@ -281,7 +282,8 @@ export function AgentReportDialog({
               </dd>
               <p className="mt-1 text-xs text-slate-600 tabular-nums">
                 {zh ? "待结" : "Due"} {fmt(report.summary.agent_available_commission_hkd_minor)} ·{" "}
-                {zh ? "已结" : "Paid"} {fmt(report.summary.agent_settled_commission_hkd_minor)}
+                {zh ? "已结（含抵扣）" : "Cleared incl. offsets"}{" "}
+                {fmt(report.summary.agent_settled_commission_hkd_minor)}
               </p>
             </div>
 

@@ -189,7 +189,7 @@ test("profit report, individual and partial payments, double submission and shar
   try {
     await login(partner, "/partner", account.email, account.password);
     await partner.getByText("佣金明细", { exact: true }).first().click();
-    await expect(partner.getByText("我的付款记录")).toBeVisible();
+    await expect(partner.getByText("我的结算记录")).toBeVisible();
     await checkPages(partner.locator("main"));
     await expect(partner.locator("main")).toContainText(partial.number);
   } finally {

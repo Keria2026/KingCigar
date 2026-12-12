@@ -140,8 +140,12 @@ func (q *Queries) InsertSettlementItem(ctx context.Context, arg InsertSettlement
 const listSettlementHistory = `-- name: ListSettlementHistory :many
 SELECT b.id,to_char(b.start_day,'YYYY-MM-DD')::text AS start_day,to_char(b.end_day,'YYYY-MM-DD')::text AS end_day,
 to_char(b.paid_day,'YYYY-MM-DD')::text AS paid_day,b.amount_minor,b.currency,
-(SELECT count(*) FROM commission_settlement_items i WHERE i.settlement_id=b.id)::bigint AS entries
-FROM commission_settlements b WHERE b.agent_id = $1 AND ($2::bigint=0 OR b.id < $2)
+(SELECT count(*) FROM commission_settlement_items i WHERE i.settlement_id=b.id)::bigint AS entries,
+coalesce(c.order_number,'')::text AS offset_order
+FROM commission_settlements b
+LEFT JOIN commission_refund_actions r ON r.offset_settlement_id=b.id
+LEFT JOIN agent_commissions c ON c.id=r.commission_id
+WHERE b.agent_id = $1 AND ($2::bigint=0 OR b.id < $2)
 ORDER BY b.id DESC LIMIT 21
 `
 
@@ -158,6 +162,7 @@ type ListSettlementHistoryRow struct {
 	AmountMinor int64
 	Currency    string
 	Entries     int64
+	OffsetOrder string
 }
 
 func (q *Queries) ListSettlementHistory(ctx context.Context, arg ListSettlementHistoryParams) ([]ListSettlementHistoryRow, error) {
@@ -177,6 +182,7 @@ func (q *Queries) ListSettlementHistory(ctx context.Context, arg ListSettlementH
 			&i.AmountMinor,
 			&i.Currency,
 			&i.Entries,
+			&i.OffsetOrder,
 		); err != nil {
 			return nil, err
 		}
@@ -189,7 +195,7 @@ func (q *Queries) ListSettlementHistory(ctx context.Context, arg ListSettlementH
 }
 
 const lockOutstandingCommissions = `-- name: LockOutstandingCommissions :many
-SELECT c.id,(c.commission_hkd_minor-c.paid_hkd_minor)::bigint AS remaining
+SELECT c.id,(c.commission_hkd_minor-c.paid_hkd_minor)::bigint AS remaining,to_char(timezone('Asia/Shanghai',c.available_at),'YYYY-MM-DD')::text AS available_day
 FROM agent_commissions c WHERE c.beneficiary_agent_id = $1 AND c.status='available' AND c.commission_hkd_minor>c.paid_hkd_minor
 AND c.available_at >= $2::timestamptz AND c.available_at < $3::timestamptz
 ORDER BY c.available_at,c.id FOR UPDATE
@@ -202,8 +208,9 @@ type LockOutstandingCommissionsParams struct {
 }
 
 type LockOutstandingCommissionsRow struct {
-	ID        int64
-	Remaining int64
+	ID           int64
+	Remaining    int64
+	AvailableDay string
 }
 
 func (q *Queries) LockOutstandingCommissions(ctx context.Context, arg LockOutstandingCommissionsParams) ([]LockOutstandingCommissionsRow, error) {
@@ -215,7 +222,7 @@ func (q *Queries) LockOutstandingCommissions(ctx context.Context, arg LockOutsta
 	items := []LockOutstandingCommissionsRow{}
 	for rows.Next() {
 		var i LockOutstandingCommissionsRow
-		if err := rows.Scan(&i.ID, &i.Remaining); err != nil {
+		if err := rows.Scan(&i.ID, &i.Remaining, &i.AvailableDay); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -41,6 +41,7 @@ type Querier interface {
 	DeletePaymentProviderByCode(ctx context.Context, code string) error
 	FindAccountReceipt(ctx context.Context, arg FindAccountReceiptParams) (FindAccountReceiptRow, error)
 	FindCheckoutReceipt(ctx context.Context, arg FindCheckoutReceiptParams) (FindCheckoutReceiptRow, error)
+	FindCommissionReviewAction(ctx context.Context, arg FindCommissionReviewActionParams) (FindCommissionReviewActionRow, error)
 	FindSettlementRequest(ctx context.Context, arg FindSettlementRequestParams) (FindSettlementRequestRow, error)
 	FindStockAdjustment(ctx context.Context, arg FindStockAdjustmentParams) (FindStockAdjustmentRow, error)
 	GetActiveDiscountByCode(ctx context.Context, code string) (Discount, error)
@@ -65,6 +66,7 @@ type Querier interface {
 	GetAgentByID(ctx context.Context, id int64) (GetAgentByIDRow, error)
 	GetAgentOverviewStats(ctx context.Context, agentID *int64) (GetAgentOverviewStatsRow, error)
 	GetCheckoutSalesChannel(ctx context.Context, arg GetCheckoutSalesChannelParams) (string, error)
+	GetCommissionReviewSummary(ctx context.Context, agentID int64) (GetCommissionReviewSummaryRow, error)
 	GetCurrencyByCode(ctx context.Context, code string) (GetCurrencyByCodeRow, error)
 	GetCustomerByEmail(ctx context.Context, email string) (Customer, error)
 	GetCustomerByID(ctx context.Context, id int64) (Customer, error)
@@ -123,6 +125,8 @@ type Querier interface {
 	ListCatalogBrands(ctx context.Context) ([]CatalogBrand, error)
 	ListChildAgentsByParent(ctx context.Context, parentAgentID int64) ([]ListChildAgentsByParentRow, error)
 	ListCommissionAncestors(ctx context.Context, agentID int64) ([]ListCommissionAncestorsRow, error)
+	ListCommissionReviewActions(ctx context.Context, arg ListCommissionReviewActionsParams) ([]ListCommissionReviewActionsRow, error)
+	ListCommissionReviews(ctx context.Context, arg ListCommissionReviewsParams) ([]ListCommissionReviewsRow, error)
 	ListCustomerOrders(ctx context.Context, arg ListCustomerOrdersParams) ([]Order, error)
 	ListCustomersByAgent(ctx context.Context, agentID *int64) ([]ListCustomersByAgentRow, error)
 	ListOperatingAgents(ctx context.Context, arg ListOperatingAgentsParams) ([]ListOperatingAgentsRow, error)
@@ -145,8 +149,10 @@ type Querier interface {
 	LockOutstandingCommissions(ctx context.Context, arg LockOutstandingCommissionsParams) ([]LockOutstandingCommissionsRow, error)
 	LockSettlementAgent(ctx context.Context, agentID int64) (int64, error)
 	LockSingleCommission(ctx context.Context, id int64) (LockSingleCommissionRow, error)
+	PendingCommissionReview(ctx context.Context, arg PendingCommissionReviewParams) (int64, error)
 	PublishStorefrontLayoutDocument(ctx context.Context, arg PublishStorefrontLayoutDocumentParams) (StorefrontLayoutDocument, error)
 	PurgeExpiredReceipts(ctx context.Context) error
+	RecordCommissionReviewAction(ctx context.Context, arg RecordCommissionReviewActionParams) (int64, error)
 	RecordReservationExpiry(ctx context.Context, orderID int64) error
 	// Honor the actual transfer amount, never attach a new voucher with the same code.
 	RecountOriginalDiscount(ctx context.Context, orderID int64) error

@@ -18,6 +18,7 @@ type SettlementReceipt struct {
 	AmountMinor int64  `json:"amount_minor"`
 	Currency    string `json:"currency" doc:"Currency paid on this receipt"`
 	Entries     int64  `json:"entries"`
+	OffsetOrder string `json:"offset_order" doc:"Refunded order number for a non-cash offset, empty for a payment"`
 }
 
 // SettlementHistory is a cursor-paginated list of a single beneficiary's payouts.
