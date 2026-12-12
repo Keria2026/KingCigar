@@ -40,6 +40,8 @@ make dev
 
 ### 商城账户与代理
 
+管理员处理超时到账、退单佣金与库存时，请参阅[订单收款与退单佣金操作说明](docs/domain/order-and-commission-operations.md)。
+
 应用数据库迁移后，使用 `make dev` 启动服务。访问商城的 `/zh/account` 创建账户。开发环境的验证邮件可在 Mailpit 的本地网页端查看。验证邮箱后，账户可查看该邮箱的历史订单。
 
 管理后台默认入口为 `http://localhost:5175/`。在本地 `.env` 中设置独立的 `PRIMARY_ADMIN_PASSWORD`（12–72 字节），API 启动时会为 `admin@cigarharbor.example` 配置该密码。管理员在「代理与佣金」创建代理账号。代理从 `http://localhost:5175/partner` 登录，复制带 `?ref=` 的商城推广链接。一级代理可创建二级代理。
