@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strconv"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -13,64 +12,6 @@ import (
 	"github.com/king-cigar/backend/internal/platform/events"
 	"github.com/king-cigar/backend/internal/sqlcgen"
 )
-
-// DeleteProduct deletes a product SPU and its unreferenced SKUs when none of its SKUs appear in orders, POs, or transfers.
-func (s *Service) DeleteProduct(ctx context.Context, productID int64) error {
-	if s.pool == nil {
-		return ErrNotFound
-	}
-	if productID <= 0 {
-		return fmt.Errorf("%w: invalid product id", ErrInvalidInput)
-	}
-
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("begin delete product tx: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-
-	qtx := sqlcgen.New(tx)
-	curr, err := qtx.GetAdminProductForUpdate(ctx, productID)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrNotFound
-		}
-		return fmt.Errorf("lock product %d: %w", productID, err)
-	}
-
-	orderItemCount, err := qtx.CountProductOrderItems(ctx, productID)
-	if err != nil {
-		return fmt.Errorf("count product %d order items: %w", productID, err)
-	}
-	if orderItemCount > 0 {
-		return fmt.Errorf("%w: 该商品下存在历史订单记录，为保障交易与售后追溯不可删除，请改为下架或归档", ErrConflict)
-	}
-
-	affected, err := qtx.DeleteAdminProduct(ctx, productID)
-	if err != nil {
-		return fmt.Errorf("delete product %d: %w", productID, err)
-	}
-	if affected == 0 {
-		return ErrNotFound
-	}
-
-	if err := recordAudit(
-		ctx,
-		qtx,
-		"product.deleted",
-		"product",
-		strconv.FormatInt(productID, 10),
-		fmt.Sprintf("删除商品 %s (%s)", curr.Title, curr.Slug),
-		map[string]string{"slug": curr.Slug, "brand": curr.Brand},
-	); err != nil {
-		return err
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("commit delete product tx: %w", err)
-	}
-	return nil
-}
 
 // DeleteCustomer removes a customer CRM profile that has zero historical orders.
 func (s *Service) DeleteCustomer(ctx context.Context, customerID int64) error {
@@ -133,64 +74,6 @@ func (s *Service) DeleteCustomer(ctx context.Context, customerID int64) error {
 
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit delete customer tx: %w", err)
-	}
-	return nil
-}
-
-// DeleteCampaign removes a marketing campaign when zero orders have been attributed to it.
-func (s *Service) DeleteCampaign(ctx context.Context, campaignID int64) error {
-	if s.pool == nil {
-		return ErrNotFound
-	}
-	if campaignID <= 0 {
-		return fmt.Errorf("%w: invalid campaign id", ErrInvalidInput)
-	}
-
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("begin delete campaign tx: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-
-	qtx := sqlcgen.New(tx)
-	curr, err := qtx.GetAdminCampaignForUpdate(ctx, campaignID)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrNotFound
-		}
-		return fmt.Errorf("lock campaign %d: %w", campaignID, err)
-	}
-
-	orderCount, err := qtx.CountCampaignAttributedOrders(ctx, campaignID)
-	if err != nil {
-		return fmt.Errorf("count campaign %d attributed orders: %w", campaignID, err)
-	}
-	if orderCount > 0 {
-		return fmt.Errorf("%w: 该营销活动已有归因成交订单，为保障营销报表准确不可删除，请改为暂停或已结束", ErrConflict)
-	}
-
-	affected, err := qtx.DeleteAdminCampaign(ctx, campaignID)
-	if err != nil {
-		return fmt.Errorf("delete campaign %d: %w", campaignID, err)
-	}
-	if affected == 0 {
-		return ErrNotFound
-	}
-
-	if err := recordAudit(
-		ctx,
-		qtx,
-		"campaign.deleted",
-		"campaign",
-		strconv.FormatInt(campaignID, 10),
-		fmt.Sprintf("删除营销活动 %s (%s)", curr.Name, curr.ChannelCode),
-		map[string]string{"name": curr.Name, "utm_campaign": curr.UtmCampaign},
-	); err != nil {
-		return err
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("commit delete campaign tx: %w", err)
 	}
 	return nil
 }

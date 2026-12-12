@@ -82,7 +82,7 @@ func TestHasAnyPermission(t *testing.T) {
 	if !auth.HasAnyPermission(false, []string{auth.PermissionWildcard}, []string{"orders:write"}) {
 		t.Fatal("wildcard permission should satisfy any permission check")
 	}
-	if !auth.HasAnyPermission(false, []string{"skus:read"}, []string{"products:read", "skus:read"}) {
+	if !auth.HasAnyPermission(false, []string{"skus:read"}, []string{"inventory:read", "skus:read"}) {
 		t.Fatal("OR semantics should succeed when any required permission is present")
 	}
 	if auth.HasAnyPermission(false, []string{"orders:read"}, []string{"orders:write"}) {

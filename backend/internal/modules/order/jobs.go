@@ -80,7 +80,10 @@ func NewCancelExpiredOrderWorker(pool *pgxpool.Pool, log *slog.Logger) *CancelEx
 
 // Work executes the delayed order expiration task under River worker supervision.
 func (w *CancelExpiredOrderWorker) Work(ctx context.Context, job *river.Job[CancelExpiredOrderArgs]) error {
-	cancelled, err := w.CancelIfExpired(ctx, job.Args.OrderNumber)
+	cancelled, remaining, err := w.cancel(ctx, job.Args.OrderNumber)
+	if remaining > 0 {
+		return river.JobSnooze(remaining)
+	}
 	if err != nil {
 		return err
 	}
@@ -95,9 +98,14 @@ func (w *CancelExpiredOrderWorker) Work(ctx context.Context, job *river.Job[Canc
 
 // CancelIfExpired atomically cancels an order if still pending_payment and restores reserved SKU stock.
 func (w *CancelExpiredOrderWorker) CancelIfExpired(ctx context.Context, orderNumber string) (bool, error) {
+	cancelled, _, err := w.cancel(ctx, orderNumber)
+	return cancelled, err
+}
+
+func (w *CancelExpiredOrderWorker) cancel(ctx context.Context, orderNumber string) (bool, time.Duration, error) {
 	tx, err := w.pool.Begin(ctx)
 	if err != nil {
-		return false, fmt.Errorf("begin expiration tx: %w", err)
+		return false, 0, fmt.Errorf("begin expiration tx: %w", err)
 	}
 	defer func() {
 		_ = tx.Rollback(ctx)
@@ -107,61 +115,41 @@ func (w *CancelExpiredOrderWorker) CancelIfExpired(ctx context.Context, orderNum
 	ord, err := qtx.GetOrderByNumberForUpdate(ctx, orderNumber)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return false, nil
+			return false, 0, nil
 		}
-		return false, fmt.Errorf("lock order %s: %w", orderNumber, err)
+		return false, 0, fmt.Errorf("lock order %s: %w", orderNumber, err)
 	}
 
 	if ord.Status != StatusPendingPayment {
-		return false, nil
+		return false, 0, nil
+	}
+	if remaining := time.Until(ord.ExpiresAt); remaining > 0 {
+		return false, remaining, nil
 	}
 	if err := ValidateTransition(ord.Status, StatusCancelled); err != nil {
-		return false, err
+		return false, 0, err
 	}
 
-	items, err := qtx.ListOrderItemsByOrderID(ctx, ord.ID)
-	if err != nil {
-		return false, fmt.Errorf("list order items %d: %w", ord.ID, err)
-	}
-
-	for _, item := range items {
-		afterStock, restErr := qtx.RestoreSKUStockReturning(ctx, sqlcgen.RestoreSKUStockReturningParams{
-			Qty:   item.TotalUnits,
-			SkuID: item.SkuID,
-		})
-		if restErr != nil {
-			return false, fmt.Errorf("restore stock for sku %d: %w", item.SkuID, restErr)
-		}
-		if mvErr := qtx.InsertInventoryMovement(ctx, sqlcgen.InsertInventoryMovementParams{
-			SkuID:         item.SkuID,
-			LocationCode:  "GENEVA_BONDED",
-			MovementType:  "order_released",
-			DeltaQty:      item.TotalUnits,
-			StockAfter:    afterStock,
-			ReferenceCode: orderNumber,
-			Actor:         "river-worker",
-			Reason:        "Unpaid order expired after 30m reservation window",
-		}); mvErr != nil {
-			return false, fmt.Errorf("record inventory movement for sku %d: %w", item.SkuID, mvErr)
-		}
+	if err := ReleaseReservation(ctx, qtx, ord.ID, orderNumber, "river-worker", "Unpaid order expired after 30m reservation window"); err != nil {
+		return false, 0, err
 	}
 
 	if err := qtx.UpdateOrderStatus(ctx, sqlcgen.UpdateOrderStatusParams{
 		Status: StatusCancelled,
 		ID:     ord.ID,
 	}); err != nil {
-		return false, fmt.Errorf("update order status %d: %w", ord.ID, err)
+		return false, 0, fmt.Errorf("update order status %d: %w", ord.ID, err)
 	}
 
 	if err := qtx.UpdateCommissionsStatusByOrder(ctx, sqlcgen.UpdateCommissionsStatusByOrderParams{
 		OrderID: ord.ID,
 		Status:  "cancelled",
 	}); err != nil {
-		return false, fmt.Errorf("cancel expired order commissions %d: %w", ord.ID, err)
+		return false, 0, fmt.Errorf("cancel expired order commissions %d: %w", ord.ID, err)
 	}
 
 	if err := tx.Commit(ctx); err != nil {
-		return false, fmt.Errorf("commit expiration tx: %w", err)
+		return false, 0, fmt.Errorf("commit expiration tx: %w", err)
 	}
-	return true, nil
+	return true, 0, nil
 }

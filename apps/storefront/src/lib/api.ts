@@ -1,4 +1,4 @@
-import { type components, createApiClient } from "@repo/api-client";
+import { type components, createApiClient, type operations } from "@repo/api-client";
 
 const DEFAULT_API_BASE = "http://localhost:8082";
 
@@ -26,13 +26,9 @@ export type CatalogBrand = components["schemas"]["CatalogBrand"];
 export type ProductCardDTO = components["schemas"]["ProductCard"];
 export type FilterFacetsDTO = components["schemas"]["FilterFacets"];
 export type ProductDetailDTO = components["schemas"]["ProductDetail"];
-export type ProductSKUDTO = components["schemas"]["ProductSKU"];
-export type BundleTierDTO = components["schemas"]["BundleTier"];
 export type ReviewDTO = components["schemas"]["Review"];
 export type CartQuoteDTO = components["schemas"]["CartQuote"];
-export type QuotedLineDTO = components["schemas"]["QuotedLine"];
 export type OrderDetailDTO = components["schemas"]["Detail"];
-export type CreateOrderInputDTO = components["schemas"]["CreateOrderInput"];
 export type StoreSearchResultDTO = components["schemas"]["StoreSearchResult"];
 
 /** Fetches global store config (locales, currencies, shipping thresholds, active payment gateway). */
@@ -54,69 +50,21 @@ export async function fetchBrands(): Promise<CatalogBrand[]> {
     return [];
   }
 }
-export interface ProductQueryParams {
-  locale: string;
-  currency: string;
-  q?: string;
-  brand?: string;
-  origin?: string;
-  vitola?: string;
-  onSale?: boolean;
-  newOnly?: boolean;
-  featured?: boolean;
-  sort?: string;
-}
+type ProductQueryParams = NonNullable<operations["list-products"]["parameters"]["query"]>;
+export type ProductSort = NonNullable<ProductQueryParams["sort"]>;
 
 /** Fetches filterable storefront products plus dynamic facet counts. */
-export async function fetchProducts(params: ProductQueryParams): Promise<{
-  currency: string;
-  products: ProductCardDTO[];
-  facets: FilterFacetsDTO;
-}> {
-  const client = getStoreApiClient();
+export async function fetchProducts(
+  params: ProductQueryParams,
+): Promise<components["schemas"]["ListProductsResponseBody"]> {
   try {
-    const res = await client.GET("/v1/products", {
-      params: {
-        query: {
-          locale: params.locale,
-          currency: params.currency,
-          ...(params.q ? { q: params.q } : {}),
-          ...(params.brand ? { brand: params.brand } : {}),
-          ...(params.origin ? { origin: params.origin } : {}),
-          ...(params.vitola ? { vitola: params.vitola } : {}),
-          ...(params.onSale ? { on_sale: true } : {}),
-          ...(params.newOnly ? { new_only: true } : {}),
-          ...(params.featured ? { featured: true } : {}),
-          ...(params.sort
-            ? {
-                sort: params.sort as
-                  | "featured"
-                  | "discount_desc"
-                  | "best_selling"
-                  | "rating_desc"
-                  | "alpha_asc"
-                  | "alpha_desc"
-                  | "price_asc"
-                  | "price_desc"
-                  | "date_asc"
-                  | "date_desc",
-              }
-            : {}),
-        },
-      },
-    });
-    if (res.data) {
-      return {
-        currency: res.data.currency,
-        products: res.data.products,
-        facets: res.data.facets,
-      };
-    }
+    const res = await getStoreApiClient().GET("/v1/products", { params: { query: params } });
+    if (res.data) return res.data;
   } catch {
     // Graceful empty fallback when backend is unreachable during static checks.
   }
   return {
-    currency: params.currency,
+    currency: params.currency ?? "CNY",
     products: [],
     facets: {
       brands: [],

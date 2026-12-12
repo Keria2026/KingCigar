@@ -33,20 +33,23 @@ func NewDBResolver(repo ProviderRepository, fallbackWebhookSecret string) *DBRes
 	}
 }
 
-// ActiveProvider loads the single active, enabled checkout provider, defaulting to hosted_demo if unset.
+// ActiveProvider loads the single active, enabled checkout provider.
 func (r *DBResolver) ActiveProvider(ctx context.Context) (Provider, error) {
 	if r == nil || r.repo == nil {
-		return NewHostedDemoProvider(r.fallbackWebhookSecret), nil
+		return nil, ErrProviderNotFound
 	}
 
 	row, err := r.repo.GetActivePaymentProvider(ctx)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return NewHostedDemoProvider(r.fallbackWebhookSecret), nil
+			return nil, ErrProviderNotFound
 		}
 		return nil, fmt.Errorf("lookup active payment provider: %w", err)
 	}
 
+	if !row.IsEnabled || !row.IsActive {
+		return nil, ErrProviderNotFound
+	}
 	return BuildProvider(ConfigFromRow(row), r.fallbackWebhookSecret)
 }
 
@@ -57,9 +60,6 @@ func (r *DBResolver) ProviderByCode(ctx context.Context, code string) (Provider,
 		return nil, ErrProviderNotFound
 	}
 	if r == nil || r.repo == nil {
-		if cleaned == hostedDemoName {
-			return NewHostedDemoProvider(r.fallbackWebhookSecret), nil
-		}
 		return nil, ErrProviderNotFound
 	}
 

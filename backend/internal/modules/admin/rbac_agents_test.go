@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/king-cigar/backend/internal/testutil"
+
 	"github.com/google/uuid"
 
 	"github.com/king-cigar/backend/internal/modules/admin"
@@ -37,20 +39,15 @@ func TestAgentOrderProfitReportAndRolesLifecycle(t *testing.T) {
 
 	// 1. Insert isolated Level-1 parent and Level-2 child agent plus an isolated active SKU with known cost.
 	suffix := strings.ToUpper(strings.ReplaceAll(uuid.NewString()[:6], "-", ""))
-	var productID int64
-	if err := pool.QueryRow(ctx, "SELECT copy_sku_listing(id, 'test-' || gen_random_uuid()::text) FROM products WHERE is_active = TRUE AND status = 'active' ORDER BY id ASC LIMIT 1").Scan(&productID); err != nil {
-		t.Fatalf("query active seed product: %v", err)
-	}
-	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DELETE FROM products WHERE id=$1", productID) })
-
+	productID := testutil.NewListing(t, pool)
 	skuCode := "TEST_PROFIT_" + suffix
 	var skuID int64
 	err = pool.QueryRow(ctx, `
 		INSERT INTO product_skus (
-			product_id, sku_code, packaging_code, sticks_count,
+			product_id, sku_code, sticks_count,
 			packaging_label_zh, packaging_label_en,
-			base_price_chf_cents, compare_at_chf_cents, cost_chf_cents, available_stock, is_default, is_active
-		) VALUES ($1, $2, 'box_10', 10, '测试 10 支盒装', 'Test Box 10', 40017, 45000, 18000, 20, FALSE, TRUE)
+			base_price_chf_cents, compare_at_chf_cents, cost_chf_cents, available_stock, is_active
+		) VALUES ($1, $2, 10, '测试 10 支盒装', 'Test Box 10', 40017, 45000, 18000, 20, TRUE)
 		RETURNING id
 	`, productID, skuCode).Scan(&skuID)
 	if err != nil {
@@ -151,7 +148,7 @@ func TestAgentOrderProfitReportAndRolesLifecycle(t *testing.T) {
 		t.Fatalf("expected positive snapshotted SKU cost in CNY, got %d", ordReport.CostCNYMinor)
 	}
 	if ordReport.DirectCommissionCNYMinor <= 0 || ordReport.OverrideCommissionCNYMinor <= 0 {
-		t.Fatalf("expected direct (%d) and tier2 override (%d) commissions", ordReport.DirectCommissionCNYMinor, ordReport.OverrideCommissionCNYMinor)
+		t.Fatalf("expected direct (%d) and upstream difference (%d) commissions", ordReport.DirectCommissionCNYMinor, ordReport.OverrideCommissionCNYMinor)
 	}
 	wantGross := ordReport.MerchandiseNetCNYMinor - ordReport.CostCNYMinor
 	if ordReport.GrossProfitCNYMinor != wantGross {

@@ -8,7 +8,9 @@ import { MediaImage } from "@/components/media-image";
 import { getDictionary } from "../../i18n/config";
 import { resolveMediaUrl } from "../../lib/media";
 import { useCart } from "./cart-context";
+import { MAX_CART_LINES } from "./cart-stock";
 import { QuantityStepper } from "./quantity-stepper";
+import { QuoteAdjustments } from "./quote-adjustments";
 
 /** 380px slide-over shopping bag drawer backed by live backend integer quotes. */
 export function CartDrawer(): ReactElement | null {
@@ -17,6 +19,7 @@ export function CartDrawer(): ReactElement | null {
     currency,
     items,
     quote,
+    quoteFailed,
     isDrawerOpen,
     closeDrawer,
     updateItemQuantity,
@@ -212,32 +215,7 @@ export function CartDrawer(): ReactElement | null {
                     <dt>{copy.cart.subtotal}</dt>
                     <dd>{formatMinorAmount(quote.subtotal_minor, quote.currency, locale)}</dd>
                   </div>
-                  {quote.bundle_discount_minor > 0 ? (
-                    <div className="flex justify-between font-medium text-[#4e722d]">
-                      <dt>{copy.cart.bundleSavings}</dt>
-                      <dd>
-                        -{formatMinorAmount(quote.bundle_discount_minor, quote.currency, locale)}
-                      </dd>
-                    </div>
-                  ) : null}
-                  {quote.tier_discount_minor > 0 ? (
-                    <div className="flex justify-between font-medium text-[#4e722d]">
-                      <dt>
-                        {copy.cart.tierDiscount} ({Math.round(quote.tier_discount_bps / 100)}%)
-                      </dt>
-                      <dd>
-                        -{formatMinorAmount(quote.tier_discount_minor, quote.currency, locale)}
-                      </dd>
-                    </div>
-                  ) : null}
-                  <div className="flex justify-between text-slate-600">
-                    <dt>{copy.cart.shipping}</dt>
-                    <dd className="font-semibold text-[#0f2140]">
-                      {quote.shipping_minor === 0
-                        ? copy.cart.freeShippingLabel
-                        : formatMinorAmount(quote.shipping_minor, quote.currency, locale)}
-                    </dd>
-                  </div>
+                  <QuoteAdjustments quote={quote} locale={locale} />
                   <div className="flex items-baseline justify-between border-t border-[#e0dbd0] pt-2.5 text-sm font-bold text-[#0f2140]">
                     <dt>{copy.cart.total}</dt>
                     <dd className="text-base">
@@ -247,13 +225,25 @@ export function CartDrawer(): ReactElement | null {
                 </dl>
               ) : null}
 
-              <Link
-                href={`/${locale}/checkout`}
-                onClick={closeDrawer}
-                className="mc-btn-primary mt-4 w-full py-3 text-sm"
-              >
-                {copy.cart.checkoutButton}
-              </Link>
+              {items.length >= MAX_CART_LINES && (
+                <p role="status" className="text-sm text-[#7c6131]">
+                  {copy.cart.lineLimit}
+                </p>
+              )}
+              {quoteFailed && (
+                <p role="alert" className="text-sm text-[#ab0000]">
+                  {copy.cart.quoteFailed}
+                </p>
+              )}
+              {quote && (
+                <Link
+                  href={`/${locale}/checkout`}
+                  onClick={closeDrawer}
+                  className="mc-btn-primary mt-4 w-full py-3 text-sm"
+                >
+                  {copy.cart.checkoutButton}
+                </Link>
+              )}
               <p className="mt-2.5 flex items-center justify-center gap-1.5 text-xs text-slate-600">
                 <ShieldCheck className="h-4 w-4 text-[#5f7d41]" aria-hidden="true" />
                 <span>{copy.emptyCartHint}</span>

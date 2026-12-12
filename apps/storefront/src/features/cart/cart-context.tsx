@@ -14,18 +14,15 @@ import {
 } from "react";
 import type { StoreLocale } from "../../i18n/config";
 import { type CartQuoteDTO, getStoreApiClient } from "../../lib/api";
-import { additionalBundles } from "./cart-stock";
+import { additionalBundles, type CartQuantity, MAX_CART_LINES, orderLines } from "./cart-stock";
 
-export interface LocalCartItem {
-  skuId: number;
-  bundleQty: number;
-  quantity: number;
+interface LocalCartItem extends CartQuantity {
   productSlug: string;
   title: string;
   packagingLabel: string;
   imageKey: string;
   sticksCount: number;
-  availableStock?: number;
+  availableStock: number;
 }
 
 interface CartContextValue {
@@ -37,12 +34,12 @@ interface CartContextValue {
   openDrawer: () => void;
   closeDrawer: () => void;
   addItem: (item: LocalCartItem) => void;
-  remainingQuantity: (skuId: number, bundleQty: number, stock?: number) => number;
+  remainingQuantity: (skuId: number, bundleQty: number, stock: number) => number;
   updateItemQuantity: (skuId: number, bundleQty: number, quantity: number) => void;
   removeItem: (skuId: number, bundleQty: number) => void;
   clearCart: () => void;
   quote: CartQuoteDTO | null;
-  isQuoting: boolean;
+  quoteFailed: boolean;
   wishlistSlugs: string[];
   isWishlisted: (slug: string) => boolean;
   toggleWishlist: (slug: string) => void;
@@ -84,8 +81,9 @@ function isCartItem(value: unknown): value is LocalCartItem {
     typeof item.imageKey === "string" &&
     typeof item.packagingLabel === "string" &&
     typeof item.sticksCount === "number" &&
-    (item.availableStock === undefined ||
-      (Number.isSafeInteger(item.availableStock) && item.availableStock >= 0))
+    typeof item.availableStock === "number" &&
+    Number.isSafeInteger(item.availableStock) &&
+    item.availableStock >= 0
   );
 }
 
@@ -240,7 +238,7 @@ export function CartProvider({
 
   const quoteQuery = useQuery<CartQuoteDTO | null>({
     queryKey: ["cart-quote", locale, currency, items],
-    enabled: hydrated && items.length > 0,
+    enabled: hydrated && items.length > 0 && items.length <= MAX_CART_LINES,
     queryFn: async () => {
       const client = getStoreApiClient();
       const res = await client.POST("/v1/cart/quote", {
@@ -248,11 +246,7 @@ export function CartProvider({
           locale,
           currency,
           discount_code: "",
-          items: items.map((item) => ({
-            sku_id: item.skuId,
-            bundle_qty: item.bundleQty,
-            quantity: item.quantity,
-          })),
+          items: orderLines(items),
         },
       });
       return res.data ?? null;
@@ -274,8 +268,11 @@ export function CartProvider({
       updateItemQuantity,
       removeItem,
       clearCart,
-      quote: items.length === 0 ? null : (quoteQuery.data ?? null),
-      isQuoting: quoteQuery.isFetching,
+      quote:
+        items.length === 0 || !quoteQuery.isSuccess || quoteQuery.isFetching
+          ? null
+          : quoteQuery.data,
+      quoteFailed: quoteQuery.isError || (quoteQuery.isSuccess && !quoteQuery.data),
       wishlistSlugs,
       isWishlisted,
       toggleWishlist,
@@ -291,6 +288,8 @@ export function CartProvider({
       clearCart,
       quoteQuery.data,
       quoteQuery.isFetching,
+      quoteQuery.isError,
+      quoteQuery.isSuccess,
       wishlistSlugs,
       isWishlisted,
       toggleWishlist,

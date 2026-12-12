@@ -23,22 +23,21 @@ export function ProductBuyBox({
   const { addItem, remainingQuantity, isWishlisted, toggleWishlist } = useCart();
   const copy = getDictionary(locale);
 
-  const activeSku = product.skus[0];
+  const activeSku = product.sku;
   const [selectedBundleQty, setSelectedBundleQty] = useState<number>(1);
   const [quantity, setQuantity] = useState<number>(1);
 
   const activeTier =
-    activeSku?.bundle_tiers.find((tier) => tier.bundle_qty === selectedBundleQty) ??
-    activeSku?.bundle_tiers[0];
+    activeSku.bundle_tiers.find((tier) => tier.bundle_qty === selectedBundleQty) ??
+    activeSku.bundle_tiers[0];
   const unitsPerBundle = Math.max(1, activeTier?.bundle_qty ?? 1);
-  const maxOrderableBundles = activeSku
-    ? remainingQuantity(activeSku.id, unitsPerBundle, activeSku.available_stock)
-    : 0;
+  const maxOrderableBundles = remainingQuantity(
+    activeSku.id,
+    unitsPerBundle,
+    activeSku.available_stock,
+  );
 
   useEffect(() => {
-    if (!activeSku) {
-      return;
-    }
     const tierExists = activeSku.bundle_tiers.some((t) => t.bundle_qty === selectedBundleQty);
     if (!tierExists) {
       setSelectedBundleQty(activeSku.bundle_tiers[0]?.bundle_qty ?? 1);
@@ -48,14 +47,6 @@ export function ProductBuyBox({
   useEffect(() => {
     setQuantity((prev) => Math.max(1, Math.min(prev, maxOrderableBundles)));
   }, [maxOrderableBundles]);
-
-  if (!activeSku) {
-    return (
-      <div className="rounded-xl border border-[#e5e1d8] bg-[#f8f7f4] p-5 text-sm text-[#ab0000]">
-        {copy.pdp.outOfStock}
-      </div>
-    );
-  }
 
   const inStock = activeSku.available_stock >= unitsPerBundle;
   const wishlisted = isWishlisted(product.slug);

@@ -32,6 +32,13 @@ var (
 	ErrStorageUnavailable = errors.New("media object storage is unavailable")
 )
 
+var relativeImageKey = regexp.MustCompile(`^[a-zA-Z0-9_-][a-zA-Z0-9_./-]*$`)
+
+// ValidImageKey accepts the relative asset paths understood by the storefront and admin media resolver.
+func ValidImageKey(key string) bool {
+	return len(key) <= 500 && relativeImageKey.MatchString(key) && path.Clean(key) == key
+}
+
 var validObjectKeyRe = regexp.MustCompile(
 	`^uploads/(skus|products|storefront)/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp|avif)$`,
 )

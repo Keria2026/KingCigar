@@ -205,95 +205,13 @@ func (q *Queries) SearchAdminOrders(ctx context.Context, arg SearchAdminOrdersPa
 	return items, nil
 }
 
-const searchAdminProducts = `-- name: SearchAdminProducts :many
-SELECT
-    p.id,
-    p.slug,
-    p.brand,
-    p.vitola,
-    o.origin_country,
-    p.status,
-    p.is_active,
-    COALESCE(pt_req.title, pt_en.title, pt_zh.title, p.slug)::text AS title
-FROM products p
-JOIN catalog_brand_origins o ON o.brand = p.brand
-LEFT JOIN product_translations pt_req
-    ON pt_req.product_id = p.id AND pt_req.locale = $1::text
-LEFT JOIN product_translations pt_zh
-    ON pt_zh.product_id = p.id AND pt_zh.locale = 'zh'
-LEFT JOIN product_translations pt_en
-    ON pt_en.product_id = p.id AND pt_en.locale = 'en'
-WHERE (
-    $2::text = ''
-    OR p.slug ILIKE '%' || $2::text || '%'
-    OR p.brand ILIKE '%' || $2::text || '%'
-    OR p.vitola ILIKE '%' || $2::text || '%'
-    OR COALESCE(pt_req.title, '') ILIKE '%' || $2::text || '%'
-    OR COALESCE(pt_zh.title, '') ILIKE '%' || $2::text || '%'
-    OR COALESCE(pt_en.title, '') ILIKE '%' || $2::text || '%'
-)
-ORDER BY p.updated_at DESC, p.id DESC
-LIMIT $3::int
-`
-
-type SearchAdminProductsParams struct {
-	Locale   string
-	Query    string
-	RowLimit int32
-}
-
-type SearchAdminProductsRow struct {
-	ID            int64
-	Slug          string
-	Brand         string
-	Vitola        string
-	OriginCountry string
-	Status        string
-	IsActive      bool
-	Title         string
-}
-
-func (q *Queries) SearchAdminProducts(ctx context.Context, arg SearchAdminProductsParams) ([]SearchAdminProductsRow, error) {
-	rows, err := q.db.Query(ctx, searchAdminProducts, arg.Locale, arg.Query, arg.RowLimit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []SearchAdminProductsRow{}
-	for rows.Next() {
-		var i SearchAdminProductsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Slug,
-			&i.Brand,
-			&i.Vitola,
-			&i.OriginCountry,
-			&i.Status,
-			&i.IsActive,
-			&i.Title,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const searchAdminSKUs = `-- name: SearchAdminSKUs :many
 SELECT
     s.id,
     s.sku_code,
-    s.product_id,
     COALESCE(pt_req.title, pt_en.title, pt_zh.title, p.slug)::text AS product_title,
-    CASE $1::text
-        WHEN 'en' THEN s.packaging_label_en
-        WHEN 'fr' THEN s.packaging_label_fr
-        WHEN 'de' THEN s.packaging_label_de
-        ELSE s.packaging_label_zh
-    END::text AS packaging_label,
+    CASE WHEN $1::text='zh' THEN s.packaging_label_zh
+        ELSE coalesce(nullif(s.packaging_label_en,''),s.packaging_label_zh) END::text AS packaging_label,
     s.available_stock,
     s.base_price_chf_cents,
     s.is_active
@@ -308,7 +226,7 @@ LEFT JOIN product_translations pt_en
 WHERE (
     $2::text = ''
     OR s.sku_code ILIKE '%' || $2::text || '%'
-    OR s.barcode ILIKE '%' || $2::text || '%'
+    OR p.brand ILIKE '%' || $2::text || '%'
     OR s.packaging_label_zh ILIKE '%' || $2::text || '%'
     OR s.packaging_label_en ILIKE '%' || $2::text || '%'
     OR COALESCE(pt_req.title, '') ILIKE '%' || $2::text || '%'
@@ -328,7 +246,6 @@ type SearchAdminSKUsParams struct {
 type SearchAdminSKUsRow struct {
 	ID                int64
 	SkuCode           string
-	ProductID         int64
 	ProductTitle      string
 	PackagingLabel    string
 	AvailableStock    int32
@@ -348,7 +265,6 @@ func (q *Queries) SearchAdminSKUs(ctx context.Context, arg SearchAdminSKUsParams
 		if err := rows.Scan(
 			&i.ID,
 			&i.SkuCode,
-			&i.ProductID,
 			&i.ProductTitle,
 			&i.PackagingLabel,
 			&i.AvailableStock,

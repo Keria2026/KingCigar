@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
-	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -37,7 +36,7 @@ type ResetHomepageLayoutInput struct {
 	ExpectedRevision int64 `json:"expected_revision" minimum:"0" doc:"Revision returned by the last workspace read"`
 }
 
-// GetHomepageWorkspace loads both revisions, falling back to the current theme when never customized.
+// GetHomepageWorkspace loads both revisions, falling back to the built-in layout when never customized.
 func (s *Service) GetHomepageWorkspace(ctx context.Context) (HomepageWorkspace, error) {
 	if s.pool != nil {
 		row, err := sqlcgen.New(s.pool).GetStorefrontLayoutDocument(ctx)
@@ -45,12 +44,8 @@ func (s *Service) GetHomepageWorkspace(ctx context.Context) (HomepageWorkspace, 
 			return workspaceFromRow(row, err)
 		}
 	}
-	theme, err := s.GetStorefrontSettings(ctx)
-	if err != nil {
-		return HomepageWorkspace{}, err
-	}
 	return HomepageWorkspace{
-		Draft: store.DefaultHomepageRevision(theme), Published: store.DefaultHomepageRevision(theme),
+		Draft: store.DefaultHomepageRevision(), Published: store.DefaultHomepageRevision(),
 	}, nil
 }
 
@@ -79,7 +74,6 @@ func (s *Service) SaveHomepageDraft(ctx context.Context, in SaveHomepageLayoutIn
 		return HomepageWorkspace{}, ErrNotFound
 	}
 	draft := in.Revision
-	syncLegacyThemeFlags(&draft)
 	if err := store.ValidateHomepageRevision(draft); err != nil {
 		return HomepageWorkspace{}, fmt.Errorf("%w: %w", ErrInvalidInput, err)
 	}
@@ -90,11 +84,7 @@ func (s *Service) SaveHomepageDraft(ctx context.Context, in SaveHomepageLayoutIn
 	q := sqlcgen.New(s.pool)
 	var row sqlcgen.StorefrontLayoutDocument
 	if in.ExpectedRevision == 0 {
-		theme, themeErr := s.GetStorefrontSettings(ctx)
-		if themeErr != nil {
-			return HomepageWorkspace{}, themeErr
-		}
-		published, encodeErr := json.Marshal(store.DefaultHomepageRevision(theme))
+		published, encodeErr := json.Marshal(store.DefaultHomepageRevision())
 		if encodeErr != nil {
 			return HomepageWorkspace{}, fmt.Errorf("marshal default homepage: %w", encodeErr)
 		}
@@ -109,29 +99,18 @@ func (s *Service) SaveHomepageDraft(ctx context.Context, in SaveHomepageLayoutIn
 	return workspaceFromRow(row, layoutWriteError(err))
 }
 
-// PublishHomepage atomically publishes the supplied draft and synchronizes legacy theme settings.
+// PublishHomepage atomically publishes the supplied draft.
 func (s *Service) PublishHomepage(ctx context.Context, in SaveHomepageLayoutInput) (HomepageWorkspace, error) {
-	revision := in.Revision
-	syncLegacyThemeFlags(&revision)
-	return s.publishHomepageRevisions(ctx, in.ExpectedRevision, revision, revision)
-}
-
-func (s *Service) publishHomepageRevisions(ctx context.Context, expected int64, draft, published store.HomepageRevision) (HomepageWorkspace, error) {
+	expected := in.ExpectedRevision
 	if s.pool == nil {
 		return HomepageWorkspace{}, ErrNotFound
 	}
-	for _, revision := range []store.HomepageRevision{draft, published} {
-		if err := store.ValidateHomepageRevision(revision); err != nil {
-			return HomepageWorkspace{}, fmt.Errorf("%w: %w", ErrInvalidInput, err)
-		}
+	if err := store.ValidateHomepageRevision(in.Revision); err != nil {
+		return HomepageWorkspace{}, fmt.Errorf("%w: %w", ErrInvalidInput, err)
 	}
-	draftJSON, err := json.Marshal(draft)
+	payload, err := json.Marshal(in.Revision)
 	if err != nil {
-		return HomepageWorkspace{}, fmt.Errorf("marshal homepage draft: %w", err)
-	}
-	publishedJSON, err := json.Marshal(published)
-	if err != nil {
-		return HomepageWorkspace{}, fmt.Errorf("marshal published homepage: %w", err)
+		return HomepageWorkspace{}, fmt.Errorf("marshal homepage: %w", err)
 	}
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -141,18 +120,15 @@ func (s *Service) publishHomepageRevisions(ctx context.Context, expected int64, 
 	q := sqlcgen.New(tx)
 	var row sqlcgen.StorefrontLayoutDocument
 	if expected == 0 {
-		row, err = q.InsertStorefrontLayoutDocument(ctx, sqlcgen.InsertStorefrontLayoutDocumentParams{DraftJson: draftJSON, PublishedJson: publishedJSON})
+		row, err = q.InsertStorefrontLayoutDocument(ctx, sqlcgen.InsertStorefrontLayoutDocumentParams{DraftJson: payload, PublishedJson: payload})
 	} else {
 		row, err = q.PublishStorefrontLayoutDocument(ctx, sqlcgen.PublishStorefrontLayoutDocumentParams{
-			DraftJson: draftJSON, PublishedJson: publishedJSON, ExpectedRevision: expected,
+			DraftJson: payload, PublishedJson: payload, ExpectedRevision: expected,
 		})
 	}
 	workspace, err := workspaceFromRow(row, layoutWriteError(err))
 	if err != nil {
 		return HomepageWorkspace{}, err
-	}
-	if _, err := q.UpdateStoreThemeSettings(ctx, themeSettingsParams(published.Theme)); err != nil {
-		return HomepageWorkspace{}, fmt.Errorf("synchronize published theme: %w", err)
 	}
 	if err := recordAudit(ctx, q, "storefront.homepage_published", "storefront_layout", "home",
 		"Published homepage visual layout", map[string]string{"expected_revision": fmt.Sprint(expected)}); err != nil {
@@ -197,35 +173,6 @@ func decodeHomepageRevision(payload []byte) (store.HomepageRevision, error) {
 		return store.HomepageRevision{}, err
 	}
 	return revision, nil
-}
-
-func syncLegacyThemeFlags(revision *store.HomepageRevision) {
-	for _, section := range revision.Layout.Sections {
-		switch section.Kind {
-		case "quick_strip":
-			revision.Theme.ShowQuickStrip = section.Enabled
-		case "editorial":
-			revision.Theme.ShowEditorial = section.Enabled
-		case "reviews":
-			revision.Theme.ShowReviews = section.Enabled
-		case "journal":
-			revision.Theme.ShowJournal = section.Enabled
-		}
-	}
-}
-
-func themeSettingsParams(theme store.ThemeSettings) sqlcgen.UpdateStoreThemeSettingsParams {
-	return sqlcgen.UpdateStoreThemeSettingsParams{
-		ThemePreset:          strings.TrimSpace(theme.ThemePreset),
-		TopbarZh:             strings.TrimSpace(theme.TopbarZh),
-		TopbarEn:             strings.TrimSpace(theme.TopbarEn),
-		HeroHeadlineOverride: strings.TrimSpace(theme.HeroHeadlineOverride),
-		AccentGoldHex:        strings.TrimSpace(theme.AccentGoldHex),
-		ShowQuickStrip:       theme.ShowQuickStrip,
-		ShowEditorial:        theme.ShowEditorial,
-		ShowReviews:          theme.ShowReviews,
-		ShowJournal:          theme.ShowJournal,
-	}
 }
 
 func timePointerUTC(value time.Time) *time.Time {

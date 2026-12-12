@@ -65,7 +65,7 @@ const AdminSessionContext = createContext<AdminSessionContextValue>({
 });
 
 interface AdminSearchTarget {
-  layer: "orders" | "products" | "skus" | "customers" | "agents";
+  layer: "orders" | "skus" | "customers" | "agents";
   value: string;
   label: string;
   nonce: number;
@@ -199,13 +199,13 @@ export function AdminShell({ children }: { children: ReactNode }): ReactElement 
             to: "/brands",
             label: zh ? "品牌管理" : "Brand management",
             icon: Tags,
-            permissions: ["products:read", "skus:read"],
+            permissions: ["skus:read"],
           },
           {
             to: "/catalog",
             label: zh ? "SKU 管理" : "SKU management",
             icon: Boxes,
-            permissions: ["products:read", "skus:read"],
+            permissions: ["skus:read"],
           },
         ],
       },
@@ -284,8 +284,7 @@ export function AdminShell({ children }: { children: ReactNode }): ReactElement 
     : false;
 
   const canOrders = checkPermission(admin, "orders:read");
-  const canProducts = checkPermission(admin, "products:read");
-  const canSkus = checkAnyPermission(admin, ["skus:read", "products:read"]);
+  const canSkus = checkAnyPermission(admin, ["skus:read"]);
   const canCustomers = checkPermission(admin, "customers:read");
   const canAgents = checkPermission(admin, "agents:read");
 
@@ -304,23 +303,6 @@ export function AdminShell({ children }: { children: ReactNode }): ReactElement 
             label: ord.order_number,
             description: `${ord.customer_name} · ${formatMinorAmount(ord.settlement_cny_minor, "CNY", lang)}`,
             keywords: [ord.customer_email, ord.customer_phone, ord.status],
-          }));
-        },
-      });
-    }
-    if (canProducts) {
-      layers.push({
-        value: "products",
-        label: zh ? "商品" : "Products",
-        icon: <Boxes className="h-4 w-4" aria-hidden="true" />,
-        search: async (q, signal) => {
-          const data = await fetchAdminSearch(q, lang, signal);
-          if (!data) return [];
-          return data.products.map((prod) => ({
-            value: prod.slug,
-            label: prod.title,
-            description: `${prod.brand} · ${prod.vitola}`,
-            keywords: [prod.slug, prod.brand, prod.origin_country],
           }));
         },
       });
@@ -377,7 +359,7 @@ export function AdminShell({ children }: { children: ReactNode }): ReactElement 
       });
     }
     return layers;
-  }, [canOrders, canProducts, canSkus, canCustomers, canAgents, lang, zh]);
+  }, [canOrders, canSkus, canCustomers, canAgents, lang, zh]);
 
   useEffect(() => {
     if (admin && pathname === "/" && !isRouteAllowed && firstPermittedPath) {
@@ -549,7 +531,6 @@ export function AdminShell({ children }: { children: ReactNode }): ReactElement 
                       onAction={(item, layer) => {
                         const routeByLayer: Record<string, string> = {
                           orders: "/orders",
-                          products: "/catalog",
                           skus: "/catalog",
                           customers: "/customers",
                           agents: "/agents",

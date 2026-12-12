@@ -49,9 +49,11 @@ type GetOrderInput struct {
 
 // PaymentWebhookInput binds provider path, signature header, and raw JSON bytes.
 type PaymentWebhookInput struct {
-	Provider  string `path:"provider" minLength:"2" doc:"Payment provider identifier"`
-	Signature string `header:"X-Webhook-Signature" required:"true" doc:"HMAC-SHA256 webhook signature"`
-	RawBody   []byte `contentType:"application/json"`
+	Provider        string `path:"provider" minLength:"2" doc:"Payment provider identifier"`
+	Signature       string `header:"X-Webhook-Signature" doc:"HMAC-SHA256 webhook signature"`
+	StripeSignature string `header:"Stripe-Signature" doc:"Stripe timestamp and v1 signatures"`
+	Body            map[string]any
+	RawBody         []byte
 }
 
 // WebhookAckResponse acknowledges verified payment webhook receipt.
@@ -76,16 +78,8 @@ type Handler struct {
 	log  *slog.Logger
 }
 
-// NewHandler constructs an order Handler.
-func NewHandler(svc *Service, log *slog.Logger) *Handler {
-	return &Handler{
-		svc: svc,
-		log: log,
-	}
-}
-
-// NewHandlerWithAuth constructs an order Handler able to bind orders automatically to authenticated customers.
-func NewHandlerWithAuth(svc *Service, authMgr *auth.Manager, log *slog.Logger) *Handler {
+// NewHandler constructs an order Handler able to bind orders automatically to authenticated customers.
+func NewHandler(svc *Service, authMgr *auth.Manager, log *slog.Logger) *Handler {
 	return &Handler{
 		svc:  svc,
 		auth: authMgr,
@@ -143,10 +137,13 @@ func (h *Handler) Register(api huma.API) {
 }
 
 func (h *Handler) quoteCart(ctx context.Context, in *QuoteCartInput) (*QuoteCartResponse, error) {
-	quote, err := h.svc.QuoteCartWithDiscount(ctx, in.Body.Locale, in.Body.Currency, in.Body.DiscountCode, in.Body.Items)
+	quote, err := h.svc.QuoteCart(ctx, in.Body.Locale, in.Body.Currency, in.Body.DiscountCode, in.Body.Items)
 	if err != nil {
 		if errors.Is(err, ErrInvalidInput) {
 			return nil, huma.Error422UnprocessableEntity(err.Error())
+		}
+		if errors.Is(err, ErrInsufficientStock) {
+			return nil, huma.Error409Conflict("insufficient stock for one or more selected items")
 		}
 		h.logError(ctx, "quote cart failed", err)
 		return nil, huma.Error500InternalServerError("failed to quote cart")
@@ -164,6 +161,8 @@ func (h *Handler) createOrder(ctx context.Context, in *CreateOrderHTTPInput) (*R
 	detail, err := h.svc.CreateOrder(ctx, in.IdempotencyKey, input)
 	if err != nil {
 		switch {
+		case errors.Is(err, payment.ErrProviderNotFound), errors.Is(err, ErrUnsupportedProvider):
+			return nil, huma.Error503ServiceUnavailable("no active payment channel is available")
 		case errors.Is(err, ErrIdempotencyRequired):
 			return nil, huma.Error400BadRequest("Idempotency-Key header is required")
 		case errors.Is(err, ErrInvalidInput):
@@ -195,7 +194,17 @@ func (h *Handler) getOrder(ctx context.Context, in *GetOrderInput) (*Response, e
 }
 
 func (h *Handler) handlePaymentWebhook(ctx context.Context, in *PaymentWebhookInput) (*WebhookAckResponse, error) {
-	duplicate, err := h.svc.HandlePaymentWebhook(ctx, in.Provider, in.Signature, in.RawBody)
+	signature := in.Signature
+	if in.StripeSignature != "" {
+		if signature != "" {
+			return nil, huma.Error400BadRequest("ambiguous webhook signature")
+		}
+		signature = in.StripeSignature
+	}
+	if signature == "" {
+		return nil, huma.Error401Unauthorized("missing webhook signature")
+	}
+	duplicate, err := h.svc.HandlePaymentWebhook(ctx, in.Provider, signature, in.RawBody)
 	if err != nil {
 		switch {
 		case errors.Is(err, ErrUnsupportedProvider), errors.Is(err, ErrNotFound):

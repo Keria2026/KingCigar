@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
 
@@ -36,21 +37,22 @@ import (
 )
 
 func main() {
-	if err := run(); err != nil {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	err := run(ctx)
+	stop()
+	if err != nil {
 		slog.Error("api server terminated with error", slog.Any("err", err))
 		os.Exit(1)
 	}
 }
 
-func run() error {
+func run(ctx context.Context) error {
 	cfg, err := config.Load()
 	if err != nil {
 		return err
 	}
 
 	log := logger.New(cfg.LogLevel)
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer stop()
 
 	pool, err := db.NewPool(ctx, cfg.DatabaseURL)
 	if err != nil {
@@ -58,15 +60,50 @@ func run() error {
 	}
 	defer pool.Close()
 
-	if err := riverqueue.EnsureSchema(ctx, pool); err != nil {
+	router, err := newHandler(ctx, cfg, log, pool)
+	if err != nil {
 		return err
+	}
+
+	srv := &http.Server{
+		Addr:              cfg.ListenAddr(),
+		Handler:           router,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+
+	errCh := make(chan error, 1)
+	go func() {
+		log.Info("starting http api server", slog.String("addr", cfg.ListenAddr()), slog.String("env", cfg.AppEnv))
+		if serveErr := srv.ListenAndServe(); serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
+			errCh <- serveErr
+		}
+		close(errCh)
+	}()
+
+	select {
+	case <-ctx.Done():
+		log.Info("shutting down http api server")
+		shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		defer cancel()
+		return srv.Shutdown(shutdownCtx)
+	case serveErr := <-errCh:
+		return serveErr
+	}
+}
+
+func newHandler(ctx context.Context, cfg config.Config, log *slog.Logger, pool *pgxpool.Pool) (http.Handler, error) {
+	if err := riverqueue.EnsureSchema(ctx, pool); err != nil {
+		return nil, err
 	}
 
 	riverClient, err := river.NewClient(riverpgxv5.New(pool), &river.Config{
 		Logger: log,
 	})
 	if err != nil {
-		return fmt.Errorf("create river insert client: %w", err)
+		return nil, fmt.Errorf("create river insert client: %w", err)
 	}
 
 	queries := sqlcgen.New(pool)
@@ -96,7 +133,7 @@ func run() error {
 			ApplyPublicReadPolicy: cfg.AppEnv != "production",
 		})
 		if err != nil {
-			return fmt.Errorf("init r2 media client: %w", err)
+			return nil, fmt.Errorf("init r2 media client: %w", err)
 		}
 		storage = r2Client
 	}
@@ -105,15 +142,15 @@ func run() error {
 	if cfg.PrimaryAdminPassword != "" {
 		hash, err := auth.HashPassword(cfg.PrimaryAdminPassword)
 		if err != nil {
-			return fmt.Errorf("hash configured administrator password: %w", err)
+			return nil, fmt.Errorf("hash configured administrator password: %w", err)
 		}
 		if err := queries.ConfigurePrimaryAdmin(ctx, hash); err != nil {
-			return fmt.Errorf("configure primary administrator: %w", err)
+			return nil, fmt.Errorf("configure primary administrator: %w", err)
 		}
 	}
 	accountSvc := account.NewService(pool, authMgr)
 	if err := accountSvc.ConfigureVerification(cfg.SMTPHost, cfg.SMTPPort, cfg.SMTPFrom, cfg.SMTPUsername, cfg.SMTPPassword, cfg.SMTPImplicitTLS); err != nil {
-		return err
+		return nil, err
 	}
 	agentSvc := agent.NewService(pool, authMgr)
 
@@ -138,31 +175,5 @@ func run() error {
 		CaptchaVerifier:    humanVerifier,
 	})
 
-	srv := &http.Server{
-		Addr:              cfg.ListenAddr(),
-		Handler:           router,
-		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       15 * time.Second,
-		WriteTimeout:      30 * time.Second,
-		IdleTimeout:       60 * time.Second,
-	}
-
-	errCh := make(chan error, 1)
-	go func() {
-		log.Info("starting http api server", slog.String("addr", cfg.ListenAddr()), slog.String("env", cfg.AppEnv))
-		if serveErr := srv.ListenAndServe(); serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
-			errCh <- serveErr
-		}
-		close(errCh)
-	}()
-
-	select {
-	case <-ctx.Done():
-		log.Info("shutting down http api server")
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		return srv.Shutdown(shutdownCtx)
-	case serveErr := <-errCh:
-		return serveErr
-	}
+	return router, nil
 }

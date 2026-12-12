@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/king-cigar/backend/internal/modules/agent"
 	"github.com/king-cigar/backend/internal/platform/auth"
 	"github.com/king-cigar/backend/internal/sqlcgen"
 )
@@ -370,7 +371,9 @@ func (s *Service) CreateAgent(ctx context.Context, in CreateAdminAgentInput) (Ag
 	if s.pool == nil {
 		return AgentItem{}, ErrNotFound
 	}
-	if in.Level > 1 && in.ParentAgentID == nil || in.DirectCommissionBPS < 0 || in.DirectCommissionBPS > 10000 {
+	code, valid := agent.NormalizeCode(in.AgentCode)
+	if !valid || !agent.ValidDisplayName(in.DisplayName) || (in.Level > 1 && in.ParentAgentID == nil) ||
+		in.DirectCommissionBPS < 0 || in.DirectCommissionBPS > 10000 {
 		return AgentItem{}, ErrInvalidInput
 	}
 	hash, err := auth.HashPassword(in.Password)
@@ -381,18 +384,17 @@ func (s *Service) CreateAgent(ctx context.Context, in CreateAdminAgentInput) (Ag
 	queries := sqlcgen.New(s.pool)
 	// #nosec G115 -- Commission rate validated in 0..10000 bps.
 	inserted, err := queries.InsertAgent(ctx, sqlcgen.InsertAgentParams{
-		AgentCode:             strings.ToUpper(strings.TrimSpace(in.AgentCode)),
-		Email:                 strings.ToLower(strings.TrimSpace(in.Email)),
-		PasswordHash:          hash,
-		DisplayName:           strings.TrimSpace(in.DisplayName),
-		Phone:                 strings.TrimSpace(in.Phone),
-		WechatID:              strings.TrimSpace(in.WechatID),
-		Level:                 1,
-		ParentAgentID:         in.ParentAgentID,
-		DirectCommissionBps:   int32(in.DirectCommissionBPS),
-		OverrideCommissionBps: 0,
-		Status:                "active",
-		PayoutAccount:         strings.TrimSpace(in.PayoutAccount),
+		AgentCode:           code,
+		Email:               strings.ToLower(strings.TrimSpace(in.Email)),
+		PasswordHash:        hash,
+		DisplayName:         strings.TrimSpace(in.DisplayName),
+		Phone:               strings.TrimSpace(in.Phone),
+		WechatID:            strings.TrimSpace(in.WechatID),
+		Level:               1,
+		ParentAgentID:       in.ParentAgentID,
+		DirectCommissionBps: int32(in.DirectCommissionBPS),
+		Status:              "active",
+		PayoutAccount:       strings.TrimSpace(in.PayoutAccount),
 	})
 	if err != nil {
 		var pgErr *pgconn.PgError
@@ -423,7 +425,7 @@ func (s *Service) UpdateAgent(ctx context.Context, agentID int64, in UpdateAdmin
 	if s.pool == nil {
 		return AgentItem{}, ErrNotFound
 	}
-	if in.DirectCommissionBPS < 0 || in.DirectCommissionBPS > 10000 {
+	if !agent.ValidDisplayName(in.DisplayName) || in.DirectCommissionBPS < 0 || in.DirectCommissionBPS > 10000 {
 		return AgentItem{}, ErrInvalidInput
 	}
 	var passwordHash string
@@ -438,15 +440,14 @@ func (s *Service) UpdateAgent(ctx context.Context, agentID int64, in UpdateAdmin
 	queries := sqlcgen.New(s.pool)
 	// #nosec G115 -- Commission rate validated in 0..10000 bps.
 	updated, err := queries.UpdateAgent(ctx, sqlcgen.UpdateAgentParams{
-		DisplayName:           strings.TrimSpace(in.DisplayName),
-		Phone:                 strings.TrimSpace(in.Phone),
-		WechatID:              strings.TrimSpace(in.WechatID),
-		DirectCommissionBps:   int32(in.DirectCommissionBPS),
-		OverrideCommissionBps: 0,
-		Status:                in.Status,
-		PayoutAccount:         strings.TrimSpace(in.PayoutAccount),
-		PasswordHash:          passwordHash,
-		ID:                    agentID,
+		DisplayName:         strings.TrimSpace(in.DisplayName),
+		Phone:               strings.TrimSpace(in.Phone),
+		WechatID:            strings.TrimSpace(in.WechatID),
+		DirectCommissionBps: int32(in.DirectCommissionBPS),
+		Status:              in.Status,
+		PayoutAccount:       strings.TrimSpace(in.PayoutAccount),
+		PasswordHash:        passwordHash,
+		ID:                  agentID,
 	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

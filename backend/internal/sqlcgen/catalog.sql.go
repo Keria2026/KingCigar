@@ -55,6 +55,49 @@ func (q *Queries) CountActiveSKUsByOrigin(ctx context.Context, arg CountActiveSK
 	return items, nil
 }
 
+const getListingSKU = `-- name: GetListingSKU :one
+SELECT id, sku_code, sticks_count, packaging_label_zh, packaging_label_en,
+       base_price_chf_cents, compare_at_chf_cents, available_stock,
+       image_key, gallery_image_keys, image_width, image_height
+FROM product_skus
+WHERE product_id = $1 AND is_active
+`
+
+type GetListingSKURow struct {
+	ID                int64
+	SkuCode           string
+	SticksCount       int16
+	PackagingLabelZh  string
+	PackagingLabelEn  string
+	BasePriceChfCents int64
+	CompareAtChfCents int64
+	AvailableStock    int32
+	ImageKey          string
+	GalleryImageKeys  []string
+	ImageWidth        int32
+	ImageHeight       int32
+}
+
+func (q *Queries) GetListingSKU(ctx context.Context, productID int64) (GetListingSKURow, error) {
+	row := q.db.QueryRow(ctx, getListingSKU, productID)
+	var i GetListingSKURow
+	err := row.Scan(
+		&i.ID,
+		&i.SkuCode,
+		&i.SticksCount,
+		&i.PackagingLabelZh,
+		&i.PackagingLabelEn,
+		&i.BasePriceChfCents,
+		&i.CompareAtChfCents,
+		&i.AvailableStock,
+		&i.ImageKey,
+		&i.GalleryImageKeys,
+		&i.ImageWidth,
+		&i.ImageHeight,
+	)
+	return i, err
+}
+
 const getProductBySlug = `-- name: GetProductBySlug :one
 SELECT
     p.id,
@@ -66,7 +109,6 @@ SELECT
     p.length_mm,
     p.diameter_tenths_mm,
     p.ring_gauge,
-    p.strength_level,
     p.smoking_duration,
     p.wrapper_origin,
     p.binder_origin,
@@ -111,7 +153,6 @@ type GetProductBySlugRow struct {
 	LengthMm         int16
 	DiameterTenthsMm int16
 	RingGauge        int16
-	StrengthLevel    int16
 	SmokingDuration  string
 	WrapperOrigin    string
 	BinderOrigin     string
@@ -145,7 +186,6 @@ func (q *Queries) GetProductBySlug(ctx context.Context, arg GetProductBySlugPara
 		&i.LengthMm,
 		&i.DiameterTenthsMm,
 		&i.RingGauge,
-		&i.StrengthLevel,
 		&i.SmokingDuration,
 		&i.WrapperOrigin,
 		&i.BinderOrigin,
@@ -173,12 +213,9 @@ SELECT
     s.id,
     s.product_id,
     s.sku_code,
-    s.packaging_code,
     s.sticks_count,
     s.packaging_label_zh,
     s.packaging_label_en,
-    s.packaging_label_fr,
-    s.packaging_label_de,
     s.base_price_chf_cents,
     s.compare_at_chf_cents,
     s.cost_chf_cents,
@@ -206,12 +243,9 @@ type GetSKUsByIDsRow struct {
 	ID                int64
 	ProductID         int64
 	SkuCode           string
-	PackagingCode     string
 	SticksCount       int16
 	PackagingLabelZh  string
 	PackagingLabelEn  string
-	PackagingLabelFr  string
-	PackagingLabelDe  string
 	BasePriceChfCents int64
 	CompareAtChfCents int64
 	CostChfCents      int64
@@ -234,12 +268,9 @@ func (q *Queries) GetSKUsByIDs(ctx context.Context, arg GetSKUsByIDsParams) ([]G
 			&i.ID,
 			&i.ProductID,
 			&i.SkuCode,
-			&i.PackagingCode,
 			&i.SticksCount,
 			&i.PackagingLabelZh,
 			&i.PackagingLabelEn,
-			&i.PackagingLabelFr,
-			&i.PackagingLabelDe,
 			&i.BasePriceChfCents,
 			&i.CompareAtChfCents,
 			&i.CostChfCents,
@@ -291,88 +322,6 @@ func (q *Queries) ListProductReviewsByProductID(ctx context.Context, productID i
 			&i.Body,
 			&i.IsVerified,
 			&i.CreatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listProductSKUsByProductID = `-- name: ListProductSKUsByProductID :many
-SELECT
-    id,
-    product_id,
-    sku_code,
-    packaging_code,
-    sticks_count,
-    packaging_label_zh,
-    packaging_label_en,
-    packaging_label_fr,
-    packaging_label_de,
-    base_price_chf_cents,
-    compare_at_chf_cents,
-    available_stock,
-    image_key,
-    gallery_image_keys,
-    image_width,
-    image_height,
-    is_default
-FROM product_skus
-WHERE product_id = $1 AND is_active = TRUE
-ORDER BY is_default DESC, sticks_count DESC, id ASC
-`
-
-type ListProductSKUsByProductIDRow struct {
-	ID                int64
-	ProductID         int64
-	SkuCode           string
-	PackagingCode     string
-	SticksCount       int16
-	PackagingLabelZh  string
-	PackagingLabelEn  string
-	PackagingLabelFr  string
-	PackagingLabelDe  string
-	BasePriceChfCents int64
-	CompareAtChfCents int64
-	AvailableStock    int32
-	ImageKey          string
-	GalleryImageKeys  []string
-	ImageWidth        int32
-	ImageHeight       int32
-	IsDefault         bool
-}
-
-func (q *Queries) ListProductSKUsByProductID(ctx context.Context, productID int64) ([]ListProductSKUsByProductIDRow, error) {
-	rows, err := q.db.Query(ctx, listProductSKUsByProductID, productID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListProductSKUsByProductIDRow{}
-	for rows.Next() {
-		var i ListProductSKUsByProductIDRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.ProductID,
-			&i.SkuCode,
-			&i.PackagingCode,
-			&i.SticksCount,
-			&i.PackagingLabelZh,
-			&i.PackagingLabelEn,
-			&i.PackagingLabelFr,
-			&i.PackagingLabelDe,
-			&i.BasePriceChfCents,
-			&i.CompareAtChfCents,
-			&i.AvailableStock,
-			&i.ImageKey,
-			&i.GalleryImageKeys,
-			&i.ImageWidth,
-			&i.ImageHeight,
-			&i.IsDefault,
 		); err != nil {
 			return nil, err
 		}
@@ -471,7 +420,6 @@ SELECT
     p.length_mm,
     p.diameter_tenths_mm,
     p.ring_gauge,
-    p.strength_level,
     p.smoking_duration,
     p.aficionado_score,
     p.journal_score,
@@ -486,7 +434,8 @@ SELECT
     COALESCE(pt_req.title, pt_en.title, pt_zh.title, p.slug) AS title,
     COALESCE(pt_req.short_description, pt_en.short_description, pt_zh.short_description, '') AS short_description,
     coalesce(o.labels ->> $1::text, o.origin_country)::text AS origin_label,
-    sku.id AS default_sku_id,
+    sku.sku_code, sku.packaging_label_zh, sku.packaging_label_en,
+    sku.id AS sku_id,
     sku.sticks_count,
     sku.base_price_chf_cents,
     sku.compare_at_chf_cents,
@@ -526,7 +475,6 @@ type ListRelatedProductsRow struct {
 	LengthMm            int16
 	DiameterTenthsMm    int16
 	RingGauge           int16
-	StrengthLevel       int16
 	SmokingDuration     string
 	AficionadoScore     int16
 	JournalScore        int16
@@ -541,7 +489,10 @@ type ListRelatedProductsRow struct {
 	Title               string
 	ShortDescription    string
 	OriginLabel         string
-	DefaultSkuID        int64
+	SkuCode             string
+	PackagingLabelZh    string
+	PackagingLabelEn    string
+	SkuID               int64
 	SticksCount         int16
 	BasePriceChfCents   int64
 	CompareAtChfCents   int64
@@ -573,7 +524,6 @@ func (q *Queries) ListRelatedProducts(ctx context.Context, arg ListRelatedProduc
 			&i.LengthMm,
 			&i.DiameterTenthsMm,
 			&i.RingGauge,
-			&i.StrengthLevel,
 			&i.SmokingDuration,
 			&i.AficionadoScore,
 			&i.JournalScore,
@@ -588,7 +538,10 @@ func (q *Queries) ListRelatedProducts(ctx context.Context, arg ListRelatedProduc
 			&i.Title,
 			&i.ShortDescription,
 			&i.OriginLabel,
-			&i.DefaultSkuID,
+			&i.SkuCode,
+			&i.PackagingLabelZh,
+			&i.PackagingLabelEn,
+			&i.SkuID,
 			&i.SticksCount,
 			&i.BasePriceChfCents,
 			&i.CompareAtChfCents,
@@ -615,7 +568,6 @@ SELECT
     p.length_mm,
     p.diameter_tenths_mm,
     p.ring_gauge,
-    p.strength_level,
     p.smoking_duration,
     p.aficionado_score,
     p.journal_score,
@@ -631,7 +583,7 @@ SELECT
     COALESCE(pt_req.short_description, pt_en.short_description, pt_zh.short_description, '') AS short_description,
     coalesce(o.labels ->> $1::text, o.origin_country)::text AS origin_label,
     sku.sku_code, sku.packaging_label_zh, sku.packaging_label_en,
-    sku.id AS default_sku_id,
+    sku.id AS sku_id,
     sku.sticks_count,
     sku.base_price_chf_cents,
     sku.compare_at_chf_cents,
@@ -647,14 +599,21 @@ LEFT JOIN product_translations pt_en
     ON pt_en.product_id = p.id AND pt_en.locale = 'en'
 INNER JOIN product_skus sku
     ON sku.product_id = p.id AND sku.is_active = TRUE
+LEFT JOIN (
+    SELECT item.sku_id, sum(item.total_units) AS units_sold
+    FROM order_items AS item
+    JOIN orders AS sale ON sale.id = item.order_id
+    WHERE $2::boolean
+      AND sale.status IN ('paid', 'processing', 'shipped', 'delivered')
+    GROUP BY item.sku_id
+) AS sales ON sales.sku_id = sku.id
 WHERE p.is_active = TRUE
   AND p.status = 'active'
-  AND (NOT $2::boolean OR p.is_featured = TRUE)
-  AND (NOT $3::boolean OR sku.listed_at BETWEEN now() - interval '168 hours' AND now())
-  AND (NOT $4::boolean OR sku.compare_at_chf_cents > sku.base_price_chf_cents)
-  AND ($5::text = '' OR LOWER(p.brand) = LOWER($5::text))
-  AND ($6::text = '' OR LOWER(p.vitola) = LOWER($6::text))
-  AND ($7::smallint = 0 OR p.strength_level = $7::smallint)
+  AND (NOT $3::boolean OR p.is_featured = TRUE)
+  AND (NOT $4::boolean OR sku.listed_at BETWEEN now() - interval '168 hours' AND now())
+  AND (NOT $5::boolean OR sku.compare_at_chf_cents > sku.base_price_chf_cents)
+  AND ($6::text = '' OR LOWER(p.brand) = LOWER($6::text))
+  AND ($7::text = '' OR LOWER(p.vitola) = LOWER($7::text))
   AND NOT EXISTS (
       SELECT FROM regexp_split_to_table(lower(trim($8::text)), '[[:space:]]+') AS words(term)
       WHERE strpos(lower(concat_ws(' ', sku.sku_code, p.slug, p.brand, b.name_zh, b.name_en,
@@ -662,7 +621,10 @@ WHERE p.is_active = TRUE
           pt_req.title, pt_zh.title, pt_en.title,
           sku.packaging_label_zh, sku.packaging_label_en)), words.term) = 0
   )
-ORDER BY CASE WHEN $9::boolean THEN
+ORDER BY CASE WHEN $2::boolean THEN COALESCE(sales.units_sold, 0) END DESC,
+    CASE WHEN $2::boolean THEN p.review_count END DESC,
+    CASE WHEN $2::boolean THEN p.rating_tenths END DESC,
+    CASE WHEN $9::boolean THEN
     (sku.compare_at_chf_cents - sku.base_price_chf_cents)::numeric / NULLIF(sku.compare_at_chf_cents,0)
     END DESC NULLS LAST,
     (lower(sku.sku_code) = lower(trim($8::text))) DESC,
@@ -671,12 +633,12 @@ ORDER BY CASE WHEN $9::boolean THEN
 
 type SearchProductsParams struct {
 	Locale       string
+	SalesSort    bool
 	FeaturedOnly bool
 	NewOnly      bool
 	OnSaleOnly   bool
 	Brand        string
 	Vitola       string
-	Strength     int16
 	Query        string
 	DiscountSort bool
 }
@@ -691,7 +653,6 @@ type SearchProductsRow struct {
 	LengthMm            int16
 	DiameterTenthsMm    int16
 	RingGauge           int16
-	StrengthLevel       int16
 	SmokingDuration     string
 	AficionadoScore     int16
 	JournalScore        int16
@@ -709,7 +670,7 @@ type SearchProductsRow struct {
 	SkuCode             string
 	PackagingLabelZh    string
 	PackagingLabelEn    string
-	DefaultSkuID        int64
+	SkuID               int64
 	SticksCount         int16
 	BasePriceChfCents   int64
 	CompareAtChfCents   int64
@@ -719,12 +680,12 @@ type SearchProductsRow struct {
 func (q *Queries) SearchProducts(ctx context.Context, arg SearchProductsParams) ([]SearchProductsRow, error) {
 	rows, err := q.db.Query(ctx, searchProducts,
 		arg.Locale,
+		arg.SalesSort,
 		arg.FeaturedOnly,
 		arg.NewOnly,
 		arg.OnSaleOnly,
 		arg.Brand,
 		arg.Vitola,
-		arg.Strength,
 		arg.Query,
 		arg.DiscountSort,
 	)
@@ -745,7 +706,6 @@ func (q *Queries) SearchProducts(ctx context.Context, arg SearchProductsParams) 
 			&i.LengthMm,
 			&i.DiameterTenthsMm,
 			&i.RingGauge,
-			&i.StrengthLevel,
 			&i.SmokingDuration,
 			&i.AficionadoScore,
 			&i.JournalScore,
@@ -763,7 +723,7 @@ func (q *Queries) SearchProducts(ctx context.Context, arg SearchProductsParams) 
 			&i.SkuCode,
 			&i.PackagingLabelZh,
 			&i.PackagingLabelEn,
-			&i.DefaultSkuID,
+			&i.SkuID,
 			&i.SticksCount,
 			&i.BasePriceChfCents,
 			&i.CompareAtChfCents,

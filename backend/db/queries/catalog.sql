@@ -21,7 +21,6 @@ SELECT
     p.length_mm,
     p.diameter_tenths_mm,
     p.ring_gauge,
-    p.strength_level,
     p.smoking_duration,
     p.aficionado_score,
     p.journal_score,
@@ -37,7 +36,7 @@ SELECT
     COALESCE(pt_req.short_description, pt_en.short_description, pt_zh.short_description, '') AS short_description,
     coalesce(o.labels ->> @locale::text, o.origin_country)::text AS origin_label,
     sku.sku_code, sku.packaging_label_zh, sku.packaging_label_en,
-    sku.id AS default_sku_id,
+    sku.id AS sku_id,
     sku.sticks_count,
     sku.base_price_chf_cents,
     sku.compare_at_chf_cents,
@@ -53,6 +52,14 @@ LEFT JOIN product_translations pt_en
     ON pt_en.product_id = p.id AND pt_en.locale = 'en'
 INNER JOIN product_skus sku
     ON sku.product_id = p.id AND sku.is_active = TRUE
+LEFT JOIN (
+    SELECT item.sku_id, sum(item.total_units) AS units_sold
+    FROM order_items AS item
+    JOIN orders AS sale ON sale.id = item.order_id
+    WHERE @sales_sort::boolean
+      AND sale.status IN ('paid', 'processing', 'shipped', 'delivered')
+    GROUP BY item.sku_id
+) AS sales ON sales.sku_id = sku.id
 WHERE p.is_active = TRUE
   AND p.status = 'active'
   AND (NOT @featured_only::boolean OR p.is_featured = TRUE)
@@ -60,7 +67,6 @@ WHERE p.is_active = TRUE
   AND (NOT @on_sale_only::boolean OR sku.compare_at_chf_cents > sku.base_price_chf_cents)
   AND (@brand::text = '' OR LOWER(p.brand) = LOWER(@brand::text))
   AND (@vitola::text = '' OR LOWER(p.vitola) = LOWER(@vitola::text))
-  AND (@strength::smallint = 0 OR p.strength_level = @strength::smallint)
   AND NOT EXISTS (
       SELECT FROM regexp_split_to_table(lower(trim(@query::text)), '[[:space:]]+') AS words(term)
       WHERE strpos(lower(concat_ws(' ', sku.sku_code, p.slug, p.brand, b.name_zh, b.name_en,
@@ -68,7 +74,10 @@ WHERE p.is_active = TRUE
           pt_req.title, pt_zh.title, pt_en.title,
           sku.packaging_label_zh, sku.packaging_label_en)), words.term) = 0
   )
-ORDER BY CASE WHEN @discount_sort::boolean THEN
+ORDER BY CASE WHEN @sales_sort::boolean THEN COALESCE(sales.units_sold, 0) END DESC,
+    CASE WHEN @sales_sort::boolean THEN p.review_count END DESC,
+    CASE WHEN @sales_sort::boolean THEN p.rating_tenths END DESC,
+    CASE WHEN @discount_sort::boolean THEN
     (sku.compare_at_chf_cents - sku.base_price_chf_cents)::numeric / NULLIF(sku.compare_at_chf_cents,0)
     END DESC NULLS LAST,
     (lower(sku.sku_code) = lower(trim(@query::text))) DESC,
@@ -85,7 +94,6 @@ SELECT
     p.length_mm,
     p.diameter_tenths_mm,
     p.ring_gauge,
-    p.strength_level,
     p.smoking_duration,
     p.wrapper_origin,
     p.binder_origin,
@@ -125,7 +133,6 @@ SELECT
     p.length_mm,
     p.diameter_tenths_mm,
     p.ring_gauge,
-    p.strength_level,
     p.smoking_duration,
     p.aficionado_score,
     p.journal_score,
@@ -140,7 +147,8 @@ SELECT
     COALESCE(pt_req.title, pt_en.title, pt_zh.title, p.slug) AS title,
     COALESCE(pt_req.short_description, pt_en.short_description, pt_zh.short_description, '') AS short_description,
     coalesce(o.labels ->> @locale::text, o.origin_country)::text AS origin_label,
-    sku.id AS default_sku_id,
+    sku.sku_code, sku.packaging_label_zh, sku.packaging_label_en,
+    sku.id AS sku_id,
     sku.sticks_count,
     sku.base_price_chf_cents,
     sku.compare_at_chf_cents,
@@ -161,40 +169,21 @@ WHERE p.is_active = TRUE
 ORDER BY (p.brand = @brand::text) DESC, (o.origin_country = @origin_country::text) DESC, p.rating_tenths DESC, p.id ASC
 LIMIT @row_limit::int;
 
--- name: ListProductSKUsByProductID :many
-SELECT
-    id,
-    product_id,
-    sku_code,
-    packaging_code,
-    sticks_count,
-    packaging_label_zh,
-    packaging_label_en,
-    packaging_label_fr,
-    packaging_label_de,
-    base_price_chf_cents,
-    compare_at_chf_cents,
-    available_stock,
-    image_key,
-    gallery_image_keys,
-    image_width,
-    image_height,
-    is_default
+-- name: GetListingSKU :one
+SELECT id, sku_code, sticks_count, packaging_label_zh, packaging_label_en,
+       base_price_chf_cents, compare_at_chf_cents, available_stock,
+       image_key, gallery_image_keys, image_width, image_height
 FROM product_skus
-WHERE product_id = @product_id AND is_active = TRUE
-ORDER BY is_default DESC, sticks_count DESC, id ASC;
+WHERE product_id = @product_id AND is_active;
 
 -- name: GetSKUsByIDs :many
 SELECT
     s.id,
     s.product_id,
     s.sku_code,
-    s.packaging_code,
     s.sticks_count,
     s.packaging_label_zh,
     s.packaging_label_en,
-    s.packaging_label_fr,
-    s.packaging_label_de,
     s.base_price_chf_cents,
     s.compare_at_chf_cents,
     s.cost_chf_cents,

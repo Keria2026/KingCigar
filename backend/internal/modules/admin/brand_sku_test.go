@@ -31,23 +31,27 @@ func TestBrandSKUsHaveIndependentListings(t *testing.T) {
 	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DELETE FROM catalog_brands WHERE name=$1", brand) })
 	ops := admin.NewService(pool, nil, "test")
 	shop := catalog.NewService(sqlcgen.New(pool), "zh", "CNY")
+	_, err = ops.CreateSKU(ctx, "zh", admin.CreateSKUInput{Brand: brand, Title: "未注册品牌", SKUCode: uuid.NewString(), PackagingLabelZh: "单支", BasePriceCHFCents: 100, CompareAtCHFCents: 100})
+	if !errors.Is(err, admin.ErrInvalidInput) {
+		t.Fatalf("unregistered brand: %v", err)
+	}
+	if err = sqlcgen.New(pool).CreateCatalogBrand(ctx, sqlcgen.CreateCatalogBrandParams{Name: brand, NameZh: "测试品牌", NameEn: brand, Tags: []string{}}); err != nil {
+		t.Fatal(err)
+	}
 	items := make([]admin.SKUItem, 0, 2)
 	for i, title := range []string{"单支", "原盒"} {
 		input := admin.CreateSKUInput{
 			Brand: brand, Title: title, SKUCode: uuid.NewString(), PackagingLabelZh: title,
 			SticksCount: 1 + i*9, BasePriceCHFCents: int64(100 + i*100), CompareAtCHFCents: 300, AvailableStock: int32(4 + i),
 		}
-		if i == 0 {
-			input.PackagingCode, input.Barcode = "single", "legacy-barcode"
-		}
 		sku, createErr := ops.CreateSKU(ctx, "zh", input)
 		if createErr != nil {
 			t.Fatal(createErr)
 		}
 		items = append(items, sku)
-		t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DELETE FROM products WHERE id=$1", sku.ProductID) })
+		t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DELETE FROM products WHERE slug=$1", sku.ProductSlug) })
 		detail, getErr := shop.GetProduct(ctx, sku.ProductSlug, "zh", "CNY")
-		if getErr != nil || detail.Title != title || len(detail.SKUs) != 1 || detail.SKUs[0].ID != sku.ID || detail.SKUs[0].SalePriceMinor != sku.BasePriceCHFCents {
+		if getErr != nil || detail.Title != title || detail.SKU.ID != sku.ID || detail.SKU.SalePriceMinor != sku.BasePriceCHFCents {
 			t.Fatalf("unexpected detail for %s: %+v, %v", title, detail, getErr)
 		}
 	}
@@ -92,7 +96,7 @@ func TestBrandSKUsHaveIndependentListings(t *testing.T) {
 				t.Fatalf("section %+v: got %d cards, want %d: %v", opts, len(cards), len(ids), err)
 			}
 			for i, id := range ids {
-				if cards[i].DefaultSKUID != id || (opts.NewOnly && !cards[i].IsNewArrival) || (opts.OnSaleOnly && !cards[i].IsDiscounted) {
+				if cards[i].SKUID != id || (opts.NewOnly && !cards[i].IsNewArrival) || (opts.OnSaleOnly && !cards[i].IsDiscounted) {
 					t.Fatalf("unexpected section card %+v, want SKU %d", cards[i], id)
 				}
 			}
@@ -112,9 +116,9 @@ func TestBrandSKUsHaveIndependentListings(t *testing.T) {
 		check(sale, second, first)
 		update("UPDATE product_skus SET compare_at_chf_cents=base_price_chf_cents WHERE id=$1", second)
 		check(sale, first)
-		update("UPDATE products SET status='draft' WHERE id=$1", items[0].ProductID)
+		update("UPDATE products SET status='draft' WHERE slug=$1", items[0].ProductSlug)
 		check(sale)
-		update("UPDATE products SET status='active' WHERE id=$1", items[0].ProductID)
+		update("UPDATE products SET status='active' WHERE slug=$1", items[0].ProductSlug)
 		check(sale, first)
 	})
 	off := false
@@ -122,14 +126,14 @@ func TestBrandSKUsHaveIndependentListings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if updated.Barcode != "legacy-barcode" || updated.PackagingCode != "single" || items[1].Barcode != "" || items[1].PackagingCode != "standard" {
-		t.Fatal("omitting optional SKU codes must preserve existing values or apply creation defaults")
+	if updated.IsActive {
+		t.Fatal("disabled SKU was returned as active")
 	}
 	if _, err = shop.GetProduct(ctx, items[0].ProductSlug, "zh", "CNY"); !errors.Is(err, catalog.ErrNotFound) {
 		t.Fatalf("hidden SKU still public: %v", err)
 	}
 	list, _, _, err = shop.ListProducts(ctx, "zh", "CNY", catalog.ProductFilterOptions{Brand: brand})
-	if err != nil || len(list) != 1 || list[0].DefaultSKUID != items[1].ID {
+	if err != nil || len(list) != 1 || list[0].SKUID != items[1].ID {
 		t.Fatalf("unexpected remaining listings: %+v, %v", list, err)
 	}
 }
@@ -166,14 +170,7 @@ func TestSKUOriginFollowsCurrentBrand(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DELETE FROM products WHERE id=$1", sku.ProductID) })
-	// Old catalog rows can still contain conflicting country and translation values.
-	if _, err := pool.Exec(ctx, "UPDATE products SET origin_country='FR' WHERE id=$1", sku.ProductID); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := pool.Exec(ctx, "UPDATE product_translations SET origin_label='过时产地' WHERE product_id=$1", sku.ProductID); err != nil {
-		t.Fatal(err)
-	}
+	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DELETE FROM products WHERE slug=$1", sku.ProductSlug) })
 	assertOrigin := func(currentBrand, key, label string) {
 		t.Helper()
 		detail, err := shop.GetProduct(ctx, sku.ProductSlug, "zh", "CNY")

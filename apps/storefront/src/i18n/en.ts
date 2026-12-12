@@ -217,6 +217,8 @@ export const EN_COPY: StorefrontCopy = {
     taxLabel: "Swiss Export VAT (Bonded Zero)",
     total: "Total Payable",
     totalSticksLabel: "Total Sticks",
+    lineLimit: "Your cart holds up to 25 combinations. Remove an item before adding another.",
+    quoteFailed: "Could not get a quote. Check items and stock, then retry.",
     checkoutButton: "Proceed to Checkout",
     removeItem: "Remove",
   },

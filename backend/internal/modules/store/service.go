@@ -20,7 +20,6 @@ type Repository interface {
 	ListActiveLocales(ctx context.Context) ([]sqlcgen.ListActiveLocalesRow, error)
 	ListActiveCurrencies(ctx context.Context) ([]sqlcgen.ListActiveCurrenciesRow, error)
 	GetActivePaymentProviderSummary(ctx context.Context) (sqlcgen.GetActivePaymentProviderSummaryRow, error)
-	GetStoreThemeSettings(ctx context.Context) (sqlcgen.StoreThemeSetting, error)
 	GetPublishedStorefrontLayout(ctx context.Context) ([]byte, error)
 }
 
@@ -31,15 +30,11 @@ type ThemeSettings struct {
 	TopbarEn             string `json:"topbar_en" doc:"English top heritage bar message"`
 	HeroHeadlineOverride string `json:"hero_headline_override" doc:"Optional global hero headline override"`
 	AccentGoldHex        string `json:"accent_gold_hex" doc:"Accent gold hex color"`
-	ShowQuickStrip       bool   `json:"show_quick_strip" doc:"Whether to render the 3-card Swiss bonded strip"`
-	ShowEditorial        bool   `json:"show_editorial" doc:"Whether to render the Geneva authenticity editorial section"`
-	ShowReviews          bool   `json:"show_reviews" doc:"Whether to render verified customer reviews"`
-	ShowJournal          bool   `json:"show_journal" doc:"Whether to render Cigar Journal articles"`
 }
 
 // Locale represents an enabled storefront BCP-47 locale.
 type Locale struct {
-	Code      string `json:"code" doc:"BCP-47 locale code (zh, en, fr, de)"`
+	Code      string `json:"code" doc:"BCP-47 locale code (zh, en, ja, ko)"`
 	Label     string `json:"label" doc:"Human-readable language label"`
 	IsDefault bool   `json:"is_default" doc:"Whether this locale is the store default"`
 }
@@ -115,12 +110,7 @@ func (s *Service) GetConfig(ctx context.Context) (Config, error) {
 		return Config{}, fmt.Errorf("list active currencies: %w", err)
 	}
 
-	activePayment := &PaymentSummary{
-		Code:         "hosted_demo",
-		DisplayName:  "瑞士保税跨境收银台（演示环境 · 支持银联/支付宝/微信）",
-		ProviderType: "hosted_demo",
-		Mode:         "sandbox",
-	}
+	var activePayment *PaymentSummary
 	if payRow, payErr := s.repo.GetActivePaymentProviderSummary(ctx); payErr == nil {
 		activePayment = &PaymentSummary{
 			Code:         payRow.Code,
@@ -181,23 +171,7 @@ func (s *Service) GetConfig(ctx context.Context) (Config, error) {
 	}
 
 	theme := DefaultThemeSettings()
-	if themeRow, tErr := s.repo.GetStoreThemeSettings(ctx); tErr == nil {
-		theme = ThemeSettings{
-			ThemePreset:          themeRow.ThemePreset,
-			TopbarZh:             themeRow.TopbarZh,
-			TopbarEn:             themeRow.TopbarEn,
-			HeroHeadlineOverride: themeRow.HeroHeadlineOverride,
-			AccentGoldHex:        themeRow.AccentGoldHex,
-			ShowQuickStrip:       themeRow.ShowQuickStrip,
-			ShowEditorial:        themeRow.ShowEditorial,
-			ShowReviews:          themeRow.ShowReviews,
-			ShowJournal:          themeRow.ShowJournal,
-		}
-	} else if !errors.Is(tErr, pgx.ErrNoRows) {
-		return Config{}, fmt.Errorf("get store theme settings: %w", tErr)
-	}
-
-	homepage := DefaultHomeLayout(theme)
+	homepage := DefaultHomeLayout()
 	layoutDocument, layoutErr := s.repo.GetPublishedStorefrontLayout(ctx)
 	if layoutErr == nil {
 		var published HomepageRevision
@@ -227,14 +201,10 @@ func (s *Service) GetConfig(ctx context.Context) (Config, error) {
 // DefaultThemeSettings returns the built-in storefront appearance configuration.
 func DefaultThemeSettings() ThemeSettings {
 	return ThemeSettings{
-		ThemePreset:    "classic_navy_gold",
-		TopbarZh:       "自 2005 年起传承瑞士雪茄世家 · 保税直邮中国",
-		TopbarEn:       "Swiss Cigar Heritage Since 2005 · Bonded Dispatch to China",
-		AccentGoldHex:  "#dcba83",
-		ShowQuickStrip: true,
-		ShowEditorial:  true,
-		ShowReviews:    true,
-		ShowJournal:    true,
+		ThemePreset:   "classic_navy_gold",
+		TopbarZh:      "自 2005 年起传承瑞士雪茄世家 · 保税直邮中国",
+		TopbarEn:      "Swiss Cigar Heritage Since 2005 · Bonded Dispatch to China",
+		AccentGoldHex: "#dcba83",
 	}
 }
 
@@ -266,6 +236,6 @@ func (s *Service) fallbackConfig() Config {
 			Mode:         "sandbox",
 		},
 		Theme:    theme,
-		Homepage: DefaultHomeLayout(theme),
+		Homepage: DefaultHomeLayout(),
 	}
 }

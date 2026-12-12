@@ -213,6 +213,9 @@ export const KO_COPY: StorefrontCopy = {
     taxLabel: "스위스 수출 부가세 (보세 면세 0%)",
     total: "총 결제 금액",
     totalSticksLabel: "총 개비 수",
+    lineLimit:
+      "장바구니에는 최대 25가지 조합을 담을 수 있습니다. 추가하려면 먼저 상품을 삭제하세요.",
+    quoteFailed: "견적을 불러올 수 없습니다. 상품과 재고를 확인한 후 다시 시도하세요.",
     checkoutButton: "주문 결제하기",
     removeItem: "삭제",
   },

@@ -71,7 +71,6 @@ type CreateOrderInput struct {
 	OrderNote               string          `json:"order_note" maxLength:"300" doc:"Optional customs / humidor note"`
 	DiscountCode            string          `json:"discount_code" maxLength:"40" doc:"Optional promotional coupon code"`
 	ReferralCode            string          `json:"referral_code" maxLength:"40" doc:"Optional partner referral code from ?ref="`
-	UTMCampaign             string          `json:"utm_campaign,omitempty" maxLength:"80" deprecated:"true" doc:"Legacy campaign parameter accepted for checkout compatibility and ignored"`
 	UTMSource               string          `json:"utm_source,omitempty" maxLength:"100" doc:"Sales channel URL source"`
 	ChannelCode             string          `json:"channel_code" default:"online_store" maxLength:"40" doc:"Sales channel identifier"`
 	AuthenticatedCustomerID int64           `json:"-"`
@@ -169,13 +168,8 @@ func NewService(
 	}
 }
 
-// QuoteCart calculates server-authoritative pricing without promo code filters.
-func (s *Service) QuoteCart(ctx context.Context, locale, currency string, items []CartItemInput) (pricing.CartQuote, error) {
-	return s.QuoteCartWithDiscount(ctx, locale, currency, "", items)
-}
-
-// QuoteCartWithDiscount calculates server-authoritative pricing including optional promotional codes.
-func (s *Service) QuoteCartWithDiscount(
+// QuoteCart calculates server-authoritative pricing including optional promotional codes.
+func (s *Service) QuoteCart(
 	ctx context.Context,
 	locale, currency, discountCode string,
 	items []CartItemInput,
@@ -206,8 +200,47 @@ func (s *Service) QuoteCartWithDiscount(
 		return pricing.CartQuote{}, err
 	}
 
-	promo := s.lookupPromoDiscount(ctx, queries, cleanedPromoCode)
-	return pricing.CalculateQuoteWithPromo(quoteLines, ratePPM, currCode, promo, cleanedPromoCode)
+	var promo *pricing.PromoDiscount
+	if cleanedPromoCode != "" {
+		row, lookupErr := queries.GetActiveDiscountByCode(ctx, cleanedPromoCode)
+		if lookupErr == nil {
+			promo = promoFromDiscount(row)
+		} else if !errors.Is(lookupErr, pgx.ErrNoRows) {
+			return pricing.CartQuote{}, fmt.Errorf("load cart discount: %w", lookupErr)
+		}
+	}
+	quote, err := pricing.CalculateQuoteWithPromo(quoteLines, ratePPM, currCode, promo, cleanedPromoCode)
+	if err != nil {
+		return pricing.CartQuote{}, fmt.Errorf("%w: %w", ErrInvalidInput, err)
+	}
+	return quote, nil
+}
+
+func matchesCheckout(in CreateOrderInput, saved sqlcgen.Order, items []sqlcgen.OrderItem, currency string) bool {
+	pref := strings.TrimSpace(in.ShippingPreference)
+	if pref == "" {
+		pref = "standard_sealed"
+	}
+	if !strings.EqualFold(strings.TrimSpace(in.CustomerEmail), saved.CustomerEmail) ||
+		(in.AuthenticatedCustomerID != 0 && (saved.CustomerID == nil || *saved.CustomerID != in.AuthenticatedCustomerID)) ||
+		strings.TrimSpace(in.CustomerName) != saved.CustomerName || strings.TrimSpace(in.CustomerPhone) != saved.CustomerPhone ||
+		strings.ToUpper(strings.TrimSpace(in.Country)) != saved.ShippingCountry || strings.TrimSpace(in.State) != saved.ShippingState ||
+		strings.TrimSpace(in.City) != saved.ShippingCity || strings.TrimSpace(in.AddressLine1) != saved.ShippingAddressLine1 ||
+		strings.TrimSpace(in.PostalCode) != saved.ShippingPostalCode || pref != saved.ShippingPreference ||
+		strings.TrimSpace(in.OrderNote) != saved.OrderNote || normalizeCurrencyCode(in.Currency, currency) != saved.DisplayCurrency ||
+		!strings.EqualFold(strings.TrimSpace(in.DiscountCode), saved.DiscountCode) || len(in.Items) != len(items) {
+		return false
+	}
+	for i, line := range in.Items {
+		bundle := line.BundleQty
+		if bundle == 0 {
+			bundle = 1
+		}
+		if line.SKUID != items[i].SkuID || line.Quantity != int(items[i].Quantity) || bundle != int(items[i].BundleQty) {
+			return false
+		}
+	}
+	return true
 }
 
 // CreateOrder atomically deducts SKU stock, freezes currency/price snapshots, inserts the order, and schedules expiration.
@@ -223,37 +256,50 @@ func (s *Service) CreateOrder(ctx context.Context, idempotencyKey string, in Cre
 		return Detail{}, err
 	}
 
-	queries := sqlcgen.New(s.pool)
-	existing, err := queries.GetOrderByIdempotencyKey(ctx, trimmedKey)
-	if err == nil {
-		if !strings.EqualFold(strings.TrimSpace(in.CustomerEmail), existing.CustomerEmail) {
-			return Detail{}, fmt.Errorf("%w: idempotency key belongs to a different order", ErrInvalidInput)
-		}
-		items, itemsErr := queries.ListOrderItemsByOrderID(ctx, existing.ID)
-		if itemsErr != nil {
-			return Detail{}, fmt.Errorf("list idempotent order items: %w", itemsErr)
-		}
-		return MapOrderDetail(existing, items), nil
-	}
-	if !errors.Is(err, pgx.ErrNoRows) {
-		return Detail{}, fmt.Errorf("check idempotency key: %w", err)
-	}
-
-	loc := i18n.NormalizeLocale(in.Locale)
-	currCode, ratePPM, err := s.resolveCurrency(ctx, queries, in.Currency)
-	if err != nil {
-		return Detail{}, err
+	// The provider resolver may need a pool connection of its own. Resolve
+	// before acquiring the transaction connection, but never block a replay
+	// just because today's gateway is unavailable.
+	var provider payment.Provider
+	var providerErr error
+	if s.pay != nil {
+		provider, providerErr = s.pay.ActiveProvider(ctx)
 	}
 
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return Detail{}, fmt.Errorf("begin create order tx: %w", err)
 	}
-	defer func() {
-		_ = tx.Rollback(ctx)
-	}()
+	defer func() { _ = tx.Rollback(ctx) }()
 
 	qtx := sqlcgen.New(tx)
+	if err := qtx.LockCheckoutKey(ctx, trimmedKey); err != nil {
+		return Detail{}, fmt.Errorf("lock checkout: %w", err)
+	}
+	existing, err := qtx.GetOrderByIdempotencyKey(ctx, trimmedKey)
+	if err == nil {
+		items, itemsErr := qtx.ListOrderItemsByOrderID(ctx, existing.ID)
+		if itemsErr != nil {
+			return Detail{}, fmt.Errorf("list idempotent order items: %w", itemsErr)
+		}
+		if !matchesCheckout(in, existing, items, s.defaultCurrency) {
+			return Detail{}, fmt.Errorf("%w: idempotency key belongs to a different order", ErrInvalidInput)
+		}
+		return MapOrderDetail(existing, items), nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return Detail{}, fmt.Errorf("check idempotency key: %w", err)
+	}
+	if providerErr != nil {
+		return Detail{}, fmt.Errorf("resolve active payment provider: %w", providerErr)
+	}
+	if provider == nil {
+		return Detail{}, ErrUnsupportedProvider
+	}
+	loc := i18n.NormalizeLocale(in.Locale)
+	currCode, ratePPM, err := s.resolveCurrency(ctx, qtx, in.Currency)
+	if err != nil {
+		return Detail{}, err
+	}
 	skuMap, err := s.fetchSKUs(ctx, qtx, loc, in.Items)
 	if err != nil {
 		return Detail{}, err
@@ -296,7 +342,19 @@ func (s *Service) CreateOrder(ctx context.Context, idempotencyKey string, in Cre
 	}
 
 	cleanedDiscountCode := strings.ToUpper(strings.TrimSpace(in.DiscountCode))
-	promo, promoID := s.lookupPromoDiscountWithID(ctx, qtx, cleanedDiscountCode)
+	var promo *pricing.PromoDiscount
+	var discountID *int64
+	if cleanedDiscountCode != "" {
+		// Reserve and price the same version. A failed minimum or checkout rolls back the reservation.
+		row, reserveErr := qtx.ReserveCheckoutDiscount(ctx, cleanedDiscountCode)
+		if errors.Is(reserveErr, pgx.ErrNoRows) {
+			return Detail{}, fmt.Errorf("%w: discount code is unavailable", ErrInvalidInput)
+		}
+		if reserveErr != nil {
+			return Detail{}, fmt.Errorf("reserve checkout discount: %w", reserveErr)
+		}
+		promo, discountID = promoFromDiscount(row), &row.ID
+	}
 	quote, err := pricing.CalculateQuoteWithPromo(quoteLines, ratePPM, currCode, promo, cleanedDiscountCode)
 	if err != nil {
 		return Detail{}, fmt.Errorf("%w: %w", ErrInvalidInput, err)
@@ -304,30 +362,17 @@ func (s *Service) CreateOrder(ctx context.Context, idempotencyKey string, in Cre
 	if cleanedDiscountCode != "" && quote.AppliedDiscountCode == "" {
 		return Detail{}, fmt.Errorf("%w: discount code is unavailable or the order minimum was not met", ErrInvalidInput)
 	}
-	if promoID > 0 && quote.AppliedDiscountCode != "" {
-		used, err := qtx.IncrementDiscountUsedCount(ctx, promoID)
-		if err != nil {
-			return Detail{}, fmt.Errorf("increment discount usage %d: %w", promoID, err)
-		}
-		if used == 0 {
-			return Detail{}, fmt.Errorf("%w: discount code is no longer available", ErrInvalidInput)
-		}
-	}
-
 	attr, err := s.resolveCustomerAndAgent(ctx, qtx, in)
 	if err != nil {
 		return Detail{}, err
 	}
 
-	if s.pay == nil {
-		return Detail{}, ErrUnsupportedProvider
-	}
-	payProvider, err := s.pay.ActiveProvider(ctx)
+	channelCode, err := s.resolveSalesAttribution(ctx, qtx, in, attr)
 	if err != nil {
-		return Detail{}, fmt.Errorf("resolve active payment provider: %w", err)
+		return Detail{}, err
 	}
 
-	session, err := payProvider.CreateSession(ctx, payment.SessionRequest{
+	session, err := provider.CreateSession(ctx, payment.SessionRequest{
 		OrderNumber:   orderNumber,
 		AmountMinor:   quote.TotalMinor,
 		Currency:      quote.Currency,
@@ -344,15 +389,10 @@ func (s *Service) CreateOrder(ctx context.Context, idempotencyKey string, in Cre
 	}
 
 	// Bind the customer service destination to this order so later channel edits cannot redirect pending transfers.
-	contacts := paymentContactsOf(payProvider)
+	contacts := paymentContactsOf(provider)
 	contactsJSON, err := json.Marshal(contacts)
 	if err != nil {
 		return Detail{}, fmt.Errorf("marshal payment contacts: %w", err)
-	}
-
-	channelCode, err := s.resolveSalesAttribution(ctx, qtx, in, attr)
-	if err != nil {
-		return Detail{}, err
 	}
 
 	expiresAt := time.Now().UTC().Add(orderReservationTTL)
@@ -388,6 +428,7 @@ func (s *Service) CreateOrder(ctx context.Context, idempotencyKey string, in Cre
 		CustomerID:           attr.customerID,
 		AgentID:              attr.agentID,
 		ReferralCode:         attr.referralCode,
+		DiscountID:           discountID,
 		DiscountCode:         quote.AppliedDiscountCode,
 		PromoDiscountMinor:   quote.PromoDiscountMinor,
 		ChannelCode:          channelCode,
@@ -547,6 +588,12 @@ func (s *Service) HandlePaymentWebhook(ctx context.Context, providerName, signat
 			return false, fmt.Errorf("lock order %s: %w", ev.OrderNumber, ordErr)
 		}
 
+		if ord.PaymentProvider != cleanedProvider || payProvider.Name() != cleanedProvider {
+			return false, ErrUnsupportedProvider
+		}
+		if ev.AmountMinor != nil && (*ev.AmountMinor != ord.TotalMinor || ev.Currency != ord.DisplayCurrency) {
+			return false, payment.ErrInvalidPayload
+		}
 		if CanTransition(ord.Status, StatusPaid) {
 			if err := qtx.UpdateOrderStatus(ctx, sqlcgen.UpdateOrderStatusParams{
 				Status: StatusPaid,
@@ -619,6 +666,9 @@ func (s *Service) ConfirmDemoPayment(ctx context.Context, orderNumber, email str
 	if !strings.EqualFold(ord.CustomerEmail, cleanedEmail) {
 		return Detail{}, ErrNotFound
 	}
+	if ord.PaymentProvider != "hosted_demo" {
+		return Detail{}, ErrDemoDisabled
+	}
 	if err := ValidateTransition(ord.Status, StatusPaid); err != nil {
 		return Detail{}, err
 	}
@@ -667,14 +717,7 @@ func (s *Service) resolveCurrency(ctx context.Context, queries *sqlcgen.Queries,
 		return "", 0, fmt.Errorf("lookup currency %s: %w", requested, err)
 	}
 
-	fbRow, fbErr := queries.GetCurrencyByCode(ctx, s.defaultCurrency)
-	if fbErr != nil {
-		if errors.Is(fbErr, pgx.ErrNoRows) {
-			return "CNY", pricing.PPMScale, nil
-		}
-		return "", 0, fmt.Errorf("lookup fallback currency %s: %w", s.defaultCurrency, fbErr)
-	}
-	return strings.ToUpper(strings.TrimSpace(fbRow.Code)), fbRow.ExchangeRatePpm, nil
+	return "", 0, fmt.Errorf("%w: currency %s is unavailable", ErrInvalidInput, requested)
 }
 
 func (s *Service) fetchSKUs(
@@ -748,7 +791,7 @@ func buildQuoteLines(
 			SKUID:             sku.ID,
 			ProductSlug:       sku.ProductSlug,
 			ProductTitle:      sku.ProductTitle,
-			PackagingLabel:    catalog.LocalizePackaging(locale, sku.PackagingLabelZh, sku.PackagingLabelEn, sku.PackagingLabelFr, sku.PackagingLabelDe),
+			PackagingLabel:    catalog.LocalizePackaging(locale, sku.PackagingLabelZh, sku.PackagingLabelEn),
 			PrimaryImageKey:   sku.PrimaryImageKey,
 			SticksCount:       int(sku.SticksCount),
 			BasePriceCHFCents: sku.BasePriceChfCents,
@@ -763,6 +806,9 @@ func buildQuoteLines(
 
 	deductions := make([]skuDeduction, 0, len(unitsBySKU))
 	for skuID, units := range unitsBySKU {
+		if units > skuMap[skuID].AvailableStock {
+			return nil, nil, fmt.Errorf("%w: sku %d", ErrInsufficientStock, skuID)
+		}
 		deductions = append(deductions, skuDeduction{skuID: skuID, units: units})
 	}
 	slices.SortFunc(deductions, func(a, b skuDeduction) int {
@@ -798,10 +844,12 @@ func validateCreateInput(in CreateOrderInput) error {
 	if len(strings.TrimSpace(in.CustomerPhone)) < 6 {
 		return fmt.Errorf("%w: valid customer_phone is required", ErrInvalidInput)
 	}
-	if len(strings.TrimSpace(in.Country)) != 2 {
+	country := strings.ToUpper(strings.TrimSpace(in.Country))
+	if len(country) != 2 || country[0] < 'A' || country[0] > 'Z' || country[1] < 'A' || country[1] > 'Z' {
 		return fmt.Errorf("%w: shipping_country must be 2-letter ISO-3166-1 alpha-2 code", ErrInvalidInput)
 	}
-	if strings.TrimSpace(in.AddressLine1) == "" || strings.TrimSpace(in.City) == "" || strings.TrimSpace(in.PostalCode) == "" {
+	if strings.TrimSpace(in.State) == "" || strings.TrimSpace(in.AddressLine1) == "" ||
+		strings.TrimSpace(in.City) == "" || strings.TrimSpace(in.PostalCode) == "" {
 		return fmt.Errorf("%w: complete shipping address is required", ErrInvalidInput)
 	}
 	return nil

@@ -35,7 +35,7 @@ func TestAdminOverviewAndListSKUs(t *testing.T) {
 		t.Fatalf("unexpected seeded stats: %+v", overview.Stats)
 	}
 
-	skus, err := svc.ListSKUs(t.Context(), "zh", "COH", 0, "active", "all")
+	skus, err := svc.ListSKUs(t.Context(), "zh", "COH", "active", "all")
 	if err != nil {
 		t.Fatalf("ListSKUs error: %v", err)
 	}

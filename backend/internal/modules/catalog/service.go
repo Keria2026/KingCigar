@@ -20,13 +20,16 @@ import (
 // ErrNotFound indicates a requested product does not exist.
 var ErrNotFound = errors.New("catalog resource not found")
 
+// ErrCurrencyUnavailable indicates a price cannot be quoted in the requested currency.
+var ErrCurrencyUnavailable = errors.New("requested currency is unavailable")
+
 // Repository defines the consumer-side persistence contract for the catalog module.
 type Repository interface {
 	CountActiveSKUsByOrigin(ctx context.Context, arg sqlcgen.CountActiveSKUsByOriginParams) ([]sqlcgen.CountActiveSKUsByOriginRow, error)
 	SearchProducts(ctx context.Context, arg sqlcgen.SearchProductsParams) ([]sqlcgen.SearchProductsRow, error)
 	GetProductBySlug(ctx context.Context, arg sqlcgen.GetProductBySlugParams) (sqlcgen.GetProductBySlugRow, error)
 	ListRelatedProducts(ctx context.Context, arg sqlcgen.ListRelatedProductsParams) ([]sqlcgen.ListRelatedProductsRow, error)
-	ListProductSKUsByProductID(ctx context.Context, productID int64) ([]sqlcgen.ListProductSKUsByProductIDRow, error)
+	GetListingSKU(ctx context.Context, productID int64) (sqlcgen.GetListingSKURow, error)
 	ListProductReviewsByProductID(ctx context.Context, productID int64) ([]sqlcgen.ProductReview, error)
 	ListRecentVerifiedReviews(ctx context.Context, arg sqlcgen.ListRecentVerifiedReviewsParams) ([]sqlcgen.ListRecentVerifiedReviewsRow, error)
 	GetCurrencyByCode(ctx context.Context, code string) (sqlcgen.GetCurrencyByCodeRow, error)
@@ -34,8 +37,8 @@ type Repository interface {
 
 // ProductCard holds storefront listing, cigar specs, rating badges, and pricing fields for a product.
 type ProductCard struct {
-	SKUCode             string `json:"sku_code,omitempty"`
-	PackagingLabel      string `json:"packaging_label,omitempty"`
+	SKUCode             string `json:"sku_code"`
+	PackagingLabel      string `json:"packaging_label"`
 	ID                  int64  `json:"id" doc:"Product identifier"`
 	Slug                string `json:"slug" doc:"URL slug"`
 	Brand               string `json:"brand" doc:"Cigar brand name"`
@@ -45,7 +48,6 @@ type ProductCard struct {
 	LengthMM            int    `json:"length_mm" doc:"Cigar length in millimeters"`
 	DiameterTenthsMM    int    `json:"diameter_tenths_mm" doc:"Diameter in tenths of a millimeter (e.g. 198 = 19.8mm)"`
 	RingGauge           int    `json:"ring_gauge" doc:"Cigar ring gauge"`
-	StrengthLevel       int    `json:"strength_level" doc:"Strength level 1-5 (0 for accessories)"`
 	SmokingDuration     string `json:"smoking_duration" doc:"Recommended smoking duration"`
 	AficionadoScore     int    `json:"aficionado_score" doc:"Cigar Aficionado rating score (0 if unrated)"`
 	JournalScore        int    `json:"journal_score" doc:"Cigar Journal rating score (0 if unrated)"`
@@ -57,15 +59,15 @@ type ProductCard struct {
 	ImageHeight         int32  `json:"image_height" doc:"Intrinsic image height in pixels"`
 	RatingTenths        int    `json:"rating_tenths" doc:"Average rating in tenths of a star (e.g. 49 = 4.9)"`
 	ReviewCount         int32  `json:"review_count" doc:"Verified review count"`
-	DefaultSKUID        int64  `json:"default_sku_id" doc:"Default selectable SKU ID"`
-	SticksCount         int    `json:"sticks_count" doc:"Sticks count of default SKU"`
+	SKUID               int64  `json:"sku_id" doc:"Listing SKU ID"`
+	SticksCount         int    `json:"sticks_count" doc:"Sticks count per SKU"`
 	SalePriceMinor      int64  `json:"sale_price_minor" doc:"Active price in minor units"`
 	CompareAtPriceMinor int64  `json:"compare_at_price_minor" doc:"Original compare-at price in minor units"`
 	IsDiscounted        bool   `json:"is_discounted" doc:"SKU price is below its compare-at price"`
 	SaveAmountMinor     int64  `json:"save_amount_minor" doc:"Discount saved vs compare-at price in minor units"`
 	DiscountPercent     int    `json:"discount_percent" doc:"Integer percentage off compare-at price"`
 	Currency            string `json:"currency" minLength:"3" maxLength:"3" doc:"ISO-4217 uppercase currency code"`
-	TotalAvailableStock int32  `json:"total_available_stock" doc:"Aggregate available units across active SKUs"`
+	TotalAvailableStock int32  `json:"total_available_stock" doc:"Available units of this SKU"`
 	IsFeatured          bool   `json:"is_featured" doc:"Whether product is highlighted in featured sections"`
 	IsNewArrival        bool   `json:"is_new_arrival" doc:"Whether product is highlighted as new arrival"`
 
@@ -76,7 +78,6 @@ type ProductCard struct {
 type ProductSKU struct {
 	ID                  int64                `json:"id" doc:"SKU identifier"`
 	SKUCode             string               `json:"sku_code" doc:"Unique internal SKU code"`
-	PackagingCode       string               `json:"packaging_code" doc:"Packaging variant key (box_25, box_20, tin_3, single, accessory)"`
 	SticksCount         int                  `json:"sticks_count" doc:"Cigars included per unit"`
 	PackagingLabel      string               `json:"packaging_label" doc:"Localized packaging label"`
 	SalePriceMinor      int64                `json:"sale_price_minor" doc:"Single-unit sale price in minor units"`
@@ -88,7 +89,6 @@ type ProductSKU struct {
 	GalleryImageKeys    []string             `json:"gallery_image_keys" nullable:"false" doc:"Ordered SKU gallery relative object keys"`
 	ImageWidth          int32                `json:"image_width" doc:"SKU image width in pixels"`
 	ImageHeight         int32                `json:"image_height" doc:"SKU image height in pixels"`
-	IsDefault           bool                 `json:"is_default" doc:"Whether this SKU is selected by default"`
 	BundleTiers         []pricing.BundleTier `json:"bundle_tiers" nullable:"false" doc:"1-5 unit bundle pricing options"`
 }
 
@@ -129,7 +129,6 @@ type ProductFilterOptions struct {
 	Brand         string
 	OriginCountry string
 	Vitola        string
-	Strength      int
 	MinPriceMinor int64
 	MaxPriceMinor int64
 	OnSaleOnly    bool
@@ -150,7 +149,6 @@ type StoreSearchProduct struct {
 	OriginCountry   string `json:"origin_country" doc:"Brand origin filter key (country code or custom origin)"`
 	OriginLabel     string `json:"origin_label" doc:"Localized origin label"`
 	RingGauge       int    `json:"ring_gauge" doc:"Cigar ring gauge"`
-	StrengthLevel   int    `json:"strength_level" doc:"Cigar strength level (0-5)"`
 	SalePriceMinor  int64  `json:"sale_price_minor" doc:"Active unit price in requested integer minor units"`
 	Currency        string `json:"currency" minLength:"3" maxLength:"3" doc:"Resolved ISO-4217 uppercase currency"`
 	PrimaryImageKey string `json:"primary_image_key" doc:"Relative media object key"`
@@ -183,7 +181,6 @@ type ProductDetail struct {
 	LengthMM         int           `json:"length_mm" doc:"Length in mm"`
 	DiameterTenthsMM int           `json:"diameter_tenths_mm" doc:"Diameter in tenths of mm"`
 	RingGauge        int           `json:"ring_gauge" doc:"Ring gauge"`
-	StrengthLevel    int           `json:"strength_level" doc:"Strength level 0-5"`
 	SmokingDuration  string        `json:"smoking_duration" doc:"Estimated smoking duration"`
 	WrapperOrigin    string        `json:"wrapper_origin" doc:"Wrapper tobacco origin"`
 	BinderOrigin     string        `json:"binder_origin" doc:"Binder tobacco origin"`
@@ -203,7 +200,7 @@ type ProductDetail struct {
 	ReviewCount      int32         `json:"review_count" doc:"Verified review count"`
 	Locale           string        `json:"locale" doc:"Resolved BCP-47 locale"`
 	Currency         string        `json:"currency" minLength:"3" maxLength:"3" doc:"Resolved ISO-4217 currency"`
-	SKUs             []ProductSKU  `json:"skus" nullable:"false" doc:"Selectable packaging SKUs"`
+	SKU              ProductSKU    `json:"sku" doc:"Purchasable SKU"`
 	Reviews          []Review      `json:"reviews" nullable:"false" doc:"Verified customer reviews"`
 	RelatedProducts  []ProductCard `json:"related_products" nullable:"false" doc:"Related cigars from same brand or origin"`
 }
@@ -225,8 +222,7 @@ func NewService(repo Repository, defaultLocale, defaultCurrency string) *Service
 }
 
 // LocalizePackaging returns Chinese packaging for zh and English packaging for the other supported locales, with Chinese as the final fallback.
-// The last two parameters retain the legacy database shape; French and German are no longer storefront locales.
-func LocalizePackaging(locale, zh, en, _, _ string) string {
+func LocalizePackaging(locale, zh, en string) string {
 	if locale == "zh" && strings.TrimSpace(zh) != "" {
 		return zh
 	}
@@ -250,33 +246,22 @@ type resolvedCurrency struct {
 }
 
 func (s *Service) resolveCurrency(ctx context.Context, raw string) (resolvedCurrency, error) {
-	requested := normalizeCurrency(raw, s.defaultCurrency)
+	requested := strings.ToUpper(strings.TrimSpace(raw))
+	if requested == "" {
+		requested = s.defaultCurrency
+	}
 	if s.repo == nil {
-		return resolvedCurrency{code: "CNY", ratePPM: pricing.PPMScale}, nil
+		// The empty catalog never renders or converts prices.
+		return resolvedCurrency{code: requested}, nil
 	}
-
 	row, err := s.repo.GetCurrencyByCode(ctx, requested)
-	if err == nil {
-		return resolvedCurrency{
-			code:    strings.ToUpper(strings.TrimSpace(row.Code)),
-			ratePPM: row.ExchangeRatePpm,
-		}, nil
+	if errors.Is(err, pgx.ErrNoRows) {
+		return resolvedCurrency{}, ErrCurrencyUnavailable
 	}
-	if !errors.Is(err, pgx.ErrNoRows) {
+	if err != nil {
 		return resolvedCurrency{}, fmt.Errorf("lookup currency %s: %w", requested, err)
 	}
-
-	fallbackRow, fbErr := s.repo.GetCurrencyByCode(ctx, s.defaultCurrency)
-	if fbErr != nil {
-		if errors.Is(fbErr, pgx.ErrNoRows) {
-			return resolvedCurrency{code: "CNY", ratePPM: pricing.PPMScale}, nil
-		}
-		return resolvedCurrency{}, fmt.Errorf("lookup fallback currency %s: %w", s.defaultCurrency, fbErr)
-	}
-	return resolvedCurrency{
-		code:    strings.ToUpper(strings.TrimSpace(fallbackRow.Code)),
-		ratePPM: fallbackRow.ExchangeRatePpm,
-	}, nil
+	return resolvedCurrency{code: strings.ToUpper(strings.TrimSpace(row.Code)), ratePPM: row.ExchangeRatePpm}, nil
 }
 
 // ListProducts searches, filters, and sorts active cigars alongside computed filter facets.
@@ -304,20 +289,17 @@ func (s *Service) ListProducts(ctx context.Context, locale, currency string, opt
 		}
 	}
 
-	// #nosec G115 -- strength is clamped 0..5.
-	strengthParam := int16(max(0, min(5, opts.Strength)))
-
 	rows, err := s.repo.SearchProducts(ctx, sqlcgen.SearchProductsParams{
 		Locale:       loc,
 		FeaturedOnly: opts.FeaturedOnly,
 		NewOnly:      opts.NewOnly,
 		OnSaleOnly:   opts.OnSaleOnly,
 		DiscountSort: sortKey == "discount_desc",
+		SalesSort:    sortKey == "best_selling",
 		Brand:        strings.TrimSpace(opts.Brand),
 
-		Vitola:   strings.TrimSpace(opts.Vitola),
-		Strength: strengthParam,
-		Query:    strings.TrimSpace(opts.Query),
+		Vitola: strings.TrimSpace(opts.Vitola),
+		Query:  strings.TrimSpace(opts.Query),
 	})
 	if err != nil {
 		return nil, FilterFacets{}, "", fmt.Errorf("search products: %w", err)
@@ -336,16 +318,7 @@ func (s *Service) ListProducts(ctx context.Context, locale, currency string, opt
 		if selectedOrigin != "" && !strings.EqualFold(selectedOrigin, r.OriginCountry) {
 			continue
 		}
-		card := toProductCard(
-			r.ID, r.Slug, r.Brand, r.Manufacturer, r.OriginCountry, r.Vitola,
-			r.LengthMm, r.DiameterTenthsMm, r.RingGauge, r.StrengthLevel, r.SmokingDuration,
-			r.AficionadoScore, r.JournalScore, r.Title, r.ShortDescription, r.OriginLabel,
-			r.PrimaryImageKey, r.ImageWidth, r.ImageHeight, r.RatingTenths, r.ReviewCount,
-			r.DefaultSkuID, r.SticksCount, r.BasePriceChfCents, r.CompareAtChfCents,
-			r.TotalAvailableStock, r.IsFeatured, r.IsNewArrival, r.ListedAt, curr,
-		)
-		card.SKUCode = r.SkuCode
-		card.PackagingLabel = LocalizePackaging(loc, r.PackagingLabelZh, r.PackagingLabelEn, "", "")
+		card := toProductCard(r, loc, curr)
 		allCards = append(allCards, card)
 	}
 
@@ -369,18 +342,13 @@ func (s *Service) ListProducts(ctx context.Context, locale, currency string, opt
 // SearchStore performs a multi-layer search across SKUs and origins using integer pricing.
 func (s *Service) SearchStore(ctx context.Context, locale, currency, query string, limit int) (StoreSearchResult, error) {
 	loc := i18n.NormalizeLocale(locale)
-	curr, err := s.resolveCurrency(ctx, currency)
-	if err != nil {
-		return StoreSearchResult{}, err
-	}
-
 	q := strings.TrimSpace(query)
 	maxItems := min(max(limit, 1), 15)
 	if limit <= 0 {
 		maxItems = 6
 	}
 
-	products, _, resolvedCurr, err := s.ListProducts(ctx, loc, curr.code, ProductFilterOptions{
+	products, _, resolvedCurr, err := s.ListProducts(ctx, loc, currency, ProductFilterOptions{
 		Query: q,
 		Sort:  "featured",
 	})
@@ -403,7 +371,6 @@ func (s *Service) SearchStore(ctx context.Context, locale, currency, query strin
 			OriginCountry:   p.OriginCountry,
 			OriginLabel:     p.OriginLabel,
 			RingGauge:       p.RingGauge,
-			StrengthLevel:   p.StrengthLevel,
 			SalePriceMinor:  p.SalePriceMinor,
 			Currency:        p.Currency,
 			PrimaryImageKey: p.PrimaryImageKey,
@@ -455,13 +422,12 @@ func (s *Service) GetProduct(ctx context.Context, slug, locale, currency string)
 		return ProductDetail{}, fmt.Errorf("get product %s: %w", slug, err)
 	}
 
-	skuRows, err := s.repo.ListProductSKUsByProductID(ctx, pRow.ID)
-	if err != nil {
-		return ProductDetail{}, fmt.Errorf("list product skus %d: %w", pRow.ID, err)
-	}
-
-	if len(skuRows) == 0 {
+	sr, err := s.repo.GetListingSKU(ctx, pRow.ID)
+	if errors.Is(err, pgx.ErrNoRows) {
 		return ProductDetail{}, ErrNotFound
+	}
+	if err != nil {
+		return ProductDetail{}, fmt.Errorf("get listing SKU %d: %w", pRow.ID, err)
 	}
 
 	reviewRows, err := s.repo.ListProductReviewsByProductID(ctx, pRow.ID)
@@ -480,35 +446,30 @@ func (s *Service) GetProduct(ctx context.Context, slug, locale, currency string)
 		return ProductDetail{}, fmt.Errorf("list related products %d: %w", pRow.ID, err)
 	}
 
-	skus := make([]ProductSKU, 0, len(skuRows))
-	for _, sr := range skuRows {
-		saleMinor := pricing.ConvertFromCHFCents(sr.BasePriceChfCents, curr.ratePPM)
-		compareMinor := pricing.ConvertFromCHFCents(sr.CompareAtChfCents, curr.ratePPM)
+	saleMinor := pricing.ConvertFromCHFCents(sr.BasePriceChfCents, curr.ratePPM)
+	compareMinor := pricing.ConvertFromCHFCents(sr.CompareAtChfCents, curr.ratePPM)
 
-		skuGallery := make([]string, 0, len(sr.GalleryImageKeys))
-		skuGallery = append(skuGallery, sr.GalleryImageKeys...)
-		if len(skuGallery) == 0 && sr.ImageKey != "" {
-			skuGallery = append(skuGallery, sr.ImageKey)
-		}
+	skuGallery := make([]string, 0, len(sr.GalleryImageKeys))
+	skuGallery = append(skuGallery, sr.GalleryImageKeys...)
+	if len(skuGallery) == 0 && sr.ImageKey != "" {
+		skuGallery = append(skuGallery, sr.ImageKey)
+	}
 
-		skus = append(skus, ProductSKU{
-			ID:                  sr.ID,
-			SKUCode:             sr.SkuCode,
-			PackagingCode:       sr.PackagingCode,
-			SticksCount:         int(sr.SticksCount),
-			PackagingLabel:      LocalizePackaging(loc, sr.PackagingLabelZh, sr.PackagingLabelEn, sr.PackagingLabelFr, sr.PackagingLabelDe),
-			SalePriceMinor:      saleMinor,
-			CompareAtPriceMinor: compareMinor,
-			DiscountPercent:     pricing.DiscountPercent(sr.BasePriceChfCents, sr.CompareAtChfCents),
-			Currency:            curr.code,
-			AvailableStock:      sr.AvailableStock,
-			ImageKey:            sr.ImageKey,
-			GalleryImageKeys:    skuGallery,
-			ImageWidth:          sr.ImageWidth,
-			ImageHeight:         sr.ImageHeight,
-			IsDefault:           sr.IsDefault,
-			BundleTiers:         pricing.BuildBundleTiers(sr.BasePriceChfCents, sr.CompareAtChfCents, curr.ratePPM, curr.code, int(sr.SticksCount)),
-		})
+	sku := ProductSKU{
+		ID:                  sr.ID,
+		SKUCode:             sr.SkuCode,
+		SticksCount:         int(sr.SticksCount),
+		PackagingLabel:      LocalizePackaging(loc, sr.PackagingLabelZh, sr.PackagingLabelEn),
+		SalePriceMinor:      saleMinor,
+		CompareAtPriceMinor: compareMinor,
+		DiscountPercent:     pricing.DiscountPercent(sr.BasePriceChfCents, sr.CompareAtChfCents),
+		Currency:            curr.code,
+		AvailableStock:      sr.AvailableStock,
+		ImageKey:            sr.ImageKey,
+		GalleryImageKeys:    skuGallery,
+		ImageWidth:          sr.ImageWidth,
+		ImageHeight:         sr.ImageHeight,
+		BundleTiers:         pricing.BuildBundleTiers(sr.BasePriceChfCents, sr.CompareAtChfCents, curr.ratePPM, curr.code, int(sr.SticksCount)),
 	}
 
 	reviews := make([]Review, 0, len(reviewRows))
@@ -530,14 +491,7 @@ func (s *Service) GetProduct(ctx context.Context, slug, locale, currency string)
 
 	related := make([]ProductCard, 0, len(relatedRows))
 	for _, r := range relatedRows {
-		related = append(related, toProductCard(
-			r.ID, r.Slug, r.Brand, r.Manufacturer, r.OriginCountry, r.Vitola,
-			r.LengthMm, r.DiameterTenthsMm, r.RingGauge, r.StrengthLevel, r.SmokingDuration,
-			r.AficionadoScore, r.JournalScore, r.Title, r.ShortDescription, r.OriginLabel,
-			r.PrimaryImageKey, r.ImageWidth, r.ImageHeight, r.RatingTenths, r.ReviewCount,
-			r.DefaultSkuID, r.SticksCount, r.BasePriceChfCents, r.CompareAtChfCents,
-			r.TotalAvailableStock, r.IsFeatured, r.IsNewArrival, r.ListedAt, curr,
-		))
+		related = append(related, toProductCard(sqlcgen.SearchProductsRow(r), loc, curr))
 	}
 
 	gallery := make([]string, 0, len(pRow.GalleryImageKeys))
@@ -556,7 +510,6 @@ func (s *Service) GetProduct(ctx context.Context, slug, locale, currency string)
 		LengthMM:         int(pRow.LengthMm),
 		DiameterTenthsMM: int(pRow.DiameterTenthsMm),
 		RingGauge:        int(pRow.RingGauge),
-		StrengthLevel:    int(pRow.StrengthLevel),
 		SmokingDuration:  pRow.SmokingDuration,
 		WrapperOrigin:    pRow.WrapperOrigin,
 		BinderOrigin:     pRow.BinderOrigin,
@@ -576,7 +529,7 @@ func (s *Service) GetProduct(ctx context.Context, slug, locale, currency string)
 		ReviewCount:      pRow.ReviewCount,
 		Locale:           loc,
 		Currency:         curr.code,
-		SKUs:             skus,
+		SKU:              sku,
 		Reviews:          reviews,
 		RelatedProducts:  related,
 	}, nil
@@ -621,62 +574,45 @@ func (s *Service) ListReviews(ctx context.Context, locale string, limit int) ([]
 	return out, nil
 }
 
-func toProductCard(
-	id int64,
-	slug, brand, manufacturer, originCountry, vitola string,
-	lengthMM, diameterTenthsMM, ringGauge, strengthLevel int16,
-	smokingDuration string,
-	aficionadoScore, journalScore int16,
-	title, shortDesc, originLabel, imageKey string,
-	imgW, imgH int32,
-	ratingTenths int16,
-	reviewCount int32,
-	defaultSKUID int64,
-	sticksCount int16,
-	baseCHFCents, compareAtCHFCents int64,
-	totalStock int32,
-	isFeatured, isNewArrival bool,
-	listedAt time.Time,
-	curr resolvedCurrency,
-) ProductCard {
-	saleMinor := pricing.ConvertFromCHFCents(baseCHFCents, curr.ratePPM)
-	compareMinor := pricing.ConvertFromCHFCents(compareAtCHFCents, curr.ratePPM)
+func toProductCard(r sqlcgen.SearchProductsRow, loc string, curr resolvedCurrency) ProductCard {
+	saleMinor := pricing.ConvertFromCHFCents(r.BasePriceChfCents, curr.ratePPM)
+	compareMinor := pricing.ConvertFromCHFCents(r.CompareAtChfCents, curr.ratePPM)
 	saveMinor := max(compareMinor-saleMinor, 0)
 
 	return ProductCard{
-		ID:                  id,
-		Slug:                slug,
-		Brand:               brand,
-		Manufacturer:        manufacturer,
-		OriginCountry:       strings.TrimSpace(originCountry),
-		Vitola:              vitola,
-		LengthMM:            int(lengthMM),
-		DiameterTenthsMM:    int(diameterTenthsMM),
-		RingGauge:           int(ringGauge),
-		StrengthLevel:       int(strengthLevel),
-		SmokingDuration:     smokingDuration,
-		AficionadoScore:     int(aficionadoScore),
-		JournalScore:        int(journalScore),
-		Title:               title,
-		ShortDescription:    shortDesc,
-		OriginLabel:         originLabel,
-		PrimaryImageKey:     imageKey,
-		ImageWidth:          imgW,
-		ImageHeight:         imgH,
-		RatingTenths:        int(ratingTenths),
-		ReviewCount:         reviewCount,
-		DefaultSKUID:        defaultSKUID,
-		SticksCount:         int(sticksCount),
+		SKUCode: r.SkuCode, PackagingLabel: LocalizePackaging(loc, r.PackagingLabelZh, r.PackagingLabelEn),
+		ID:                  r.ID,
+		Slug:                r.Slug,
+		Brand:               r.Brand,
+		Manufacturer:        r.Manufacturer,
+		OriginCountry:       strings.TrimSpace(r.OriginCountry),
+		Vitola:              r.Vitola,
+		LengthMM:            int(r.LengthMm),
+		DiameterTenthsMM:    int(r.DiameterTenthsMm),
+		RingGauge:           int(r.RingGauge),
+		SmokingDuration:     r.SmokingDuration,
+		AficionadoScore:     int(r.AficionadoScore),
+		JournalScore:        int(r.JournalScore),
+		Title:               r.Title,
+		ShortDescription:    r.ShortDescription,
+		OriginLabel:         r.OriginLabel,
+		PrimaryImageKey:     r.PrimaryImageKey,
+		ImageWidth:          r.ImageWidth,
+		ImageHeight:         r.ImageHeight,
+		RatingTenths:        int(r.RatingTenths),
+		ReviewCount:         r.ReviewCount,
+		SKUID:               r.SkuID,
+		SticksCount:         int(r.SticksCount),
 		SalePriceMinor:      saleMinor,
 		CompareAtPriceMinor: compareMinor,
-		IsDiscounted:        baseCHFCents < compareAtCHFCents,
+		IsDiscounted:        r.BasePriceChfCents < r.CompareAtChfCents,
 		SaveAmountMinor:     saveMinor,
-		DiscountPercent:     pricing.DiscountPercent(baseCHFCents, compareAtCHFCents),
+		DiscountPercent:     pricing.DiscountPercent(r.BasePriceChfCents, r.CompareAtChfCents),
 		Currency:            curr.code,
-		TotalAvailableStock: totalStock,
-		IsFeatured:          isFeatured,
-		IsNewArrival:        isNewArrival,
-		listedAt:            listedAt,
+		TotalAvailableStock: r.TotalAvailableStock,
+		IsFeatured:          r.IsFeatured,
+		IsNewArrival:        r.IsNewArrival,
+		listedAt:            r.ListedAt,
 	}
 }
 
@@ -730,13 +666,6 @@ func mapToSortedFacets(counts map[string]int) []FacetCount {
 
 func sortProductCards(cards []ProductCard, sortKey string) {
 	switch sortKey {
-	case "best_selling":
-		slices.SortStableFunc(cards, func(a, b ProductCard) int {
-			if c := cmp.Compare(b.ReviewCount, a.ReviewCount); c != 0 {
-				return c
-			}
-			return cmp.Compare(b.RatingTenths, a.RatingTenths)
-		})
 	case "rating_desc":
 		slices.SortStableFunc(cards, func(a, b ProductCard) int {
 			if c := cmp.Compare(b.AficionadoScore, a.AficionadoScore); c != 0 {

@@ -8,8 +8,6 @@ package sqlcgen
 import (
 	"context"
 	"time"
-
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const deductSKUStock = `-- name: DeductSKUStock :one
@@ -35,19 +33,7 @@ func (q *Queries) DeductSKUStock(ctx context.Context, arg DeductSKUStockParams) 
 }
 
 const getActiveDiscountByCode = `-- name: GetActiveDiscountByCode :one
-SELECT
-    id,
-    code,
-    title,
-    discount_type,
-    value_int,
-    min_order_chf_cents,
-    max_uses,
-    used_count,
-    is_automatic,
-    status,
-    starts_at,
-    ends_at
+SELECT id, code, title, discount_type, value_int, min_order_chf_cents, max_uses, used_count, is_automatic, status, starts_at, ends_at, created_at, updated_at
 FROM discounts
 WHERE code = UPPER($1::text)
   AND status = 'active'
@@ -56,24 +42,9 @@ WHERE code = UPPER($1::text)
   AND (max_uses = 0 OR used_count < max_uses)
 `
 
-type GetActiveDiscountByCodeRow struct {
-	ID               int64
-	Code             string
-	Title            string
-	DiscountType     string
-	ValueInt         int64
-	MinOrderChfCents int64
-	MaxUses          int32
-	UsedCount        int32
-	IsAutomatic      bool
-	Status           string
-	StartsAt         time.Time
-	EndsAt           pgtype.Timestamptz
-}
-
-func (q *Queries) GetActiveDiscountByCode(ctx context.Context, code string) (GetActiveDiscountByCodeRow, error) {
+func (q *Queries) GetActiveDiscountByCode(ctx context.Context, code string) (Discount, error) {
 	row := q.db.QueryRow(ctx, getActiveDiscountByCode, code)
-	var i GetActiveDiscountByCodeRow
+	var i Discount
 	err := row.Scan(
 		&i.ID,
 		&i.Code,
@@ -87,28 +58,9 @@ func (q *Queries) GetActiveDiscountByCode(ctx context.Context, code string) (Get
 		&i.Status,
 		&i.StartsAt,
 		&i.EndsAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
-	return i, err
-}
-
-const getCheckoutCampaign = `-- name: GetCheckoutCampaign :one
-SELECT c.id, c.channel_code
-FROM marketing_campaigns c
-JOIN sales_channels sc ON sc.code = c.channel_code AND sc.is_enabled
-WHERE c.utm_campaign = $1::text AND c.status = 'active'
-ORDER BY c.id DESC
-LIMIT 1
-`
-
-type GetCheckoutCampaignRow struct {
-	ID          int64
-	ChannelCode string
-}
-
-func (q *Queries) GetCheckoutCampaign(ctx context.Context, utmCampaign string) (GetCheckoutCampaignRow, error) {
-	row := q.db.QueryRow(ctx, getCheckoutCampaign, utmCampaign)
-	var i GetCheckoutCampaignRow
-	err := row.Scan(&i.ID, &i.ChannelCode)
 	return i, err
 }
 
@@ -176,7 +128,8 @@ SELECT
     channel_code,
     cny_exchange_rate_ppm,
     settlement_cny_minor,
-    payment_contacts
+    payment_contacts,
+    discount_id
 FROM orders
 WHERE idempotency_key = $1::text
 `
@@ -225,6 +178,7 @@ func (q *Queries) GetOrderByIdempotencyKey(ctx context.Context, idempotencyKey s
 		&i.CnyExchangeRatePpm,
 		&i.SettlementCnyMinor,
 		&i.PaymentContacts,
+		&i.DiscountID,
 	)
 	return i, err
 }
@@ -270,7 +224,8 @@ SELECT
     channel_code,
     cny_exchange_rate_ppm,
     settlement_cny_minor,
-    payment_contacts
+    payment_contacts,
+    discount_id
 FROM orders
 WHERE order_number = $1::text
   AND LOWER(customer_email) = LOWER($2::text)
@@ -325,6 +280,7 @@ func (q *Queries) GetOrderByNumberAndEmail(ctx context.Context, arg GetOrderByNu
 		&i.CnyExchangeRatePpm,
 		&i.SettlementCnyMinor,
 		&i.PaymentContacts,
+		&i.DiscountID,
 	)
 	return i, err
 }
@@ -337,6 +293,8 @@ SELECT
     customer_email,
     total_minor,
     display_currency,
+    payment_provider,
+    expires_at,
     customer_id
 FROM orders
 WHERE order_number = $1::text
@@ -350,6 +308,8 @@ type GetOrderByNumberForUpdateRow struct {
 	CustomerEmail   string
 	TotalMinor      int64
 	DisplayCurrency string
+	PaymentProvider string
+	ExpiresAt       time.Time
 	CustomerID      *int64
 }
 
@@ -363,28 +323,11 @@ func (q *Queries) GetOrderByNumberForUpdate(ctx context.Context, orderNumber str
 		&i.CustomerEmail,
 		&i.TotalMinor,
 		&i.DisplayCurrency,
+		&i.PaymentProvider,
+		&i.ExpiresAt,
 		&i.CustomerID,
 	)
 	return i, err
-}
-
-const incrementDiscountUsedCount = `-- name: IncrementDiscountUsedCount :execrows
-UPDATE discounts
-SET used_count = used_count + 1,
-    updated_at = NOW()
-WHERE id = $1
-  AND status = 'active'
-  AND starts_at <= NOW()
-  AND (ends_at IS NULL OR ends_at >= NOW())
-  AND (max_uses = 0 OR used_count < max_uses)
-`
-
-func (q *Queries) IncrementDiscountUsedCount(ctx context.Context, id int64) (int64, error) {
-	result, err := q.db.Exec(ctx, incrementDiscountUsedCount, id)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
 }
 
 const insertInventoryMovement = `-- name: InsertInventoryMovement :exec
@@ -462,6 +405,7 @@ INSERT INTO orders (
     payment_provider,
     payment_session_url,
     payment_contacts,
+    discount_id,
     tracking_carrier,
     tracking_number,
     customer_id,
@@ -499,7 +443,7 @@ INSERT INTO orders (
     $24,
     $25,
     $26,
-    $27,
+    $27::bigint,
     $28,
     $29,
     $30,
@@ -508,6 +452,7 @@ INSERT INTO orders (
     $33,
     $34,
     $35,
+    $36,
     CASE WHEN $14::char(3) = 'CNY' THEN $16
          ELSE (SELECT exchange_rate_ppm FROM store_currencies WHERE code = 'CNY')
     END
@@ -552,7 +497,8 @@ RETURNING
     channel_code,
     cny_exchange_rate_ppm,
     settlement_cny_minor,
-    payment_contacts
+    payment_contacts,
+    discount_id
 `
 
 type InsertOrderParams struct {
@@ -582,6 +528,7 @@ type InsertOrderParams struct {
 	PaymentProvider      string
 	PaymentSessionUrl    string
 	PaymentContacts      []byte
+	DiscountID           *int64
 	TrackingCarrier      string
 	TrackingNumber       string
 	CustomerID           *int64
@@ -621,6 +568,7 @@ func (q *Queries) InsertOrder(ctx context.Context, arg InsertOrderParams) (Order
 		arg.PaymentProvider,
 		arg.PaymentSessionUrl,
 		arg.PaymentContacts,
+		arg.DiscountID,
 		arg.TrackingCarrier,
 		arg.TrackingNumber,
 		arg.CustomerID,
@@ -673,6 +621,7 @@ func (q *Queries) InsertOrder(ctx context.Context, arg InsertOrderParams) (Order
 		&i.CnyExchangeRatePpm,
 		&i.SettlementCnyMinor,
 		&i.PaymentContacts,
+		&i.DiscountID,
 	)
 	return i, err
 }
@@ -867,35 +816,60 @@ func (q *Queries) ListOrderItemsByOrderID(ctx context.Context, orderID int64) ([
 	return items, nil
 }
 
-const recordOrderCampaign = `-- name: RecordOrderCampaign :exec
-INSERT INTO order_campaigns (order_id, campaign_id) VALUES ($1, $2)
+const lockCheckoutKey = `-- name: LockCheckoutKey :exec
+SELECT pg_advisory_xact_lock(hashtextextended($1::text, 1))
 `
 
-type RecordOrderCampaignParams struct {
-	OrderID    int64
-	CampaignID int64
-}
-
-func (q *Queries) RecordOrderCampaign(ctx context.Context, arg RecordOrderCampaignParams) error {
-	_, err := q.db.Exec(ctx, recordOrderCampaign, arg.OrderID, arg.CampaignID)
+// Serialize retries, including the window before the order row exists.
+func (q *Queries) LockCheckoutKey(ctx context.Context, idempotencyKey string) error {
+	_, err := q.db.Exec(ctx, lockCheckoutKey, idempotencyKey)
 	return err
 }
 
-const restoreSKUStock = `-- name: RestoreSKUStock :exec
-UPDATE product_skus
-SET available_stock = available_stock + $1::int,
-    updated_at = NOW()
-WHERE id = $2
+const releasePendingOrderDiscount = `-- name: ReleasePendingOrderDiscount :exec
+UPDATE discounts
+SET used_count = used_count - 1, updated_at = NOW()
+WHERE used_count > 0 AND id = (
+    SELECT o.discount_id FROM orders AS o WHERE o.id = $1 AND o.status = 'pending_payment'
+)
 `
 
-type RestoreSKUStockParams struct {
-	Qty   int32
-	SkuID int64
+func (q *Queries) ReleasePendingOrderDiscount(ctx context.Context, orderID int64) error {
+	_, err := q.db.Exec(ctx, releasePendingOrderDiscount, orderID)
+	return err
 }
 
-func (q *Queries) RestoreSKUStock(ctx context.Context, arg RestoreSKUStockParams) error {
-	_, err := q.db.Exec(ctx, restoreSKUStock, arg.Qty, arg.SkuID)
-	return err
+const reserveCheckoutDiscount = `-- name: ReserveCheckoutDiscount :one
+UPDATE discounts
+SET used_count = used_count + 1, updated_at = NOW()
+WHERE code = UPPER($1::text)
+  AND status = 'active'
+  AND starts_at <= NOW()
+  AND (ends_at IS NULL OR ends_at >= NOW())
+  AND (max_uses = 0 OR used_count < max_uses)
+RETURNING id, code, title, discount_type, value_int, min_order_chf_cents, max_uses, used_count, is_automatic, status, starts_at, ends_at, created_at, updated_at
+`
+
+func (q *Queries) ReserveCheckoutDiscount(ctx context.Context, code string) (Discount, error) {
+	row := q.db.QueryRow(ctx, reserveCheckoutDiscount, code)
+	var i Discount
+	err := row.Scan(
+		&i.ID,
+		&i.Code,
+		&i.Title,
+		&i.DiscountType,
+		&i.ValueInt,
+		&i.MinOrderChfCents,
+		&i.MaxUses,
+		&i.UsedCount,
+		&i.IsAutomatic,
+		&i.Status,
+		&i.StartsAt,
+		&i.EndsAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const restoreSKUStockReturning = `-- name: RestoreSKUStockReturning :one

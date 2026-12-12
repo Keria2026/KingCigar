@@ -213,6 +213,8 @@ export const ZH_COPY: StorefrontCopy = {
     taxLabel: "瑞士离境出口增值税 (保税直邮 0%)",
     total: "应付合计",
     totalSticksLabel: "合计雪茄支数",
+    lineLimit: "购物袋最多放 25 种规格组合，请先移除部分商品再添加。",
+    quoteFailed: "暂时无法报价，请检查商品和库存后重试。",
     checkoutButton: "前往海淘安全结账",
     removeItem: "移除",
   },

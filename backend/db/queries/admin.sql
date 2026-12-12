@@ -21,8 +21,6 @@ SELECT
     COALESCE(pt_req.title, pt_en.title, pt_zh.title, p.slug) AS product_title,
     s.packaging_label_zh,
     s.packaging_label_en,
-    s.packaging_label_fr,
-    s.packaging_label_de,
     s.sticks_count,
     s.base_price_chf_cents,
     s.available_stock,
@@ -33,7 +31,7 @@ INNER JOIN products p ON p.id = s.product_id
 LEFT JOIN product_translations pt_req ON pt_req.product_id = p.id AND pt_req.locale = @locale::text
 LEFT JOIN product_translations pt_zh ON pt_zh.product_id = p.id AND pt_zh.locale = 'zh'
 LEFT JOIN product_translations pt_en ON pt_en.product_id = p.id AND pt_en.locale = 'en'
-ORDER BY p.id ASC, s.is_default DESC, s.id ASC;
+ORDER BY p.id ASC, s.id ASC;
 
 -- name: ListAdminRecentOrders :many
 SELECT
@@ -55,31 +53,6 @@ FROM orders
 ORDER BY created_at DESC, id DESC
 LIMIT @row_limit::int;
 
--- name: ListAdminProducts :many
-SELECT
-    p.id,
-    p.slug,
-    p.brand,
-    o.origin_country,
-    p.vitola,
-    p.ring_gauge,
-    p.strength_level,
-    COALESCE(pt_req.title, pt_en.title, pt_zh.title, p.slug) AS title,
-    p.primary_image_key,
-    p.is_active,
-    COUNT(s.id)::bigint AS sku_count
-FROM products p
-JOIN catalog_brand_origins o ON o.brand = p.brand
-LEFT JOIN product_translations pt_req
-    ON pt_req.product_id = p.id AND pt_req.locale = @locale::text
-LEFT JOIN product_translations pt_zh
-    ON pt_zh.product_id = p.id AND pt_zh.locale = 'zh'
-LEFT JOIN product_translations pt_en
-    ON pt_en.product_id = p.id AND pt_en.locale = 'en'
-LEFT JOIN product_skus s ON s.product_id = p.id
-GROUP BY p.id, p.slug, p.brand, o.origin_country, p.vitola, p.ring_gauge, p.strength_level, pt_req.title, pt_en.title, pt_zh.title, p.primary_image_key, p.is_active
-ORDER BY p.id ASC;
-
 -- name: ListAdminSKUs :many
 SELECT
     s.id AS sku_id,
@@ -96,21 +69,14 @@ SELECT
     s.image_width,
     s.image_height,
     s.sku_code,
-    s.barcode,
-    s.packaging_code,
     s.sticks_count,
     s.packaging_label_zh,
     s.packaging_label_en,
-    s.packaging_label_fr,
-    s.packaging_label_de,
     s.base_price_chf_cents,
     s.compare_at_chf_cents,
     s.cost_chf_cents,
     s.available_stock,
     s.low_stock_threshold,
-    s.weight_grams,
-    s.spec_attributes,
-    s.is_default,
     s.is_active,
     s.created_at,
     s.updated_at
@@ -122,7 +88,7 @@ LEFT JOIN product_translations pt_zh
     ON pt_zh.product_id = p.id AND pt_zh.locale = 'zh'
 LEFT JOIN product_translations pt_en
     ON pt_en.product_id = p.id AND pt_en.locale = 'en'
-ORDER BY p.id ASC, s.is_default DESC, s.id ASC;
+ORDER BY p.id ASC, s.id ASC;
 
 -- name: GetAdminSKUByID :one
 SELECT
@@ -140,21 +106,14 @@ SELECT
     s.image_width,
     s.image_height,
     s.sku_code,
-    s.barcode,
-    s.packaging_code,
     s.sticks_count,
     s.packaging_label_zh,
     s.packaging_label_en,
-    s.packaging_label_fr,
-    s.packaging_label_de,
     s.base_price_chf_cents,
     s.compare_at_chf_cents,
     s.cost_chf_cents,
     s.available_stock,
     s.low_stock_threshold,
-    s.weight_grams,
-    s.spec_attributes,
-    s.is_default,
     s.is_active,
     s.created_at,
     s.updated_at
@@ -173,25 +132,18 @@ SELECT
     id,
     product_id,
     sku_code,
-    barcode,
-    packaging_code,
     sticks_count,
     packaging_label_zh,
     packaging_label_en,
-    packaging_label_fr,
-    packaging_label_de,
     base_price_chf_cents,
     compare_at_chf_cents,
     cost_chf_cents,
     available_stock,
     low_stock_threshold,
-    weight_grams,
-    spec_attributes,
     image_key,
     gallery_image_keys,
     image_width,
     image_height,
-    is_default,
     is_active,
     created_at,
     updated_at
@@ -199,63 +151,38 @@ FROM product_skus
 WHERE id = @id
 FOR UPDATE;
 
--- name: ProductExists :one
-SELECT EXISTS(SELECT 1 FROM products WHERE id = @id) AS exists;
-
--- name: UnsetOtherDefaultSKUs :exec
-UPDATE product_skus
-SET is_default = FALSE,
-    updated_at = NOW()
-WHERE product_id = @product_id
-  AND id <> @exclude_sku_id
-  AND is_default = TRUE;
-
 -- name: InsertAdminSKU :one
 INSERT INTO product_skus (
     product_id,
     sku_code,
-    barcode,
-    packaging_code,
     sticks_count,
     packaging_label_zh,
     packaging_label_en,
-    packaging_label_fr,
-    packaging_label_de,
     base_price_chf_cents,
     compare_at_chf_cents,
     cost_chf_cents,
     available_stock,
     low_stock_threshold,
-    weight_grams,
-    spec_attributes,
     image_key,
     gallery_image_keys,
     image_width,
     image_height,
-    is_default,
     is_active
 ) VALUES (
     @product_id,
     @sku_code,
-    @barcode,
-    @packaging_code,
     @sticks_count,
     @packaging_label_zh,
     @packaging_label_en,
-    @packaging_label_fr,
-    @packaging_label_de,
     @base_price_chf_cents,
     @compare_at_chf_cents,
     @cost_chf_cents,
     @available_stock,
     @low_stock_threshold,
-    @weight_grams,
-    @spec_attributes,
     @image_key,
     @gallery_image_keys::text[],
     @image_width,
     @image_height,
-    @is_default,
     @is_active
 )
 RETURNING id;
@@ -263,25 +190,18 @@ RETURNING id;
 -- name: UpdateAdminSKU :one
 UPDATE product_skus
 SET sku_code = @sku_code,
-    barcode = @barcode,
-    packaging_code = @packaging_code,
     sticks_count = @sticks_count,
     packaging_label_zh = @packaging_label_zh,
     packaging_label_en = @packaging_label_en,
-    packaging_label_fr = @packaging_label_fr,
-    packaging_label_de = @packaging_label_de,
     base_price_chf_cents = @base_price_chf_cents,
     compare_at_chf_cents = @compare_at_chf_cents,
     cost_chf_cents = @cost_chf_cents,
     available_stock = @available_stock,
     low_stock_threshold = @low_stock_threshold,
-    weight_grams = @weight_grams,
-    spec_attributes = @spec_attributes,
     image_key = @image_key,
     gallery_image_keys = @gallery_image_keys::text[],
     image_width = @image_width,
     image_height = @image_height,
-    is_default = @is_default,
     is_active = @is_active,
     updated_at = NOW()
 WHERE id = @id
@@ -307,10 +227,6 @@ RETURNING available_stock;
 SELECT COUNT(*)::bigint
 FROM order_items
 WHERE sku_id = @sku_id;
-
--- name: DeleteAdminSKU :exec
-DELETE FROM product_skus
-WHERE id = @id;
 
 -- name: CountOrderDeleteDependencies :one
 SELECT
@@ -403,7 +319,8 @@ SELECT
     channel_code,
     cny_exchange_rate_ppm,
     settlement_cny_minor,
-    payment_contacts
+    payment_contacts,
+    discount_id
 FROM orders
 WHERE order_number = @order_number::text;
 
@@ -472,7 +389,8 @@ RETURNING
     channel_code,
     cny_exchange_rate_ppm,
     settlement_cny_minor,
-    payment_contacts;
+    payment_contacts,
+    discount_id;
 
 -- name: InsertAuditLog :exec
 INSERT INTO audit_logs (
@@ -522,20 +440,17 @@ SELECT b.* FROM catalog_brands b WHERE EXISTS (
 ) ORDER BY lower(b.name),b.name;
 
 -- name: CreateSKUListing :one
-INSERT INTO products(slug,brand,manufacturer,origin_country,vitola,length_mm,diameter_tenths_mm,
-ring_gauge,strength_level,smoking_duration,wrapper_origin,binder_origin,filler_origin,primary_image_key)
-VALUES ('sku-' || gen_random_uuid()::text,@brand,'','ZZ','',0,0,0,0,'','','','',@image_key)
+INSERT INTO products(slug,brand,manufacturer,vitola,length_mm,diameter_tenths_mm,
+ring_gauge,smoking_duration,wrapper_origin,binder_origin,filler_origin,primary_image_key)
+VALUES ('sku-' || gen_random_uuid()::text,@brand,'','',0,0,0,'','','','',@image_key)
 RETURNING id;
-
--- name: CopySKUListing :one
-SELECT copy_sku_listing(@source_id::bigint,'sku-' || gen_random_uuid()::text)::bigint AS id;
 
 -- name: ChangeSKUBrand :exec
 UPDATE products SET brand = @brand,updated_at=now() WHERE id = @id;
 
 -- name: SetSKUListingTitle :exec
-INSERT INTO product_translations(product_id,locale,title,short_description,description,origin_label,terroir_label)
-VALUES (@product_id,@locale,@title,'','','','')
+INSERT INTO product_translations(product_id,locale,title,short_description,description,terroir_label)
+VALUES (@product_id,@locale,@title,'','','')
 ON CONFLICT(product_id,locale) DO UPDATE SET title=excluded.title;
 
 -- name: SetSKUListingAvailability :exec
@@ -550,8 +465,8 @@ UPDATE products SET manufacturer = @manufacturer, wrapper_origin = @wrapper_orig
 WHERE id = @id;
 
 -- name: SetSKUListingTerroir :exec
-INSERT INTO product_translations(product_id, locale, title, short_description, description, origin_label, terroir_label)
-SELECT t.product_id, @locale::text, t.title, t.short_description, t.description, t.origin_label, @terroir_label::text
+INSERT INTO product_translations(product_id, locale, title, short_description, description, terroir_label)
+SELECT t.product_id, @locale::text, t.title, t.short_description, t.description, @terroir_label::text
 FROM product_translations t WHERE t.product_id = @product_id
 ORDER BY (t.locale = @locale::text) DESC, (t.locale = 'en') DESC, (t.locale = 'zh') DESC, t.locale
 LIMIT 1

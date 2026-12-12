@@ -9,10 +9,6 @@ const original: components["schemas"]["HomepageRevision"] = {
     hero_headline_override: "",
     topbar_zh: "",
     topbar_en: "",
-    show_editorial: true,
-    show_journal: true,
-    show_quick_strip: true,
-    show_reviews: true,
   },
   layout: {
     version: 1,
@@ -89,4 +85,38 @@ test("canvas messages and destinations accept known fields and valid paths", () 
   expect(isCanvasField({ scope: "navigation", key: "price", itemId: "shop" })).toBe(false);
   expect(isStorefrontDestination("/shop?new=1")).toBe(true);
   expect(isStorefrontDestination("//other.example")).toBe(false);
+});
+
+test("localized header edits preserve translations and asset keys", () => {
+  const header = { scope: "header", key: "announcement" } as const;
+  const zh = applyFieldEdit(original, header, "公告", "zh");
+  const en = applyFieldEdit(zh, header, "Welcome", "en");
+  const ko = applyFieldEdit(en, header, "알림", "ko");
+  const logo = applyFieldEdit(ko, { scope: "header", key: "logo_key" }, "marks/shop.webp", "zh");
+  expect(logo.layout.header.copy?.announcement).toEqual({ ko: "알림" });
+  expect(logo.theme).toMatchObject({ topbar_zh: "公告", topbar_en: "Welcome" });
+  expect(logo.layout.header.logo_key).toBe("marks/shop.webp");
+  expect(original.layout.header.logo_key).toBeUndefined();
+  const label = applyFieldEdit(
+    logo,
+    { scope: "section", sectionId: "banner", key: "title" },
+    "Banner",
+    "en",
+  );
+  const link = applyFieldEdit(
+    label,
+    { scope: "section", sectionId: "banner", key: "cta_href" },
+    "/shop",
+    "en",
+  );
+  expect(link.layout.sections[0]).toMatchObject({ title: { en: "Banner" }, cta_href: "/shop" });
+  expect(isStorefrontDestination("https://example.test/shop")).toBe(true);
+  for (const value of [
+    "https://person@invalid.test",
+    "https://",
+    "/shop\n",
+    "/a\\b",
+    "x".repeat(501),
+  ])
+    expect(isStorefrontDestination(value)).toBe(false);
 });

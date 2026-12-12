@@ -11,7 +11,7 @@ import { fetchProductDetail, type ProductCardDTO } from "../../lib/api";
 import { formatTenths, resolveMediaUrl } from "../../lib/media";
 import { useCart } from "../cart/cart-context";
 
-/** Interactive quick-view modal with loading skeleton, unified rounded-xl surfaces, and SKU switcher. */
+/** Interactive quick-view modal with loading skeleton, unified rounded-xl surfaces, and live SKU details. */
 export function QuickViewModal({
   product,
   open,
@@ -30,7 +30,7 @@ export function QuickViewModal({
     queryFn: () => fetchProductDetail(product.slug, locale, currency),
   });
 
-  const activeSku = detailQuery.data?.skus[0];
+  const activeSku = detailQuery.data?.sku;
   const priceMinor = activeSku?.sale_price_minor ?? product.sale_price_minor;
   const compareAtMinor = activeSku?.compare_at_price_minor ?? product.compare_at_price_minor;
   const displayCurrency = activeSku?.currency ?? product.currency;
@@ -38,7 +38,7 @@ export function QuickViewModal({
   const inStock = activeSku ? activeSku.available_stock > 0 : product.total_available_stock > 0;
 
   const handleAdd = (): void => {
-    const skuId = activeSku?.id ?? product.default_sku_id;
+    const skuId = activeSku?.id ?? product.sku_id;
     addItem({
       availableStock: activeSku?.available_stock ?? product.total_available_stock,
       skuId,
@@ -46,7 +46,7 @@ export function QuickViewModal({
       quantity: 1,
       productSlug: product.slug,
       title: product.title,
-      packagingLabel: activeSku?.packaging_label ?? product.vitola,
+      packagingLabel: activeSku?.packaging_label ?? product.packaging_label,
       imageKey,
       sticksCount: activeSku?.sticks_count ?? product.sticks_count,
     });
@@ -132,7 +132,7 @@ export function QuickViewModal({
             <Button
               disabled={
                 remainingQuantity(
-                  activeSku?.id ?? product.default_sku_id,
+                  activeSku?.id ?? product.sku_id,
                   1,
                   activeSku?.available_stock ?? product.total_available_stock,
                 ) === 0

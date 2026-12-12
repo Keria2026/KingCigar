@@ -45,17 +45,6 @@ func (q *Queries) ChangeSKUBrand(ctx context.Context, arg ChangeSKUBrandParams) 
 	return err
 }
 
-const copySKUListing = `-- name: CopySKUListing :one
-SELECT copy_sku_listing($1::bigint,'sku-' || gen_random_uuid()::text)::bigint AS id
-`
-
-func (q *Queries) CopySKUListing(ctx context.Context, sourceID int64) (int64, error) {
-	row := q.db.QueryRow(ctx, copySKUListing, sourceID)
-	var id int64
-	err := row.Scan(&id)
-	return id, err
-}
-
 const countOrderDeleteDependencies = `-- name: CountOrderDeleteDependencies :one
 SELECT
     (SELECT COUNT(*)::bigint FROM order_returns r WHERE r.order_id = $1) AS return_count,
@@ -111,9 +100,9 @@ func (q *Queries) CreateCatalogBrand(ctx context.Context, arg CreateCatalogBrand
 }
 
 const createSKUListing = `-- name: CreateSKUListing :one
-INSERT INTO products(slug,brand,manufacturer,origin_country,vitola,length_mm,diameter_tenths_mm,
-ring_gauge,strength_level,smoking_duration,wrapper_origin,binder_origin,filler_origin,primary_image_key)
-VALUES ('sku-' || gen_random_uuid()::text,$1,'','ZZ','',0,0,0,0,'','','','',$2)
+INSERT INTO products(slug,brand,manufacturer,vitola,length_mm,diameter_tenths_mm,
+ring_gauge,smoking_duration,wrapper_origin,binder_origin,filler_origin,primary_image_key)
+VALUES ('sku-' || gen_random_uuid()::text,$1,'','',0,0,0,'','','','',$2)
 RETURNING id
 `
 
@@ -141,16 +130,6 @@ func (q *Queries) DeleteAdminCancelledOrder(ctx context.Context, id int64) (int6
 		return 0, err
 	}
 	return result.RowsAffected(), nil
-}
-
-const deleteAdminSKU = `-- name: DeleteAdminSKU :exec
-DELETE FROM product_skus
-WHERE id = $1
-`
-
-func (q *Queries) DeleteAdminSKU(ctx context.Context, id int64) error {
-	_, err := q.db.Exec(ctx, deleteAdminSKU, id)
-	return err
 }
 
 const getAdminOrderByNumber = `-- name: GetAdminOrderByNumber :one
@@ -194,7 +173,8 @@ SELECT
     channel_code,
     cny_exchange_rate_ppm,
     settlement_cny_minor,
-    payment_contacts
+    payment_contacts,
+    discount_id
 FROM orders
 WHERE order_number = $1::text
 `
@@ -243,6 +223,7 @@ func (q *Queries) GetAdminOrderByNumber(ctx context.Context, orderNumber string)
 		&i.CnyExchangeRatePpm,
 		&i.SettlementCnyMinor,
 		&i.PaymentContacts,
+		&i.DiscountID,
 	)
 	return i, err
 }
@@ -391,21 +372,14 @@ SELECT
     s.image_width,
     s.image_height,
     s.sku_code,
-    s.barcode,
-    s.packaging_code,
     s.sticks_count,
     s.packaging_label_zh,
     s.packaging_label_en,
-    s.packaging_label_fr,
-    s.packaging_label_de,
     s.base_price_chf_cents,
     s.compare_at_chf_cents,
     s.cost_chf_cents,
     s.available_stock,
     s.low_stock_threshold,
-    s.weight_grams,
-    s.spec_attributes,
-    s.is_default,
     s.is_active,
     s.created_at,
     s.updated_at
@@ -447,21 +421,14 @@ type GetAdminSKUByIDRow struct {
 	ImageWidth        int32
 	ImageHeight       int32
 	SkuCode           string
-	Barcode           string
-	PackagingCode     string
 	SticksCount       int16
 	PackagingLabelZh  string
 	PackagingLabelEn  string
-	PackagingLabelFr  string
-	PackagingLabelDe  string
 	BasePriceChfCents int64
 	CompareAtChfCents int64
 	CostChfCents      int64
 	AvailableStock    int32
 	LowStockThreshold int32
-	WeightGrams       int32
-	SpecAttributes    []byte
-	IsDefault         bool
 	IsActive          bool
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
@@ -492,21 +459,14 @@ func (q *Queries) GetAdminSKUByID(ctx context.Context, arg GetAdminSKUByIDParams
 		&i.ImageWidth,
 		&i.ImageHeight,
 		&i.SkuCode,
-		&i.Barcode,
-		&i.PackagingCode,
 		&i.SticksCount,
 		&i.PackagingLabelZh,
 		&i.PackagingLabelEn,
-		&i.PackagingLabelFr,
-		&i.PackagingLabelDe,
 		&i.BasePriceChfCents,
 		&i.CompareAtChfCents,
 		&i.CostChfCents,
 		&i.AvailableStock,
 		&i.LowStockThreshold,
-		&i.WeightGrams,
-		&i.SpecAttributes,
-		&i.IsDefault,
 		&i.IsActive,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -519,25 +479,18 @@ SELECT
     id,
     product_id,
     sku_code,
-    barcode,
-    packaging_code,
     sticks_count,
     packaging_label_zh,
     packaging_label_en,
-    packaging_label_fr,
-    packaging_label_de,
     base_price_chf_cents,
     compare_at_chf_cents,
     cost_chf_cents,
     available_stock,
     low_stock_threshold,
-    weight_grams,
-    spec_attributes,
     image_key,
     gallery_image_keys,
     image_width,
     image_height,
-    is_default,
     is_active,
     created_at,
     updated_at
@@ -550,25 +503,18 @@ type GetAdminSKUByIDForUpdateRow struct {
 	ID                int64
 	ProductID         int64
 	SkuCode           string
-	Barcode           string
-	PackagingCode     string
 	SticksCount       int16
 	PackagingLabelZh  string
 	PackagingLabelEn  string
-	PackagingLabelFr  string
-	PackagingLabelDe  string
 	BasePriceChfCents int64
 	CompareAtChfCents int64
 	CostChfCents      int64
 	AvailableStock    int32
 	LowStockThreshold int32
-	WeightGrams       int32
-	SpecAttributes    []byte
 	ImageKey          string
 	GalleryImageKeys  []string
 	ImageWidth        int32
 	ImageHeight       int32
-	IsDefault         bool
 	IsActive          bool
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
@@ -581,25 +527,18 @@ func (q *Queries) GetAdminSKUByIDForUpdate(ctx context.Context, id int64) (GetAd
 		&i.ID,
 		&i.ProductID,
 		&i.SkuCode,
-		&i.Barcode,
-		&i.PackagingCode,
 		&i.SticksCount,
 		&i.PackagingLabelZh,
 		&i.PackagingLabelEn,
-		&i.PackagingLabelFr,
-		&i.PackagingLabelDe,
 		&i.BasePriceChfCents,
 		&i.CompareAtChfCents,
 		&i.CostChfCents,
 		&i.AvailableStock,
 		&i.LowStockThreshold,
-		&i.WeightGrams,
-		&i.SpecAttributes,
 		&i.ImageKey,
 		&i.GalleryImageKeys,
 		&i.ImageWidth,
 		&i.ImageHeight,
-		&i.IsDefault,
 		&i.IsActive,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -611,25 +550,18 @@ const insertAdminSKU = `-- name: InsertAdminSKU :one
 INSERT INTO product_skus (
     product_id,
     sku_code,
-    barcode,
-    packaging_code,
     sticks_count,
     packaging_label_zh,
     packaging_label_en,
-    packaging_label_fr,
-    packaging_label_de,
     base_price_chf_cents,
     compare_at_chf_cents,
     cost_chf_cents,
     available_stock,
     low_stock_threshold,
-    weight_grams,
-    spec_attributes,
     image_key,
     gallery_image_keys,
     image_width,
     image_height,
-    is_default,
     is_active
 ) VALUES (
     $1,
@@ -643,17 +575,10 @@ INSERT INTO product_skus (
     $9,
     $10,
     $11,
-    $12,
+    $12::text[],
     $13,
     $14,
-    $15,
-    $16,
-    $17,
-    $18::text[],
-    $19,
-    $20,
-    $21,
-    $22
+    $15
 )
 RETURNING id
 `
@@ -661,25 +586,18 @@ RETURNING id
 type InsertAdminSKUParams struct {
 	ProductID         int64
 	SkuCode           string
-	Barcode           string
-	PackagingCode     string
 	SticksCount       int16
 	PackagingLabelZh  string
 	PackagingLabelEn  string
-	PackagingLabelFr  string
-	PackagingLabelDe  string
 	BasePriceChfCents int64
 	CompareAtChfCents int64
 	CostChfCents      int64
 	AvailableStock    int32
 	LowStockThreshold int32
-	WeightGrams       int32
-	SpecAttributes    []byte
 	ImageKey          string
 	GalleryImageKeys  []string
 	ImageWidth        int32
 	ImageHeight       int32
-	IsDefault         bool
 	IsActive          bool
 }
 
@@ -687,25 +605,18 @@ func (q *Queries) InsertAdminSKU(ctx context.Context, arg InsertAdminSKUParams) 
 	row := q.db.QueryRow(ctx, insertAdminSKU,
 		arg.ProductID,
 		arg.SkuCode,
-		arg.Barcode,
-		arg.PackagingCode,
 		arg.SticksCount,
 		arg.PackagingLabelZh,
 		arg.PackagingLabelEn,
-		arg.PackagingLabelFr,
-		arg.PackagingLabelDe,
 		arg.BasePriceChfCents,
 		arg.CompareAtChfCents,
 		arg.CostChfCents,
 		arg.AvailableStock,
 		arg.LowStockThreshold,
-		arg.WeightGrams,
-		arg.SpecAttributes,
 		arg.ImageKey,
 		arg.GalleryImageKeys,
 		arg.ImageWidth,
 		arg.ImageHeight,
-		arg.IsDefault,
 		arg.IsActive,
 	)
 	var id int64
@@ -852,78 +763,6 @@ func (q *Queries) ListAdminOrdersFiltered(ctx context.Context, arg ListAdminOrde
 	return items, nil
 }
 
-const listAdminProducts = `-- name: ListAdminProducts :many
-SELECT
-    p.id,
-    p.slug,
-    p.brand,
-    o.origin_country,
-    p.vitola,
-    p.ring_gauge,
-    p.strength_level,
-    COALESCE(pt_req.title, pt_en.title, pt_zh.title, p.slug) AS title,
-    p.primary_image_key,
-    p.is_active,
-    COUNT(s.id)::bigint AS sku_count
-FROM products p
-JOIN catalog_brand_origins o ON o.brand = p.brand
-LEFT JOIN product_translations pt_req
-    ON pt_req.product_id = p.id AND pt_req.locale = $1::text
-LEFT JOIN product_translations pt_zh
-    ON pt_zh.product_id = p.id AND pt_zh.locale = 'zh'
-LEFT JOIN product_translations pt_en
-    ON pt_en.product_id = p.id AND pt_en.locale = 'en'
-LEFT JOIN product_skus s ON s.product_id = p.id
-GROUP BY p.id, p.slug, p.brand, o.origin_country, p.vitola, p.ring_gauge, p.strength_level, pt_req.title, pt_en.title, pt_zh.title, p.primary_image_key, p.is_active
-ORDER BY p.id ASC
-`
-
-type ListAdminProductsRow struct {
-	ID              int64
-	Slug            string
-	Brand           string
-	OriginCountry   string
-	Vitola          string
-	RingGauge       int16
-	StrengthLevel   int16
-	Title           string
-	PrimaryImageKey string
-	IsActive        bool
-	SkuCount        int64
-}
-
-func (q *Queries) ListAdminProducts(ctx context.Context, locale string) ([]ListAdminProductsRow, error) {
-	rows, err := q.db.Query(ctx, listAdminProducts, locale)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListAdminProductsRow{}
-	for rows.Next() {
-		var i ListAdminProductsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Slug,
-			&i.Brand,
-			&i.OriginCountry,
-			&i.Vitola,
-			&i.RingGauge,
-			&i.StrengthLevel,
-			&i.Title,
-			&i.PrimaryImageKey,
-			&i.IsActive,
-			&i.SkuCount,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listAdminRecentOrders = `-- name: ListAdminRecentOrders :many
 SELECT
     id,
@@ -1005,8 +844,6 @@ SELECT
     COALESCE(pt_req.title, pt_en.title, pt_zh.title, p.slug) AS product_title,
     s.packaging_label_zh,
     s.packaging_label_en,
-    s.packaging_label_fr,
-    s.packaging_label_de,
     s.sticks_count,
     s.base_price_chf_cents,
     s.available_stock,
@@ -1017,7 +854,7 @@ INNER JOIN products p ON p.id = s.product_id
 LEFT JOIN product_translations pt_req ON pt_req.product_id = p.id AND pt_req.locale = $1::text
 LEFT JOIN product_translations pt_zh ON pt_zh.product_id = p.id AND pt_zh.locale = 'zh'
 LEFT JOIN product_translations pt_en ON pt_en.product_id = p.id AND pt_en.locale = 'en'
-ORDER BY p.id ASC, s.is_default DESC, s.id ASC
+ORDER BY p.id ASC, s.id ASC
 `
 
 type ListAdminSKUInventoryRow struct {
@@ -1027,8 +864,6 @@ type ListAdminSKUInventoryRow struct {
 	ProductTitle      string
 	PackagingLabelZh  string
 	PackagingLabelEn  string
-	PackagingLabelFr  string
-	PackagingLabelDe  string
 	SticksCount       int16
 	BasePriceChfCents int64
 	AvailableStock    int32
@@ -1052,8 +887,6 @@ func (q *Queries) ListAdminSKUInventory(ctx context.Context, locale string) ([]L
 			&i.ProductTitle,
 			&i.PackagingLabelZh,
 			&i.PackagingLabelEn,
-			&i.PackagingLabelFr,
-			&i.PackagingLabelDe,
 			&i.SticksCount,
 			&i.BasePriceChfCents,
 			&i.AvailableStock,
@@ -1086,21 +919,14 @@ SELECT
     s.image_width,
     s.image_height,
     s.sku_code,
-    s.barcode,
-    s.packaging_code,
     s.sticks_count,
     s.packaging_label_zh,
     s.packaging_label_en,
-    s.packaging_label_fr,
-    s.packaging_label_de,
     s.base_price_chf_cents,
     s.compare_at_chf_cents,
     s.cost_chf_cents,
     s.available_stock,
     s.low_stock_threshold,
-    s.weight_grams,
-    s.spec_attributes,
-    s.is_default,
     s.is_active,
     s.created_at,
     s.updated_at
@@ -1112,7 +938,7 @@ LEFT JOIN product_translations pt_zh
     ON pt_zh.product_id = p.id AND pt_zh.locale = 'zh'
 LEFT JOIN product_translations pt_en
     ON pt_en.product_id = p.id AND pt_en.locale = 'en'
-ORDER BY p.id ASC, s.is_default DESC, s.id ASC
+ORDER BY p.id ASC, s.id ASC
 `
 
 type ListAdminSKUsRow struct {
@@ -1137,21 +963,14 @@ type ListAdminSKUsRow struct {
 	ImageWidth        int32
 	ImageHeight       int32
 	SkuCode           string
-	Barcode           string
-	PackagingCode     string
 	SticksCount       int16
 	PackagingLabelZh  string
 	PackagingLabelEn  string
-	PackagingLabelFr  string
-	PackagingLabelDe  string
 	BasePriceChfCents int64
 	CompareAtChfCents int64
 	CostChfCents      int64
 	AvailableStock    int32
 	LowStockThreshold int32
-	WeightGrams       int32
-	SpecAttributes    []byte
-	IsDefault         bool
 	IsActive          bool
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
@@ -1188,21 +1007,14 @@ func (q *Queries) ListAdminSKUs(ctx context.Context, locale string) ([]ListAdmin
 			&i.ImageWidth,
 			&i.ImageHeight,
 			&i.SkuCode,
-			&i.Barcode,
-			&i.PackagingCode,
 			&i.SticksCount,
 			&i.PackagingLabelZh,
 			&i.PackagingLabelEn,
-			&i.PackagingLabelFr,
-			&i.PackagingLabelDe,
 			&i.BasePriceChfCents,
 			&i.CompareAtChfCents,
 			&i.CostChfCents,
 			&i.AvailableStock,
 			&i.LowStockThreshold,
-			&i.WeightGrams,
-			&i.SpecAttributes,
-			&i.IsDefault,
 			&i.IsActive,
 			&i.CreatedAt,
 			&i.UpdatedAt,
@@ -1330,17 +1142,6 @@ func (q *Queries) ListStoreBrands(ctx context.Context) ([]CatalogBrand, error) {
 	return items, nil
 }
 
-const productExists = `-- name: ProductExists :one
-SELECT EXISTS(SELECT 1 FROM products WHERE id = $1) AS exists
-`
-
-func (q *Queries) ProductExists(ctx context.Context, id int64) (bool, error) {
-	row := q.db.QueryRow(ctx, productExists, id)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}
-
 const setAdminSKUStock = `-- name: SetAdminSKUStock :one
 UPDATE product_skus
 SET available_stock = $1::int,
@@ -1415,8 +1216,8 @@ func (q *Queries) SetSKUListingSpecifications(ctx context.Context, arg SetSKULis
 }
 
 const setSKUListingTerroir = `-- name: SetSKUListingTerroir :exec
-INSERT INTO product_translations(product_id, locale, title, short_description, description, origin_label, terroir_label)
-SELECT t.product_id, $1::text, t.title, t.short_description, t.description, t.origin_label, $2::text
+INSERT INTO product_translations(product_id, locale, title, short_description, description, terroir_label)
+SELECT t.product_id, $1::text, t.title, t.short_description, t.description, $2::text
 FROM product_translations t WHERE t.product_id = $3
 ORDER BY (t.locale = $1::text) DESC, (t.locale = 'en') DESC, (t.locale = 'zh') DESC, t.locale
 LIMIT 1
@@ -1435,8 +1236,8 @@ func (q *Queries) SetSKUListingTerroir(ctx context.Context, arg SetSKUListingTer
 }
 
 const setSKUListingTitle = `-- name: SetSKUListingTitle :exec
-INSERT INTO product_translations(product_id,locale,title,short_description,description,origin_label,terroir_label)
-VALUES ($1,$2,$3,'','','','')
+INSERT INTO product_translations(product_id,locale,title,short_description,description,terroir_label)
+VALUES ($1,$2,$3,'','','')
 ON CONFLICT(product_id,locale) DO UPDATE SET title=excluded.title
 `
 
@@ -1448,25 +1249,6 @@ type SetSKUListingTitleParams struct {
 
 func (q *Queries) SetSKUListingTitle(ctx context.Context, arg SetSKUListingTitleParams) error {
 	_, err := q.db.Exec(ctx, setSKUListingTitle, arg.ProductID, arg.Locale, arg.Title)
-	return err
-}
-
-const unsetOtherDefaultSKUs = `-- name: UnsetOtherDefaultSKUs :exec
-UPDATE product_skus
-SET is_default = FALSE,
-    updated_at = NOW()
-WHERE product_id = $1
-  AND id <> $2
-  AND is_default = TRUE
-`
-
-type UnsetOtherDefaultSKUsParams struct {
-	ProductID    int64
-	ExcludeSkuID int64
-}
-
-func (q *Queries) UnsetOtherDefaultSKUs(ctx context.Context, arg UnsetOtherDefaultSKUsParams) error {
-	_, err := q.db.Exec(ctx, unsetOtherDefaultSKUs, arg.ProductID, arg.ExcludeSkuID)
 	return err
 }
 
@@ -1517,7 +1299,8 @@ RETURNING
     channel_code,
     cny_exchange_rate_ppm,
     settlement_cny_minor,
-    payment_contacts
+    payment_contacts,
+    discount_id
 `
 
 type UpdateAdminOrderFulfillmentParams struct {
@@ -1576,6 +1359,7 @@ func (q *Queries) UpdateAdminOrderFulfillment(ctx context.Context, arg UpdateAdm
 		&i.CnyExchangeRatePpm,
 		&i.SettlementCnyMinor,
 		&i.PaymentContacts,
+		&i.DiscountID,
 	)
 	return i, err
 }
@@ -1583,52 +1367,38 @@ func (q *Queries) UpdateAdminOrderFulfillment(ctx context.Context, arg UpdateAdm
 const updateAdminSKU = `-- name: UpdateAdminSKU :one
 UPDATE product_skus
 SET sku_code = $1,
-    barcode = $2,
-    packaging_code = $3,
-    sticks_count = $4,
-    packaging_label_zh = $5,
-    packaging_label_en = $6,
-    packaging_label_fr = $7,
-    packaging_label_de = $8,
-    base_price_chf_cents = $9,
-    compare_at_chf_cents = $10,
-    cost_chf_cents = $11,
-    available_stock = $12,
-    low_stock_threshold = $13,
-    weight_grams = $14,
-    spec_attributes = $15,
-    image_key = $16,
-    gallery_image_keys = $17::text[],
-    image_width = $18,
-    image_height = $19,
-    is_default = $20,
-    is_active = $21,
+    sticks_count = $2,
+    packaging_label_zh = $3,
+    packaging_label_en = $4,
+    base_price_chf_cents = $5,
+    compare_at_chf_cents = $6,
+    cost_chf_cents = $7,
+    available_stock = $8,
+    low_stock_threshold = $9,
+    image_key = $10,
+    gallery_image_keys = $11::text[],
+    image_width = $12,
+    image_height = $13,
+    is_active = $14,
     updated_at = NOW()
-WHERE id = $22
+WHERE id = $15
 RETURNING id
 `
 
 type UpdateAdminSKUParams struct {
 	SkuCode           string
-	Barcode           string
-	PackagingCode     string
 	SticksCount       int16
 	PackagingLabelZh  string
 	PackagingLabelEn  string
-	PackagingLabelFr  string
-	PackagingLabelDe  string
 	BasePriceChfCents int64
 	CompareAtChfCents int64
 	CostChfCents      int64
 	AvailableStock    int32
 	LowStockThreshold int32
-	WeightGrams       int32
-	SpecAttributes    []byte
 	ImageKey          string
 	GalleryImageKeys  []string
 	ImageWidth        int32
 	ImageHeight       int32
-	IsDefault         bool
 	IsActive          bool
 	ID                int64
 }
@@ -1636,25 +1406,18 @@ type UpdateAdminSKUParams struct {
 func (q *Queries) UpdateAdminSKU(ctx context.Context, arg UpdateAdminSKUParams) (int64, error) {
 	row := q.db.QueryRow(ctx, updateAdminSKU,
 		arg.SkuCode,
-		arg.Barcode,
-		arg.PackagingCode,
 		arg.SticksCount,
 		arg.PackagingLabelZh,
 		arg.PackagingLabelEn,
-		arg.PackagingLabelFr,
-		arg.PackagingLabelDe,
 		arg.BasePriceChfCents,
 		arg.CompareAtChfCents,
 		arg.CostChfCents,
 		arg.AvailableStock,
 		arg.LowStockThreshold,
-		arg.WeightGrams,
-		arg.SpecAttributes,
 		arg.ImageKey,
 		arg.GalleryImageKeys,
 		arg.ImageWidth,
 		arg.ImageHeight,
-		arg.IsDefault,
 		arg.IsActive,
 		arg.ID,
 	)

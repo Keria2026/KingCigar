@@ -32,11 +32,7 @@ export function moveByOffset<T>(items: readonly T[], index: number, offset: -1 |
   }
 
   const next = [...items];
-  const [moved] = next.splice(index, 1);
-  if (!moved) {
-    return [...items];
-  }
-  next.splice(targetIndex, 0, moved);
+  next.splice(targetIndex, 0, ...next.splice(index, 1));
   return next;
 }
 

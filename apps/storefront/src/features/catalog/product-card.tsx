@@ -111,18 +111,16 @@ export function ProductCard({
             </button>
             <button
               type="button"
-              disabled={
-                remainingQuantity(product.default_sku_id, 1, product.total_available_stock) === 0
-              }
+              disabled={remainingQuantity(product.sku_id, 1, product.total_available_stock) === 0}
               onClick={() =>
                 addItem({
                   availableStock: product.total_available_stock,
-                  skuId: product.default_sku_id,
+                  skuId: product.sku_id,
                   bundleQty: 1,
                   quantity: 1,
                   productSlug: product.slug,
                   title: product.title,
-                  packagingLabel: product.packaging_label || product.vitola,
+                  packagingLabel: product.packaging_label,
                   imageKey: product.primary_image_key,
                   sticksCount: product.sticks_count,
                 })

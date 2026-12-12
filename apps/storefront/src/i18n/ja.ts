@@ -213,6 +213,8 @@ export const JA_COPY: StorefrontCopy = {
     taxLabel: "スイス輸出免税 (保税 0%)",
     total: "お支払い合計",
     totalSticksLabel: "合計本数",
+    lineLimit: "カートは25種類までです。追加するには商品を削除してください。",
+    quoteFailed: "見積もりを取得できません。商品と在庫を確認して再試行してください。",
     checkoutButton: "レジへ進む",
     removeItem: "削除",
   },

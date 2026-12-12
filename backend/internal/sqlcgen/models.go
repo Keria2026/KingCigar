@@ -36,21 +36,20 @@ type AdminUser struct {
 }
 
 type Agent struct {
-	ID                    int64
-	AgentCode             string
-	Email                 string
-	PasswordHash          string
-	DisplayName           string
-	Phone                 string
-	WechatID              string
-	Level                 int32
-	ParentAgentID         *int64
-	DirectCommissionBps   int32
-	OverrideCommissionBps int32
-	Status                string
-	PayoutAccount         string
-	CreatedAt             time.Time
-	UpdatedAt             time.Time
+	ID                  int64
+	AgentCode           string
+	Email               string
+	PasswordHash        string
+	DisplayName         string
+	Phone               string
+	WechatID            string
+	Level               int32
+	ParentAgentID       *int64
+	DirectCommissionBps int32
+	Status              string
+	PayoutAccount       string
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
 }
 
 type AgentCommission struct {
@@ -108,37 +107,6 @@ type CatalogOriginName struct {
 	Labels   []byte
 	Aliases  []string
 	Keywords string
-}
-
-type Collection struct {
-	ID             int64
-	Slug           string
-	SortOrder      int32
-	IsActive       bool
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
-	CollectionType string
-	RuleMatch      string
-	RulesJson      []byte
-}
-
-type CollectionMembership struct {
-	CollectionID int64
-	ProductID    int64
-	Position     int32
-}
-
-type CollectionProduct struct {
-	CollectionID int64
-	ProductID    int64
-	Position     int32
-}
-
-type CollectionTranslation struct {
-	CollectionID int64
-	Locale       string
-	Title        string
-	Description  string
 }
 
 type CommissionSettlement struct {
@@ -217,22 +185,6 @@ type InventoryMovement struct {
 	CreatedAt     time.Time
 }
 
-type MarketingCampaign struct {
-	ID                        int64
-	Name                      string
-	ChannelCode               string
-	DiscountCode              string
-	UtmCampaign               string
-	Status                    string
-	BudgetChfCents            int64
-	AttributedOrders          int32
-	AttributedRevenueChfCents int64
-	BannerTitle               string
-	CreatedAt                 time.Time
-	UpdatedAt                 time.Time
-	AttributedRevenueCnyMinor int64
-}
-
 type MediaAsset struct {
 	ID          int64
 	ObjectKey   string
@@ -284,11 +236,7 @@ type Order struct {
 	CnyExchangeRatePpm   int64
 	SettlementCnyMinor   int64
 	PaymentContacts      []byte
-}
-
-type OrderCampaign struct {
-	OrderID    int64
-	CampaignID int64
+	DiscountID           *int64
 }
 
 type OrderItem struct {
@@ -359,12 +307,10 @@ type Product struct {
 	Slug             string
 	Brand            string
 	Manufacturer     string
-	OriginCountry    string
 	Vitola           string
 	LengthMm         int16
 	DiameterTenthsMm int16
 	RingGauge        int16
-	StrengthLevel    int16
 	SmokingDuration  string
 	WrapperOrigin    string
 	BinderOrigin     string
@@ -401,25 +347,18 @@ type ProductSku struct {
 	ID                int64
 	ProductID         int64
 	SkuCode           string
-	Barcode           string
-	PackagingCode     string
 	SticksCount       int16
 	PackagingLabelZh  string
 	PackagingLabelEn  string
-	PackagingLabelFr  string
-	PackagingLabelDe  string
 	BasePriceChfCents int64
 	CompareAtChfCents int64
 	CostChfCents      int64
 	AvailableStock    int32
 	LowStockThreshold int32
-	WeightGrams       int32
-	SpecAttributes    []byte
 	ImageKey          string
 	GalleryImageKeys  []string
 	ImageWidth        int32
 	ImageHeight       int32
-	IsDefault         bool
 	IsActive          bool
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
@@ -432,7 +371,6 @@ type ProductTranslation struct {
 	Title            string
 	ShortDescription string
 	Description      string
-	OriginLabel      string
 	TerroirLabel     string
 }
 
@@ -452,6 +390,11 @@ type ReportStockLevel struct {
 	ObservedAt time.Time
 	Quantity   int32
 	Estimated  bool
+}
+
+type RetirementArchive28 struct {
+	Source string
+	Record []byte
 }
 
 type SalesChannel struct {
@@ -484,20 +427,6 @@ type StoreLocale struct {
 	IsActive  bool
 	CreatedAt time.Time
 	UpdatedAt time.Time
-}
-
-type StoreThemeSetting struct {
-	ID                   int64
-	ThemePreset          string
-	TopbarZh             string
-	TopbarEn             string
-	HeroHeadlineOverride string
-	AccentGoldHex        string
-	ShowQuickStrip       bool
-	ShowEditorial        bool
-	ShowReviews          bool
-	ShowJournal          bool
-	UpdatedAt            time.Time
 }
 
 type StorefrontLayoutDocument struct {

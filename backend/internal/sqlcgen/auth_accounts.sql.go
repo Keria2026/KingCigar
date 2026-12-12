@@ -437,7 +437,8 @@ SELECT
     channel_code,
     cny_exchange_rate_ppm,
     settlement_cny_minor,
-    payment_contacts
+    payment_contacts,
+    discount_id
 FROM orders
 WHERE customer_id = $1
    OR LOWER(customer_email) = LOWER($2::text)
@@ -500,6 +501,7 @@ func (q *Queries) ListCustomerOrders(ctx context.Context, arg ListCustomerOrders
 			&i.CnyExchangeRatePpm,
 			&i.SettlementCnyMinor,
 			&i.PaymentContacts,
+			&i.DiscountID,
 		); err != nil {
 			return nil, err
 		}
@@ -599,7 +601,7 @@ SET full_name = $1::text,
     default_postal_code = $7::text,
     marketing_opt_in = $8::boolean,
     updated_at = NOW()
-WHERE id = $9
+WHERE id = $9 AND is_active
 RETURNING
     id,
     email,
@@ -686,16 +688,13 @@ INSERT INTO customers (
     $6
 )
 ON CONFLICT (email) DO UPDATE SET
-    password_hash = CASE
-        WHEN customers.password_hash = '' THEN EXCLUDED.password_hash
-        ELSE customers.password_hash
-    END,
+    password_hash = EXCLUDED.password_hash,
     full_name = CASE
-        WHEN customers.full_name = '' THEN EXCLUDED.full_name
+        WHEN customers.full_name = '' OR (EXCLUDED.password_hash <> '' AND EXCLUDED.full_name <> '') THEN EXCLUDED.full_name
         ELSE customers.full_name
     END,
     phone = CASE
-        WHEN customers.phone = '' THEN EXCLUDED.phone
+        WHEN customers.phone = '' OR (EXCLUDED.password_hash <> '' AND EXCLUDED.phone <> '') THEN EXCLUDED.phone
         ELSE customers.phone
     END,
     assigned_agent_id = COALESCE(customers.assigned_agent_id, EXCLUDED.assigned_agent_id),
@@ -704,6 +703,7 @@ ON CONFLICT (email) DO UPDATE SET
         ELSE customers.referred_by_code
     END,
     updated_at = NOW()
+WHERE customers.is_active AND customers.password_hash = ''
 RETURNING
     id,
     email,

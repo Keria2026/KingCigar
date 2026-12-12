@@ -26,6 +26,14 @@ func TestHealthAndStoreConfigEndpoints(t *testing.T) {
 		MediaService:       media.NewService(nil, nil),
 	})
 
+	for _, path := range []string{"/v1/admin/products", "/v1/admin/products/catalog", "/v1/admin/storefront/settings", "/v1/admin/campaigns", "/v1/collections"} {
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil))
+		if rec.Code != http.StatusNotFound {
+			t.Errorf("retired GET %s returned %d", path, rec.Code)
+		}
+	}
+
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/health", nil)
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)

@@ -73,11 +73,6 @@ func ClaimsFromContext(ctx context.Context) (Claims, bool) {
 	return claims, ok
 }
 
-// IsAdminRole reports whether role represents an admin console operator (super-admin or role-scoped staff).
-func IsAdminRole(role string) bool {
-	return role == RoleSuperAdmin || role == RoleAdmin
-}
-
 // Manager signs and verifies stateless HMAC-SHA256 bearer tokens and password hashes.
 type Manager struct {
 	secret []byte
@@ -183,7 +178,7 @@ func (m *Manager) VerifyToken(token string) (Claims, error) {
 	if err := json.Unmarshal(payloadBytes, &claims); err != nil {
 		return Claims{}, ErrUnauthorized
 	}
-	if claims.Subject <= 0 || claims.ExpiresAt < time.Now().UTC().Unix() {
+	if claims.Subject <= 0 || claims.ExpiresAt <= time.Now().UTC().Unix() {
 		return Claims{}, ErrUnauthorized
 	}
 	return claims, nil

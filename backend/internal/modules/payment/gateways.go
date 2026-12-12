@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/king-cigar/backend/internal/platform/i18n"
 )
@@ -128,7 +129,7 @@ func (p *HostedGatewayProvider) VerifyWebhook(signature string, payload []byte) 
 
 	switch p.cfg.ProviderType {
 	case TypeStripe:
-		if !verifyStripeOrHMACSignature(signature, secret, payload) {
+		if !verifyStripeSignature(signature, secret, payload) {
 			return WebhookEvent{}, ErrInvalidSignature
 		}
 		return parseStripeWebhookPayload(payload)
@@ -314,11 +315,7 @@ func verifyHexHMACSignature(signature, secret string, payload []byte) bool {
 	return hmac.Equal(gotMAC, expectedMAC)
 }
 
-func verifyStripeOrHMACSignature(signature, secret string, payload []byte) bool {
-	if verifyHexHMACSignature(signature, secret, payload) {
-		return true
-	}
-
+func verifyStripeSignature(signature, secret string, payload []byte) bool {
 	var timestamp string
 	signatures := make([]string, 0, 2)
 	for _, part := range strings.Split(signature, ",") {
@@ -333,7 +330,9 @@ func verifyStripeOrHMACSignature(signature, secret string, payload []byte) bool 
 			signatures = append(signatures, strings.TrimSpace(v))
 		}
 	}
-	if timestamp == "" || len(signatures) == 0 {
+	seconds, err := strconv.ParseInt(timestamp, 10, 64)
+	now := time.Now().Unix()
+	if err != nil || seconds < now-300 || seconds > now+300 || len(signatures) == 0 {
 		return false
 	}
 
@@ -359,6 +358,10 @@ type stripeWebhookEnvelope struct {
 	Type string `json:"type"`
 	Data struct {
 		Object struct {
+			PaymentStatus     string            `json:"payment_status"`
+			AmountTotal       *int64            `json:"amount_total"`
+			AmountReceived    *int64            `json:"amount_received"`
+			Currency          string            `json:"currency"`
 			ClientReferenceID string            `json:"client_reference_id"`
 			Metadata          map[string]string `json:"metadata"`
 		} `json:"object"`
@@ -366,23 +369,31 @@ type stripeWebhookEnvelope struct {
 }
 
 func parseStripeWebhookPayload(payload []byte) (WebhookEvent, error) {
-	var stripeEv stripeWebhookEnvelope
-	if err := json.Unmarshal(payload, &stripeEv); err == nil && strings.TrimSpace(stripeEv.ID) != "" {
-		orderNumber := strings.TrimSpace(stripeEv.Data.Object.ClientReferenceID)
-		if orderNumber == "" {
-			orderNumber = strings.TrimSpace(stripeEv.Data.Object.Metadata["order_number"])
-		}
-		if orderNumber != "" {
-			paid := stripeEv.Type == "checkout.session.completed" || stripeEv.Type == "payment_intent.succeeded"
-			return WebhookEvent{
-				EventID:     strings.TrimSpace(stripeEv.ID),
-				OrderNumber: orderNumber,
-				EventType:   strings.TrimSpace(stripeEv.Type),
-				Paid:        paid,
-			}, nil
-		}
+	var e stripeWebhookEnvelope
+	if err := json.Unmarshal(payload, &e); err != nil {
+		return WebhookEvent{}, fmt.Errorf("%w: %w", ErrInvalidPayload, err)
 	}
-	return parseGenericWebhookPayload(payload)
+	obj := e.Data.Object
+	number := strings.TrimSpace(obj.ClientReferenceID)
+	if number == "" {
+		number = strings.TrimSpace(obj.Metadata["order_number"])
+	}
+	ev := WebhookEvent{EventID: strings.TrimSpace(e.ID), OrderNumber: number, EventType: strings.TrimSpace(e.Type), Currency: strings.ToUpper(strings.TrimSpace(obj.Currency))}
+	if ev.EventID == "" || number == "" || ev.EventType == "" {
+		return WebhookEvent{}, ErrInvalidPayload
+	}
+	switch ev.EventType {
+	case "checkout.session.completed", "checkout.session.async_payment_succeeded":
+		ev.Paid = obj.PaymentStatus == "paid"
+		ev.AmountMinor = obj.AmountTotal
+	case "payment_intent.succeeded":
+		ev.Paid = true
+		ev.AmountMinor = obj.AmountReceived
+	}
+	if ev.Paid && (ev.AmountMinor == nil || *ev.AmountMinor < 0 || len(ev.Currency) != 3) {
+		return WebhookEvent{}, ErrInvalidPayload
+	}
+	return ev, nil
 }
 
 func parseGenericWebhookPayload(payload []byte) (WebhookEvent, error) {
@@ -395,9 +406,13 @@ func parseGenericWebhookPayload(payload []byte) (WebhookEvent, error) {
 	}
 
 	eventType := strings.TrimSpace(parsed.EventType)
+	currency := strings.ToUpper(strings.TrimSpace(parsed.Currency))
+	if eventType == "" || (parsed.AmountMinor == nil && currency != "") ||
+		(parsed.AmountMinor != nil && (*parsed.AmountMinor < 0 || len(currency) != 3)) {
+		return WebhookEvent{}, ErrInvalidPayload
+	}
 	paid := eventType == "payment.succeeded" ||
 		eventType == "PAYMENT.CAPTURE.COMPLETED" ||
-		eventType == "checkout.session.completed" ||
 		eventType == "TRADE_SUCCESS"
 
 	return WebhookEvent{
@@ -405,5 +420,7 @@ func parseGenericWebhookPayload(payload []byte) (WebhookEvent, error) {
 		OrderNumber: strings.TrimSpace(parsed.OrderNumber),
 		EventType:   eventType,
 		Paid:        paid,
+		AmountMinor: parsed.AmountMinor,
+		Currency:    currency,
 	}, nil
 }

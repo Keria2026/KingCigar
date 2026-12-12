@@ -71,42 +71,6 @@ func (q *Queries) GetCurrencyByCode(ctx context.Context, code string) (GetCurren
 	return i, err
 }
 
-const getStoreThemeSettings = `-- name: GetStoreThemeSettings :one
-SELECT
-    id,
-    theme_preset,
-    topbar_zh,
-    topbar_en,
-    hero_headline_override,
-    accent_gold_hex,
-    show_quick_strip,
-    show_editorial,
-    show_reviews,
-    show_journal,
-    updated_at
-FROM store_theme_settings
-WHERE id = 1
-`
-
-func (q *Queries) GetStoreThemeSettings(ctx context.Context) (StoreThemeSetting, error) {
-	row := q.db.QueryRow(ctx, getStoreThemeSettings)
-	var i StoreThemeSetting
-	err := row.Scan(
-		&i.ID,
-		&i.ThemePreset,
-		&i.TopbarZh,
-		&i.TopbarEn,
-		&i.HeroHeadlineOverride,
-		&i.AccentGoldHex,
-		&i.ShowQuickStrip,
-		&i.ShowEditorial,
-		&i.ShowReviews,
-		&i.ShowJournal,
-		&i.UpdatedAt,
-	)
-	return i, err
-}
-
 const getStorefrontPageOverride = `-- name: GetStorefrontPageOverride :one
 SELECT title, subtitle, content FROM storefront_page_overrides WHERE slug = $1 AND locale = $2
 `

@@ -20,8 +20,8 @@ export default async function HomePage({
   }
 
   const [newProducts, promotions, brands, reviews] = await Promise.all([
-    fetchProducts({ locale, currency: "CNY", newOnly: true }),
-    fetchProducts({ locale, currency: "CNY", onSale: true }),
+    fetchProducts({ locale, currency: "CNY", new_only: true, sort: "date_desc" }),
+    fetchProducts({ locale, currency: "CNY", on_sale: true, sort: "discount_desc" }),
     fetchBrands(),
     fetchReviews(locale, 4),
   ]);

@@ -10,6 +10,8 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/king-cigar/backend/internal/testutil"
+
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
@@ -92,20 +94,15 @@ func TestOrderPostgresConcurrencyIdempotencyAndTimeout(t *testing.T) {
 	worker := order.NewCancelExpiredOrderWorker(pool, nil)
 
 	ctx := t.Context()
-	var productID int64
-	if err := pool.QueryRow(ctx, "SELECT copy_sku_listing(id, 'test-' || gen_random_uuid()::text) FROM products ORDER BY id ASC LIMIT 1").Scan(&productID); err != nil {
-		t.Fatalf("query seed product: %v", err)
-	}
-	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DELETE FROM products WHERE id=$1", productID) })
-
+	productID := testutil.NewListing(t, pool)
 	skuCode := "TEST_SKU_" + strings.ToUpper(strings.ReplaceAll(uuid.NewString()[:8], "-", ""))
 	var testSKUID int64
 	err = pool.QueryRow(ctx, `
 		INSERT INTO product_skus (
-			product_id, sku_code, packaging_code, sticks_count,
+			product_id, sku_code, sticks_count,
 			packaging_label_zh, packaging_label_en,
-			base_price_chf_cents, compare_at_chf_cents, available_stock, is_default, is_active
-		) VALUES ($1, $2, 'box_10', 10, '测试 10 支装', 'Test Box of 10', 25000, 30000, 1, FALSE, TRUE)
+			base_price_chf_cents, compare_at_chf_cents, available_stock, is_active
+		) VALUES ($1, $2, 10, '测试 10 支装', 'Test Box of 10', 25000, 30000, 1, TRUE)
 		RETURNING id
 	`, productID, skuCode).Scan(&testSKUID)
 	if err != nil {
@@ -169,12 +166,29 @@ func TestOrderPostgresConcurrencyIdempotencyAndTimeout(t *testing.T) {
 		t.Fatalf("remaining stock = %d, want 0", remaining)
 	}
 
+	job := &river.Job[order.CancelExpiredOrderArgs]{Args: order.CancelExpiredOrderArgs{OrderNumber: winner.OrderNumber}}
+	var snooze *river.JobSnoozeError
+	if jobErr := worker.Work(ctx, job); !errors.As(jobErr, &snooze) {
+		t.Fatalf("early job should be deferred: %v", jobErr)
+	}
+	if jobErr := worker.Work(ctx, &river.Job[order.CancelExpiredOrderArgs]{Args: order.CancelExpiredOrderArgs{OrderNumber: "missing"}}); jobErr != nil {
+		t.Fatal(jobErr)
+	}
+	if early, err := worker.CancelIfExpired(ctx, winner.OrderNumber); err != nil || early {
+		t.Fatalf("early job cancelled a live reservation: cancelled=%v err=%v", early, err)
+	}
+	if _, err := pool.Exec(ctx, "UPDATE orders SET expires_at=NOW()-INTERVAL '1 second' WHERE order_number=$1", winner.OrderNumber); err != nil {
+		t.Fatal(err)
+	}
 	cancelled, err := worker.CancelIfExpired(ctx, winner.OrderNumber)
 	if err != nil {
 		t.Fatalf("CancelIfExpired error: %v", err)
 	}
 	if !cancelled {
 		t.Fatal("expected expired order to cancel")
+	}
+	if err := worker.Work(ctx, job); err != nil {
+		t.Fatalf("redelivered job failed: %v", err)
 	}
 
 	if err := pool.QueryRow(ctx, "SELECT available_stock FROM product_skus WHERE id = $1", testSKUID).Scan(&remaining); err != nil {

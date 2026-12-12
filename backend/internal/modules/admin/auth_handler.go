@@ -64,8 +64,8 @@ type OperatorMeResponse struct {
 	Body OperatorProfile
 }
 
-// NewHandlerWithAuth constructs an admin Handler with RBAC token authentication enabled.
-func NewHandlerWithAuth(svc *Service, authMgr *auth.Manager, log *slog.Logger) *Handler {
+// NewHandler constructs an admin Handler with RBAC token authentication enabled.
+func NewHandler(svc *Service, authMgr *auth.Manager, log *slog.Logger) *Handler {
 	return &Handler{
 		svc:     svc,
 		authMgr: authMgr,

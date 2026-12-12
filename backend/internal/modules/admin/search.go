@@ -26,24 +26,11 @@ type SearchOrderItem struct {
 	SettlementCNYMinor int64  `json:"settlement_cny_minor" doc:"Order settlement total in CNY fen"`
 }
 
-// SearchProductItem represents one matching parent cigar product for admin command search.
-type SearchProductItem struct {
-	ID            int64  `json:"id" doc:"Product ID"`
-	Slug          string `json:"slug" doc:"URL slug"`
-	Title         string `json:"title" doc:"Localized product title"`
-	Brand         string `json:"brand" doc:"Brand name"`
-	Vitola        string `json:"vitola" doc:"Cigar vitola / format"`
-	OriginCountry string `json:"origin_country" doc:"Brand origin filter key"`
-	Status        string `json:"status" doc:"Product editorial status"`
-	IsActive      bool   `json:"is_active" doc:"Whether product is active"`
-}
-
 // SearchSKUItem represents one matching SKU variant for admin command search.
 type SearchSKUItem struct {
 	ID                int64  `json:"id" doc:"SKU ID"`
 	SKUCode           string `json:"sku_code" doc:"Internal SKU code"`
-	ProductID         int64  `json:"product_id" doc:"Parent product ID"`
-	ProductTitle      string `json:"product_title" doc:"Localized parent product title"`
+	ProductTitle      string `json:"product_title" doc:"Localized listing title"`
 	PackagingLabel    string `json:"packaging_label" doc:"Localized packaging label"`
 	AvailableStock    int32  `json:"available_stock" doc:"Current sellable stock"`
 	BasePriceCHFCents int64  `json:"base_price_chf_cents" doc:"Single-unit base price in CHF cents"`
@@ -76,7 +63,6 @@ type SearchResult struct {
 	Query         string               `json:"query" doc:"Trimmed search query"`
 	AllowedLayers []string             `json:"allowed_layers" nullable:"false" doc:"Entity layers permitted for current operator"`
 	Orders        []SearchOrderItem    `json:"orders" nullable:"false" doc:"Matching orders (requires orders:read)"`
-	Products      []SearchProductItem  `json:"products" nullable:"false" doc:"Matching products (requires products:read)"`
 	SKUs          []SearchSKUItem      `json:"skus" nullable:"false" doc:"Matching SKUs (requires skus:read or inventory:read)"`
 	Customers     []SearchCustomerItem `json:"customers" nullable:"false" doc:"Matching customers (requires customers:read)"`
 	Agents        []SearchAgentItem    `json:"agents" nullable:"false" doc:"Matching agents (requires agents:read)"`
@@ -85,7 +71,6 @@ type SearchResult struct {
 // SearchScope controls which layers SearchAdmin is authorized to query for an operator.
 type SearchScope struct {
 	Orders    bool
-	Products  bool
 	SKUs      bool
 	Customers bool
 	Agents    bool
@@ -97,7 +82,6 @@ func SearchScopeFromClaims(claims auth.Claims) SearchScope {
 	perms := claims.Permissions
 	return SearchScope{
 		Orders:    auth.HasAnyPermission(super, perms, []string{"orders:read"}),
-		Products:  auth.HasAnyPermission(super, perms, []string{"products:read"}),
 		SKUs:      auth.HasAnyPermission(super, perms, []string{"skus:read", "inventory:read"}),
 		Customers: auth.HasAnyPermission(super, perms, []string{"customers:read"}),
 		Agents:    auth.HasAnyPermission(super, perms, []string{"agents:read"}),
@@ -122,7 +106,7 @@ func (h *Handler) registerSearchRoutes(api huma.API) {
 		Method:      http.MethodGet,
 		Path:        "/v1/admin/search",
 		Summary:     "RBAC-scoped admin command search",
-		Description: "Searches orders, products, SKUs, customers, and partner agents strictly filtered by the operator's live permissions.",
+		Description: "Searches orders, SKUs, customers, and partner agents strictly filtered by the operator's live permissions.",
 		Tags:        []string{"Admin"},
 	}, h.searchAdmin)
 }
@@ -155,7 +139,6 @@ func (s *Service) SearchAdmin(ctx context.Context, locale, query string, limit i
 		Query:         q,
 		AllowedLayers: make([]string, 0, 5),
 		Orders:        make([]SearchOrderItem, 0),
-		Products:      make([]SearchProductItem, 0),
 		SKUs:          make([]SearchSKUItem, 0),
 		Customers:     make([]SearchCustomerItem, 0),
 		Agents:        make([]SearchAgentItem, 0),
@@ -163,9 +146,6 @@ func (s *Service) SearchAdmin(ctx context.Context, locale, query string, limit i
 
 	if scope.Orders {
 		result.AllowedLayers = append(result.AllowedLayers, "orders")
-	}
-	if scope.Products {
-		result.AllowedLayers = append(result.AllowedLayers, "products")
 	}
 	if scope.SKUs {
 		result.AllowedLayers = append(result.AllowedLayers, "skus")
@@ -205,29 +185,6 @@ func (s *Service) SearchAdmin(ctx context.Context, locale, query string, limit i
 		}
 	}
 
-	if scope.Products {
-		rows, err := queries.SearchAdminProducts(ctx, sqlcgen.SearchAdminProductsParams{
-			Locale:   loc,
-			Query:    q,
-			RowLimit: rowLimit,
-		})
-		if err != nil {
-			return SearchResult{}, fmt.Errorf("search admin products: %w", err)
-		}
-		for _, r := range rows {
-			result.Products = append(result.Products, SearchProductItem{
-				ID:            r.ID,
-				Slug:          r.Slug,
-				Title:         r.Title,
-				Brand:         r.Brand,
-				Vitola:        r.Vitola,
-				OriginCountry: r.OriginCountry,
-				Status:        r.Status,
-				IsActive:      r.IsActive,
-			})
-		}
-	}
-
 	if scope.SKUs {
 		rows, err := queries.SearchAdminSKUs(ctx, sqlcgen.SearchAdminSKUsParams{
 			Locale:   loc,
@@ -241,7 +198,6 @@ func (s *Service) SearchAdmin(ctx context.Context, locale, query string, limit i
 			result.SKUs = append(result.SKUs, SearchSKUItem{
 				ID:                r.ID,
 				SKUCode:           r.SkuCode,
-				ProductID:         r.ProductID,
 				ProductTitle:      r.ProductTitle,
 				PackagingLabel:    r.PackagingLabel,
 				AvailableStock:    r.AvailableStock,

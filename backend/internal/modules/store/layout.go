@@ -7,6 +7,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/king-cigar/backend/internal/modules/media"
 )
 
 var (
@@ -117,8 +119,8 @@ type HomepageRevision struct {
 	Layout HomeLayout    `json:"layout" doc:"Homepage structure and content"`
 }
 
-// DefaultHomeLayout returns the built-in homepage structure while honoring legacy visibility flags.
-func DefaultHomeLayout(theme ThemeSettings) HomeLayout {
+// DefaultHomeLayout returns the built-in homepage structure.
+func DefaultHomeLayout() HomeLayout {
 	return HomeLayout{
 		Version: 1,
 		Header: HomeHeaderSettings{
@@ -131,14 +133,14 @@ func DefaultHomeLayout(theme ThemeSettings) HomeLayout {
 				{ID: "swiss-vault", Enabled: true},
 				{ID: "habanos-intertabak", Enabled: true},
 			}},
-			{ID: "quick-strip", Kind: "quick_strip", Enabled: theme.ShowQuickStrip},
-			{ID: "editorial", Kind: "editorial", Enabled: theme.ShowEditorial},
+			{ID: "quick-strip", Kind: "quick_strip", Enabled: true},
+			{ID: "editorial", Kind: "editorial", Enabled: true},
 			{ID: "new-products", Kind: "new_products", Enabled: true},
 			{ID: "promotions", Kind: "promotions", Enabled: true},
 			{ID: "categories", Kind: "categories", Enabled: true},
 			{ID: "value-pillars", Kind: "value_pillars", Enabled: true},
-			{ID: "reviews", Kind: "reviews", Enabled: theme.ShowReviews},
-			{ID: "journal", Kind: "journal", Enabled: theme.ShowJournal},
+			{ID: "reviews", Kind: "reviews", Enabled: true},
+			{ID: "journal", Kind: "journal", Enabled: true},
 		},
 		Footer: HomeFooterSettings{
 			ShowPartners: true, ShowPolicies: true, ShowContact: true, ShowPayments: true,
@@ -146,9 +148,9 @@ func DefaultHomeLayout(theme ThemeSettings) HomeLayout {
 	}
 }
 
-// DefaultHomepageRevision creates the unpublished built-in revision for a theme.
-func DefaultHomepageRevision(theme ThemeSettings) HomepageRevision {
-	return HomepageRevision{Theme: theme, Layout: DefaultHomeLayout(theme)}
+// DefaultHomepageRevision creates the unpublished built-in revision.
+func DefaultHomepageRevision() HomepageRevision {
+	return HomepageRevision{Theme: DefaultThemeSettings(), Layout: DefaultHomeLayout()}
 }
 
 // ValidateHomepageRevision rejects unknown modules, unsafe links, and malformed localized content.
@@ -162,7 +164,7 @@ func ValidateHomepageRevision(revision HomepageRevision) error {
 	if !accentHexPattern.MatchString(theme.AccentGoldHex) {
 		return fmt.Errorf("accent color must use #RRGGBB")
 	}
-	if len(theme.TopbarZh) > 500 || len(theme.TopbarEn) > 500 || len(theme.HeroHeadlineOverride) > 300 {
+	if utf8.RuneCountInString(theme.TopbarZh) > 500 || utf8.RuneCountInString(theme.TopbarEn) > 500 || utf8.RuneCountInString(theme.HeroHeadlineOverride) > 300 {
 		return fmt.Errorf("theme text exceeds its allowed length")
 	}
 
@@ -350,8 +352,8 @@ func validateLocalizedMap(values map[string]string, maxLength int) error {
 		default:
 			return fmt.Errorf("unsupported locale %q", locale)
 		}
-		if len(value) > maxLength {
-			return fmt.Errorf("localized %s text exceeds %d bytes", locale, maxLength)
+		if utf8.RuneCountInString(value) > maxLength {
+			return fmt.Errorf("localized %s text exceeds %d characters", locale, maxLength)
 		}
 	}
 	return nil
@@ -361,7 +363,7 @@ func validateSafePath(value string) error {
 	if value == "" {
 		return nil
 	}
-	if len(value) > 500 || strings.Contains(value, "\\") || strings.IndexFunc(value, unicode.IsControl) >= 0 {
+	if utf8.RuneCountInString(value) > 500 || strings.Contains(value, "\\") || strings.IndexFunc(value, unicode.IsControl) >= 0 {
 		return fmt.Errorf("invalid link length or control characters")
 	}
 	if strings.HasPrefix(value, "/") && !strings.HasPrefix(value, "//") {
@@ -377,14 +379,8 @@ func validateSafePath(value string) error {
 }
 
 func validateMediaKey(value string) error {
-	if value == "" {
-		return nil
-	}
-	if len(value) > 500 || strings.ContainsAny(value, "\\\r\n\x00") || strings.Contains(value, "..") {
-		return fmt.Errorf("invalid media object key")
-	}
-	if strings.HasPrefix(value, "http://") {
-		return fmt.Errorf("media URLs must use HTTPS")
+	if value != "" && !media.ValidImageKey(value) {
+		return fmt.Errorf("media must be a relative object key")
 	}
 	return nil
 }

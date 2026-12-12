@@ -19,26 +19,13 @@ type customerAgentAttribution struct {
 	referralCode string
 }
 
-func (s *Service) lookupPromoDiscount(ctx context.Context, queries *sqlcgen.Queries, code string) *pricing.PromoDiscount {
-	promo, _ := s.lookupPromoDiscountWithID(ctx, queries, code)
-	return promo
-}
-
-func (s *Service) lookupPromoDiscountWithID(ctx context.Context, q sqlcgen.Querier, code string) (*pricing.PromoDiscount, int64) {
-	cleaned := strings.ToUpper(strings.TrimSpace(code))
-	if cleaned == "" {
-		return nil, 0
-	}
-	row, err := q.GetActiveDiscountByCode(ctx, cleaned)
-	if err != nil {
-		return nil, 0
-	}
+func promoFromDiscount(row sqlcgen.Discount) *pricing.PromoDiscount {
 	return &pricing.PromoDiscount{
 		Code:             row.Code,
 		Type:             row.DiscountType,
 		ValueInt:         row.ValueInt,
 		MinOrderCHFCents: row.MinOrderChfCents,
-	}, row.ID
+	}
 }
 
 func (s *Service) resolveCustomerAndAgent(
@@ -90,8 +77,16 @@ func (s *Service) resolveCustomerAndAgent(
 			AssignedAgentID: requestedAgentID,
 			ReferredByCode:  requestedRefCode,
 		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			// A guest may place an order under a registered email, but may not
+			// change the account's personal details or permanent attribution.
+			upserted, err = qtx.GetCustomerByEmail(ctx, strings.TrimSpace(in.CustomerEmail))
+		}
 		if err != nil {
-			return customerAgentAttribution{}, fmt.Errorf("upsert customer profile: %w", err)
+			return customerAgentAttribution{}, fmt.Errorf("resolve checkout customer: %w", err)
+		}
+		if !upserted.IsActive {
+			return customerAgentAttribution{}, fmt.Errorf("%w: customer is unavailable for checkout", ErrInvalidInput)
 		}
 		customerRow = upserted
 	}
