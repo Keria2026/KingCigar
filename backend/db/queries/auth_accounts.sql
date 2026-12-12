@@ -220,10 +220,15 @@ SELECT
     payment_contacts,
     discount_id
 FROM orders
-WHERE customer_id = @customer_id
-   OR LOWER(customer_email) = LOWER(@email::text)
+WHERE (customer_id = @customer_id OR (customer_id IS NULL AND LOWER(customer_email) = LOWER(@email::text)))
+  AND (NOT @with_returns::boolean OR EXISTS(SELECT 1 FROM order_returns r WHERE r.order_id=orders.id))
 ORDER BY created_at DESC, id DESC
-LIMIT 50;
+LIMIT @row_limit::int OFFSET @row_offset::int;
+
+-- name: GetCustomerSalesSummary :one
+SELECT customer_id, orders_count::bigint AS orders_count, lifetime_hkd_minor::bigint AS lifetime_hkd_minor,
+       lifetime_chf_cents::bigint AS lifetime_chf_cents, return_order_count::bigint AS return_order_count
+FROM customer_sales_summary WHERE customer_id = @id::bigint;
 
 -- name: InsertOrderReturn :one
 INSERT INTO order_returns (

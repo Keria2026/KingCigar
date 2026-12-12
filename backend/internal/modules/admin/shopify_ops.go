@@ -143,14 +143,22 @@ type UpdateChannelInput struct {
 }
 
 // ListReturns lists all customer and operator RMA return tickets.
-func (s *Service) ListReturns(ctx context.Context) ([]ReturnItem, error) {
+func (s *Service) ListReturns(ctx context.Context, in ReturnListInput) ([]ReturnItem, int64, int64, error) {
 	if s.pool == nil {
-		return make([]ReturnItem, 0), nil
+		return []ReturnItem{}, 0, 0, nil
 	}
 	queries := sqlcgen.New(s.pool)
-	rows, err := queries.ListAdminOrderReturns(ctx)
+	pending, err := queries.CountPendingReturns(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("list admin returns: %w", err)
+		return nil, 0, 0, fmt.Errorf("pending returns: %w", err)
+	}
+	rows, err := queries.ListAdminOrderReturns(ctx, sqlcgen.ListAdminOrderReturnsParams{Status: in.Status, Query: strings.TrimSpace(in.Query), RowOffset: in.Offset, RowLimit: in.Limit})
+	if err != nil {
+		return nil, 0, 0, fmt.Errorf("list admin returns: %w", err)
+	}
+	var matched int64
+	if len(rows) > 0 {
+		matched = rows[0].MatchedCount
 	}
 	out := make([]ReturnItem, 0, len(rows))
 	for _, r := range rows {
@@ -171,7 +179,7 @@ func (s *Service) ListReturns(ctx context.Context) ([]ReturnItem, error) {
 			CreatedAt:      r.CreatedAt.UTC(),
 		})
 	}
-	return out, nil
+	return out, matched, pending, nil
 }
 
 // UpdateReturn processes an RMA ticket, optionally restocking items and transitioning paid/processing orders to refunded.
@@ -354,7 +362,7 @@ func (s *Service) ListCustomers(ctx context.Context, query string) ([]CustomerSu
 }
 
 // GetCustomerDetail loads customer CRM fields plus complete order history.
-func (s *Service) GetCustomerDetail(ctx context.Context, customerID int64) (CustomerDetail, error) {
+func (s *Service) GetCustomerDetail(ctx context.Context, customerID int64, limit, offset int32) (CustomerDetail, error) {
 	if s.pool == nil {
 		return CustomerDetail{}, ErrNotFound
 	}
@@ -366,7 +374,12 @@ func (s *Service) GetCustomerDetail(ctx context.Context, customerID int64) (Cust
 		}
 		return CustomerDetail{}, fmt.Errorf("get customer %d: %w", customerID, err)
 	}
+	stats, err := queries.GetCustomerSalesSummary(ctx, row.ID)
+	if err != nil {
+		return CustomerDetail{}, fmt.Errorf("get customer stats: %w", err)
+	}
 	ordRows, err := queries.ListAdminCustomerOrders(ctx, sqlcgen.ListAdminCustomerOrdersParams{
+		RowLimit: limit, RowOffset: offset,
 		CustomerID: &row.ID,
 		Email:      row.Email,
 	})
@@ -417,8 +430,8 @@ func (s *Service) GetCustomerDetail(ctx context.Context, customerID int64) (Cust
 			ReferredByCode:    row.ReferredByCode,
 			MarketingOptIn:    row.MarketingOptIn,
 			IsActive:          row.IsActive,
-			OrdersCount:       int64(len(orders)),
-			CreatedAt:         row.CreatedAt.UTC(),
+			OrdersCount:       stats.OrdersCount, LifetimeHKDMinor: stats.LifetimeHkdMinor, LifetimeCHFCents: stats.LifetimeChfCents,
+			CreatedAt: row.CreatedAt.UTC(),
 		},
 		Orders: orders,
 	}, nil
@@ -466,7 +479,7 @@ func (s *Service) UpdateCustomerCRM(ctx context.Context, customerID int64, in Up
 	if err := tx.Commit(ctx); err != nil {
 		return CustomerDetail{}, fmt.Errorf("commit customer update: %w", err)
 	}
-	return s.GetCustomerDetail(ctx, customerID)
+	return s.GetCustomerDetail(ctx, customerID, 50, 0)
 }
 
 // ListDiscounts lists configured storefront promo codes.

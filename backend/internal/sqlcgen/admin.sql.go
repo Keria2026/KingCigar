@@ -669,6 +669,8 @@ func (q *Queries) InsertAuditLog(ctx context.Context, arg InsertAuditLogParams) 
 
 const listAdminOrdersFiltered = `-- name: ListAdminOrdersFiltered :many
 SELECT
+    count(*) OVER()::bigint AS matched_count,
+    EXISTS (SELECT 1 FROM order_payment_reviews pr WHERE pr.order_id=orders.id AND pr.payment_reported_at IS NOT NULL AND pr.received_at IS NULL) AS payment_reported,
     id,
     order_number,
     status,
@@ -698,16 +700,19 @@ WHERE ($1::text = '' OR status = $1::text)
       OR tracking_number ILIKE '%' || $2::text || '%'
   )
 ORDER BY created_at DESC, id DESC
-LIMIT $3::int
+LIMIT $4::int OFFSET $3::int
 `
 
 type ListAdminOrdersFilteredParams struct {
-	Status   string
-	Query    string
-	RowLimit int32
+	Status    string
+	Query     string
+	RowOffset int32
+	RowLimit  int32
 }
 
 type ListAdminOrdersFilteredRow struct {
+	MatchedCount       int64
+	PaymentReported    bool
 	ID                 int64
 	OrderNumber        string
 	Status             string
@@ -729,7 +734,12 @@ type ListAdminOrdersFilteredRow struct {
 }
 
 func (q *Queries) ListAdminOrdersFiltered(ctx context.Context, arg ListAdminOrdersFilteredParams) ([]ListAdminOrdersFilteredRow, error) {
-	rows, err := q.db.Query(ctx, listAdminOrdersFiltered, arg.Status, arg.Query, arg.RowLimit)
+	rows, err := q.db.Query(ctx, listAdminOrdersFiltered,
+		arg.Status,
+		arg.Query,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -738,6 +748,8 @@ func (q *Queries) ListAdminOrdersFiltered(ctx context.Context, arg ListAdminOrde
 	for rows.Next() {
 		var i ListAdminOrdersFilteredRow
 		if err := rows.Scan(
+			&i.MatchedCount,
+			&i.PaymentReported,
 			&i.ID,
 			&i.OrderNumber,
 			&i.Status,

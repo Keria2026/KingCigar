@@ -32,6 +32,7 @@ type OrderStatusCount struct {
 
 // OrderSummaryItem describes one order row in the live admin orders table.
 type OrderSummaryItem struct {
+	PaymentReported    bool      `json:"payment_reported"`
 	ID                 int64     `json:"id" doc:"Internal order ID"`
 	OrderNumber        string    `json:"order_number" doc:"Public order reference"`
 	Status             string    `json:"status" doc:"Current order status"`
@@ -54,6 +55,7 @@ type OrderSummaryItem struct {
 
 // OrderListResult bundles filtered admin orders alongside global per-status counts.
 type OrderListResult struct {
+	MatchedCount int64              `json:"matched_count"`
 	TotalCount   int64              `json:"total_count" doc:"Total orders across all statuses"`
 	StatusCounts []OrderStatusCount `json:"status_counts" nullable:"false" doc:"Store-wide order counts grouped by status"`
 	Orders       []OrderSummaryItem `json:"orders" nullable:"false" doc:"Matching orders sorted newest first"`
@@ -81,7 +83,7 @@ type UpdateOrderInput struct {
 }
 
 // ListOrders returns global order status counts and filtered orders ordered newest first.
-func (s *Service) ListOrders(ctx context.Context, statusFilter, query string, limit int32) (OrderListResult, error) {
+func (s *Service) ListOrders(ctx context.Context, statusFilter, query string, limit, offset int32) (OrderListResult, error) {
 	if s.pool == nil {
 		return OrderListResult{
 			StatusCounts: buildStatusCounts(nil),
@@ -101,7 +103,7 @@ func (s *Service) ListOrders(ctx context.Context, statusFilter, query string, li
 	rows, err := queries.ListAdminOrdersFiltered(ctx, sqlcgen.ListAdminOrdersFilteredParams{
 		Status:   strings.TrimSpace(statusFilter),
 		Query:    strings.TrimSpace(query),
-		RowLimit: limit,
+		RowLimit: limit, RowOffset: offset,
 	})
 	if err != nil {
 		return OrderListResult{}, fmt.Errorf("list admin orders: %w", err)
@@ -125,7 +127,7 @@ func (s *Service) ListOrders(ctx context.Context, statusFilter, query string, li
 			CustomerPhone:      r.CustomerPhone,
 			ShippingCountry:    strings.TrimSpace(r.ShippingCountry),
 			ShippingCity:       r.ShippingCity,
-			ShippingPreference: r.ShippingPreference,
+			ShippingPreference: r.ShippingPreference, PaymentReported: r.PaymentReported,
 			DisplayCurrency:    strings.TrimSpace(r.DisplayCurrency),
 			TotalMinor:         r.TotalMinor,
 			SettlementHKDMinor: r.SettlementHkdMinor,
@@ -138,7 +140,12 @@ func (s *Service) ListOrders(ctx context.Context, statusFilter, query string, li
 		})
 	}
 
+	var matched int64
+	if len(rows) > 0 {
+		matched = rows[0].MatchedCount
+	}
 	return OrderListResult{
+		MatchedCount: matched,
 		TotalCount:   totalCount,
 		StatusCounts: buildStatusCounts(countsMap),
 		Orders:       orders,

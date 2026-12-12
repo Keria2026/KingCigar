@@ -169,6 +169,14 @@ type CustomerEmailVerification struct {
 	LastSentAt time.Time
 }
 
+type CustomerSalesSummary struct {
+	CustomerID       int64
+	OrdersCount      int64
+	ReturnOrderCount int64
+	LifetimeChfCents int64
+	LifetimeHkdMinor int64
+}
+
 type Discount struct {
 	ID               int64
 	Code             string

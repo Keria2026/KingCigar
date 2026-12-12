@@ -12,10 +12,27 @@ type IDPathInput struct {
 	ID int64 `path:"id" minimum:"1"`
 }
 
+// ReturnListInput searches all tickets before paging the result.
+type ReturnListInput struct {
+	Query  string `query:"q" maxLength:"100"`
+	Status string `query:"status" maxLength:"30"`
+	Limit  int32  `query:"limit" default:"100" minimum:"1" maximum:"200"`
+	Offset int32  `query:"offset" default:"0" minimum:"0"`
+}
+
+// CustomerHistoryInput pages historical orders independently of the customer's lifetime totals.
+type CustomerHistoryInput struct {
+	ID     int64 `path:"id" minimum:"1"`
+	Limit  int32 `query:"limit" default:"50" minimum:"1" maximum:"100"`
+	Offset int32 `query:"offset" default:"0" minimum:"0"`
+}
+
 // ListReturnsResponse wraps ReturnItem slice.
 type ListReturnsResponse struct {
 	Body struct {
-		Returns []ReturnItem `json:"returns" nullable:"false"`
+		PendingCount int64        `json:"pending_count"`
+		MatchedCount int64        `json:"matched_count"`
+		Returns      []ReturnItem `json:"returns" nullable:"false"`
 	}
 }
 
@@ -175,13 +192,15 @@ func (h *Handler) RegisterShopifyOps(api huma.API) {
 	huma.Register(api, huma.Operation{OperationID: "settle-admin-commission", Method: http.MethodPost, Path: "/v1/admin/commissions/{id}/settle", Summary: "Mark available commission as settled", Tags: []string{"Admin Agents"}}, h.settleCommission)
 }
 
-func (h *Handler) listReturns(ctx context.Context, _ *struct{}) (*ListReturnsResponse, error) {
-	items, err := h.svc.ListReturns(ctx)
+func (h *Handler) listReturns(ctx context.Context, in *ReturnListInput) (*ListReturnsResponse, error) {
+	items, matched, pending, err := h.svc.ListReturns(ctx, *in)
 	if err != nil {
 		return nil, h.mapMutationError(ctx, "list returns failed", err)
 	}
 	resp := &ListReturnsResponse{}
 	resp.Body.Returns = items
+	resp.Body.MatchedCount = matched
+	resp.Body.PendingCount = pending
 	return resp, nil
 }
 
@@ -203,8 +222,8 @@ func (h *Handler) listCustomers(ctx context.Context, in *ListCustomersInput) (*L
 	return resp, nil
 }
 
-func (h *Handler) getCustomer(ctx context.Context, in *IDPathInput) (*CustomerDetailResponse, error) {
-	detail, err := h.svc.GetCustomerDetail(ctx, in.ID)
+func (h *Handler) getCustomer(ctx context.Context, in *CustomerHistoryInput) (*CustomerDetailResponse, error) {
+	detail, err := h.svc.GetCustomerDetail(ctx, in.ID, in.Limit, in.Offset)
 	if err != nil {
 		return nil, h.mapMutationError(ctx, "get customer detail failed", err)
 	}

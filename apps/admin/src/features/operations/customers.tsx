@@ -10,6 +10,7 @@ import { adminApiClient } from "../../lib/api";
 import { ORDER_STATUS_BADGES, statusLabel } from "../../lib/badges";
 import { useAdminLang, useAdminSearchTarget } from "../layout/admin-shell";
 import { ActionForm, formText, requireSuccess, TextField } from "./action-form";
+import { PageControls } from "./page-controls";
 import { QueryResult } from "./query-result";
 import { WorkspaceTable } from "./table";
 
@@ -199,11 +200,14 @@ function CustomerDetail({
   const { lang } = useAdminLang();
   const zh = lang === "zh";
 
+  const [offset, setOffset] = useState(0);
+  const limit = 15;
   const detail = useQuery({
-    queryKey: ["operations", "customer", id],
+    queryKey: ["operations", "customer", id, offset],
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const result = await adminApiClient.GET("/v1/admin/customers/{id}", {
-        params: { path: { id } },
+        params: { path: { id }, query: { offset, limit } },
       });
       requireSuccess(result);
       return result.data;
@@ -231,6 +235,14 @@ function CustomerDetail({
           />
         )}
       </QueryResult>
+      <PageControls
+        label={zh ? "历史订单分页" : "Customer order pages"}
+        offset={offset}
+        limit={limit}
+        total={detail.data?.customer.orders_count ?? 0}
+        onChange={setOffset}
+        busy={detail.isPlaceholderData}
+      />
     </div>
   );
 }
@@ -258,6 +270,11 @@ function CustomerDetailContent({
         <p className="font-semibold text-[#0f2140]">{customer.full_name || customer.email}</p>
         <p className="mt-0.5 text-xs text-slate-600">
           {customer.email} · {customer.phone || (zh ? "未登记联系电话" : "No phone")}
+        </p>
+        <p className="mt-2 text-sm font-semibold">
+          {zh ? "累计消费" : "Lifetime purchases"} ·{" "}
+          {formatMinorAmount(customer.lifetime_hkd_minor, "HKD", lang)} · {customer.orders_count}{" "}
+          {zh ? "笔订单" : "orders"}
         </p>
       </div>
 

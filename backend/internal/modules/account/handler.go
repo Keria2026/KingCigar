@@ -51,6 +51,14 @@ type ProfileResponse struct {
 	Body CustomerProfile
 }
 
+// OrderHistoryInput binds paging and optional after-sales filtering.
+type OrderHistoryInput struct {
+	Authorization string `header:"Authorization" required:"true"`
+	Limit         int32  `query:"limit" default:"50" minimum:"1" maximum:"100"`
+	Offset        int32  `query:"offset" default:"0" minimum:"0"`
+	WithReturns   bool   `query:"with_returns" default:"false"`
+}
+
 // OrdersResponse wraps CustomerOrdersResult.
 type OrdersResponse struct {
 	Body CustomerOrdersResult
@@ -204,12 +212,12 @@ func (h *Handler) updateProfile(ctx context.Context, in *UpdateProfileHTTPInput)
 	return &ProfileResponse{Body: profile}, nil
 }
 
-func (h *Handler) listOrders(ctx context.Context, in *ProfileHTTPInput) (*OrdersResponse, error) {
+func (h *Handler) listOrders(ctx context.Context, in *OrderHistoryInput) (*OrdersResponse, error) {
 	claims, err := h.authMgr.RequireRole(in.Authorization, auth.RoleCustomer)
 	if err != nil {
 		return nil, huma.Error401Unauthorized("valid customer login required")
 	}
-	res, err := h.svc.ListOrders(ctx, claims.Subject)
+	res, err := h.svc.ListOrders(ctx, claims.Subject, in.Limit, in.Offset, in.WithReturns)
 	if err != nil {
 		return nil, h.mapError(ctx, "list customer orders failed", err)
 	}

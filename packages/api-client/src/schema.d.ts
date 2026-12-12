@@ -2464,8 +2464,14 @@ export interface components {
              * @example https://example.com/schemas/CustomerOrdersResult.json
              */
             readonly $schema?: string;
+            /** Format: int64 */
+            lifetime_hkd_minor: number;
             /** @description Customer linked orders */
             orders: components["schemas"]["Detail"][];
+            /** Format: int64 */
+            orders_count: number;
+            /** Format: int64 */
+            return_order_count: number;
             /** @description Associated return/exchange requests */
             returns: components["schemas"]["ReturnRequestSummary"][];
         };
@@ -3230,6 +3236,10 @@ export interface components {
              * @example https://example.com/schemas/ListReturnsResponseBody.json
              */
             readonly $schema?: string;
+            /** Format: int64 */
+            matched_count: number;
+            /** Format: int64 */
+            pending_count: number;
             returns: components["schemas"]["ReturnItem"][];
         };
         ListReviewsResponseBody: {
@@ -3606,6 +3616,8 @@ export interface components {
              * @example https://example.com/schemas/OrderListResult.json
              */
             readonly $schema?: string;
+            /** Format: int64 */
+            matched_count: number;
             /** @description Matching orders sorted newest first */
             orders: components["schemas"]["OrderSummaryItem"][];
             /** @description Store-wide order counts grouped by status */
@@ -3650,6 +3662,7 @@ export interface components {
             order_number: string;
             /** @description Assigned payment provider */
             payment_provider: string;
+            payment_reported: boolean;
             /**
              * Format: int64
              * @description Amount in HKD cents
@@ -5987,7 +6000,10 @@ export interface operations {
     };
     "get-admin-customer": {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 id: number;
@@ -6307,6 +6323,7 @@ export interface operations {
     "list-admin-orders": {
         parameters: {
             query?: {
+                offset?: number;
                 /** @description Optional order status filter */
                 status?: string;
                 /** @description Search by order number, email, recipient, phone, or tracking number */
@@ -6697,7 +6714,12 @@ export interface operations {
     };
     "list-admin-returns": {
         parameters: {
-            query?: never;
+            query?: {
+                q?: string;
+                status?: string;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -8085,9 +8107,12 @@ export interface operations {
     };
     "list-customer-orders": {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                offset?: number;
+                with_returns?: boolean;
+            };
             header: {
-                /** @description Customer Bearer JWT */
                 Authorization: string;
             };
             path?: never;

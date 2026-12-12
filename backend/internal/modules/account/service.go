@@ -105,8 +105,11 @@ type CreateReturnInput struct {
 
 // CustomerOrdersResult bundles linked order details and after-sales return tickets.
 type CustomerOrdersResult struct {
-	Orders  []order.Detail         `json:"orders" nullable:"false" doc:"Customer linked orders"`
-	Returns []ReturnRequestSummary `json:"returns" nullable:"false" doc:"Associated return/exchange requests"`
+	OrdersCount      int64                  `json:"orders_count"`
+	ReturnOrderCount int64                  `json:"return_order_count"`
+	LifetimeHKDMinor int64                  `json:"lifetime_hkd_minor"`
+	Orders           []order.Detail         `json:"orders" nullable:"false" doc:"Customer linked orders"`
+	Returns          []ReturnRequestSummary `json:"returns" nullable:"false" doc:"Associated return/exchange requests"`
 }
 
 // Service implements storefront member authentication, order linking, and return submission.
@@ -296,7 +299,7 @@ func (s *Service) UpdateProfile(ctx context.Context, customerID int64, in Update
 }
 
 // ListOrders returns all historical and recent orders plus associated RMA tickets for the authenticated customer.
-func (s *Service) ListOrders(ctx context.Context, customerID int64) (CustomerOrdersResult, error) {
+func (s *Service) ListOrders(ctx context.Context, customerID int64, limit, offset int32, withReturns bool) (CustomerOrdersResult, error) {
 	if s.pool == nil {
 		return CustomerOrdersResult{
 			Orders:  make([]order.Detail, 0),
@@ -316,7 +319,12 @@ func (s *Service) ListOrders(ctx context.Context, customerID int64) (CustomerOrd
 	if !cust.IsActive {
 		return CustomerOrdersResult{}, ErrInvalidCredentials
 	}
+	stats, err := queries.GetCustomerSalesSummary(ctx, cust.ID)
+	if err != nil {
+		return CustomerOrdersResult{}, fmt.Errorf("customer order totals: %w", err)
+	}
 	rows, err := queries.ListCustomerOrders(ctx, sqlcgen.ListCustomerOrdersParams{
+		RowOffset: offset, RowLimit: limit, WithReturns: withReturns,
 		CustomerID: &cust.ID,
 		Email:      cust.Email,
 	})
@@ -347,6 +355,7 @@ func (s *Service) ListOrders(ctx context.Context, customerID int64) (CustomerOrd
 	}
 
 	return CustomerOrdersResult{
+		OrdersCount: stats.OrdersCount, ReturnOrderCount: stats.ReturnOrderCount, LifetimeHKDMinor: stats.LifetimeHkdMinor,
 		Orders:  details,
 		Returns: returnsOut,
 	}, nil

@@ -240,6 +240,8 @@ WHERE id = @id
 
 -- name: ListAdminOrdersFiltered :many
 SELECT
+    count(*) OVER()::bigint AS matched_count,
+    EXISTS (SELECT 1 FROM order_payment_reviews pr WHERE pr.order_id=orders.id AND pr.payment_reported_at IS NOT NULL AND pr.received_at IS NULL) AS payment_reported,
     id,
     order_number,
     status,
@@ -269,7 +271,7 @@ WHERE (@status::text = '' OR status = @status::text)
       OR tracking_number ILIKE '%' || @query::text || '%'
   )
 ORDER BY created_at DESC, id DESC
-LIMIT @row_limit::int;
+LIMIT @row_limit::int OFFSET @row_offset::int;
 
 -- name: GetAdminOrderStatusCounts :many
 SELECT

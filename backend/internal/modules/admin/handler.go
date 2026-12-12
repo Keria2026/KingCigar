@@ -75,6 +75,7 @@ type SKUResponse struct {
 
 // ListOrdersInput binds query filters for GET /v1/admin/orders.
 type ListOrdersInput struct {
+	Offset int32  `query:"offset" default:"0" minimum:"0"`
 	Status string `query:"status" default:"" doc:"Optional order status filter"`
 	Query  string `query:"q" default:"" doc:"Search by order number, email, recipient, phone, or tracking number"`
 	Limit  int32  `query:"limit" default:"100" minimum:"1" maximum:"200" doc:"Maximum orders to return"`
@@ -391,7 +392,7 @@ func (h *Handler) deleteSKU(ctx context.Context, in *DeleteSKUHTTPInput) (*struc
 }
 
 func (h *Handler) listOrders(ctx context.Context, in *ListOrdersInput) (*ListOrdersResponse, error) {
-	res, err := h.svc.ListOrders(ctx, in.Status, in.Query, in.Limit)
+	res, err := h.svc.ListOrders(ctx, in.Status, in.Query, in.Limit, in.Offset)
 	if err != nil {
 		h.logError(ctx, "failed to list admin orders", err)
 		return nil, huma.Error500InternalServerError("failed to list orders")

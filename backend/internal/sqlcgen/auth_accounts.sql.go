@@ -298,6 +298,33 @@ func (q *Queries) GetCustomerByID(ctx context.Context, id int64) (Customer, erro
 	return i, err
 }
 
+const getCustomerSalesSummary = `-- name: GetCustomerSalesSummary :one
+SELECT customer_id, orders_count::bigint AS orders_count, lifetime_hkd_minor::bigint AS lifetime_hkd_minor,
+       lifetime_chf_cents::bigint AS lifetime_chf_cents, return_order_count::bigint AS return_order_count
+FROM customer_sales_summary WHERE customer_id = $1::bigint
+`
+
+type GetCustomerSalesSummaryRow struct {
+	CustomerID       int64
+	OrdersCount      int64
+	LifetimeHkdMinor int64
+	LifetimeChfCents int64
+	ReturnOrderCount int64
+}
+
+func (q *Queries) GetCustomerSalesSummary(ctx context.Context, id int64) (GetCustomerSalesSummaryRow, error) {
+	row := q.db.QueryRow(ctx, getCustomerSalesSummary, id)
+	var i GetCustomerSalesSummaryRow
+	err := row.Scan(
+		&i.CustomerID,
+		&i.OrdersCount,
+		&i.LifetimeHkdMinor,
+		&i.LifetimeChfCents,
+		&i.ReturnOrderCount,
+	)
+	return i, err
+}
+
 const hasOpenOrCompletedReturn = `-- name: HasOpenOrCompletedReturn :one
 SELECT EXISTS (
     SELECT 1 FROM order_returns WHERE order_id = $1 AND (status IN ('requested','approved') OR (status='completed' AND return_type='refund'))
@@ -442,19 +469,28 @@ SELECT
     payment_contacts,
     discount_id
 FROM orders
-WHERE customer_id = $1
-   OR LOWER(customer_email) = LOWER($2::text)
+WHERE (customer_id = $1 OR (customer_id IS NULL AND LOWER(customer_email) = LOWER($2::text)))
+  AND (NOT $3::boolean OR EXISTS(SELECT 1 FROM order_returns r WHERE r.order_id=orders.id))
 ORDER BY created_at DESC, id DESC
-LIMIT 50
+LIMIT $5::int OFFSET $4::int
 `
 
 type ListCustomerOrdersParams struct {
-	CustomerID *int64
-	Email      string
+	CustomerID  *int64
+	Email       string
+	WithReturns bool
+	RowOffset   int32
+	RowLimit    int32
 }
 
 func (q *Queries) ListCustomerOrders(ctx context.Context, arg ListCustomerOrdersParams) ([]Order, error) {
-	rows, err := q.db.Query(ctx, listCustomerOrders, arg.CustomerID, arg.Email)
+	rows, err := q.db.Query(ctx, listCustomerOrders,
+		arg.CustomerID,
+		arg.Email,
+		arg.WithReturns,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
 	if err != nil {
 		return nil, err
 	}

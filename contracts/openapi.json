@@ -2515,12 +2515,24 @@
             "readOnly": true,
             "type": "string"
           },
+          "lifetime_hkd_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
           "orders": {
             "description": "Customer linked orders",
             "items": {
               "$ref": "#/components/schemas/Detail"
             },
             "type": "array"
+          },
+          "orders_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "return_order_count": {
+            "format": "int64",
+            "type": "integer"
           },
           "returns": {
             "description": "Associated return/exchange requests",
@@ -2531,6 +2543,9 @@
           }
         },
         "required": [
+          "orders_count",
+          "return_order_count",
+          "lifetime_hkd_minor",
           "orders",
           "returns"
         ],
@@ -4257,6 +4272,14 @@
             "readOnly": true,
             "type": "string"
           },
+          "matched_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "pending_count": {
+            "format": "int64",
+            "type": "integer"
+          },
           "returns": {
             "items": {
               "$ref": "#/components/schemas/ReturnItem"
@@ -4265,6 +4288,8 @@
           }
         },
         "required": [
+          "pending_count",
+          "matched_count",
           "returns"
         ],
         "type": "object"
@@ -5094,6 +5119,10 @@
             "readOnly": true,
             "type": "string"
           },
+          "matched_count": {
+            "format": "int64",
+            "type": "integer"
+          },
           "orders": {
             "description": "Matching orders sorted newest first",
             "items": {
@@ -5115,6 +5144,7 @@
           }
         },
         "required": [
+          "matched_count",
           "total_count",
           "status_counts",
           "orders"
@@ -5181,6 +5211,9 @@
             "description": "Assigned payment provider",
             "type": "string"
           },
+          "payment_reported": {
+            "type": "boolean"
+          },
           "settlement_hkd_minor": {
             "description": "Amount in HKD cents",
             "format": "int64",
@@ -5222,6 +5255,7 @@
           }
         },
         "required": [
+          "payment_reported",
           "id",
           "order_number",
           "status",
@@ -9699,6 +9733,29 @@
               "minimum": 1,
               "type": "integer"
             }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -10071,6 +10128,17 @@
         "description": "Returns filtered orders and store-wide status counts for the admin order console.",
         "operationId": "list-admin-orders",
         "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
           {
             "description": "Optional order status filter",
             "explode": false,
@@ -10638,6 +10706,49 @@
     "/v1/admin/returns": {
       "get": {
         "operationId": "list-admin-returns",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "maxLength": 30,
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 100,
+              "format": "int32",
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -12580,13 +12691,43 @@
         "operationId": "list-customer-orders",
         "parameters": [
           {
-            "description": "Customer Bearer JWT",
             "in": "header",
             "name": "Authorization",
             "required": true,
             "schema": {
-              "description": "Customer Bearer JWT",
               "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "with_returns",
+            "schema": {
+              "default": false,
+              "type": "boolean"
             }
           }
         ],
