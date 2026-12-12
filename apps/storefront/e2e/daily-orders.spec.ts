@@ -49,6 +49,13 @@ test("orders inbox recovers from a failed detail request, cancels unpaid orders 
     await choose(page, modal.getByRole("combobox", { name: "订单状态" }), "已取消");
     await modal.getByLabel("承运商").fill("Swiss Post");
     await modal.getByLabel("操作备注").fill("顾客取消未付款订单");
+    if (number === first.number) {
+      await page.route(route, (r) => r.abort("failed"), { times: 1 });
+      await button(modal, "保存订单").click();
+      await expect(modal.getByRole("alert")).toContainText("未收到保存结果");
+      await expect(modal.getByLabel("操作备注")).toHaveValue("顾客取消未付款订单");
+      await expect(row).toContainText("待付款");
+    }
     await button(modal, "保存订单").click();
     await expect(modal).toBeHidden();
     await expect(row).toContainText("已取消");
@@ -56,6 +63,10 @@ test("orders inbox recovers from a failed detail request, cancels unpaid orders 
       await button(row, "处理").click();
       await button(modal, "删除作废单").click();
       await button(modal, "算了").click();
+      await button(modal, "删除作废单").click();
+      await page.route(route, (r) => r.abort("failed"), { times: 1 });
+      await button(modal, "确认永久删除").click();
+      await expect(modal.getByRole("alert")).toContainText("未收到删除结果");
       await button(modal, "删除作废单").click();
       await button(modal, "确认永久删除").click();
     } else {

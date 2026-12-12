@@ -15,7 +15,7 @@ import (
 const bindCustomerAgentIfUnset = `-- name: BindCustomerAgentIfUnset :one
 UPDATE customers
 SET assigned_agent_id = COALESCE(assigned_agent_id, $1),
-    referred_by_code = CASE WHEN assigned_agent_id IS NULL THEN $2 ELSE referred_by_code END,
+    referred_by_code = CASE WHEN assigned_agent_id IS NULL AND referred_by_code='' THEN $2 ELSE referred_by_code END,
     updated_at = NOW()
 WHERE id = $3
 RETURNING id, email, password_hash, full_name, phone, default_country, default_state, default_city, default_address_line1, default_postal_code, tags, notes, assigned_agent_id, referred_by_code, marketing_opt_in, is_active, created_at, updated_at
@@ -298,9 +298,36 @@ func (q *Queries) GetCustomerByID(ctx context.Context, id int64) (Customer, erro
 	return i, err
 }
 
+const getCustomerSalesSummary = `-- name: GetCustomerSalesSummary :one
+SELECT customer_id, orders_count::bigint AS orders_count, lifetime_hkd_minor::bigint AS lifetime_hkd_minor,
+       lifetime_chf_cents::bigint AS lifetime_chf_cents, return_order_count::bigint AS return_order_count
+FROM customer_sales_summary WHERE customer_id = $1::bigint
+`
+
+type GetCustomerSalesSummaryRow struct {
+	CustomerID       int64
+	OrdersCount      int64
+	LifetimeHkdMinor int64
+	LifetimeChfCents int64
+	ReturnOrderCount int64
+}
+
+func (q *Queries) GetCustomerSalesSummary(ctx context.Context, id int64) (GetCustomerSalesSummaryRow, error) {
+	row := q.db.QueryRow(ctx, getCustomerSalesSummary, id)
+	var i GetCustomerSalesSummaryRow
+	err := row.Scan(
+		&i.CustomerID,
+		&i.OrdersCount,
+		&i.LifetimeHkdMinor,
+		&i.LifetimeChfCents,
+		&i.ReturnOrderCount,
+	)
+	return i, err
+}
+
 const hasOpenOrCompletedReturn = `-- name: HasOpenOrCompletedReturn :one
 SELECT EXISTS (
-    SELECT 1 FROM order_returns WHERE order_id = $1 AND status IN ('requested', 'approved', 'completed')
+    SELECT 1 FROM order_returns WHERE order_id = $1 AND (status IN ('requested','approved') OR (status='completed' AND return_type='refund'))
 )
 `
 
@@ -349,7 +376,7 @@ RETURNING
     restock_items,
     admin_note,
     created_at,
-    updated_at
+    updated_at, replacement_carrier, replacement_tracking
 `
 
 type InsertOrderReturnParams struct {
@@ -392,6 +419,8 @@ func (q *Queries) InsertOrderReturn(ctx context.Context, arg InsertOrderReturnPa
 		&i.AdminNote,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ReplacementCarrier,
+		&i.ReplacementTracking,
 	)
 	return i, err
 }
@@ -438,21 +467,31 @@ SELECT
     hkd_exchange_rate_ppm,
     settlement_hkd_minor,
     payment_contacts,
-    discount_id
+    discount_id,
+    acquisition_code
 FROM orders
-WHERE customer_id = $1
-   OR LOWER(customer_email) = LOWER($2::text)
+WHERE (customer_id = $1 OR (customer_id IS NULL AND LOWER(customer_email) = LOWER($2::text)))
+  AND (NOT $3::boolean OR EXISTS(SELECT 1 FROM order_returns r WHERE r.order_id=orders.id))
 ORDER BY created_at DESC, id DESC
-LIMIT 50
+LIMIT $5::int OFFSET $4::int
 `
 
 type ListCustomerOrdersParams struct {
-	CustomerID *int64
-	Email      string
+	CustomerID  *int64
+	Email       string
+	WithReturns bool
+	RowOffset   int32
+	RowLimit    int32
 }
 
 func (q *Queries) ListCustomerOrders(ctx context.Context, arg ListCustomerOrdersParams) ([]Order, error) {
-	rows, err := q.db.Query(ctx, listCustomerOrders, arg.CustomerID, arg.Email)
+	rows, err := q.db.Query(ctx, listCustomerOrders,
+		arg.CustomerID,
+		arg.Email,
+		arg.WithReturns,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -502,6 +541,7 @@ func (q *Queries) ListCustomerOrders(ctx context.Context, arg ListCustomerOrders
 			&i.SettlementHkdMinor,
 			&i.PaymentContacts,
 			&i.DiscountID,
+			&i.AcquisitionCode,
 		); err != nil {
 			return nil, err
 		}
@@ -528,7 +568,7 @@ SELECT
     restock_items,
     admin_note,
     created_at,
-    updated_at
+    updated_at, replacement_carrier, replacement_tracking
 FROM order_returns
 WHERE order_id = ANY($1::bigint[])
 ORDER BY created_at DESC
@@ -558,6 +598,8 @@ func (q *Queries) ListReturnsByOrderIDs(ctx context.Context, orderIds []int64) (
 			&i.AdminNote,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.ReplacementCarrier,
+			&i.ReplacementTracking,
 		); err != nil {
 			return nil, err
 		}

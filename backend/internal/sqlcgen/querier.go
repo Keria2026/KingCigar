@@ -16,6 +16,7 @@ type Querier interface {
 	BindOrdersByEmailToCustomer(ctx context.Context, arg BindOrdersByEmailToCustomerParams) error
 	ChangeSKUBrand(ctx context.Context, arg ChangeSKUBrandParams) error
 	ConfigurePrimaryAdmin(ctx context.Context, passwordHash string) error
+	ConfirmVerifiedReceipt(ctx context.Context, arg ConfirmVerifiedReceiptParams) error
 	ConsumeEmailVerificationAttempt(ctx context.Context, arg ConsumeEmailVerificationAttemptParams) (string, error)
 	CountActiveSKUsByOrigin(ctx context.Context, arg CountActiveSKUsByOriginParams) ([]CountActiveSKUsByOriginRow, error)
 	CountActiveSuperAdminsExcluding(ctx context.Context, excludeID int64) (int64, error)
@@ -23,6 +24,7 @@ type Querier interface {
 	CountCustomerOrdersForDelete(ctx context.Context, arg CountCustomerOrdersForDeleteParams) (int64, error)
 	CountOrderDeleteDependencies(ctx context.Context, orderID int64) (CountOrderDeleteDependenciesRow, error)
 	CountOrderItemsBySKUID(ctx context.Context, skuID int64) (int64, error)
+	CountPendingReturns(ctx context.Context) (int64, error)
 	CountStaffByRoleID(ctx context.Context, roleID int64) (int64, error)
 	CreateCatalogBrand(ctx context.Context, arg CreateCatalogBrandParams) error
 	CreateSKUListing(ctx context.Context, arg CreateSKUListingParams) (int64, error)
@@ -37,7 +39,11 @@ type Querier interface {
 	DeleteAdminStaff(ctx context.Context, id int64) (int64, error)
 	DeleteEmailVerification(ctx context.Context, email string) error
 	DeletePaymentProviderByCode(ctx context.Context, code string) error
+	FindAccountReceipt(ctx context.Context, arg FindAccountReceiptParams) (FindAccountReceiptRow, error)
+	FindCheckoutReceipt(ctx context.Context, arg FindCheckoutReceiptParams) (FindCheckoutReceiptRow, error)
+	FindCommissionReviewAction(ctx context.Context, arg FindCommissionReviewActionParams) (FindCommissionReviewActionRow, error)
 	FindSettlementRequest(ctx context.Context, arg FindSettlementRequestParams) (FindSettlementRequestRow, error)
+	FindStockAdjustment(ctx context.Context, arg FindStockAdjustmentParams) (FindStockAdjustmentRow, error)
 	GetActiveDiscountByCode(ctx context.Context, code string) (Discount, error)
 	GetActivePaymentProvider(ctx context.Context) (PaymentProvider, error)
 	GetActivePaymentProviderSummary(ctx context.Context) (GetActivePaymentProviderSummaryRow, error)
@@ -60,9 +66,12 @@ type Querier interface {
 	GetAgentByID(ctx context.Context, id int64) (GetAgentByIDRow, error)
 	GetAgentOverviewStats(ctx context.Context, agentID *int64) (GetAgentOverviewStatsRow, error)
 	GetCheckoutSalesChannel(ctx context.Context, arg GetCheckoutSalesChannelParams) (string, error)
+	GetCommissionReviewSummary(ctx context.Context, agentID int64) (GetCommissionReviewSummaryRow, error)
 	GetCurrencyByCode(ctx context.Context, code string) (GetCurrencyByCodeRow, error)
 	GetCustomerByEmail(ctx context.Context, email string) (Customer, error)
 	GetCustomerByID(ctx context.Context, id int64) (Customer, error)
+	GetCustomerSalesSummary(ctx context.Context, id int64) (GetCustomerSalesSummaryRow, error)
+	GetFulfillmentRules(ctx context.Context, orderID int64) (GetFulfillmentRulesRow, error)
 	GetListingSKU(ctx context.Context, productID int64) (GetListingSKURow, error)
 	GetOperatingTotals(ctx context.Context, arg GetOperatingTotalsParams) (GetOperatingTotalsRow, error)
 	GetOrderByIdempotencyKey(ctx context.Context, idempotencyKey string) (Order, error)
@@ -94,14 +103,15 @@ type Querier interface {
 	InsertSettlement(ctx context.Context, arg InsertSettlementParams) (int64, error)
 	InsertSettlementItem(ctx context.Context, arg InsertSettlementItemParams) error
 	InsertStorefrontLayoutDocument(ctx context.Context, arg InsertStorefrontLayoutDocumentParams) (StorefrontLayoutDocument, error)
+	IssueCheckoutReceipt(ctx context.Context, arg IssueCheckoutReceiptParams) error
 	IssueEmailVerificationCode(ctx context.Context, arg IssueEmailVerificationCodeParams) (string, error)
 	ListActiveCurrencies(ctx context.Context) ([]ListActiveCurrenciesRow, error)
 	ListActiveLocales(ctx context.Context) ([]ListActiveLocalesRow, error)
-	ListAdminAgentReportOrders(ctx context.Context, agentID int64) ([]ListAdminAgentReportOrdersRow, error)
+	ListAdminAgentReportOrders(ctx context.Context, arg ListAdminAgentReportOrdersParams) ([]ListAdminAgentReportOrdersRow, error)
 	ListAdminCustomerOrders(ctx context.Context, arg ListAdminCustomerOrdersParams) ([]ListAdminCustomerOrdersRow, error)
 	ListAdminCustomers(ctx context.Context, query string) ([]ListAdminCustomersRow, error)
 	ListAdminDiscounts(ctx context.Context) ([]ListAdminDiscountsRow, error)
-	ListAdminOrderReturns(ctx context.Context) ([]ListAdminOrderReturnsRow, error)
+	ListAdminOrderReturns(ctx context.Context, arg ListAdminOrderReturnsParams) ([]ListAdminOrderReturnsRow, error)
 	ListAdminOrdersFiltered(ctx context.Context, arg ListAdminOrdersFilteredParams) ([]ListAdminOrdersFilteredRow, error)
 	ListAdminRecentOrders(ctx context.Context, rowLimit int32) ([]ListAdminRecentOrdersRow, error)
 	ListAdminRoles(ctx context.Context) ([]ListAdminRolesRow, error)
@@ -115,13 +125,15 @@ type Querier interface {
 	ListCatalogBrands(ctx context.Context) ([]CatalogBrand, error)
 	ListChildAgentsByParent(ctx context.Context, parentAgentID int64) ([]ListChildAgentsByParentRow, error)
 	ListCommissionAncestors(ctx context.Context, agentID int64) ([]ListCommissionAncestorsRow, error)
+	ListCommissionReviewActions(ctx context.Context, arg ListCommissionReviewActionsParams) ([]ListCommissionReviewActionsRow, error)
+	ListCommissionReviews(ctx context.Context, arg ListCommissionReviewsParams) ([]ListCommissionReviewsRow, error)
 	ListCustomerOrders(ctx context.Context, arg ListCustomerOrdersParams) ([]Order, error)
 	ListCustomersByAgent(ctx context.Context, agentID *int64) ([]ListCustomersByAgentRow, error)
 	ListOperatingAgents(ctx context.Context, arg ListOperatingAgentsParams) ([]ListOperatingAgentsRow, error)
 	ListOperatingTrend(ctx context.Context, arg ListOperatingTrendParams) ([]ListOperatingTrendRow, error)
 	ListOperatingTurnover(ctx context.Context, arg ListOperatingTurnoverParams) ([]ListOperatingTurnoverRow, error)
 	ListOrderItemsByOrderID(ctx context.Context, orderID int64) ([]OrderItem, error)
-	ListOrdersByAgentTree(ctx context.Context, agentID *int64) ([]ListOrdersByAgentTreeRow, error)
+	ListOrdersByAgentTree(ctx context.Context, arg ListOrdersByAgentTreeParams) ([]ListOrdersByAgentTreeRow, error)
 	ListPaymentProviders(ctx context.Context) ([]PaymentProvider, error)
 	ListProductReviewsByProductID(ctx context.Context, productID int64) ([]ProductReview, error)
 	ListRecentVerifiedReviews(ctx context.Context, arg ListRecentVerifiedReviewsParams) ([]ListRecentVerifiedReviewsRow, error)
@@ -132,16 +144,26 @@ type Querier interface {
 	ListStoreBrands(ctx context.Context) ([]CatalogBrand, error)
 	// Serialize retries, including the window before the order row exists.
 	LockCheckoutKey(ctx context.Context, idempotencyKey string) error
+	LockCheckoutSKUs(ctx context.Context, ids []int64) ([]int64, error)
 	LockCustomerRegistration(ctx context.Context, email string) error
 	LockOutstandingCommissions(ctx context.Context, arg LockOutstandingCommissionsParams) ([]LockOutstandingCommissionsRow, error)
 	LockSettlementAgent(ctx context.Context, agentID int64) (int64, error)
 	LockSingleCommission(ctx context.Context, id int64) (LockSingleCommissionRow, error)
+	PendingCommissionReview(ctx context.Context, arg PendingCommissionReviewParams) (int64, error)
 	PublishStorefrontLayoutDocument(ctx context.Context, arg PublishStorefrontLayoutDocumentParams) (StorefrontLayoutDocument, error)
+	PurgeExpiredReceipts(ctx context.Context) error
+	RecordCommissionReviewAction(ctx context.Context, arg RecordCommissionReviewActionParams) (int64, error)
+	RecordReservationExpiry(ctx context.Context, orderID int64) error
+	// Honor the actual transfer amount, never attach a new voucher with the same code.
+	RecountOriginalDiscount(ctx context.Context, orderID int64) error
+	RegisterStockAdjustment(ctx context.Context, arg RegisterStockAdjustmentParams) error
 	ReleasePendingOrderDiscount(ctx context.Context, orderID int64) error
 	RemoveStorefrontPageOverride(ctx context.Context, arg RemoveStorefrontPageOverrideParams) error
+	ReportDelayedPayment(ctx context.Context, orderID int64) error
 	ReserveCheckoutDiscount(ctx context.Context, code string) (Discount, error)
 	ResetStorefrontLayoutDraft(ctx context.Context, expectedRevision int64) (StorefrontLayoutDocument, error)
 	RestoreSKUStockReturning(ctx context.Context, arg RestoreSKUStockReturningParams) (int32, error)
+	ReturnOrderNumber(ctx context.Context, id int64) (string, error)
 	SaveStorefrontPageOverride(ctx context.Context, arg SaveStorefrontPageOverrideParams) error
 	SearchAdminAgents(ctx context.Context, arg SearchAdminAgentsParams) ([]SearchAdminAgentsRow, error)
 	SearchAdminCustomers(ctx context.Context, arg SearchAdminCustomersParams) ([]SearchAdminCustomersRow, error)

@@ -46,6 +46,11 @@
             "format": "int32",
             "type": "integer"
           },
+          "expected_updated_at": {
+            "description": "Required for absolute inventory counts",
+            "format": "date-time",
+            "type": "string"
+          },
           "quantity": {
             "description": "Absolute stock quantity override",
             "format": "int32",
@@ -56,9 +61,15 @@
             "description": "Audit reason for adjustment",
             "maxLength": 160,
             "type": "string"
+          },
+          "request_key": {
+            "description": "Stable operation identifier, reused for all delivery retries",
+            "format": "uuid",
+            "type": "string"
           }
         },
         "required": [
+          "request_key",
           "reason"
         ],
         "type": "object"
@@ -125,6 +136,10 @@
           },
           "paid_cost_hkd_minor": {
             "description": "Paid direct + team SKU cost in HKD cents",
+            "format": "int64",
+            "type": "integer"
+          },
+          "paid_direct_commission_hkd_minor": {
             "format": "int64",
             "type": "integer"
           },
@@ -209,6 +224,7 @@
           "paid_sales_hkd_minor",
           "paid_shipping_hkd_minor",
           "paid_cost_hkd_minor",
+          "paid_direct_commission_hkd_minor",
           "paid_commission_hkd_minor",
           "estimated_net_profit_hkd_minor",
           "total_commission_chf_cents",
@@ -318,6 +334,10 @@
           "agent": {
             "$ref": "#/components/schemas/AgentItem"
           },
+          "matched_count": {
+            "format": "int64",
+            "type": "integer"
+          },
           "orders": {
             "items": {
               "$ref": "#/components/schemas/AgentReportOrderItem"
@@ -335,6 +355,7 @@
           }
         },
         "required": [
+          "matched_count",
           "agent",
           "summary",
           "sub_agents",
@@ -345,6 +366,9 @@
       "AgentReportOrderItem": {
         "additionalProperties": false,
         "properties": {
+          "acquisition_code": {
+            "type": "string"
+          },
           "agent_commission_hkd_minor": {
             "format": "int64",
             "type": "integer"
@@ -456,6 +480,7 @@
           }
         },
         "required": [
+          "acquisition_code",
           "id",
           "order_number",
           "status",
@@ -624,6 +649,10 @@
       "AttributedOrder": {
         "additionalProperties": false,
         "properties": {
+          "acquisition_code": {
+            "description": "First referral recorded at checkout",
+            "type": "string"
+          },
           "commission_status": {
             "description": "pending, available, settled, or cancelled",
             "type": "string"
@@ -712,6 +741,7 @@
           }
         },
         "required": [
+          "acquisition_code",
           "id",
           "order_number",
           "status",
@@ -863,7 +893,7 @@
             "type": "string"
           },
           "referred_by_code": {
-            "description": "Binding referral code",
+            "description": "First acquisition code",
             "type": "string"
           }
         },
@@ -1103,6 +1133,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "quote_version": {
+            "description": "Fingerprint of the displayed cart and amounts",
+            "type": "string"
+          },
           "shipping_minor": {
             "description": "International shipping charge in minor units (0 = Free Swiss Registered Air Mail)",
             "format": "int64",
@@ -1145,6 +1179,7 @@
           }
         },
         "required": [
+          "quote_version",
           "currency",
           "exchange_rate_ppm",
           "lines",
@@ -1383,6 +1418,144 @@
         ],
         "type": "object"
       },
+      "CommissionReview": {
+        "additionalProperties": false,
+        "properties": {
+          "absorbed": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "agent_code": {
+            "type": "string"
+          },
+          "agent_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "amount_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "commission_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "offset_amount": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "order_number": {
+            "type": "string"
+          },
+          "outstanding": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "pending": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "previously_offset": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "commission_id",
+          "agent_id",
+          "amount_minor",
+          "pending",
+          "absorbed",
+          "offset_amount",
+          "created_at",
+          "agent_code",
+          "display_name",
+          "order_number",
+          "previously_offset",
+          "outstanding"
+        ],
+        "type": "object"
+      },
+      "CommissionReviewAction": {
+        "additionalProperties": false,
+        "properties": {
+          "actor": {
+            "type": "string"
+          },
+          "amount_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "decision": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "note": {
+            "type": "string"
+          },
+          "settlement_id": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "decision",
+          "amount_minor",
+          "actor",
+          "note",
+          "created_at",
+          "settlement_id"
+        ],
+        "type": "object"
+      },
+      "CommissionReviewSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "absorbed": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "offset_amount": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "open_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "pending": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "open_count",
+          "pending",
+          "absorbed",
+          "offset_amount"
+        ],
+        "type": "object"
+      },
       "CommissionRow": {
         "additionalProperties": false,
         "properties": {
@@ -1534,9 +1707,14 @@
               "$ref": "#/components/schemas/CommissionRow"
             },
             "type": "array"
+          },
+          "matched_count": {
+            "format": "int64",
+            "type": "integer"
           }
         },
         "required": [
+          "matched_count",
           "commissions"
         ],
         "type": "object"
@@ -1806,6 +1984,18 @@
             "maxLength": 300,
             "type": "string"
           },
+          "quote_version": {
+            "description": "Confirmed quote fingerprint",
+            "maxLength": 64,
+            "minLength": 64,
+            "type": "string"
+          },
+          "receipt_key": {
+            "description": "Random, per-tab secret for recovering this purchase",
+            "maxLength": 128,
+            "minLength": 36,
+            "type": "string"
+          },
           "referral_code": {
             "description": "Optional partner referral code from ?ref=",
             "maxLength": 40,
@@ -1859,6 +2049,7 @@
           }
         },
         "required": [
+          "quote_version",
           "locale",
           "currency",
           "customer_email",
@@ -2422,6 +2613,9 @@
       "CustomerOrderMini": {
         "additionalProperties": false,
         "properties": {
+          "acquisition_code": {
+            "type": "string"
+          },
           "created_at": {
             "format": "date-time",
             "type": "string"
@@ -2469,6 +2663,7 @@
           "total_minor",
           "tracking_number",
           "referral_code",
+          "acquisition_code",
           "discount_code",
           "created_at"
         ],
@@ -2486,12 +2681,24 @@
             "readOnly": true,
             "type": "string"
           },
+          "lifetime_hkd_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
           "orders": {
             "description": "Customer linked orders",
             "items": {
               "$ref": "#/components/schemas/Detail"
             },
             "type": "array"
+          },
+          "orders_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "return_order_count": {
+            "format": "int64",
+            "type": "integer"
           },
           "returns": {
             "description": "Associated return/exchange requests",
@@ -2502,6 +2709,9 @@
           }
         },
         "required": [
+          "orders_count",
+          "return_order_count",
+          "lifetime_hkd_minor",
           "orders",
           "returns"
         ],
@@ -2566,7 +2776,7 @@
             "type": "string"
           },
           "referred_by_code": {
-            "description": "Permanently bound partner referral code",
+            "description": "First acquisition code",
             "type": "string"
           }
         },
@@ -4099,9 +4309,14 @@
               "$ref": "#/components/schemas/CommissionItem"
             },
             "type": "array"
+          },
+          "matched_count": {
+            "format": "int64",
+            "type": "integer"
           }
         },
         "required": [
+          "matched_count",
           "commissions"
         ],
         "type": "object"
@@ -4228,6 +4443,14 @@
             "readOnly": true,
             "type": "string"
           },
+          "matched_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "pending_count": {
+            "format": "int64",
+            "type": "integer"
+          },
           "returns": {
             "items": {
               "$ref": "#/components/schemas/ReturnItem"
@@ -4236,6 +4459,8 @@
           }
         },
         "required": [
+          "pending_count",
+          "matched_count",
           "returns"
         ],
         "type": "object"
@@ -4368,6 +4593,34 @@
           "token",
           "agent"
         ],
+        "type": "object"
+      },
+      "LookupInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/LookupInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "email": {
+            "format": "email",
+            "type": "string"
+          },
+          "order_number": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "receipt_key": {
+            "maxLength": 128,
+            "minLength": 36,
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "OperatingAgent": {
@@ -4543,6 +4796,22 @@
             "format": "int64",
             "type": "integer"
           },
+          "refund_absorbed": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "refund_offset": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "refund_opened": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "refund_pending": {
+            "format": "int64",
+            "type": "integer"
+          },
           "repeat_buyers": {
             "format": "int64",
             "type": "integer"
@@ -4563,7 +4832,11 @@
           "agent_orders",
           "active_agents",
           "agent_sales",
-          "commission"
+          "commission",
+          "refund_opened",
+          "refund_absorbed",
+          "refund_offset",
+          "refund_pending"
         ],
         "type": "object"
       },
@@ -4772,6 +5045,9 @@
             "readOnly": true,
             "type": "string"
           },
+          "acquisition_code": {
+            "type": "string"
+          },
           "agent_id": {
             "description": "Attributed affiliate agent ID (0 when organic)",
             "format": "int64",
@@ -4823,10 +5099,16 @@
             "description": "ISO-4217 currency code",
             "type": "string"
           },
+          "exchange_pending": {
+            "type": "boolean"
+          },
           "exchange_rate_ppm": {
             "description": "Exchange rate snapshot in ppm",
             "format": "int64",
             "type": "integer"
+          },
+          "expired_by_worker": {
+            "type": "boolean"
           },
           "expires_at": {
             "description": "Pending payment reservation expiration UTC timestamp",
@@ -4868,6 +5150,9 @@
             "description": "Assigned payment provider",
             "type": "string"
           },
+          "payment_reported": {
+            "type": "boolean"
+          },
           "payment_session_url": {
             "description": "Hosted payment or order tracking URL",
             "type": "string"
@@ -4877,9 +5162,16 @@
             "format": "int64",
             "type": "integer"
           },
+          "received_at": {
+            "format": "date-time",
+            "type": "string"
+          },
           "referral_code": {
             "description": "Attributed partner referral code",
             "type": "string"
+          },
+          "refund_approved": {
+            "type": "boolean"
           },
           "settlement_currency": {
             "description": "ISO-4217 settlement currency code",
@@ -4955,9 +5247,18 @@
             "description": "Order last update UTC timestamp",
             "format": "date-time",
             "type": "string"
+          },
+          "verified_by": {
+            "type": "string"
           }
         },
         "required": [
+          "acquisition_code",
+          "refund_approved",
+          "exchange_pending",
+          "expired_by_worker",
+          "payment_reported",
+          "verified_by",
           "allowed_transitions",
           "id",
           "order_number",
@@ -5013,6 +5314,10 @@
             "readOnly": true,
             "type": "string"
           },
+          "matched_count": {
+            "format": "int64",
+            "type": "integer"
+          },
           "orders": {
             "description": "Matching orders sorted newest first",
             "items": {
@@ -5034,6 +5339,7 @@
           }
         },
         "required": [
+          "matched_count",
           "total_count",
           "status_counts",
           "orders"
@@ -5100,6 +5406,9 @@
             "description": "Assigned payment provider",
             "type": "string"
           },
+          "payment_reported": {
+            "type": "boolean"
+          },
           "settlement_hkd_minor": {
             "description": "Amount in HKD cents",
             "format": "int64",
@@ -5141,6 +5450,7 @@
           }
         },
         "required": [
+          "payment_reported",
           "id",
           "order_number",
           "status",
@@ -5174,6 +5484,10 @@
             "readOnly": true,
             "type": "string"
           },
+          "matched_count": {
+            "format": "int64",
+            "type": "integer"
+          },
           "orders": {
             "description": "Direct and downstream team orders",
             "items": {
@@ -5183,6 +5497,7 @@
           }
         },
         "required": [
+          "matched_count",
           "orders"
         ],
         "type": "object"
@@ -6673,6 +6988,12 @@
             "format": "int64",
             "type": "integer"
           },
+          "replacement_carrier": {
+            "type": "string"
+          },
+          "replacement_tracking": {
+            "type": "string"
+          },
           "restock_items": {
             "type": "boolean"
           },
@@ -6687,6 +7008,8 @@
           }
         },
         "required": [
+          "replacement_carrier",
+          "replacement_tracking",
           "id",
           "return_number",
           "order_id",
@@ -6747,6 +7070,12 @@
             "format": "int64",
             "type": "integer"
           },
+          "replacement_carrier": {
+            "type": "string"
+          },
+          "replacement_tracking": {
+            "type": "string"
+          },
           "return_number": {
             "description": "Public RMA reference",
             "type": "string"
@@ -6761,6 +7090,8 @@
           }
         },
         "required": [
+          "replacement_carrier",
+          "replacement_tracking",
           "id",
           "return_number",
           "order_number",
@@ -6840,6 +7171,123 @@
           "body",
           "is_verified",
           "created_at"
+        ],
+        "type": "object"
+      },
+      "ReviewDecision": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ReviewDecision.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "agent_id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "amount_minor": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "decision": {
+            "enum": [
+              "absorb",
+              "offset"
+            ],
+            "type": "string"
+          },
+          "expected_outstanding": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "expected_pending": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "note": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "request_key": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "agent_id",
+          "request_key",
+          "decision",
+          "amount_minor",
+          "expected_pending",
+          "expected_outstanding",
+          "note"
+        ],
+        "type": "object"
+      },
+      "ReviewHistoryResponseBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ReviewHistoryResponseBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/CommissionReviewAction"
+            },
+            "type": "array"
+          },
+          "next": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "actions",
+          "next"
+        ],
+        "type": "object"
+      },
+      "ReviewResponseBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ReviewResponseBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "reviews": {
+            "items": {
+              "$ref": "#/components/schemas/CommissionReview"
+            },
+            "type": "array"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/CommissionReviewSummary"
+          }
+        },
+        "required": [
+          "summary",
+          "reviews"
         ],
         "type": "object"
       },
@@ -7682,6 +8130,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "offset_order": {
+            "description": "Refunded order number for a non-cash offset, empty for a payment",
+            "type": "string"
+          },
           "paid_day": {
             "type": "string"
           },
@@ -7696,7 +8148,8 @@
           "paid_day",
           "amount_minor",
           "currency",
-          "entries"
+          "entries",
+          "offset_order"
         ],
         "type": "object"
       },
@@ -8242,7 +8695,9 @@
             "type": "string"
           },
           "assigned_agent_id": {
+            "description": "Omit to preserve assignment. Zero explicitly unassigns.",
             "format": "int64",
+            "minimum": 0,
             "type": "integer"
           },
           "is_active": {
@@ -8281,6 +8736,11 @@
           "note": {
             "description": "Optional operator audit note",
             "maxLength": 240,
+            "type": "string"
+          },
+          "received_at": {
+            "description": "Verified actual transfer time for a late payment",
+            "format": "date-time",
             "type": "string"
           },
           "status": {
@@ -8493,6 +8953,14 @@
             "maxLength": 300,
             "type": "string"
           },
+          "replacement_carrier": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "replacement_tracking": {
+            "maxLength": 120,
+            "type": "string"
+          },
           "restock_items": {
             "type": "boolean"
           },
@@ -8593,6 +9061,11 @@
             "minimum": 0,
             "type": "integer"
           },
+          "expected_updated_at": {
+            "description": "Version of the SKU fields being edited",
+            "format": "date-time",
+            "type": "string"
+          },
           "gallery_image_keys": {
             "description": "Replacement ordered SKU gallery object keys",
             "items": {
@@ -8664,6 +9137,9 @@
             "type": "string"
           }
         },
+        "required": [
+          "expected_updated_at"
+        ],
         "type": "object"
       },
       "UpdateStaffInput": {
@@ -9009,6 +9485,52 @@
             "schema": {
               "format": "int64",
               "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "scope",
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "direct",
+                "team"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "maxLength": 30,
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 100,
+              "format": "int32",
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "minimum": 0,
               "type": "integer"
             }
           }
@@ -9399,10 +9921,198 @@
         ]
       }
     },
+    "/v1/admin/commission-reviews": {
+      "get": {
+        "operationId": "list-commission-reviews",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "agent_id",
+            "schema": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "include_closed",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewResponseBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "List cleared commissions on refunded orders",
+        "tags": [
+          "Admin Agents"
+        ]
+      }
+    },
+    "/v1/admin/commission-reviews/{id}/actions": {
+      "get": {
+        "operationId": "list-commission-review-actions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "before",
+            "schema": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewHistoryResponseBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Read the resolution history of a refunded commission",
+        "tags": [
+          "Admin Agents"
+        ]
+      },
+      "post": {
+        "operationId": "resolve-commission-review",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentResponseBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Absorb a refund expense or offset it against payable commission",
+        "tags": [
+          "Admin Agents"
+        ]
+      }
+    },
     "/v1/admin/commissions": {
       "get": {
         "operationId": "list-admin-commissions",
         "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 100,
+              "format": "int32",
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
           {
             "explode": false,
             "in": "query",
@@ -9579,6 +10289,29 @@
             "schema": {
               "format": "int64",
               "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "minimum": 0,
               "type": "integer"
             }
           }
@@ -9953,6 +10686,17 @@
         "description": "Returns filtered orders and store-wide status counts for the admin order console.",
         "operationId": "list-admin-orders",
         "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
           {
             "description": "Optional order status filter",
             "explode": false,
@@ -10520,6 +11264,49 @@
     "/v1/admin/returns": {
       "get": {
         "operationId": "list-admin-returns",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "maxLength": 30,
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 100,
+              "format": "int32",
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -11045,6 +11832,56 @@
           }
         },
         "summary": "Delete unreferenced SKU",
+        "tags": [
+          "Admin"
+        ]
+      },
+      "get": {
+        "operationId": "read-admin-sku",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "locale",
+            "schema": {
+              "default": "zh",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SKUItem"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Read an editable SKU snapshot",
         "tags": [
           "Admin"
         ]
@@ -11664,13 +12501,34 @@
         "operationId": "list-agent-commissions",
         "parameters": [
           {
-            "description": "Partner Bearer JWT",
             "in": "header",
             "name": "Authorization",
             "required": true,
             "schema": {
-              "description": "Partner Bearer JWT",
               "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 100,
+              "format": "int32",
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
             }
           }
         ],
@@ -11750,13 +12608,34 @@
         "operationId": "list-agent-orders",
         "parameters": [
           {
-            "description": "Partner Bearer JWT",
             "in": "header",
             "name": "Authorization",
             "required": true,
             "schema": {
-              "description": "Partner Bearer JWT",
               "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 100,
+              "format": "int32",
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
             }
           }
         ],
@@ -12412,13 +13291,43 @@
         "operationId": "list-customer-orders",
         "parameters": [
           {
-            "description": "Customer Bearer JWT",
             "in": "header",
             "name": "Authorization",
             "required": true,
             "schema": {
-              "description": "Customer Bearer JWT",
               "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "with_returns",
+            "schema": {
+              "default": false,
+              "type": "boolean"
             }
           }
         ],
@@ -12606,6 +13515,56 @@
           }
         },
         "summary": "Create order with atomic stock reservation",
+        "tags": [
+          "Orders"
+        ]
+      }
+    },
+    "/v1/orders/lookup": {
+      "post": {
+        "operationId": "lookup-order",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LookupInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Detail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Recover an order without putting contact information in a URL",
         "tags": [
           "Orders"
         ]

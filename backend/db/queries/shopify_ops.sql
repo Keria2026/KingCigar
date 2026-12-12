@@ -1,12 +1,17 @@
+-- name: CountPendingReturns :one
+SELECT count(*)::bigint FROM order_returns WHERE status IN ('requested','approved');
+
 -- name: ListAdminOrderReturns :many
-SELECT
+SELECT count(*) OVER()::bigint AS matched_count,
     r.id, r.return_number, r.order_id, r.order_number, r.customer_email,
-    r.return_type, r.reason, r.status, r.refund_minor, r.currency, r.restock_items, r.admin_note, r.created_at, r.updated_at,
+    r.return_type, r.reason, r.status, r.refund_minor, r.currency, r.restock_items, r.admin_note, r.created_at, r.updated_at, r.replacement_carrier, r.replacement_tracking,
     ROUND(r.refund_minor::numeric * o.hkd_exchange_rate_ppm / o.exchange_rate_ppm)::bigint AS refund_hkd_minor
 FROM order_returns r
 JOIN orders o ON o.id = r.order_id
-ORDER BY r.created_at DESC, r.id DESC
-LIMIT 100;
+WHERE (@status::text = '' OR r.status = @status OR (@status = 'open' AND r.status IN ('requested','approved')))
+ AND (@query::text = '' OR r.return_number ILIKE '%' || @query || '%' OR r.order_number ILIKE '%' || @query || '%' OR r.customer_email ILIKE '%' || @query || '%' OR r.replacement_tracking ILIKE '%' || @query || '%')
+ORDER BY (r.status IN ('requested','approved')) DESC, r.created_at DESC, r.id DESC
+LIMIT @row_limit::int OFFSET @row_offset::int;
 
 -- name: GetAdminOrderReturnForUpdate :one
 SELECT
@@ -21,11 +26,12 @@ UPDATE order_returns r
 SET status = @status::text,
     admin_note = @admin_note::text,
     restock_items = @restock_items::boolean,
+    replacement_carrier = @replacement_carrier, replacement_tracking = @replacement_tracking,
     updated_at = NOW()
 FROM orders o
 WHERE r.id = @id AND o.id = r.order_id
 RETURNING r.id, r.return_number, r.order_id, r.order_number, r.customer_email,
-          r.return_type, r.reason, r.status, r.refund_minor, r.currency, r.restock_items, r.admin_note, r.created_at, r.updated_at,
+          r.return_type, r.reason, r.status, r.refund_minor, r.currency, r.restock_items, r.admin_note, r.created_at, r.updated_at, r.replacement_carrier, r.replacement_tracking,
           ROUND(r.refund_minor::numeric * o.hkd_exchange_rate_ppm / o.exchange_rate_ppm)::bigint AS refund_hkd_minor;
 
 -- name: ListAdminCustomers :many
@@ -34,28 +40,26 @@ SELECT
     c.tags, c.notes, c.assigned_agent_id, c.referred_by_code, c.marketing_opt_in, c.is_active, c.created_at,
     COALESCE(a.agent_code, '')::text AS assigned_agent_code,
     COALESCE(a.display_name, '')::text AS assigned_agent_name,
-    COUNT(o.id)::bigint AS orders_count,
-    COALESCE(SUM(CASE WHEN o.status IN ('paid','processing','shipped','delivered') THEN ROUND(o.total_minor::numeric * 1000000 / o.exchange_rate_ppm) ELSE 0 END), 0)::bigint AS lifetime_chf_cents,
-    COALESCE(SUM(o.settlement_hkd_minor) FILTER (WHERE o.status IN ('paid','processing','shipped','delivered')), 0)::bigint AS lifetime_hkd_minor
+    s.orders_count::bigint AS orders_count, s.lifetime_chf_cents::bigint AS lifetime_chf_cents, s.lifetime_hkd_minor::bigint AS lifetime_hkd_minor
 FROM customers c
-LEFT JOIN agents a ON a.id = c.assigned_agent_id
-LEFT JOIN orders o ON o.customer_id = c.id OR LOWER(o.customer_email) = LOWER(c.email)
+LEFT JOIN agents a ON a.id=c.assigned_agent_id
+JOIN customer_sales_summary s ON s.customer_id=c.id
 WHERE (
     @query::text = ''
     OR c.email ILIKE '%' || @query::text || '%'
     OR c.full_name ILIKE '%' || @query::text || '%'
     OR c.phone ILIKE '%' || @query::text || '%'
+    OR c.default_city ILIKE '%' || @query::text || '%'
+    OR a.agent_code ILIKE '%' || @query::text || '%'
     OR c.referred_by_code ILIKE '%' || @query::text || '%'
 )
-GROUP BY c.id, a.agent_code, a.display_name
-ORDER BY lifetime_hkd_minor DESC, c.created_at DESC
-LIMIT 150;
+ORDER BY lifetime_hkd_minor DESC, c.created_at DESC,c.id DESC;
 
 -- name: UpdateAdminCustomerCRM :one
 UPDATE customers
 SET tags = @tags::text[],
     notes = @notes::text,
-    assigned_agent_id = @assigned_agent_id,
+    assigned_agent_id = CASE WHEN @set_assignment::boolean THEN sqlc.narg(assigned_agent_id)::bigint ELSE assigned_agent_id END,
     is_active = @is_active::boolean,
     updated_at = NOW()
 WHERE id = @id
@@ -122,12 +126,11 @@ WHERE c.id = @id;
 -- name: ListAdminCustomerOrders :many
 SELECT
     id, order_number, status, shipping_country, shipping_city,
-    display_currency, total_minor, tracking_number, referral_code, discount_code, created_at
+    display_currency, total_minor, tracking_number, referral_code, acquisition_code, discount_code, created_at
 FROM orders
-WHERE customer_id = @customer_id
-   OR LOWER(customer_email) = LOWER(@email::text)
+WHERE customer_id = @customer_id OR (customer_id IS NULL AND LOWER(customer_email) = LOWER(@email::text))
 ORDER BY created_at DESC, id DESC
-LIMIT 50;
+LIMIT @row_limit::int OFFSET @row_offset::int;
 
 -- name: DeleteAdminProduct :execrows
 DELETE FROM products

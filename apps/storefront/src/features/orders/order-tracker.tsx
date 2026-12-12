@@ -6,6 +6,9 @@ import { AlertCircle, CheckCircle2, PackageSearch, Truck } from "lucide-react";
 import { type FormEvent, type ReactElement, useCallback, useEffect, useState } from "react";
 import { getDictionary, type StoreLocale } from "../../i18n/config";
 import { getStoreApiClient, type OrderDetailDTO } from "../../lib/api";
+import { customerTokenKey } from "../account/session";
+import { currentReceipt } from "../checkout/receipt";
+import { HostedPayment } from "./hosted-payment";
 import { ImPaymentPanel } from "./im-payment-panel";
 
 const TRACKER_EXTRA: Record<
@@ -73,17 +76,22 @@ export function OrderTracker({
 
   const lookup = useCallback(
     async (targetOrder: string, targetEmail: string): Promise<void> => {
-      if (!targetOrder.trim() || !targetEmail.trim()) {
-        return;
-      }
+      if (!targetOrder.trim()) return;
+      const receipt = currentReceipt();
+      const token = !targetEmail.trim() ? sessionStorage.getItem(customerTokenKey) : null;
+      const secret =
+        !targetEmail.trim() && receipt?.number === targetOrder ? receipt.key : undefined;
+      if (!targetEmail.trim() && !token && !secret) return;
       setLoading(true);
       setErrorMessage(null);
       try {
         const client = getStoreApiClient();
-        const res = await client.GET("/v1/orders/{order_number}", {
-          params: {
-            path: { order_number: targetOrder.trim() },
-            query: { email: targetEmail.trim() },
+        const res = await client.POST("/v1/orders/lookup", {
+          params: { header: token ? { Authorization: `Bearer ${token}` } : {} },
+          body: {
+            order_number: targetOrder.trim(),
+            email: targetEmail.trim() || undefined,
+            receipt_key: secret,
           },
         });
         if (res.error || !res.data) {
@@ -91,6 +99,7 @@ export function OrderTracker({
           setErrorMessage(res.error?.detail ?? extra.notFound);
           return;
         }
+        setEmail(res.data.customer_email);
         setOrder(res.data);
       } catch (err) {
         setErrorMessage(err instanceof Error ? err.message : "Network error");
@@ -102,7 +111,7 @@ export function OrderTracker({
   );
 
   useEffect(() => {
-    if (initialOrderNumber && initialEmail) {
+    if (initialOrderNumber) {
       void lookup(initialOrderNumber, initialEmail);
     }
   }, [initialOrderNumber, initialEmail, lookup]);
@@ -266,7 +275,10 @@ export function OrderTracker({
               <ImPaymentPanel order={order} locale={locale} />
             ) : null}
 
-            {order.status === "pending_payment" && order.payment_contacts.length === 0 ? (
+            <HostedPayment order={order} locale={locale} />
+            {order.status === "pending_payment" &&
+            order.payment_provider === "hosted_demo" &&
+            order.payment_contacts.length === 0 ? (
               <div className="flex flex-col gap-3 rounded-xl border border-[#dcba83]/70 bg-[#fffaf0] p-4 sm:flex-row sm:items-center sm:justify-between">
                 <span className="text-sm text-[#0f2140]">{copy.tracker.demoConfirmHint}</span>
                 <GlassSlideToConfirm

@@ -14,6 +14,41 @@ import { ActionForm, formText, requireSuccess } from "../operations/action-form"
 import { QueryResult } from "../operations/query-result";
 import { WorkspaceTable } from "../operations/table";
 
+// Remember unacknowledged adjustments across a refresh. Only an operation ID
+// and the request digest are stored. A new confirmed adjustment gets a fresh ID.
+const pendingStock = new Map<string, string>();
+async function stockOperation(id: number, delta: number, reason: string) {
+  const bytes = new TextEncoder().encode(JSON.stringify([id, delta, reason]));
+  const hash = await crypto.subtle.digest("SHA-256", bytes);
+  const storage =
+    "stock-adjustment." +
+    Array.from(new Uint8Array(hash), (n) => n.toString(16).padStart(2, "0")).join("");
+  let key = pendingStock.get(storage);
+  try {
+    key ??= sessionStorage.getItem(storage) ?? undefined;
+  } catch {
+    /* Browser storage restricted. */
+  }
+  key ??= crypto.randomUUID();
+  pendingStock.set(storage, key);
+  try {
+    sessionStorage.setItem(storage, key);
+  } catch {
+    /* Keep in memory. */
+  }
+  return {
+    key,
+    done() {
+      pendingStock.delete(storage);
+      try {
+        sessionStorage.removeItem(storage);
+      } catch {
+        /* Browser storage restricted. */
+      }
+    },
+  };
+}
+
 /** Store-wide flat SKU & low-stock screening panel embedded inside the unified Catalog workspace. */
 export function AllSkusPanel({
   brand,
@@ -246,12 +281,18 @@ export function AllSkusPanel({
                                 zh ? "请输入非零整数。" : "Enter a whole number other than zero.",
                               );
                             }
-                            requireSuccess(
-                              await adminApiClient.POST("/v1/admin/skus/{id}/stock", {
-                                params: { path: { id: sku.id }, query: { locale: lang } },
-                                body: { delta, reason: formText(form, "reason") },
-                              }),
-                            );
+                            const reason = formText(form, "reason");
+                            const operation = await stockOperation(sku.id, delta, reason);
+                            const result = await adminApiClient.POST("/v1/admin/skus/{id}/stock", {
+                              params: { path: { id: sku.id }, query: { locale: lang } },
+                              body: { delta, reason, request_key: operation.key },
+                            });
+                            if (
+                              result.data ||
+                              (result.response.status >= 400 && result.response.status < 500)
+                            )
+                              operation.done();
+                            requireSuccess(result);
                           }}
                         >
                           <label>
@@ -263,7 +304,7 @@ export function AllSkusPanel({
                               name="delta"
                               type="number"
                               min={-sku.available_stock}
-                              max={2147483647}
+                              max={2147483647 - sku.available_stock}
                               step={1}
                               placeholder="+5 / -1"
                               required

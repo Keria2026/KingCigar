@@ -3,22 +3,67 @@ import { button, choose, dialog, test } from "./journey";
 
 test.use({ actionTimeout: 12000 });
 
-test("shared links handle duplicate query parameters and compact layouts with a mouse", async ({
-  page,
-}) => {
+test.describe("catalog before hydration", () => {
+  test.use({ javaScriptEnabled: false });
+  test("keyword search retains the chosen origin, brand and sort when scripts are unavailable", async ({
+    page,
+  }) => {
+    await page.goto("/zh/shop?origin=CU&brand=COHIBA&sort=price_asc");
+    const filters = page.locator("main aside");
+    await filters.getByLabel("关键词检索").fill("Siglo");
+    const [navigation] = await Promise.all([
+      page.waitForEvent("response", (response) => response.request().isNavigationRequest()),
+      filters.getByLabel("关键词检索").press("Enter"),
+    ]);
+    const params = new URL(navigation.url()).searchParams;
+    expect(Object.fromEntries(params)).toEqual({
+      origin: "CU",
+      brand: "COHIBA",
+      sort: "price_asc",
+      q: "Siglo",
+    });
+    await expect(filters.getByLabel("关键词检索")).toHaveValue("Siglo");
+    await expect(page.locator("main article").first()).toContainText("Siglo");
+  });
+});
+
+test("catalog links use the first value of each repeated filter", async ({ page }) => {
   const response = await page.goto(
     "/zh/shop?origin=CU&origin=DO&brand=COHIBA&brand=Oliva&q=Siglo&q=other",
   );
   expect(response?.status()).toBe(200);
   await expect(page.getByRole("heading", { level: 1 })).toContainText(/COHIBA|高希霸/);
   await expect(page.locator("main aside input[type=search]")).toHaveValue("Siglo");
+});
+
+test("tracking links submit the first order and email and show the lookup result", async ({
+  page,
+}) => {
+  const lookup = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      new URL(response.url()).pathname === "/v1/orders/lookup",
+  );
   await page.goto(
     "/zh/orders/track?order=KC-ONE&order=KC-TWO&email=first%40example.test&email=second%40example.test",
   );
   await expect(page.locator("main input").first()).toHaveValue("KC-ONE");
   await expect(page.locator('main input[type="email"]')).toHaveValue("first@example.test");
+  const result = await lookup;
+  expect(result.request().postDataJSON()).toMatchObject({
+    order_number: "KC-ONE",
+    email: "first@example.test",
+  });
+  expect(result.status()).toBe(404);
+  await expect(page.locator("main").getByRole("alert")).toBeVisible();
+});
+
+test("account links open the first requested mode", async ({ page }) => {
   await page.goto("/zh/account?mode=register&mode=login");
   await expect(button(page, "创建账户")).toBeVisible();
+});
+
+test("compact layouts fit four products and quick preview with a mouse", async ({ page }) => {
   await page.goto("/zh/shop");
   for (const [width, height] of [
     [320, 568],
@@ -130,9 +175,11 @@ test("catalog sidebar, removable filters, all sort options and mobile drawer dis
   await page.setViewportSize({ width: 393, height: 852 });
   await page.goto("/zh/shop");
   await button(page, "条件筛选").click();
+  await dialog(page).getByLabel("关键词检索").fill("Siglo");
   await button(dialog(page), "关闭筛选").click();
   await expect(dialog(page)).toBeHidden();
   await button(page, "条件筛选").click();
+  await expect(dialog(page).getByLabel("关键词检索")).toHaveValue("Siglo");
   await expect(dialog(page)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog(page)).toBeHidden();
@@ -217,7 +264,18 @@ test("buy directly on a card, clear the chip row, and follow quick view to the s
   await button(card, "加入购物袋").click();
   const bag = button(page.getByRole("banner"), /购物袋/);
   await expect(bag).toHaveAccessibleName(/1/);
+  const details = "**/v1/products/*";
+  await page.route(details, (route) =>
+    route.fulfill({ status: 408, json: { detail: "Preview timeout" } }),
+  );
   await button(card, "快速预览").click();
+  const modal = dialog(page);
+  await expect(button(modal, "重新加载")).toBeVisible();
+  await expect(button(modal, "加入购物袋")).toBeDisabled();
+  await page.unroute(details);
+  await button(modal, "重新加载").click();
+  await expect(button(modal, "加入购物袋")).toBeEnabled();
+  await expect(modal.getByRole("alert")).toHaveCount(0);
   await dialog(page).getByRole("link", { name: "查看详情" }).click();
   await expect(page).toHaveURL(/products\//);
   await expect(main).toContainText(name);

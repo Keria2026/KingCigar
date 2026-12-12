@@ -42,7 +42,7 @@ type CustomerProfile struct {
 	DefaultCity         string    `json:"default_city" doc:"Default city"`
 	DefaultAddressLine1 string    `json:"default_address_line1" doc:"Default street address"`
 	DefaultPostalCode   string    `json:"default_postal_code" doc:"Default postal code"`
-	ReferredByCode      string    `json:"referred_by_code" doc:"Permanently bound partner referral code"`
+	ReferredByCode      string    `json:"referred_by_code" doc:"First acquisition code"`
 	MarketingOptIn      bool      `json:"marketing_opt_in" doc:"Marketing preference"`
 	CreatedAt           time.Time `json:"created_at" doc:"Creation UTC timestamp"`
 }
@@ -83,16 +83,18 @@ type UpdateProfileInput struct {
 
 // ReturnRequestSummary represents one customer return or exchange ticket.
 type ReturnRequestSummary struct {
-	ID           int64     `json:"id" doc:"Return ticket ID"`
-	ReturnNumber string    `json:"return_number" doc:"Public RMA reference"`
-	OrderNumber  string    `json:"order_number" doc:"Order reference"`
-	ReturnType   string    `json:"return_type" doc:"refund or exchange"`
-	Reason       string    `json:"reason" doc:"Customer return reason"`
-	Status       string    `json:"status" doc:"requested, approved, completed, or rejected"`
-	RefundMinor  int64     `json:"refund_minor" doc:"Requested refund amount in minor units"`
-	Currency     string    `json:"currency" doc:"ISO-4217 currency"`
-	AdminNote    string    `json:"admin_note" doc:"Operator response note"`
-	CreatedAt    time.Time `json:"created_at" doc:"Creation UTC timestamp"`
+	ReplacementCarrier  string    `json:"replacement_carrier"`
+	ReplacementTracking string    `json:"replacement_tracking"`
+	ID                  int64     `json:"id" doc:"Return ticket ID"`
+	ReturnNumber        string    `json:"return_number" doc:"Public RMA reference"`
+	OrderNumber         string    `json:"order_number" doc:"Order reference"`
+	ReturnType          string    `json:"return_type" doc:"refund or exchange"`
+	Reason              string    `json:"reason" doc:"Customer return reason"`
+	Status              string    `json:"status" doc:"requested, approved, completed, or rejected"`
+	RefundMinor         int64     `json:"refund_minor" doc:"Requested refund amount in minor units"`
+	Currency            string    `json:"currency" doc:"ISO-4217 currency"`
+	AdminNote           string    `json:"admin_note" doc:"Operator response note"`
+	CreatedAt           time.Time `json:"created_at" doc:"Creation UTC timestamp"`
 }
 
 // CreateReturnInput submits an after-sales refund or exchange request for an owned order.
@@ -103,8 +105,11 @@ type CreateReturnInput struct {
 
 // CustomerOrdersResult bundles linked order details and after-sales return tickets.
 type CustomerOrdersResult struct {
-	Orders  []order.Detail         `json:"orders" nullable:"false" doc:"Customer linked orders"`
-	Returns []ReturnRequestSummary `json:"returns" nullable:"false" doc:"Associated return/exchange requests"`
+	OrdersCount      int64                  `json:"orders_count"`
+	ReturnOrderCount int64                  `json:"return_order_count"`
+	LifetimeHKDMinor int64                  `json:"lifetime_hkd_minor"`
+	Orders           []order.Detail         `json:"orders" nullable:"false" doc:"Customer linked orders"`
+	Returns          []ReturnRequestSummary `json:"returns" nullable:"false" doc:"Associated return/exchange requests"`
 }
 
 // Service implements storefront member authentication, order linking, and return submission.
@@ -294,7 +299,7 @@ func (s *Service) UpdateProfile(ctx context.Context, customerID int64, in Update
 }
 
 // ListOrders returns all historical and recent orders plus associated RMA tickets for the authenticated customer.
-func (s *Service) ListOrders(ctx context.Context, customerID int64) (CustomerOrdersResult, error) {
+func (s *Service) ListOrders(ctx context.Context, customerID int64, limit, offset int32, withReturns bool) (CustomerOrdersResult, error) {
 	if s.pool == nil {
 		return CustomerOrdersResult{
 			Orders:  make([]order.Detail, 0),
@@ -314,7 +319,12 @@ func (s *Service) ListOrders(ctx context.Context, customerID int64) (CustomerOrd
 	if !cust.IsActive {
 		return CustomerOrdersResult{}, ErrInvalidCredentials
 	}
+	stats, err := queries.GetCustomerSalesSummary(ctx, cust.ID)
+	if err != nil {
+		return CustomerOrdersResult{}, fmt.Errorf("customer order totals: %w", err)
+	}
 	rows, err := queries.ListCustomerOrders(ctx, sqlcgen.ListCustomerOrdersParams{
+		RowOffset: offset, RowLimit: limit, WithReturns: withReturns,
 		CustomerID: &cust.ID,
 		Email:      cust.Email,
 	})
@@ -345,6 +355,7 @@ func (s *Service) ListOrders(ctx context.Context, customerID int64) (CustomerOrd
 	}
 
 	return CustomerOrdersResult{
+		OrdersCount: stats.OrdersCount, ReturnOrderCount: stats.ReturnOrderCount, LifetimeHKDMinor: stats.LifetimeHkdMinor,
 		Orders:  details,
 		Returns: returnsOut,
 	}, nil
@@ -399,6 +410,10 @@ func (s *Service) RequestReturn(ctx context.Context, customerID int64, orderNumb
 	}
 	retNum := fmt.Sprintf("RMA-%s-%s", time.Now().UTC().Format("20060102"), strings.ToUpper(hex.EncodeToString(buf)))
 
+	var refund int64
+	if in.ReturnType != "exchange" {
+		refund = ord.TotalMinor
+	}
 	row, err := queries.InsertOrderReturn(ctx, sqlcgen.InsertOrderReturnParams{
 		ReturnNumber:  retNum,
 		OrderID:       ord.ID,
@@ -406,7 +421,7 @@ func (s *Service) RequestReturn(ctx context.Context, customerID int64, orderNumb
 		CustomerEmail: ord.CustomerEmail,
 		ReturnType:    in.ReturnType,
 		Reason:        strings.TrimSpace(in.Reason),
-		RefundMinor:   ord.TotalMinor,
+		RefundMinor:   refund,
 		Currency:      strings.TrimSpace(ord.DisplayCurrency),
 		RestockItems:  false,
 	})
@@ -452,15 +467,16 @@ func mapCustomerProfile(c sqlcgen.Customer) CustomerProfile {
 
 func mapReturnSummary(r sqlcgen.OrderReturn) ReturnRequestSummary {
 	return ReturnRequestSummary{
-		ID:           r.ID,
-		ReturnNumber: r.ReturnNumber,
-		OrderNumber:  r.OrderNumber,
-		ReturnType:   r.ReturnType,
-		Reason:       r.Reason,
-		Status:       r.Status,
-		RefundMinor:  r.RefundMinor,
-		Currency:     strings.TrimSpace(r.Currency),
-		AdminNote:    r.AdminNote,
-		CreatedAt:    r.CreatedAt.UTC(),
+		ID:                 r.ID,
+		ReturnNumber:       r.ReturnNumber,
+		OrderNumber:        r.OrderNumber,
+		ReturnType:         r.ReturnType,
+		Reason:             r.Reason,
+		Status:             r.Status,
+		RefundMinor:        r.RefundMinor,
+		ReplacementCarrier: r.ReplacementCarrier, ReplacementTracking: r.ReplacementTracking,
+		Currency:  strings.TrimSpace(r.Currency),
+		AdminNote: r.AdminNote,
+		CreatedAt: r.CreatedAt.UTC(),
 	}
 }

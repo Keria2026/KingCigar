@@ -38,6 +38,22 @@ func CanTransition(from, to string) bool {
 	}
 }
 
+// CanFulfill restricts manual fulfillment to valid transitions, with one
+// explicit recovery path for worker-released stock. Payment is still subject
+// to receipt verification and a successful re-reservation in the same transaction.
+func CanFulfill(from, to string, workerReleased, refundApproved, exchangePending bool) bool {
+	if to == StatusPaid && from == StatusCancelled {
+		return workerReleased
+	}
+	if refundApproved && (to == StatusProcessing || to == StatusShipped) {
+		return false
+	}
+	if exchangePending && to == StatusRefunded {
+		return false
+	}
+	return CanTransition(from, to)
+}
+
 // ValidateTransition verifies an order status transition and returns ErrInvalidOrderState when disallowed.
 func ValidateTransition(from, to string) error {
 	if !CanTransition(from, to) {

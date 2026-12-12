@@ -9,9 +9,9 @@ import { ADMIN_INPUT_CLASS } from "../../components/ui/input";
 import { adminApiClient, type SKUItem } from "../../lib/api";
 import { skuPriceMetrics } from "../../lib/money-input";
 import { useAdminLang } from "../layout/admin-shell";
+import { skuChanges } from "./sku-edit";
 import { buildOrderedSkuImages, SkuMediaManager } from "./sku-media-manager";
 import { SkuPriceEntry, useSkuPriceEntry } from "./sku-price-entry";
-
 import { readSpecifications, SkuSpecificationFields } from "./sku-specification-fields";
 
 /** Centered dialog form for creating or editing a cigar SKU variant with strict integer HKD math and live margin preview. */
@@ -119,34 +119,53 @@ export function SkuEditorDialog({
     setErrorMsg(null);
     try {
       if (isEditing && sku) {
-        const res = await adminApiClient.PATCH("/v1/admin/skus/{id}", {
-          params: { path: { id: sku.id }, query: { locale: lang } },
-          body: {
-            ...(Object.keys(specifications).some((key) => {
-              const field = key as keyof typeof specifications;
-              return specifications[field] !== sku.specifications[field];
-            })
-              ? { specifications }
-              : {}),
-            title: title.trim(),
-            brand: brand.trim(),
-            sku_code: skuCode.trim().toUpperCase(),
-            sticks_count: sticks,
-            packaging_label_zh: packagingLabelZh.trim(),
-            packaging_label_en: packagingLabelEn.trim(),
-            base_price_hkd_minor: saleCents,
-            compare_at_hkd_minor: compareCents,
-            cost_hkd_minor: costCents,
-            ...(stock !== sku.available_stock ? { available_stock: stock } : {}),
-            low_stock_threshold: threshold,
-            image_key: imageKey.trim(),
-            gallery_image_keys: buildOrderedSkuImages(imageKey, galleryKeys),
-            image_width: imageWidth,
-            image_height: imageHeight,
-
-            ...(isActive !== sku.is_active ? { is_active: isActive } : {}),
-          },
-        });
+        const draft = {
+          specifications,
+          title: title.trim(),
+          brand: brand.trim(),
+          sku_code: skuCode.trim().toUpperCase(),
+          sticks_count: sticks,
+          packaging_label_zh: packagingLabelZh.trim(),
+          packaging_label_en: packagingLabelEn.trim(),
+          base_price_hkd_minor: saleCents,
+          compare_at_hkd_minor: compareCents,
+          cost_hkd_minor: costCents,
+          available_stock: stock,
+          low_stock_threshold: threshold,
+          image_key: imageKey.trim(),
+          gallery_image_keys: buildOrderedSkuImages(imageKey, galleryKeys),
+          image_width: imageWidth,
+          image_height: imageHeight,
+          is_active: isActive,
+        };
+        const params = { path: { id: sku.id }, query: { locale: lang } };
+        const fresh = await adminApiClient.GET("/v1/admin/skus/{id}", { params });
+        if (!fresh.data)
+          throw new Error(
+            fresh.error?.detail ?? (zh ? "无法读取最新 SKU" : "Could not load the latest SKU"),
+          );
+        const edit = skuChanges(sku, draft, fresh.data);
+        if (!edit.patch) {
+          await queryClient.invalidateQueries({ queryKey: ["admin-skus"] });
+          const name =
+            edit.conflict === "available_stock"
+              ? zh
+                ? "可售库存"
+                : "Available stock"
+              : edit.conflict?.endsWith("_minor")
+                ? zh
+                  ? "价格或成本"
+                  : "Price or cost"
+                : zh
+                  ? "商品资料"
+                  : "Product details";
+          throw new Error(
+            zh
+              ? `${name}已被他人修改，本次未保存。请关闭并重新打开核对最新内容。`
+              : `${name} changed while editing. Reopen the SKU to review it before saving.`,
+          );
+        }
+        const res = await adminApiClient.PATCH("/v1/admin/skus/{id}", { params, body: edit.patch });
         if (res.error) {
           setErrorMsg(res.error.detail ?? (zh ? "更新 SKU 失败" : "Failed to update SKU"));
           return;

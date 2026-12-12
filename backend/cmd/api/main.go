@@ -108,6 +108,9 @@ func newHandler(ctx context.Context, cfg config.Config, log *slog.Logger, pool *
 
 	queries := sqlcgen.New(pool)
 	orderHub := events.NewOrderHub()
+	if err := orderHub.Listen(ctx, pool.Config().ConnConfig, log); err != nil {
+		return nil, err
+	}
 	storeSvc := store.NewService(queries, cfg.DefaultLocale, cfg.DefaultCurrency)
 	catalogSvc := catalog.NewService(queries, cfg.DefaultLocale, cfg.DefaultCurrency)
 	payResolver := payment.NewDBResolver(queries, cfg.WebhookSecret)
@@ -118,7 +121,6 @@ func newHandler(ctx context.Context, cfg config.Config, log *slog.Logger, pool *
 		cfg.DefaultLocale,
 		cfg.DefaultCurrency,
 		cfg.AppEnv != "production",
-		orderHub,
 	)
 	adminSvc := admin.NewService(pool, orderHub, cfg.WebhookSecret)
 	var storage media.ObjectStorage

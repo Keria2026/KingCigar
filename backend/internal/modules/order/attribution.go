@@ -14,9 +14,10 @@ import (
 )
 
 type customerAgentAttribution struct {
-	customerID   *int64
-	agentID      *int64
-	referralCode string
+	customerID      *int64
+	agentID         *int64
+	referralCode    string
+	acquisitionCode string
 }
 
 func promoFromDiscount(row sqlcgen.Discount) *pricing.PromoDiscount {
@@ -97,20 +98,24 @@ func (s *Service) resolveCustomerAndAgent(
 		finalAgentID = requestedAgentID
 	}
 
-	finalRefCode := customerRow.ReferredByCode
-	if finalRefCode == "" {
-		finalRefCode = requestedRefCode
-	}
-	if finalAgentID != nil && finalRefCode == "" {
-		if ag, err := qtx.GetAgentByID(ctx, *finalAgentID); err == nil {
-			finalRefCode = ag.AgentCode
+	var finalRefCode string
+	if finalAgentID != nil {
+		seller, err := qtx.GetAgentByID(ctx, *finalAgentID)
+		if err != nil {
+			return customerAgentAttribution{}, fmt.Errorf("lookup selling partner: %w", err)
+		}
+		if seller.Status == "active" {
+			finalRefCode = seller.AgentCode
+		} else {
+			finalAgentID = nil
 		}
 	}
 
 	return customerAgentAttribution{
-		customerID:   &custID,
-		agentID:      finalAgentID,
-		referralCode: finalRefCode,
+		customerID:      &custID,
+		agentID:         finalAgentID,
+		referralCode:    finalRefCode,
+		acquisitionCode: customerRow.ReferredByCode,
 	}, nil
 }
 

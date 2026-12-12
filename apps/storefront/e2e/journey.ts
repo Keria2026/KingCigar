@@ -50,6 +50,28 @@ export async function login(
   await expect(page.locator('input[name="password"]')).toHaveCount(0);
 }
 
+export async function addPartner(page: Page, parent?: string) {
+  const code = `DS${randomUUID().slice(0, 8).toUpperCase()}`;
+  const email = `${code.toLowerCase()}@example.test`;
+  const password = randomUUID();
+  const form = dialog(page);
+  await button(page, "新增代理账号").click();
+  await form.locator("[name=name]").fill(code);
+  await form.locator("[name=email]").fill(email);
+  await form.locator("[name=password]").fill(password);
+  await form.locator("[name=code]").fill(code);
+  if (parent) await choose(page, form.getByRole("combobox", { name: "上级代理" }), parent);
+  await form.locator("[name=direct]").fill(parent ? "5" : "20");
+  await button(form, "创建代理").click();
+  await expect(form).toBeHidden();
+  const row = page
+    .getByRole("row")
+    .filter({ has: page.getByText(code, { exact: true }) })
+    .first();
+  await expect(row).toBeVisible();
+  return { code, email, password, row };
+}
+
 export async function register(page: Page) {
   const email = `journey-${randomUUID()}@example.test`;
   const password = randomUUID();

@@ -98,7 +98,7 @@ function prepare() {
     const code = compiler
       .instrumentSync(readFileSync(name, "utf8"), name)
       .replace(
-        /^((?:export )?const \w+ = )\((cov_\w+\(\).s\[\d+\]\+\+), ("force-dynamic"|(?:EB_Garamond|Lato|Noto_Serif_SC|Noto_Sans_SC)\(\{[^}]*\}\))\);/gm,
+        /^((?:export )?const \w+ = )\((cov_\w+\(\).s\[\d+\]\+\+), ("force-dynamic"|\{\s*matcher:\s*\[[^\]]*\]\s*\}|(?:EB_Garamond|Lato|Noto_Serif_SC|Noto_Sans_SC)\(\{[^}]*\}\))\);/gm,
         "$2;\n$1$3;",
       );
     map[name] = compiler.lastFileCoverage();
@@ -124,12 +124,11 @@ function collect() {
   const files = read(manifest);
   const path = resolve(root, "browser.json");
   const sets = existsSync(path) ? read(path) : {};
+  const origins = new Set(["http://localhost:13002", "http://localhost:15175"]);
+  const outagePort = process.env.E2E_OUTAGE_PORT;
+  if (outagePort) origins.add(`http://127.0.0.1:${outagePort}`);
   createServer((req, res) => {
-    if (
-      req.method !== "POST" ||
-      !["http://localhost:13002", "http://localhost:15175"].includes(req.headers.origin)
-    )
-      return res.writeHead(403).end();
+    if (req.method !== "POST" || !origins.has(req.headers.origin)) return res.writeHead(403).end();
     let text = "";
     req.on("data", (buf) => {
       if (text.length < 65536) text += buf;

@@ -126,7 +126,7 @@ test("inspect a payment channel, configure and remove an inactive test gateway",
   await dlg.getByRole("combobox", { name: "驱动类型" }).click();
   await page.getByRole("option", { name: "custom_hosted" }).click();
   await dlg.getByLabel("API 地址").fill("https://example.test/api");
-  await dlg.getByLabel("Hosted Checkout URL").fill("https://example.test/checkout");
+  await dlg.getByLabel("托管收银台地址（HTTPS）").fill("https://example.test/checkout");
   await dlg.getByLabel("Merchant / Public Key").fill("test-merchant");
   await dlg.getByPlaceholder("输入 Secret Key").fill(randomUUID());
   await dlg.getByPlaceholder("输入 Webhook Secret").fill(randomUUID());
@@ -152,6 +152,11 @@ test("attributed order, CRM, partner report filters and partial settlement", asy
     params: { path: { slug: "oliva-serie-v-melanio-no-4" } },
   });
   if (!product.data) throw new Error("Missing seed product");
+  const items = [{ sku_id: product.data.sku.id, bundle_qty: 1, quantity: 1 }];
+  const quote = await api.POST("/v1/cart/quote", {
+    body: { locale: "zh", currency: "HKD", items, discount_code: "" },
+  });
+  if (!quote.data) throw new Error("Order quote unavailable");
   const checkout = await api.POST("/v1/orders", {
     params: { header: { "Idempotency-Key": randomUUID() } },
     body: {
@@ -160,6 +165,7 @@ test("attributed order, CRM, partner report filters and partial settlement", asy
       customer_email: email,
       customer_phone: "+8613800000000",
       customer_name: "分销买家",
+      quote_version: quote.data.quote_version,
       shipping_country: "CN",
       shipping_state: "广东省",
       shipping_city: "深圳市",
@@ -170,7 +176,7 @@ test("attributed order, CRM, partner report filters and partial settlement", asy
       discount_code: "",
       referral_code: "HZ666",
       channel_code: "online_store",
-      items: [{ sku_id: product.data.sku.id, bundle_qty: 1, quantity: 1 }],
+      items,
     },
   });
   if (!checkout.data) throw new Error("Order setup failed");

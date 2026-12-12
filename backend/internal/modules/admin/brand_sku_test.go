@@ -122,7 +122,7 @@ func TestBrandSKUsHaveIndependentListings(t *testing.T) {
 		check(sale, first)
 	})
 	off := false
-	updated, err := ops.UpdateSKU(ctx, items[0].ID, "zh", admin.UpdateSKUInput{IsActive: &off})
+	updated, err := ops.UpdateSKU(ctx, items[0].ID, "zh", admin.UpdateSKUInput{ExpectedUpdatedAt: items[0].UpdatedAt, IsActive: &off})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -206,7 +206,7 @@ func TestSKUOriginFollowsCurrentBrand(t *testing.T) {
 			t.Fatalf("old origin %s still matches: %+v, %v", oldKey, rows, err)
 		}
 	}
-	if _, err := ops.UpdateSKU(ctx, sku.ID, "zh", admin.UpdateSKUInput{Brand: &other}); err != nil {
+	if _, err := ops.UpdateSKU(ctx, sku.ID, "zh", admin.UpdateSKUInput{ExpectedUpdatedAt: sku.UpdatedAt, Brand: &other}); err != nil {
 		t.Fatal(err)
 	}
 	assertOrigin(other, custom, custom)

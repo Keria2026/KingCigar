@@ -2,7 +2,7 @@
 
 import { GlassSlideToConfirm } from "@repo/liquid-glass";
 import { Button, EmptyState, formatMinorAmount, RadioCardGroup, Select } from "@repo/ui";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Lock, Package, ShieldCheck, ShoppingBag, Tag } from "lucide-react";
 import Link from "next/link";
 import { type FormEvent, type ReactElement, useEffect, useRef, useState } from "react";
@@ -10,6 +10,7 @@ import { getDictionary, type StoreLocale } from "../../i18n/config";
 import { getStoreApiClient, type OrderDetailDTO } from "../../lib/api";
 import {
   clearCustomerSession,
+  consumeReferral,
   customerTokenKey,
   readChannelSource,
   readReferral,
@@ -17,7 +18,56 @@ import {
 import { useCart } from "../cart/cart-context";
 import { MAX_CART_LINES, orderLines } from "../cart/cart-stock";
 import { QuoteAdjustments } from "../cart/quote-adjustments";
+import { HostedPayment } from "../orders/hosted-payment";
 import { ImPaymentPanel } from "../orders/im-payment-panel";
+import { currentReceipt, finishReceipt, startReceipt } from "./receipt";
+
+const CHECKOUT_NOTICES = {
+  zh: {
+    updated: "报价已变化，请核对新的应付合计后再次提交。原报价",
+    remove: "移除优惠码",
+    before: "无券",
+    after: "用券",
+    diff: "差额",
+    lower: "使用此券会增加应付金额，已保留更低的无券价格。",
+    pending: "正在核对最近的订单…",
+    changed: "购物袋已在其他页面更新，请核对后再提交。",
+    recover: "未能找回回执，请通过订单追踪查询。",
+  },
+  en: {
+    updated: "The quote changed. Review the new total and submit again. Previous total",
+    remove: "Remove coupon",
+    before: "Before",
+    after: "With coupon",
+    diff: "Difference",
+    lower: "This coupon increases the total. The lower price without it has been kept.",
+    pending: "Checking your last order…",
+    changed: "Your bag changed in another tab. Review it before submitting.",
+    recover: "Could not restore your receipt. Use order tracking.",
+  },
+  ja: {
+    updated: "金額が変更されました。新しい合計をご確認の上、再送信してください。変更前",
+    remove: "クーポンを外す",
+    before: "適用前",
+    after: "適用後",
+    diff: "差額",
+    lower: "クーポンを適用すると高くなるため、安い方の金額を適用しました。",
+    pending: "直近の注文を確認中…",
+    changed: "別のタブでバッグが変更されました。再度ご確認ください。",
+    recover: "明細を取得できませんでした。注文追跡をご利用ください。",
+  },
+  ko: {
+    updated: "금액이 변경되었습니다. 새 합계를 확인하고 다시 제출하세요. 이전 금액",
+    remove: "쿠폰 제거",
+    before: "적용 전",
+    after: "적용 후",
+    diff: "차액",
+    lower: "쿠폰 적용 시 금액이 증가하여 할인 전 더 낮은 금액을 유지했습니다.",
+    pending: "최근 주문 확인 중…",
+    changed: "다른 탭에서 장바구니가 변경되었습니다. 다시 확인해 주세요.",
+    recover: "영수증을 불러올 수 없습니다. 주문 추적을 이용하세요.",
+  },
+};
 
 const SHIPPING_COUNTRIES = [
   { value: "CN", label: "中国大陆 (CN · Swiss Post / EMS)" },
@@ -157,7 +207,19 @@ const CHECKOUT_EXTRA: Record<
  * inline promo code inside the order summary card, idempotent ordering, and GlassSlideToConfirm payment.
  */
 export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement {
-  const { currency, changingCurrency, items, quote: baseQuote, quoteFailed, clearCart } = useCart();
+  const {
+    currency,
+    changingCurrency,
+    items,
+    quote: baseQuote,
+    quoteFailed,
+    hydrated,
+    purchase,
+    currentPurchase,
+    clearCart,
+  } = useCart();
+  const queryClient = useQueryClient();
+  const notices = CHECKOUT_NOTICES[locale];
   const copy = getDictionary(locale);
   const extra = CHECKOUT_EXTRA[locale];
 
@@ -187,11 +249,41 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
     window.scrollTo({ top: 0, behavior: "instant" });
     receiptTitle.current?.focus({ preventScroll: true });
   }, [createdOrder]);
-  const [idempotencyKey] = useState(() =>
-    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-      ? `kc-${crypto.randomUUID()}`
-      : `kc-${Date.now()}-${Math.floor(Math.random() * 100000)}`,
-  );
+  const [recovering, setRecovering] = useState(true);
+  const [recoveryFailed, setRecoveryFailed] = useState(false);
+
+  useEffect(() => {
+    if (!hydrated || createdOrder || !recovering) return;
+    const receipt = currentReceipt();
+    if (!receipt || (purchase && receipt.purchase !== purchase)) {
+      setRecovering(false);
+      return;
+    }
+    const token = sessionStorage.getItem(customerTokenKey);
+    const controller = new AbortController();
+    void getStoreApiClient()
+      .POST("/v1/orders/lookup", {
+        params: { header: token ? { Authorization: `Bearer ${token}` } : {} },
+        body: { receipt_key: receipt.key, order_number: receipt.number },
+        signal: controller.signal,
+      })
+      .then(({ data }) => {
+        if (controller.signal.aborted || sessionStorage.getItem(customerTokenKey) !== token) return;
+        if (data) {
+          finishReceipt(receipt.purchase, data.order_number);
+          if (!receipt.number) consumeReferral(data.referral_code);
+          setCreatedOrder(data);
+          clearCart(receipt.purchase);
+        } else if (!purchase && receipt.number) setRecoveryFailed(true);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setRecoveryFailed(true);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setRecovering(false);
+      });
+    return () => controller.abort();
+  }, [clearCart, createdOrder, hydrated, purchase, recovering]);
 
   useEffect(() => {
     const token = sessionStorage.getItem(customerTokenKey);
@@ -236,7 +328,19 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
   });
   // A failed background refetch can retain the previous total in the query cache.
   const discountResult = discounted.isSuccess && !discounted.isFetching ? discounted.data : null;
-  const quote = changingCurrency ? null : appliedCode ? discountResult : baseQuote;
+  const keepLowerPrice = Boolean(
+    discountResult && baseQuote && discountResult.total_minor > baseQuote.total_minor,
+  );
+  const priceDifference =
+    discountResult && baseQuote && discountResult.currency === baseQuote.currency
+      ? discountResult.total_minor - baseQuote.total_minor
+      : null;
+  const quote =
+    changingCurrency || !baseQuote
+      ? null
+      : appliedCode && !keepLowerPrice
+        ? discountResult
+        : baseQuote;
   const needsCode =
     discountCode.trim() !== appliedCode ||
     Boolean(appliedCode && !discountResult?.applied_discount_code);
@@ -254,22 +358,29 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
       setErrorMessage(extra.applyCodeFirst);
       return;
     }
-    if (!quote || submitting) return;
+    if (!quote || submitting || recovering) return;
+    if (!purchase || currentPurchase() !== purchase) {
+      setErrorMessage(notices.changed);
+      return;
+    }
     setSubmitting(true);
     setErrorMessage(null);
     try {
       const client = getStoreApiClient();
       const token = sessionStorage.getItem(customerTokenKey);
+      const referral = readReferral();
       const res = await client.POST("/v1/orders", {
         params: {
           header: {
-            "Idempotency-Key": idempotencyKey,
+            "Idempotency-Key": `kc-${purchase}`,
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
           },
         },
         body: {
           locale,
           currency,
+          quote_version: quote.quote_version,
+          receipt_key: startReceipt(purchase),
           customer_name: customerName.trim(),
           customer_email: customerEmail.trim(),
           customer_phone: customerPhone.trim(),
@@ -280,8 +391,8 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
           shipping_postal_code: shippingPostalCode.trim(),
           shipping_preference: shippingPreference,
           order_note: orderNote.trim(),
-          referral_code: readReferral(),
-          discount_code: appliedCode,
+          referral_code: referral,
+          discount_code: quote.applied_discount_code,
           channel_code: "online_store",
           utm_source: readChannelSource(),
           items: orderLines(items),
@@ -292,6 +403,17 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
         setErrorMessage(extra.sessionExpired);
         return;
       }
+      if (res.response.status === 412) {
+        setErrorMessage(
+          `${notices.updated} ${formatMinorAmount(quote.total_minor, quote.currency, locale)}`,
+        );
+        await Promise.all(
+          ["cart-quote", "checkout-quote"].map((key) =>
+            queryClient.invalidateQueries({ queryKey: [key] }),
+          ),
+        );
+        return;
+      }
       if (res.response.status === 409) {
         setErrorMessage(extra.insufficientStock);
         return;
@@ -300,8 +422,10 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
         setErrorMessage(res.error?.detail ?? extra.orderCreateFailed);
         return;
       }
+      finishReceipt(purchase, res.data.order_number);
+      consumeReferral(referral);
       setCreatedOrder(res.data);
-      clearCart();
+      clearCart(purchase);
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : "Network error");
     } finally {
@@ -327,8 +451,15 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
     setCreatedOrder(res.data);
   };
 
+  if (!hydrated || recovering)
+    return (
+      <p className="mc-container py-12 text-center" role="status">
+        {notices.pending}
+      </p>
+    );
+
   if (createdOrder) {
-    const isPaid = createdOrder.status === "paid";
+    const isPaid = ["paid", "processing", "shipped", "delivered"].includes(createdOrder.status);
     return (
       <div className="mc-container scroll-mt-32 wrap-anywhere py-5 md:scroll-mt-44 md:py-10">
         <div className="mx-auto max-w-2xl rounded-2xl border border-[#dcba83] bg-white p-4 shadow-sm sm:p-8">
@@ -345,7 +476,7 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
               >
                 {isPaid ? copy.checkout.orderPaidTitle : copy.checkout.orderCreatedTitle}
               </h1>
-              {!isPaid && (
+              {createdOrder.status === "pending_payment" && (
                 <p className="mt-1 text-sm text-slate-600">{copy.checkout.orderCreatedSubtitle}</p>
               )}
             </div>
@@ -394,7 +525,9 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
           ) : null}
 
           <div className="mt-6 flex flex-wrap items-center gap-3">
+            <HostedPayment order={createdOrder} locale={locale} />
             {createdOrder.status === "pending_payment" &&
+            createdOrder.payment_provider === "hosted_demo" &&
             createdOrder.payment_contacts.length === 0 ? (
               <GlassSlideToConfirm
                 size="lg"
@@ -409,7 +542,8 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
               </GlassSlideToConfirm>
             ) : null}
             <Link
-              href={`/${locale}/orders/track?order=${encodeURIComponent(createdOrder.order_number)}&email=${encodeURIComponent(createdOrder.customer_email)}`}
+              href={`/${locale}/orders/track?order=${encodeURIComponent(createdOrder.order_number)}`}
+              prefetch={false}
               className="mc-btn-primary inline-flex h-12 items-center px-6 text-sm"
             >
               {copy.checkout.viewTrackerButton}
@@ -427,6 +561,11 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
         <p className="mt-1.5 text-sm text-slate-600">{copy.checkout.subtitle}</p>
       </div>
 
+      {recoveryFailed && (
+        <Link className="block py-4 text-center underline" href={`/${locale}/orders/track`}>
+          {notices.recover}
+        </Link>
+      )}
       {items.length === 0 ? (
         <EmptyState
           icon={<ShoppingBag className="h-5 w-5" aria-hidden="true" />}
@@ -653,6 +792,23 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
                     </Button>
                   </div>
                 </label>
+                {appliedCode && (
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-1">
+                    <span className="break-all text-sm font-semibold">{appliedCode}</span>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      type="button"
+                      onClick={() => {
+                        setAppliedCode("");
+                        setDiscountCode("");
+                        setErrorMessage(null);
+                      }}
+                    >
+                      {notices.remove}
+                    </Button>
+                  </div>
+                )}
                 {discountCode.trim() && !appliedCode ? (
                   <p role="status" className="mt-2 text-xs text-slate-600">
                     {extra.applyCodeFirst}
@@ -668,16 +824,52 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
                     {discounted.error.message}
                   </p>
                 ) : null}
+                {discountResult?.applied_discount_code &&
+                  appliedCode &&
+                  baseQuote &&
+                  priceDifference !== null && (
+                    <dl className="mt-2 grid gap-1 rounded-lg border border-[#e5e1d8] bg-white p-3 text-sm tabular-nums">
+                      <div className="flex items-center justify-between gap-2">
+                        <dt>{notices.before}</dt>
+                        <dd>
+                          {formatMinorAmount(baseQuote.total_minor, baseQuote.currency, locale)}
+                        </dd>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <dt>{notices.after}</dt>
+                        <dd>
+                          {formatMinorAmount(
+                            discountResult.total_minor,
+                            discountResult.currency,
+                            locale,
+                          )}
+                        </dd>
+                      </div>
+                      <div
+                        className={`flex items-center justify-between gap-2 font-bold ${keepLowerPrice ? "text-amber-800" : "text-[#4e722d]"}`}
+                      >
+                        <dt>{notices.diff}</dt>
+                        <dd>
+                          {priceDifference > 0 ? "+" : ""}
+                          {formatMinorAmount(priceDifference, baseQuote.currency, locale)}
+                        </dd>
+                      </div>
+                    </dl>
+                  )}
                 {discountResult && appliedCode ? (
                   <p
                     role="status"
                     className={`mt-2 text-xs font-medium ${
-                      discountResult.applied_discount_code ? "text-[#4e722d]" : "text-amber-800"
+                      discountResult.applied_discount_code && !keepLowerPrice
+                        ? "text-[#4e722d]"
+                        : "text-amber-800"
                     }`}
                   >
-                    {discountResult.applied_discount_code
-                      ? extra.codeApplied(discountResult.applied_discount_code)
-                      : extra.codeInvalid}
+                    {keepLowerPrice
+                      ? notices.lower
+                      : discountResult.applied_discount_code
+                        ? extra.codeApplied(discountResult.applied_discount_code)
+                        : extra.codeInvalid}
                   </p>
                 ) : null}
               </div>

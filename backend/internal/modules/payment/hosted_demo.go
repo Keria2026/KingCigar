@@ -43,10 +43,9 @@ func (p *HostedDemoProvider) CreateSession(_ context.Context, req SessionRequest
 	loc := i18n.NormalizeLocale(req.Locale)
 
 	sessionURL := fmt.Sprintf(
-		"/%s/orders/track?order=%s&email=%s",
+		"/%s/orders/track?order=%s",
 		loc,
 		url.QueryEscape(req.OrderNumber),
-		url.QueryEscape(req.CustomerEmail),
 	)
 
 	return Session{

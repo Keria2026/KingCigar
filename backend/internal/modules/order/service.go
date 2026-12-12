@@ -19,15 +19,9 @@ import (
 	"github.com/king-cigar/backend/internal/modules/catalog"
 	"github.com/king-cigar/backend/internal/modules/payment"
 	"github.com/king-cigar/backend/internal/modules/pricing"
-	"github.com/king-cigar/backend/internal/platform/events"
 	"github.com/king-cigar/backend/internal/platform/i18n"
 	"github.com/king-cigar/backend/internal/sqlcgen"
 )
-
-// EventPublisher emits order lifecycle updates to live subscribers.
-type EventPublisher interface {
-	Publish(ev events.OrderEvent)
-}
 
 const orderReservationTTL = 30 * time.Minute
 
@@ -44,6 +38,8 @@ var (
 	ErrInvalidOrderState = errors.New("invalid order state transition")
 	// ErrUnsupportedProvider indicates the webhook provider name is unknown.
 	ErrUnsupportedProvider = errors.New("unsupported payment provider")
+	// ErrQuoteChanged requires the shopper to confirm a fresh quote before reserving.
+	ErrQuoteChanged = errors.New("checkout quote changed")
 	// ErrDemoDisabled indicates demo payment confirmation is disabled in production.
 	ErrDemoDisabled = errors.New("demo payment confirmation is disabled in production")
 )
@@ -57,6 +53,8 @@ type CartItemInput struct {
 
 // CreateOrderInput carries Chinese Haitao shipping info, fulfillment preferences, and cart items to place an order.
 type CreateOrderInput struct {
+	QuoteVersion            string          `json:"quote_version" minLength:"64" maxLength:"64" doc:"Confirmed quote fingerprint"`
+	ReceiptKey              string          `json:"receipt_key,omitempty" minLength:"36" maxLength:"128" doc:"Random, per-tab secret for recovering this purchase"`
 	Locale                  string          `json:"locale" default:"zh" doc:"Storefront BCP-47 locale"`
 	Currency                string          `json:"currency" default:"HKD" minLength:"3" maxLength:"3" doc:"ISO-4217 currency code"`
 	CustomerEmail           string          `json:"customer_email" format:"email" doc:"Customer email for order tracking & customs notices"`
@@ -141,7 +139,6 @@ type Service struct {
 	pool             *pgxpool.Pool
 	pay              payment.Resolver
 	scheduler        TimeoutScheduler
-	events           EventPublisher
 	defaultLocale    string
 	defaultCurrency  string
 	allowDemoConfirm bool
@@ -155,13 +152,11 @@ func NewService(
 	defaultLocale string,
 	defaultCurrency string,
 	allowDemoConfirm bool,
-	pub EventPublisher,
 ) *Service {
 	return &Service{
 		pool:             pool,
 		pay:              pay,
 		scheduler:        scheduler,
-		events:           pub,
 		defaultLocale:    i18n.NormalizeLocale(defaultLocale),
 		defaultCurrency:  normalizeCurrencyCode(defaultCurrency, "HKD"),
 		allowDemoConfirm: allowDemoConfirm,
@@ -284,6 +279,14 @@ func (s *Service) CreateOrder(ctx context.Context, idempotencyKey string, in Cre
 		if !matchesCheckout(in, existing, items, s.defaultCurrency) {
 			return Detail{}, fmt.Errorf("%w: idempotency key belongs to a different order", ErrInvalidInput)
 		}
+		if in.ReceiptKey != "" {
+			if err := issueReceipt(ctx, qtx, in, existing.ID); err != nil {
+				return Detail{}, err
+			}
+			if err := tx.Commit(ctx); err != nil {
+				return Detail{}, fmt.Errorf("commit receipt: %w", err)
+			}
+		}
 		return MapOrderDetail(existing, items), nil
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
@@ -299,6 +302,13 @@ func (s *Service) CreateOrder(ctx context.Context, idempotencyKey string, in Cre
 	currCode, ratePPM, err := s.resolveCurrency(ctx, qtx, in.Currency)
 	if err != nil {
 		return Detail{}, err
+	}
+	ids := make([]int64, 0, len(in.Items))
+	for _, item := range in.Items {
+		ids = append(ids, item.SKUID)
+	}
+	if _, err := qtx.LockCheckoutSKUs(ctx, ids); err != nil {
+		return Detail{}, fmt.Errorf("lock checkout items: %w", err)
 	}
 	skuMap, err := s.fetchSKUs(ctx, qtx, loc, in.Items)
 	if err != nil {
@@ -362,6 +372,9 @@ func (s *Service) CreateOrder(ctx context.Context, idempotencyKey string, in Cre
 	if cleanedDiscountCode != "" && quote.AppliedDiscountCode == "" {
 		return Detail{}, fmt.Errorf("%w: discount code is unavailable or the order minimum was not met", ErrInvalidInput)
 	}
+	if quote.QuoteVersion != in.QuoteVersion {
+		return Detail{}, ErrQuoteChanged
+	}
 	attr, err := s.resolveCustomerAndAgent(ctx, qtx, in)
 	if err != nil {
 		return Detail{}, err
@@ -390,6 +403,9 @@ func (s *Service) CreateOrder(ctx context.Context, idempotencyKey string, in Cre
 
 	// Bind the customer service destination to this order so later channel edits cannot redirect pending transfers.
 	contacts := paymentContactsOf(provider)
+	if len(contacts) == 0 && ((session.Provider == payment.TypeHostedDemo && !s.allowDemoConfirm) || (session.Provider != payment.TypeHostedDemo && !payment.ValidCheckoutURL(session.SessionURL))) {
+		return Detail{}, ErrUnsupportedProvider
+	}
 	contactsJSON, err := json.Marshal(contacts)
 	if err != nil {
 		return Detail{}, fmt.Errorf("marshal payment contacts: %w", err)
@@ -428,6 +444,7 @@ func (s *Service) CreateOrder(ctx context.Context, idempotencyKey string, in Cre
 		CustomerID:           attr.customerID,
 		AgentID:              attr.agentID,
 		ReferralCode:         attr.referralCode,
+		AcquisitionCode:      attr.acquisitionCode,
 		DiscountID:           discountID,
 		DiscountCode:         quote.AppliedDiscountCode,
 		PromoDiscountMinor:   quote.PromoDiscountMinor,
@@ -438,6 +455,9 @@ func (s *Service) CreateOrder(ctx context.Context, idempotencyKey string, in Cre
 		return Detail{}, fmt.Errorf("insert order: %w", err)
 	}
 
+	if err := issueReceipt(ctx, qtx, in, insertedOrder.ID); err != nil {
+		return Detail{}, err
+	}
 	if err := qtx.IncrementSalesChannelOrders(ctx, channelCode); err != nil {
 		return Detail{}, fmt.Errorf("increment channel count: %w", err)
 	}
@@ -481,19 +501,7 @@ func (s *Service) CreateOrder(ctx context.Context, idempotencyKey string, in Cre
 		return Detail{}, fmt.Errorf("commit order tx: %w", err)
 	}
 
-	detail := MapOrderDetail(insertedOrder, insertedItems)
-	if s.events != nil {
-		s.events.Publish(events.OrderEvent{
-			Type:            "order.created",
-			OrderNumber:     detail.OrderNumber,
-			Status:          detail.Status,
-			TotalMinor:      detail.TotalMinor,
-			DisplayCurrency: detail.DisplayCurrency,
-			PaymentProvider: detail.PaymentProvider,
-		})
-	}
-
-	return detail, nil
+	return MapOrderDetail(insertedOrder, insertedItems), nil
 }
 
 // GetOrder retrieves an order verifying ownership via matching customer email (IDOR protection).
@@ -574,11 +582,6 @@ func (s *Service) HandlePaymentWebhook(ctx context.Context, providerName, signat
 		return false, fmt.Errorf("record webhook event: %w", err)
 	}
 
-	var (
-		markedPaid   bool
-		paidTotal    int64
-		paidCurrency string
-	)
 	if ev.Paid {
 		ord, ordErr := qtx.GetOrderByNumberForUpdate(ctx, ev.OrderNumber)
 		if ordErr != nil {
@@ -594,7 +597,11 @@ func (s *Service) HandlePaymentWebhook(ctx context.Context, providerName, signat
 		if ev.AmountMinor != nil && (*ev.AmountMinor != ord.TotalMinor || ev.Currency != ord.DisplayCurrency) {
 			return false, payment.ErrInvalidPayload
 		}
-		if CanTransition(ord.Status, StatusPaid) {
+		if (ord.Status == StatusPendingPayment && !time.Now().Before(ord.ExpiresAt)) || ord.Status == StatusCancelled {
+			if err := qtx.ReportDelayedPayment(ctx, ord.ID); err != nil {
+				return false, fmt.Errorf("flag late payment: %w", err)
+			}
+		} else if CanTransition(ord.Status, StatusPaid) {
 			if err := qtx.UpdateOrderStatus(ctx, sqlcgen.UpdateOrderStatusParams{
 				Status: StatusPaid,
 				ID:     ord.ID,
@@ -607,25 +614,11 @@ func (s *Service) HandlePaymentWebhook(ctx context.Context, providerName, signat
 			}); commErr != nil {
 				return false, fmt.Errorf("activate order %d commissions: %w", ord.ID, commErr)
 			}
-			markedPaid = true
-			paidTotal = ord.TotalMinor
-			paidCurrency = strings.TrimSpace(ord.DisplayCurrency)
 		}
 	}
 
 	if err := tx.Commit(ctx); err != nil {
 		return false, fmt.Errorf("commit webhook tx: %w", err)
-	}
-
-	if s.events != nil && markedPaid {
-		s.events.Publish(events.OrderEvent{
-			Type:            "order.paid",
-			OrderNumber:     ev.OrderNumber,
-			Status:          StatusPaid,
-			TotalMinor:      paidTotal,
-			DisplayCurrency: paidCurrency,
-			PaymentProvider: payProvider.Name(),
-		})
 	}
 
 	return false, nil
@@ -669,6 +662,9 @@ func (s *Service) ConfirmDemoPayment(ctx context.Context, orderNumber, email str
 	if ord.PaymentProvider != "hosted_demo" {
 		return Detail{}, ErrDemoDisabled
 	}
+	if !time.Now().Before(ord.ExpiresAt) {
+		return Detail{}, fmt.Errorf("%w: expired reservation requires manual verification", ErrInvalidOrderState)
+	}
 	if err := ValidateTransition(ord.Status, StatusPaid); err != nil {
 		return Detail{}, err
 	}
@@ -690,21 +686,7 @@ func (s *Service) ConfirmDemoPayment(ctx context.Context, orderNumber, email str
 		return Detail{}, fmt.Errorf("commit demo confirm tx: %w", err)
 	}
 
-	detail, err := s.GetOrder(ctx, cleanedNum, cleanedEmail)
-	if err != nil {
-		return Detail{}, err
-	}
-	if s.events != nil {
-		s.events.Publish(events.OrderEvent{
-			Type:            "order.paid",
-			OrderNumber:     detail.OrderNumber,
-			Status:          detail.Status,
-			TotalMinor:      detail.TotalMinor,
-			DisplayCurrency: detail.DisplayCurrency,
-			PaymentProvider: detail.PaymentProvider,
-		})
-	}
-	return detail, nil
+	return s.GetOrder(ctx, cleanedNum, cleanedEmail)
 }
 
 func (s *Service) resolveCurrency(ctx context.Context, queries *sqlcgen.Queries, raw string) (string, int64, error) {

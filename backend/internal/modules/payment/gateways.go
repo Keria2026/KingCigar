@@ -112,10 +112,9 @@ func (p *HostedGatewayProvider) CreateSession(_ context.Context, req SessionRequ
 	}
 
 	sessionURL := fmt.Sprintf(
-		"/%s/orders/track?order=%s&email=%s&provider=%s",
+		"/%s/orders/track?order=%s&provider=%s",
 		loc,
 		url.QueryEscape(req.OrderNumber),
-		url.QueryEscape(req.CustomerEmail),
 		url.QueryEscape(p.cfg.Code),
 	)
 
@@ -291,6 +290,15 @@ func firstCurrencyOrDefault(currencies []string) string {
 		}
 	}
 	return "HKD"
+}
+
+// ValidCheckoutURL requires a TLS checkout endpoint outside a local test stack.
+func ValidCheckoutURL(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil || u.Hostname() == "" || u.User != nil {
+		return false
+	}
+	return u.Scheme == "https" || (u.Scheme == "http" && (u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1" || u.Hostname() == "::1"))
 }
 
 func isValidHTTPURL(raw string) bool {

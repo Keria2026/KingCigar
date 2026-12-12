@@ -18,13 +18,18 @@ func TestUSDCheckoutFreezesPaymentAndHKDAccounting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc := order.NewService(pool, payment.NewStaticResolver(payment.NewHostedDemoProvider("demo-test")), nil, "zh", "HKD", true, nil)
+	svc := order.NewService(pool, payment.NewStaticResolver(payment.NewHostedDemoProvider("demo-test")), nil, "zh", "HKD", true)
 	input := order.CreateOrderInput{
 		Locale: "zh", Currency: "USD", CustomerEmail: "dollar@example.com", CustomerName: "陈先生", CustomerPhone: "+8613800138000",
 		Country: "CN", State: "上海市", City: "上海市", AddressLine1: "静安区南京西路1000号", PostalCode: "200040", ShippingPreference: "standard_sealed",
 		ReferralCode: "HZ666", Items: []order.CartItemInput{{SKUID: sku, BundleQty: 1, Quantity: 1}},
 	}
 	const idem = "currency-test-checkout"
+	quoted, err := svc.QuoteCart(ctx, input.Locale, input.Currency, "", input.Items)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input.QuoteVersion = quoted.QuoteVersion
 	created, err := svc.CreateOrder(ctx, idem, input)
 	if err != nil {
 		t.Fatal(err)

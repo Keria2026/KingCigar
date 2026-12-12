@@ -218,12 +218,18 @@ SELECT
     hkd_exchange_rate_ppm,
     settlement_hkd_minor,
     payment_contacts,
-    discount_id
+    discount_id,
+    acquisition_code
 FROM orders
-WHERE customer_id = @customer_id
-   OR LOWER(customer_email) = LOWER(@email::text)
+WHERE (customer_id = @customer_id OR (customer_id IS NULL AND LOWER(customer_email) = LOWER(@email::text)))
+  AND (NOT @with_returns::boolean OR EXISTS(SELECT 1 FROM order_returns r WHERE r.order_id=orders.id))
 ORDER BY created_at DESC, id DESC
-LIMIT 50;
+LIMIT @row_limit::int OFFSET @row_offset::int;
+
+-- name: GetCustomerSalesSummary :one
+SELECT customer_id, orders_count::bigint AS orders_count, lifetime_hkd_minor::bigint AS lifetime_hkd_minor,
+       lifetime_chf_cents::bigint AS lifetime_chf_cents, return_order_count::bigint AS return_order_count
+FROM customer_sales_summary WHERE customer_id = @id::bigint;
 
 -- name: InsertOrderReturn :one
 INSERT INTO order_returns (
@@ -263,7 +269,7 @@ RETURNING
     restock_items,
     admin_note,
     created_at,
-    updated_at;
+    updated_at, replacement_carrier, replacement_tracking;
 
 -- name: ListReturnsByOrderIDs :many
 SELECT
@@ -280,7 +286,7 @@ SELECT
     restock_items,
     admin_note,
     created_at,
-    updated_at
+    updated_at, replacement_carrier, replacement_tracking
 FROM order_returns
 WHERE order_id = ANY(@order_ids::bigint[])
 ORDER BY created_at DESC;
@@ -291,14 +297,14 @@ SELECT pg_advisory_xact_lock(hashtextextended(@email::text, 51941));
 -- name: BindCustomerAgentIfUnset :one
 UPDATE customers
 SET assigned_agent_id = COALESCE(assigned_agent_id, @agent_id),
-    referred_by_code = CASE WHEN assigned_agent_id IS NULL THEN @referral_code ELSE referred_by_code END,
+    referred_by_code = CASE WHEN assigned_agent_id IS NULL AND referred_by_code='' THEN @referral_code ELSE referred_by_code END,
     updated_at = NOW()
 WHERE id = @customer_id
 RETURNING *;
 
 -- name: HasOpenOrCompletedReturn :one
 SELECT EXISTS (
-    SELECT 1 FROM order_returns WHERE order_id = @order_id AND status IN ('requested', 'approved', 'completed')
+    SELECT 1 FROM order_returns WHERE order_id = @order_id AND (status IN ('requested','approved') OR (status='completed' AND return_type='refund'))
 );
 
 -- name: ConfigurePrimaryAdmin :exec

@@ -1,3 +1,5 @@
+import { forgetReceipt } from "../checkout/receipt";
+
 export const customerTokenKey = "kc.customer.session";
 const referralKey = "kc.referral";
 
@@ -5,6 +7,7 @@ const referralKey = "kc.referral";
 export function clearCustomerSession(token: string | null): boolean {
   if (!token || sessionStorage.getItem(customerTokenKey) !== token) return false;
   sessionStorage.removeItem(customerTokenKey);
+  forgetReceipt();
   return true;
 }
 
@@ -23,6 +26,12 @@ export function captureReferral(search: string) {
 export function readReferral() {
   captureReferral(window.location.search);
   return localStorage.getItem(referralKey) ?? "";
+}
+
+// A successful binding consumes the referrer. Do not silently rebind a
+// customer after an operator has later removed that assignment.
+export function consumeReferral(code: string) {
+  if (code && localStorage.getItem(referralKey) === code) localStorage.removeItem(referralKey);
 }
 
 export function readChannelSource() {

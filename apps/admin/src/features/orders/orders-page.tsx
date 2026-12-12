@@ -12,6 +12,7 @@ import { ORDER_STATUS_BADGES, packingPrefLabel, statusLabel } from "../../lib/ba
 import { ADMIN_LABELS } from "../../lib/i18n";
 import { useAdminLang, useAdminSearchTarget } from "../layout/admin-shell";
 import { ActionForm, requireSuccess } from "../operations/action-form";
+import { PageControls } from "../operations/page-controls";
 import { QueryResult } from "../operations/query-result";
 import { ReturnsSection } from "../operations/returns";
 import { WorkspaceTable } from "../operations/table";
@@ -34,12 +35,15 @@ export function OrdersPage(): ReactElement {
   const queryClient = useQueryClient();
   const copy = ADMIN_LABELS[lang].orders;
   const zh = lang === "zh";
+  const [offset, setOffset] = useState(0);
+  const limit = 50;
   const [statusFilter, setStatusFilter] = useState("");
   const [queryText, setQueryText] = useState("");
   const [selectedOrderNumber, setSelectedOrderNumber] = useState<string | null>(null);
 
   useEffect(() => {
     if (target?.layer === "orders") {
+      setOffset(0);
       setStatusFilter("");
       setQueryText(target.value);
       setSelectedOrderNumber(target.value);
@@ -48,7 +52,7 @@ export function OrdersPage(): ReactElement {
   }, [target, clearTarget]);
 
   const ordersQuery = useQuery({
-    queryKey: ["admin-orders", statusFilter, queryText],
+    queryKey: ["admin-orders", statusFilter, queryText, offset],
     placeholderData: keepPreviousData,
     queryFn: async () => {
       const res = await adminApiClient.GET("/v1/admin/orders", {
@@ -56,7 +60,8 @@ export function OrdersPage(): ReactElement {
           query: {
             ...(statusFilter ? { status: statusFilter } : {}),
             ...(queryText.trim() ? { q: queryText.trim() } : {}),
-            limit: 100,
+            limit,
+            offset,
           },
         },
       });
@@ -88,6 +93,12 @@ export function OrdersPage(): ReactElement {
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-bold text-[#0f2140]">{copy.title}</h1>
           <PageGuideButton page="orders" />
+          {ordersQuery.dataUpdatedAt > 0 && (
+            <span className="text-xs tabular-nums text-slate-500">
+              {zh ? "上次同步" : "Last synced"} ·{" "}
+              {new Date(ordersQuery.dataUpdatedAt).toLocaleTimeString()}
+            </span>
+          )}
         </div>
       </div>
 
@@ -98,7 +109,10 @@ export function OrdersPage(): ReactElement {
             <FilterSearch
               label={zh ? "搜索订单" : "Search orders"}
               value={queryText}
-              onChange={setQueryText}
+              onChange={(q) => {
+                setQueryText(q);
+                setOffset(0);
+              }}
               placeholder={copy.searchPlaceholder}
             />
             <div className="kc-tabs-rail col-span-full min-w-0 -mx-2 -my-1 px-2 py-1">
@@ -106,7 +120,10 @@ export function OrdersPage(): ReactElement {
                 aria-label={zh ? "按订单状态筛选" : "Filter orders by status"}
                 size="sm"
                 value={statusFilter}
-                onValueChange={setStatusFilter}
+                onValueChange={(status) => {
+                  setStatusFilter(status);
+                  setOffset(0);
+                }}
                 highlightClassName="bg-white shadow-xs ring-1 ring-[#dcba83]/85"
                 className="w-max min-w-full whitespace-nowrap bg-[#eee9dd]"
                 options={statusTabs}
@@ -115,6 +132,14 @@ export function OrdersPage(): ReactElement {
           </>
         }
       >
+        <PageControls
+          label={zh ? "订单分页" : "Order pages"}
+          total={data?.matched_count ?? 0}
+          offset={offset}
+          onChange={setOffset}
+          limit={limit}
+          busy={ordersQuery.isPlaceholderData}
+        />
         <QueryResult query={ordersQuery} skeletonRows={6} skeletonColumns={6}>
           {({ orders }) => (
             <WorkspaceTable
@@ -139,6 +164,11 @@ export function OrdersPage(): ReactElement {
                       >
                         {ord.order_number}
                       </button>
+                      {ord.payment_reported && (
+                        <span className="block text-xs font-semibold text-amber-800">
+                          {zh ? "到账待核实" : "Verify payment"}
+                        </span>
+                      )}
                       <p className="mt-0.5 text-xs text-slate-600 sm:hidden">{ord.customer_name}</p>
                     </div>
                   ),
@@ -262,6 +292,17 @@ export function OrdersPage(): ReactElement {
             />
           )}
         </QueryResult>
+        <PageControls
+          label={zh ? "订单底部分页" : "Order pages below"}
+          total={data?.matched_count ?? 0}
+          offset={offset}
+          onChange={(next) => {
+            setOffset(next);
+            window.scrollTo({ top: 0 });
+          }}
+          limit={limit}
+          busy={ordersQuery.isPlaceholderData}
+        />
       </ListPanel>
 
       <OrderDetailDialog

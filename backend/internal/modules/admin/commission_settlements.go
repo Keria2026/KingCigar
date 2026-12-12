@@ -65,6 +65,7 @@ func settlementDates(start, end string) (time.Time, time.Time, error) {
 }
 
 func (h *Handler) registerCommissionStatements(api huma.API) {
+	h.registerCommissionReviews(api)
 	const path = "/v1/admin/agents/{id}/settlements"
 	huma.Register(api, huma.Operation{OperationID: "get-agent-commission-statement", Method: http.MethodGet, Path: path, Summary: "Read commission balances and payment receipts", Tags: []string{"Admin Agents"}}, func(ctx context.Context, in *statementInput) (*statementResponse, error) {
 		data, err := h.svc.commissionStatement(ctx, in)
@@ -161,6 +162,18 @@ func (s *Service) recordCommissionPayment(ctx context.Context, agentID int64, in
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return 0, err
 	}
+	batch, err := allocateCommission(ctx, q, agentID, in, from, until)
+	if err != nil {
+		return 0, err
+	}
+	if err := recordAudit(ctx, q, "commission.payout", "commission_settlement", fmt.Sprint(batch), "Registered period commission payment", map[string]string{"agent_id": fmt.Sprint(agentID), "amount_minor": fmt.Sprint(in.AmountMinor), "start_day": in.StartDay, "end_day": in.EndDay, "paid_day": in.PaidDay}); err != nil {
+		return 0, err
+	}
+	return batch, tx.Commit(ctx)
+}
+
+// allocateCommission clears eligible rows in chronological order for cash or a confirmed offset.
+func allocateCommission(ctx context.Context, q *sqlcgen.Queries, agentID int64, in CommissionPayment, from, until time.Time) (int64, error) {
 	rows, err := q.LockOutstandingCommissions(ctx, sqlcgen.LockOutstandingCommissionsParams{AgentID: agentID, StartAt: from, EndAt: until})
 	if err != nil {
 		return 0, err
@@ -171,6 +184,9 @@ func (s *Service) recordCommissionPayment(ctx context.Context, agentID int64, in
 	}
 	if balance != in.ExpectedBalance || in.AmountMinor > balance {
 		return 0, fmt.Errorf("%w: 可结算余额已变化或金额超出余额，请刷新核对", ErrConflict)
+	}
+	if in.StartDay == "" {
+		in.StartDay = rows[0].AvailableDay
 	}
 	batch, err := q.InsertSettlement(ctx, sqlcgen.InsertSettlementParams{AgentID: agentID, RequestKey: in.RequestKey, StartDay: in.StartDay, EndDay: in.EndDay, PaidDay: in.PaidDay, AmountMinor: in.AmountMinor})
 	if err != nil {
@@ -187,10 +203,7 @@ func (s *Service) recordCommissionPayment(ctx context.Context, agentID int64, in
 		}
 		left -= amount
 	}
-	if err := recordAudit(ctx, q, "commission.payout", "commission_settlement", fmt.Sprint(batch), "Registered period commission payment", map[string]string{"agent_id": fmt.Sprint(agentID), "amount_minor": fmt.Sprint(in.AmountMinor), "start_day": in.StartDay, "end_day": in.EndDay, "paid_day": in.PaidDay}); err != nil {
-		return 0, err
-	}
-	return batch, tx.Commit(ctx)
+	return batch, nil
 }
 
 func applyCommissionPayment(ctx context.Context, q *sqlcgen.Queries, batch, id, amount int64, paidDay string) error {

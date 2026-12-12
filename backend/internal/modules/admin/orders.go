@@ -10,7 +10,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/king-cigar/backend/internal/modules/order"
-	"github.com/king-cigar/backend/internal/platform/events"
 	"github.com/king-cigar/backend/internal/sqlcgen"
 )
 
@@ -32,6 +31,7 @@ type OrderStatusCount struct {
 
 // OrderSummaryItem describes one order row in the live admin orders table.
 type OrderSummaryItem struct {
+	PaymentReported    bool      `json:"payment_reported"`
 	ID                 int64     `json:"id" doc:"Internal order ID"`
 	OrderNumber        string    `json:"order_number" doc:"Public order reference"`
 	Status             string    `json:"status" doc:"Current order status"`
@@ -54,6 +54,7 @@ type OrderSummaryItem struct {
 
 // OrderListResult bundles filtered admin orders alongside global per-status counts.
 type OrderListResult struct {
+	MatchedCount int64              `json:"matched_count"`
 	TotalCount   int64              `json:"total_count" doc:"Total orders across all statuses"`
 	StatusCounts []OrderStatusCount `json:"status_counts" nullable:"false" doc:"Store-wide order counts grouped by status"`
 	Orders       []OrderSummaryItem `json:"orders" nullable:"false" doc:"Matching orders sorted newest first"`
@@ -61,20 +62,28 @@ type OrderListResult struct {
 
 // OrderDetail wraps a full frozen order snapshot with valid next state-machine transitions.
 type OrderDetail struct {
+	AcquisitionCode string     `json:"acquisition_code"`
+	RefundApproved  bool       `json:"refund_approved"`
+	ExchangePending bool       `json:"exchange_pending"`
+	ExpiredByWorker bool       `json:"expired_by_worker"`
+	PaymentReported bool       `json:"payment_reported"`
+	ReceivedAt      *time.Time `json:"received_at,omitempty"`
+	VerifiedBy      string     `json:"verified_by"`
 	order.Detail
 	AllowedTransitions []string `json:"allowed_transitions" nullable:"false" doc:"Permitted next order statuses"`
 }
 
 // UpdateOrderInput permits transitioning order status (validated by state machine) and updating fulfillment tracking.
 type UpdateOrderInput struct {
-	Status          *string `json:"status,omitempty" enum:"pending_payment,paid,processing,shipped,delivered,cancelled,refunded" doc:"Requested next order status"`
-	TrackingCarrier *string `json:"tracking_carrier,omitempty" maxLength:"80" doc:"Shipping carrier name"`
-	TrackingNumber  *string `json:"tracking_number,omitempty" maxLength:"120" doc:"Carrier tracking code"`
-	Note            string  `json:"note" maxLength:"240" doc:"Optional operator audit note"`
+	ReceivedAt      *time.Time `json:"received_at,omitempty" doc:"Verified actual transfer time for a late payment"`
+	Status          *string    `json:"status,omitempty" enum:"pending_payment,paid,processing,shipped,delivered,cancelled,refunded" doc:"Requested next order status"`
+	TrackingCarrier *string    `json:"tracking_carrier,omitempty" maxLength:"80" doc:"Shipping carrier name"`
+	TrackingNumber  *string    `json:"tracking_number,omitempty" maxLength:"120" doc:"Carrier tracking code"`
+	Note            string     `json:"note" maxLength:"240" doc:"Optional operator audit note"`
 }
 
 // ListOrders returns global order status counts and filtered orders ordered newest first.
-func (s *Service) ListOrders(ctx context.Context, statusFilter, query string, limit int32) (OrderListResult, error) {
+func (s *Service) ListOrders(ctx context.Context, statusFilter, query string, limit, offset int32) (OrderListResult, error) {
 	if s.pool == nil {
 		return OrderListResult{
 			StatusCounts: buildStatusCounts(nil),
@@ -94,7 +103,7 @@ func (s *Service) ListOrders(ctx context.Context, statusFilter, query string, li
 	rows, err := queries.ListAdminOrdersFiltered(ctx, sqlcgen.ListAdminOrdersFilteredParams{
 		Status:   strings.TrimSpace(statusFilter),
 		Query:    strings.TrimSpace(query),
-		RowLimit: limit,
+		RowLimit: limit, RowOffset: offset,
 	})
 	if err != nil {
 		return OrderListResult{}, fmt.Errorf("list admin orders: %w", err)
@@ -118,7 +127,7 @@ func (s *Service) ListOrders(ctx context.Context, statusFilter, query string, li
 			CustomerPhone:      r.CustomerPhone,
 			ShippingCountry:    strings.TrimSpace(r.ShippingCountry),
 			ShippingCity:       r.ShippingCity,
-			ShippingPreference: r.ShippingPreference,
+			ShippingPreference: r.ShippingPreference, PaymentReported: r.PaymentReported,
 			DisplayCurrency:    strings.TrimSpace(r.DisplayCurrency),
 			TotalMinor:         r.TotalMinor,
 			SettlementHKDMinor: r.SettlementHkdMinor,
@@ -131,7 +140,12 @@ func (s *Service) ListOrders(ctx context.Context, statusFilter, query string, li
 		})
 	}
 
+	var matched int64
+	if len(rows) > 0 {
+		matched = rows[0].MatchedCount
+	}
 	return OrderListResult{
+		MatchedCount: matched,
 		TotalCount:   totalCount,
 		StatusCounts: buildStatusCounts(countsMap),
 		Orders:       orders,
@@ -163,7 +177,7 @@ func (s *Service) GetOrder(ctx context.Context, orderNumber string) (OrderDetail
 		return OrderDetail{}, fmt.Errorf("list admin order items %d: %w", ord.ID, err)
 	}
 
-	return mapAdminOrderDetail(ord, items), nil
+	return fulfillmentDetail(ctx, queries, ord, items)
 }
 
 // UpdateOrder transitions order status using the order state machine, restores stock on cancellation, updates tracking, and broadcasts SSE events.
@@ -193,13 +207,25 @@ func (s *Service) UpdateOrder(ctx context.Context, orderNumber string, in Update
 		return OrderDetail{}, fmt.Errorf("lock admin order %s: %w", cleanedNum, err)
 	}
 
+	rules, err := qtx.GetFulfillmentRules(ctx, curr.ID)
+	if err != nil {
+		return OrderDetail{}, fmt.Errorf("load fulfillment restrictions: %w", err)
+	}
 	nextStatus := curr.Status
 	if in.Status != nil && strings.TrimSpace(*in.Status) != "" && strings.TrimSpace(*in.Status) != curr.Status {
 		candidate := strings.TrimSpace(*in.Status)
-		if valErr := order.ValidateTransition(curr.Status, candidate); valErr != nil {
-			return OrderDetail{}, fmt.Errorf("%w: %w", ErrConflict, valErr)
+		if !order.CanFulfill(curr.Status, candidate, rules.ExpiredByWorker, rules.RefundApproved, rules.ExchangePending) {
+			return OrderDetail{}, fmt.Errorf("%w: current order or return status prevents this action", ErrConflict)
 		}
 		nextStatus = candidate
+	}
+
+	if nextStatus == order.StatusPaid && nextStatus != curr.Status {
+		if err := verifyTransfer(ctx, qtx, curr, in.ReceivedAt); err != nil {
+			return OrderDetail{}, err
+		}
+	} else if in.ReceivedAt != nil && curr.Status != order.StatusPaid {
+		return OrderDetail{}, fmt.Errorf("%w: receipt time requires payment confirmation", ErrInvalidInput)
 	}
 
 	carrier := curr.TrackingCarrier
@@ -211,8 +237,14 @@ func (s *Service) UpdateOrder(ctx context.Context, orderNumber string, in Update
 		trackingNum = strings.TrimSpace(*in.TrackingNumber)
 	}
 
+	if rules.RefundApproved && (trackingNum != curr.TrackingNumber || carrier != curr.TrackingCarrier) {
+		return OrderDetail{}, fmt.Errorf("%w: fulfillment is paused for an approved refund", ErrConflict)
+	}
 	if curr.Status == order.StatusPendingPayment && nextStatus == order.StatusCancelled {
-		if err := order.ReleaseReservation(ctx, qtx, curr.ID, curr.OrderNumber, "super_admin", "Order cancelled in admin console"); err != nil {
+		if rules.PaymentReported {
+			return OrderDetail{}, fmt.Errorf("%w: late payment must be reviewed first", ErrConflict)
+		}
+		if err := order.ReleaseReservation(ctx, qtx, curr.ID, curr.OrderNumber, operatorEmail(ctx), "Order cancelled in admin console"); err != nil {
 			return OrderDetail{}, err
 		}
 	}
@@ -257,6 +289,9 @@ func (s *Service) UpdateOrder(ctx context.Context, orderNumber string, in Update
 		"carrier":      carrier,
 		"tracking":     trackingNum,
 	}
+	if in.ReceivedAt != nil && nextStatus != curr.Status {
+		meta["received_at"] = in.ReceivedAt.UTC().Format(time.RFC3339Nano)
+	}
 	if note := strings.TrimSpace(in.Note); note != "" {
 		meta["note"] = note
 	}
@@ -273,29 +308,15 @@ func (s *Service) UpdateOrder(ctx context.Context, orderNumber string, in Update
 		return OrderDetail{}, err
 	}
 
+	detail, err := fulfillmentDetail(ctx, qtx, updatedOrder, items)
+	if err != nil {
+		return OrderDetail{}, err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return OrderDetail{}, fmt.Errorf("commit update order tx: %w", err)
 	}
 
-	if s.hub != nil {
-		eventType := "order.updated"
-		switch {
-		case nextStatus != curr.Status && nextStatus == order.StatusPaid:
-			eventType = "order.paid"
-		case nextStatus != curr.Status && nextStatus == order.StatusCancelled:
-			eventType = "order.cancelled"
-		}
-		s.hub.Publish(events.OrderEvent{
-			Type:            eventType,
-			OrderNumber:     updatedOrder.OrderNumber,
-			Status:          updatedOrder.Status,
-			TotalMinor:      updatedOrder.TotalMinor,
-			DisplayCurrency: strings.TrimSpace(updatedOrder.DisplayCurrency),
-			PaymentProvider: updatedOrder.PaymentProvider,
-		})
-	}
-
-	return mapAdminOrderDetail(updatedOrder, items), nil
+	return detail, nil
 }
 
 func buildStatusCounts(counts map[string]int64) []OrderStatusCount {
@@ -311,21 +332,4 @@ func buildStatusCounts(counts map[string]int64) []OrderStatusCount {
 		})
 	}
 	return out
-}
-
-func allowedTransitionsFor(status string) []string {
-	out := make([]string, 0, 2)
-	for _, candidate := range allOrderStatuses {
-		if order.CanTransition(status, candidate) {
-			out = append(out, candidate)
-		}
-	}
-	return out
-}
-
-func mapAdminOrderDetail(ord sqlcgen.Order, items []sqlcgen.OrderItem) OrderDetail {
-	return OrderDetail{
-		Detail:             order.MapOrderDetail(ord, items),
-		AllowedTransitions: allowedTransitionsFor(ord.Status),
-	}
 }

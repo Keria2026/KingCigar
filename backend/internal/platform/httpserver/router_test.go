@@ -21,7 +21,7 @@ func TestHealthAndStoreConfigEndpoints(t *testing.T) {
 		CORSAllowedOrigins: []string{"http://localhost:3002"},
 		StoreService:       store.NewService(nil, "zh", "HKD"),
 		CatalogService:     catalog.NewService(nil, "zh", "HKD"),
-		OrderService:       order.NewService(nil, payment.NewStaticResolver(payment.NewHostedDemoProvider("test")), nil, "zh", "HKD", true, nil),
+		OrderService:       order.NewService(nil, payment.NewStaticResolver(payment.NewHostedDemoProvider("test")), nil, "zh", "HKD", true),
 		AdminService:       admin.NewService(nil, nil, "test"),
 		MediaService:       media.NewService(nil, nil),
 	})

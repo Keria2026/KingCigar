@@ -8,6 +8,7 @@ import Link from "next/link";
 import { type FormEvent, type ReactElement, useEffect, useState } from "react";
 import { getDictionary, type StoreLocale } from "../../i18n/config";
 import { getStoreApiClient } from "../../lib/api";
+import { forgetReceipt } from "../checkout/receipt";
 import { AccountAuthForm } from "./account-auth-form";
 import { clearCustomerSession, customerTokenKey } from "./session";
 
@@ -187,6 +188,15 @@ export function AccountPanel({
   const t = ACCOUNT_COPY[locale];
   const copy = getDictionary(locale);
   const [token, setToken] = useState<string | null>(null);
+  const [offset, setOffset] = useState(0);
+  const limit = 12;
+  const [withReturns, setWithReturns] = useState(false);
+  const paging = {
+    zh: ["上一页", "下一页", "全部订单", "累计消费（折合港币）"],
+    en: ["Previous", "Next", "All orders", "Total spent (HKD)"],
+    ja: ["前へ", "次へ", "全注文", "購入総額（香港ドル）"],
+    ko: ["이전", "다음", "전체 주문", "누적 구매액 (HKD)"],
+  }[locale];
   const [activeReturnOrder, setActiveReturnOrder] = useState<string | null>(null);
   const [returnType, setReturnType] = useState<"refund" | "exchange">("refund");
   const [returnReason, setReturnReason] = useState("");
@@ -196,19 +206,24 @@ export function AccountPanel({
 
   const signOut = () => {
     if (!clearCustomerSession(token)) return;
+    setOffset(0);
+    setWithReturns(false);
     setToken("");
     setActiveReturnOrder(null);
     setReturnReason("");
   };
 
   const orders = useQuery({
-    queryKey: ["customer-orders", token],
+    queryKey: ["customer-orders", token, offset, withReturns],
     enabled: Boolean(token),
     gcTime: 0,
     queryFn: async ({ signal }) => {
       const result = await client.GET("/v1/customer/orders", {
         signal,
-        params: { header: { Authorization: `Bearer ${token}` } },
+        params: {
+          header: { Authorization: `Bearer ${token}` },
+          query: { limit, offset, with_returns: withReturns },
+        },
       });
       if (result.response.status === 401) {
         signOut();
@@ -257,6 +272,12 @@ export function AccountPanel({
   });
 
   const history = orders.data;
+  const count = withReturns ? (history?.return_order_count ?? 0) : (history?.orders_count ?? 0);
+  const jumpTo = (next: number) => {
+    setOffset(next);
+    setActiveReturnOrder(null);
+    window.scrollTo({ top: 0 });
+  };
   if (token === "") {
     return (
       <AccountAuthForm
@@ -264,6 +285,7 @@ export function AccountPanel({
         locale={locale}
         register={register}
         onAuthenticated={(nextToken) => {
+          forgetReceipt();
           sessionStorage.setItem(customerTokenKey, nextToken);
           setToken(nextToken);
         }}
@@ -318,7 +340,7 @@ export function AccountPanel({
             {t.retry}
           </Button>
         </div>
-      ) : !history || history.orders.length === 0 ? (
+      ) : !history || history.orders_count === 0 ? (
         <EmptyState
           icon={<ShoppingBag className="h-5 w-5" aria-hidden="true" />}
           title={t.noOrdersTitle}
@@ -337,17 +359,51 @@ export function AccountPanel({
               <span>{t.orderHistory}</span>
             </h2>
             <span className="text-xs font-medium text-slate-600 tabular-nums">
-              {t.orderCount(history.orders.length)}
+              {t.orderCount(history.orders_count)}
             </span>
           </div>
 
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-stone-200 bg-[#faf8f4] p-3">
+            <Button
+              variant={withReturns ? "secondary" : "primary"}
+              aria-pressed={!withReturns}
+              onClick={() => {
+                setWithReturns(false);
+                jumpTo(0);
+              }}
+            >
+              {paging[2]}
+            </Button>
+            {(history.return_order_count > 0 || withReturns) && (
+              <Button
+                variant={withReturns ? "primary" : "secondary"}
+                aria-pressed={withReturns}
+                onClick={() => {
+                  setWithReturns(true);
+                  jumpTo(0);
+                }}
+              >
+                {t.returnRequests} · {history.return_order_count}
+              </Button>
+            )}
+            <span className="text-sm text-slate-600 sm:ml-auto">
+              {paging[3]}{" "}
+              <strong className="text-[#0f2140]">
+                {formatMinorAmount(history.lifetime_hkd_minor, "HKD", locale)}
+              </strong>
+            </span>
+          </div>
           {history.orders.map((order) => {
             const orderReturns = history.returns.filter(
               (ticket) => ticket.order_number === order.order_number,
             );
             const canReturn =
               ["paid", "processing", "shipped", "delivered"].includes(order.status) &&
-              orderReturns.every((ticket) => ticket.status === "rejected");
+              orderReturns.every(
+                (ticket) =>
+                  ticket.status === "rejected" ||
+                  (ticket.return_type === "exchange" && ticket.status === "completed"),
+              );
             const isFormOpen = activeReturnOrder === order.order_number;
 
             return (
@@ -358,7 +414,8 @@ export function AccountPanel({
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-2.5">
                     <Link
-                      href={`/${locale}/orders/track?order=${encodeURIComponent(order.order_number)}&email=${encodeURIComponent(order.customer_email)}`}
+                      href={`/${locale}/orders/track?order=${encodeURIComponent(order.order_number)}`}
+                      prefetch={false}
                       className="inline-flex items-center gap-1 font-mono text-base font-bold text-[#0f2140] hover:text-[#1e3872] hover:underline"
                     >
                       <span>{order.order_number}</span>
@@ -393,6 +450,12 @@ export function AccountPanel({
                         </span>
                         <span className="rounded-full border border-[#d9d2c5] bg-white px-2.5 py-0.5 font-semibold text-[#0f2140]">
                           {returnStatusLabel(ticket.status, locale)}
+                          {ticket.replacement_tracking && (
+                            <>
+                              {" "}
+                              · {ticket.replacement_carrier} · {ticket.replacement_tracking}
+                            </>
+                          )}
                         </span>
                       </div>
                     ))}
@@ -470,6 +533,30 @@ export function AccountPanel({
               </article>
             );
           })}
+          {(count > limit || offset > 0) && (
+            <nav
+              className="flex items-center justify-between gap-2 pt-3"
+              aria-label={t.orderHistory}
+            >
+              <Button
+                variant="secondary"
+                disabled={offset === 0}
+                onClick={() => jumpTo(Math.max(offset - limit, 0))}
+              >
+                {paging[0]}
+              </Button>
+              <span className="tabular-nums text-sm">
+                {Math.floor(offset / limit) + 1} / {Math.ceil(count / limit)}
+              </span>
+              <Button
+                variant="secondary"
+                disabled={offset + limit >= count}
+                onClick={() => jumpTo(offset + limit)}
+              >
+                {paging[1]}
+              </Button>
+            </nav>
+          )}
         </div>
       )}
     </section>

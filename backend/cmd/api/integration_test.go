@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -70,11 +71,25 @@ func mailbox(t *testing.T) (int, <-chan string) {
 const password = "Commerce-test-password-2026"
 const webhookKey = "test-webhook-key"
 
-type session struct{ base, token string }
+type session struct{ base, token, purchase string }
 type object = map[string]any
 
 func (s session) call(t *testing.T, method, path string, body object, want ...int) object {
 	t.Helper()
+	if method == "POST" && path == "orders" && body["quote_version"] == nil {
+		body = maps.Clone(body)
+		if (len(want) > 0 && want[0] == 409) || body["currency"] == "ZZZ" {
+			body["quote_version"] = strings.Repeat("0", 64)
+		} else {
+			p := object{"items": body["items"], "discount_code": ""}
+			for _, k := range []string{"locale", "currency", "discount_code"} {
+				if v, ok := body[k]; ok {
+					p[k] = v
+				}
+			}
+			body["quote_version"] = s.call(t, "POST", "cart/quote", p)["quote_version"]
+		}
+	}
 	raw, err := json.Marshal(body)
 	if err != nil {
 		t.Fatal(err)
@@ -93,7 +108,11 @@ func (s session) call(t *testing.T, method, path string, body object, want ...in
 		req.Header.Set("Authorization", "Bearer "+s.token)
 	}
 	if method == "POST" && path == "orders" {
-		req.Header.Set("Idempotency-Key", uuid.NewString())
+		key := s.purchase
+		if key == "" {
+			key = uuid.NewString()
+		}
+		req.Header.Set("Idempotency-Key", key)
 	}
 	if strings.HasPrefix(path, "payments/webhooks/") {
 		req.Header.Set("X-Webhook-Signature", payment.NewHostedDemoProvider(webhookKey).SignPayload(raw))
@@ -218,6 +237,48 @@ func TestCommerceAPI(t *testing.T) {
 		public.call(t, "POST", "orders", body)
 		public.call(t, "POST", "orders", body, 422)
 	})
+	t.Run("pricing changes and recovered receipts", func(t *testing.T) {
+		shop := public
+		shop.purchase = uuid.NewString()
+		body := checkoutBody(t, shop)
+		sku := body["items"].([]object)[0]["sku_id"]
+		quote := object{"items": body["items"], "discount_code": "", "currency": "HKD", "locale": "zh"}
+		body["quote_version"] = shop.call(t, "POST", "cart/quote", quote)["quote_version"]
+		var before, after int
+		if err := pool.QueryRow(t.Context(), "UPDATE product_skus SET base_price_hkd_minor=base_price_hkd_minor+20000, compare_at_hkd_minor=compare_at_hkd_minor+20000 WHERE id=$1 RETURNING available_stock", sku).Scan(&before); err != nil {
+			t.Fatal(err)
+		}
+		secret := uuid.NewString()
+		body["receipt_key"] = secret
+		shop.call(t, "POST", "orders", body, 412)
+		shop.call(t, "POST", "orders/lookup", object{"receipt_key": secret}, 404)
+		fresh := shop.call(t, "POST", "cart/quote", quote)
+		body["quote_version"] = fresh["quote_version"]
+		created := shop.call(t, "POST", "orders", body)
+		second := uuid.NewString()
+		body["receipt_key"] = second
+		retry := shop.call(t, "POST", "orders", body)
+		if retry["order_number"] != created["order_number"] || retry["total_minor"] != fresh["total_minor"] {
+			t.Fatal("retry created another order or returned wrong total")
+		}
+		for _, key := range []string{secret, second} {
+			found := shop.call(t, "POST", "orders/lookup", object{"receipt_key": key})
+			if found["order_number"] != created["order_number"] {
+				t.Fatal("missing receipt")
+			}
+		}
+		shop.call(t, "POST", "orders/lookup", object{"order_number": created["order_number"]}, 404)
+		shop.call(t, "POST", "orders/lookup", object{"order_number": "KC-invalid", "receipt_key": second}, 404)
+		shop.call(t, "POST", "orders/lookup", object{"order_number": created["order_number"], "email": body["customer_email"]})
+		if _, err := pool.Exec(t.Context(), "UPDATE checkout_receipts SET expires_at=now() WHERE order_id=(SELECT id FROM orders WHERE order_number=$1)", created["order_number"]); err != nil {
+			t.Fatal(err)
+		}
+		shop.call(t, "POST", "orders/lookup", object{"receipt_key": secret}, 404)
+		if err := pool.QueryRow(t.Context(), "UPDATE product_skus SET base_price_hkd_minor=base_price_hkd_minor-20000, compare_at_hkd_minor=compare_at_hkd_minor-20000 WHERE id=$1 RETURNING available_stock", sku).Scan(&after); err != nil || after != before-1 {
+			t.Fatalf("stock %d -> %d: %v", before, after, err)
+		}
+	})
+	t.Run("late receipts", func(t *testing.T) { exerciseLatePayments(t, pool, public, admin) })
 	t.Run("no configured checkout", func(t *testing.T) {
 		if _, err := pool.Exec(t.Context(), "UPDATE payment_providers SET is_active=false"); err != nil {
 			t.Fatal(err)

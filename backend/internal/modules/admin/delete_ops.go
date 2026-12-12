@@ -167,6 +167,13 @@ func (s *Service) DeleteCancelledOrder(ctx context.Context, orderNumber string) 
 		return fmt.Errorf("%w: 仅允许删除已取消的未付作废订单；待付款请先取消释放库存，已付款/履约中/已退款订单受财务合规保护不可删除", ErrConflict)
 	}
 
+	rules, err := qtx.GetFulfillmentRules(ctx, curr.ID)
+	if err != nil {
+		return fmt.Errorf("check payment review: %w", err)
+	}
+	if rules.PaymentReported {
+		return fmt.Errorf("%w: payment pending review", ErrConflict)
+	}
 	deps, err := qtx.CountOrderDeleteDependencies(ctx, curr.ID)
 	if err != nil {
 		return fmt.Errorf("count order %s dependencies: %w", curr.OrderNumber, err)

@@ -272,10 +272,7 @@ func recordAudit(
 		return fmt.Errorf("marshal audit metadata: %w", err)
 	}
 
-	actor := "admin"
-	if claims, ok := auth.ClaimsFromContext(ctx); ok && strings.TrimSpace(claims.Email) != "" {
-		actor = claims.Email
-	}
+	actor := operatorEmail(ctx)
 
 	if err := qtx.InsertAuditLog(ctx, sqlcgen.InsertAuditLogParams{
 		Actor:      actor,
@@ -304,6 +301,13 @@ func marshalStringMap(in map[string]string) ([]byte, error) {
 		return nil, err
 	}
 	return data, nil
+}
+
+func operatorEmail(ctx context.Context) string {
+	if claims, ok := auth.ClaimsFromContext(ctx); ok && strings.TrimSpace(claims.Email) != "" {
+		return claims.Email
+	}
+	return "admin"
 }
 
 func isUniqueViolation(err error) bool {

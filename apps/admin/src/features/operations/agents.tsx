@@ -1,6 +1,6 @@
 import { GlassSlideToConfirm, toast } from "@repo/liquid-glass";
 import { Button, formatMinorAmount } from "@repo/ui";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { BarChart3, Trash2, UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ActionDialog } from "../../components/ui/admin-dialog";
@@ -18,7 +18,9 @@ import {
 import { useAdminLang, useAdminSearchTarget, useAdminSession } from "../layout/admin-shell";
 import { ActionForm, formText, requireSuccess, SelectField, TextField } from "./action-form";
 import { AgentReportDialog } from "./agent-report-dialog";
+import { CommissionReviews } from "./commission-reviews";
 import { CommissionSettlementDialog } from "./commission-settlement-dialog";
+import { PageControls } from "./page-controls";
 import { QueryResult } from "./query-result";
 import { WorkspaceTable } from "./table";
 
@@ -57,12 +59,17 @@ export function AgentsPage() {
       return result.data?.agents ?? [];
     },
   });
+  const [ledgerOffset, setLedgerOffset] = useState(0);
+  const limit = 50;
   const ledger = useQuery({
-    queryKey: ["operations", "commissions"],
+    queryKey: ["operations", "commissions", ledgerOffset],
+    placeholderData: keepPreviousData,
     queryFn: async () => {
-      const result = await adminApiClient.GET("/v1/admin/commissions");
+      const result = await adminApiClient.GET("/v1/admin/commissions", {
+        params: { query: { offset: ledgerOffset, limit } },
+      });
       requireSuccess(result);
-      return result.data?.commissions ?? [];
+      return result.data;
     },
   });
 
@@ -362,12 +369,21 @@ export function AgentsPage() {
         )}
       </QueryResult>
 
+      <CommissionReviews writable={canSettleCommissions} />
       <div className="space-y-3">
         <h2 className="text-lg font-semibold text-[#0f2140]">
           {zh ? "佣金结算流水" : "Commission Ledger"}
         </h2>
+        <PageControls
+          label={zh ? "佣金分页" : "Commission pages"}
+          total={ledger.data?.matched_count ?? 0}
+          offset={ledgerOffset}
+          onChange={setLedgerOffset}
+          limit={limit}
+          busy={ledger.isPlaceholderData}
+        />
         <QueryResult query={ledger} skeletonRows={4} skeletonColumns={6}>
-          {(rows) => (
+          {({ commissions: rows }) => (
             <WorkspaceTable
               rows={rows}
               rowKey={(r) => r.id}
@@ -404,7 +420,8 @@ export function AgentsPage() {
                       {formatMinorAmount(r.commission_hkd_minor, "HKD", lang)}
                       {r.paid_hkd_minor > 0 && (
                         <small className="block text-slate-600">
-                          {zh ? "已付" : "Paid"} {formatMinorAmount(r.paid_hkd_minor, "HKD", lang)}
+                          {zh ? "已结清（含抵扣）" : "Cleared incl. offsets"}{" "}
+                          {formatMinorAmount(r.paid_hkd_minor, "HKD", lang)}
                         </small>
                       )}
                     </span>
@@ -416,8 +433,8 @@ export function AgentsPage() {
                     <Badge className="border-[#e2ddd2] bg-[#faf8f4] text-[#0f2140]">
                       {r.status === "available" && r.paid_hkd_minor > 0
                         ? zh
-                          ? "部分已付"
-                          : "Partially paid"
+                          ? "部分结清"
+                          : "Partially cleared"
                         : statusLabel(r.status, lang)}
                     </Badge>
                   ),

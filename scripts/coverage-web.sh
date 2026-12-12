@@ -47,6 +47,10 @@ ready() {
   cat "$tmp/$3.log"; return 1
 }
 ready "$!" "$INTERNAL_API_BASE_URL/v1/products?locale=zh" api
+E2E_FIXTURE_DATABASE=$(stack ps -q postgres)
+export E2E_FIXTURE_DATABASE
+# Keep the secondary storefront's exact origin available to the local hit collector.
+export E2E_OUTAGE_PORT=13003
 node scripts/web-coverage.mjs prepare
 if [[ -n ${E2E_DAILY_USERS:-} ]]; then
   (cd "$work" && bun run --filter @repo/storefront build)

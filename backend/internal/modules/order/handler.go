@@ -99,6 +99,9 @@ func (h *Handler) Register(api huma.API) {
 	}, h.quoteCart)
 
 	huma.Register(api, huma.Operation{
+		OperationID: "lookup-order", Method: http.MethodPost, Path: "/v1/orders/lookup", Summary: "Recover an order without putting contact information in a URL", Tags: []string{"Orders"},
+	}, h.lookup)
+	huma.Register(api, huma.Operation{
 		OperationID:   "create-order",
 		Method:        http.MethodPost,
 		Path:          "/v1/orders",
@@ -163,6 +166,8 @@ func (h *Handler) createOrder(ctx context.Context, in *CreateOrderHTTPInput) (*R
 		switch {
 		case errors.Is(err, payment.ErrProviderNotFound), errors.Is(err, ErrUnsupportedProvider):
 			return nil, huma.Error503ServiceUnavailable("no active payment channel is available")
+		case errors.Is(err, ErrQuoteChanged):
+			return nil, huma.Error412PreconditionFailed("checkout quote changed")
 		case errors.Is(err, ErrIdempotencyRequired):
 			return nil, huma.Error400BadRequest("Idempotency-Key header is required")
 		case errors.Is(err, ErrInvalidInput):

@@ -20,17 +20,21 @@ type OperatingReportInput struct {
 
 // OperatingTotals summarizes settled orders and customer acquisition. All amounts are HKD cents.
 type OperatingTotals struct {
-	Sales        int64 `json:"sales"`
-	Profit       int64 `json:"profit"`
-	PlacedOrders int64 `json:"placed_orders"`
-	Orders       int64 `json:"orders"`
-	Buyers       int64 `json:"buyers"`
-	RepeatBuyers int64 `json:"repeat_buyers"`
-	NewCustomers int64 `json:"new_customers"`
-	AgentOrders  int64 `json:"agent_orders"`
-	ActiveAgents int64 `json:"active_agents"`
-	AgentSales   int64 `json:"agent_sales"`
-	Commission   int64 `json:"commission"`
+	Sales          int64 `json:"sales"`
+	Profit         int64 `json:"profit"`
+	PlacedOrders   int64 `json:"placed_orders"`
+	Orders         int64 `json:"orders"`
+	Buyers         int64 `json:"buyers"`
+	RepeatBuyers   int64 `json:"repeat_buyers"`
+	NewCustomers   int64 `json:"new_customers"`
+	AgentOrders    int64 `json:"agent_orders"`
+	ActiveAgents   int64 `json:"active_agents"`
+	AgentSales     int64 `json:"agent_sales"`
+	Commission     int64 `json:"commission"`
+	RefundOpened   int64 `json:"refund_opened"`
+	RefundAbsorbed int64 `json:"refund_absorbed"`
+	RefundOffset   int64 `json:"refund_offset"`
+	RefundPending  int64 `json:"refund_pending"`
 }
 
 // OperatingPoint represents one observed hourly or daily interval.
@@ -161,6 +165,9 @@ func (s *Service) readOperatingReport(ctx context.Context, w reportWindow, local
 	}
 	report.Current = OperatingTotals(current)
 	report.Prior = OperatingTotals(prior)
+	// Only expenses explicitly borne by the platform reduce profit, on their approval date.
+	report.Current.Profit -= report.Current.RefundAbsorbed
+	report.Prior.Profit -= report.Prior.RefundAbsorbed
 	report.Trend, err = operatingTrend(ctx, q, w.start, w.end, w.step)
 	if err != nil {
 		return OperatingReport{}, err

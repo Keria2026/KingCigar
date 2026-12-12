@@ -7,6 +7,7 @@ import Link from "next/link";
 import type { ReactElement } from "react";
 import { MediaImage } from "@/components/media-image";
 import { getDictionary } from "../../i18n/config";
+import { unavailableCopy } from "../../i18n/unavailable";
 import { fetchProductDetail, type ProductCardDTO } from "../../lib/api";
 import { formatTenths, resolveMediaUrl } from "../../lib/media";
 import { useCart } from "../cart/cart-context";
@@ -26,6 +27,7 @@ export function QuickViewModal({
 
   const detailQuery = useQuery({
     enabled: open,
+    retry: 1,
     queryKey: ["quick-view", product.slug, locale, currency],
     queryFn: () => fetchProductDetail(product.slug, locale, currency),
   });
@@ -120,7 +122,23 @@ export function QuickViewModal({
               ) : null}
             </div>
 
-            {detailQuery.isPending ? (
+            {detailQuery.isError ? (
+              <div className="mt-4 text-sm" role="alert">
+                <p>{unavailableCopy[locale].message}</p>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="mt-2"
+                  onClick={() => void detailQuery.refetch()}
+                >
+                  {unavailableCopy[locale].retry}
+                </Button>
+              </div>
+            ) : detailQuery.data === null ? (
+              <p className="mt-4 text-sm" role="status">
+                {unavailableCopy[locale].removed}
+              </p>
+            ) : detailQuery.isPending ? (
               <div className="mt-4 space-y-2">
                 <Skeleton className="h-3.5 w-24" />
                 <div className="flex gap-2">
@@ -140,6 +158,8 @@ export function QuickViewModal({
           <div className="sku-sheet-actions mt-6 flex flex-col gap-2">
             <Button
               disabled={
+                !activeSku ||
+                detailQuery.isError ||
                 remainingQuantity(
                   activeSku?.id ?? product.sku_id,
                   1,

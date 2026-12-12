@@ -134,6 +134,10 @@ func (w *CancelExpiredOrderWorker) cancel(ctx context.Context, orderNumber strin
 		return false, 0, err
 	}
 
+	if err := qtx.RecordReservationExpiry(ctx, ord.ID); err != nil {
+		return false, 0, fmt.Errorf("record automatic release: %w", err)
+	}
+
 	if err := qtx.UpdateOrderStatus(ctx, sqlcgen.UpdateOrderStatusParams{
 		Status: StatusCancelled,
 		ID:     ord.ID,

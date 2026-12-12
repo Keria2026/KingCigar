@@ -107,6 +107,9 @@ services:
     environment:
       ADMIN_ORIGIN: ${ADMIN_ORIGIN:?required}
       INTERNAL_API_BASE_URL: http://api:8082
+      SITEMAP_CACHE_DIR: /app/apps/storefront/.next/cache/sitemaps
+    volumes:
+      - sitemap_cache:/app/apps/storefront/.next/cache/sitemaps
     restart: unless-stopped
     healthcheck:
       test:
@@ -159,3 +162,4 @@ volumes:
   redis:
   caddy_data:
   caddy_config:
+  sitemap_cache:

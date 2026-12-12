@@ -15,27 +15,31 @@ import (
 
 // ReturnItem represents an order RMA refund or exchange ticket.
 type ReturnItem struct {
-	ID             int64     `json:"id"`
-	ReturnNumber   string    `json:"return_number"`
-	OrderID        int64     `json:"order_id"`
-	OrderNumber    string    `json:"order_number"`
-	CustomerEmail  string    `json:"customer_email"`
-	ReturnType     string    `json:"return_type"`
-	Reason         string    `json:"reason"`
-	Status         string    `json:"status"`
-	RefundMinor    int64     `json:"refund_minor"`
-	RefundHKDMinor int64     `json:"refund_hkd_minor" doc:"Refund amount in HKD cents"`
-	Currency       string    `json:"currency"`
-	RestockItems   bool      `json:"restock_items"`
-	AdminNote      string    `json:"admin_note"`
-	CreatedAt      time.Time `json:"created_at"`
+	ReplacementCarrier  string    `json:"replacement_carrier"`
+	ReplacementTracking string    `json:"replacement_tracking"`
+	ID                  int64     `json:"id"`
+	ReturnNumber        string    `json:"return_number"`
+	OrderID             int64     `json:"order_id"`
+	OrderNumber         string    `json:"order_number"`
+	CustomerEmail       string    `json:"customer_email"`
+	ReturnType          string    `json:"return_type"`
+	Reason              string    `json:"reason"`
+	Status              string    `json:"status"`
+	RefundMinor         int64     `json:"refund_minor"`
+	RefundHKDMinor      int64     `json:"refund_hkd_minor" doc:"Refund amount in HKD cents"`
+	Currency            string    `json:"currency"`
+	RestockItems        bool      `json:"restock_items"`
+	AdminNote           string    `json:"admin_note"`
+	CreatedAt           time.Time `json:"created_at"`
 }
 
 // UpdateReturnInput approves, completes, or rejects an RMA ticket.
 type UpdateReturnInput struct {
-	Status       string `json:"status" enum:"requested,approved,completed,rejected"`
-	RestockItems bool   `json:"restock_items"`
-	AdminNote    string `json:"admin_note" maxLength:"300"`
+	ReplacementCarrier  string `json:"replacement_carrier,omitempty" maxLength:"80"`
+	ReplacementTracking string `json:"replacement_tracking,omitempty" maxLength:"120"`
+	Status              string `json:"status" enum:"requested,approved,completed,rejected"`
+	RestockItems        bool   `json:"restock_items"`
+	AdminNote           string `json:"admin_note" maxLength:"300"`
 }
 
 // CustomerSummary lists CRM members/buyers, lifetime spend, and bound agent info.
@@ -72,6 +76,7 @@ type CustomerOrderMini struct {
 	TotalMinor      int64     `json:"total_minor"`
 	TrackingNumber  string    `json:"tracking_number"`
 	ReferralCode    string    `json:"referral_code"`
+	AcquisitionCode string    `json:"acquisition_code"`
 	DiscountCode    string    `json:"discount_code"`
 	CreatedAt       time.Time `json:"created_at"`
 }
@@ -86,7 +91,7 @@ type CustomerDetail struct {
 type UpdateCustomerCRMInput struct {
 	Tags            []string `json:"tags" nullable:"false"`
 	Notes           string   `json:"notes" maxLength:"1000"`
-	AssignedAgentID *int64   `json:"assigned_agent_id,omitempty"`
+	AssignedAgentID *int64   `json:"assigned_agent_id,omitempty" minimum:"0" doc:"Omit to preserve assignment. Zero explicitly unassigns."`
 	IsActive        bool     `json:"is_active"`
 }
 
@@ -138,27 +143,35 @@ type UpdateChannelInput struct {
 }
 
 // ListReturns lists all customer and operator RMA return tickets.
-func (s *Service) ListReturns(ctx context.Context) ([]ReturnItem, error) {
+func (s *Service) ListReturns(ctx context.Context, in ReturnListInput) ([]ReturnItem, int64, int64, error) {
 	if s.pool == nil {
-		return make([]ReturnItem, 0), nil
+		return []ReturnItem{}, 0, 0, nil
 	}
 	queries := sqlcgen.New(s.pool)
-	rows, err := queries.ListAdminOrderReturns(ctx)
+	pending, err := queries.CountPendingReturns(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("list admin returns: %w", err)
+		return nil, 0, 0, fmt.Errorf("pending returns: %w", err)
+	}
+	rows, err := queries.ListAdminOrderReturns(ctx, sqlcgen.ListAdminOrderReturnsParams{Status: in.Status, Query: strings.TrimSpace(in.Query), RowOffset: in.Offset, RowLimit: in.Limit})
+	if err != nil {
+		return nil, 0, 0, fmt.Errorf("list admin returns: %w", err)
+	}
+	var matched int64
+	if len(rows) > 0 {
+		matched = rows[0].MatchedCount
 	}
 	out := make([]ReturnItem, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, ReturnItem{
-			ID:             r.ID,
-			ReturnNumber:   r.ReturnNumber,
-			OrderID:        r.OrderID,
-			OrderNumber:    r.OrderNumber,
-			CustomerEmail:  r.CustomerEmail,
-			ReturnType:     r.ReturnType,
-			Reason:         r.Reason,
-			Status:         r.Status,
-			RefundMinor:    r.RefundMinor,
+			ID:            r.ID,
+			ReturnNumber:  r.ReturnNumber,
+			OrderID:       r.OrderID,
+			OrderNumber:   r.OrderNumber,
+			CustomerEmail: r.CustomerEmail,
+			ReturnType:    r.ReturnType,
+			Reason:        r.Reason,
+			Status:        r.Status,
+			RefundMinor:   r.RefundMinor, ReplacementCarrier: r.ReplacementCarrier, ReplacementTracking: r.ReplacementTracking,
 			RefundHKDMinor: r.RefundHkdMinor,
 			Currency:       strings.TrimSpace(r.Currency),
 			RestockItems:   r.RestockItems,
@@ -166,7 +179,7 @@ func (s *Service) ListReturns(ctx context.Context) ([]ReturnItem, error) {
 			CreatedAt:      r.CreatedAt.UTC(),
 		})
 	}
-	return out, nil
+	return out, matched, pending, nil
 }
 
 // UpdateReturn processes an RMA ticket, optionally restocking items and transitioning paid/processing orders to refunded.
@@ -183,6 +196,18 @@ func (s *Service) UpdateReturn(ctx context.Context, returnID int64, in UpdateRet
 	}()
 
 	qtx := sqlcgen.New(tx)
+	// All request, approval, refund and shipment decisions take the order lock first.
+	number, err := qtx.ReturnOrderNumber(ctx, returnID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ReturnItem{}, ErrNotFound
+	}
+	if err != nil {
+		return ReturnItem{}, fmt.Errorf("find return order: %w", err)
+	}
+	ord, err := qtx.GetOrderByNumberForUpdate(ctx, number)
+	if err != nil {
+		return ReturnItem{}, fmt.Errorf("lock return order: %w", err)
+	}
 	curr, err := qtx.GetAdminOrderReturnForUpdate(ctx, returnID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -197,34 +222,52 @@ func (s *Service) UpdateReturn(ctx context.Context, returnID int64, in UpdateRet
 	if in.Status == "completed" && curr.Status != "approved" {
 		return ReturnItem{}, fmt.Errorf("%w: approve the return before completion", ErrConflict)
 	}
-	if in.Status == "completed" {
-		ord, err := qtx.GetOrderByNumberForUpdate(ctx, curr.OrderNumber)
-		if err != nil {
-			return ReturnItem{}, fmt.Errorf("lock return order: %w", err)
+
+	if curr.Status == "approved" && in.Status == "requested" {
+		return ReturnItem{}, fmt.Errorf("%w: already approved", ErrConflict)
+	}
+	if ord.Status == order.StatusRefunded && (curr.ReturnType != "refund" || in.Status == "rejected") {
+		return ReturnItem{}, fmt.Errorf("%w: refunded order must be reconciled as a refund", ErrConflict)
+	}
+	if ord.Status != order.StatusRefunded && in.Status != "rejected" && !order.CanTransition(ord.Status, order.StatusRefunded) {
+		return ReturnItem{}, ErrConflict
+	}
+	var carrier, tracking string
+	if in.Status == "completed" && curr.ReturnType == "exchange" {
+		carrier, tracking = strings.TrimSpace(in.ReplacementCarrier), strings.TrimSpace(in.ReplacementTracking)
+		if carrier == "" || tracking == "" {
+			return ReturnItem{}, fmt.Errorf("%w: 请填写补发承运商与补发运单号", ErrInvalidInput)
 		}
-		if err := order.ValidateTransition(ord.Status, order.StatusRefunded); err != nil {
-			return ReturnItem{}, fmt.Errorf("%w: %w", ErrConflict, err)
+		if ord.Status != order.StatusShipped && ord.Status != order.StatusDelivered {
+			return ReturnItem{}, fmt.Errorf("%w: 原订单发货后才可登记换货补发", ErrConflict)
 		}
 	}
-
 	updated, err := qtx.UpdateAdminOrderReturn(ctx, sqlcgen.UpdateAdminOrderReturnParams{
+		ReplacementCarrier: carrier, ReplacementTracking: tracking,
 		Status:       in.Status,
 		AdminNote:    strings.TrimSpace(in.AdminNote),
 		RestockItems: in.RestockItems,
 		ID:           curr.ID,
 	})
+	if isUniqueViolation(err) {
+		return ReturnItem{}, fmt.Errorf("%w: 补发运单号已使用", ErrConflict)
+	}
 	if err != nil {
 		return ReturnItem{}, fmt.Errorf("update return %d: %w", curr.ID, err)
 	}
 
 	if in.Status == "completed" {
 		if in.RestockItems {
-			if err := order.RestockReturn(ctx, qtx, curr.OrderID, curr.ReturnNumber); err != nil {
+			if err := order.RestockReturn(ctx, qtx, curr.OrderID, curr.ReturnNumber, operatorEmail(ctx)); err != nil {
 				return ReturnItem{}, err
 			}
 		}
 
-		if curr.ReturnType == "refund" {
+		if curr.ReturnType == "exchange" {
+			if err := reserveShipment(ctx, qtx, curr.OrderID, curr.ReturnNumber, true); err != nil {
+				return ReturnItem{}, err
+			}
+		} else if ord.Status != order.StatusRefunded {
 			if err := qtx.UpdateOrderStatus(ctx, sqlcgen.UpdateOrderStatusParams{
 				Status: order.StatusRefunded,
 				ID:     curr.OrderID,
@@ -240,7 +283,7 @@ func (s *Service) UpdateReturn(ctx context.Context, returnID int64, in UpdateRet
 		}
 	}
 
-	if err := recordAudit(ctx, qtx, "return.updated", "order_return", curr.ReturnNumber, fmt.Sprintf("RMA %s -> %s", curr.ReturnNumber, in.Status), map[string]string{"order_number": curr.OrderNumber}); err != nil {
+	if err := recordAudit(ctx, qtx, "return.updated", "order_return", curr.ReturnNumber, fmt.Sprintf("RMA %s -> %s", curr.ReturnNumber, in.Status), map[string]string{"order_number": curr.OrderNumber, "replacement_carrier": carrier, "replacement_tracking": tracking, "restock": fmt.Sprint(in.RestockItems)}); err != nil {
 		return ReturnItem{}, fmt.Errorf("record return audit: %w", err)
 	}
 
@@ -249,15 +292,15 @@ func (s *Service) UpdateReturn(ctx context.Context, returnID int64, in UpdateRet
 	}
 
 	return ReturnItem{
-		ID:             updated.ID,
-		ReturnNumber:   updated.ReturnNumber,
-		OrderID:        updated.OrderID,
-		OrderNumber:    updated.OrderNumber,
-		CustomerEmail:  updated.CustomerEmail,
-		ReturnType:     updated.ReturnType,
-		Reason:         updated.Reason,
-		Status:         updated.Status,
-		RefundMinor:    updated.RefundMinor,
+		ID:            updated.ID,
+		ReturnNumber:  updated.ReturnNumber,
+		OrderID:       updated.OrderID,
+		OrderNumber:   updated.OrderNumber,
+		CustomerEmail: updated.CustomerEmail,
+		ReturnType:    updated.ReturnType,
+		Reason:        updated.Reason,
+		Status:        updated.Status,
+		RefundMinor:   updated.RefundMinor, ReplacementCarrier: updated.ReplacementCarrier, ReplacementTracking: updated.ReplacementTracking,
 		RefundHKDMinor: updated.RefundHkdMinor,
 		Currency:       strings.TrimSpace(updated.Currency),
 		RestockItems:   updated.RestockItems,
@@ -312,7 +355,7 @@ func (s *Service) ListCustomers(ctx context.Context, query string) ([]CustomerSu
 }
 
 // GetCustomerDetail loads customer CRM fields plus complete order history.
-func (s *Service) GetCustomerDetail(ctx context.Context, customerID int64) (CustomerDetail, error) {
+func (s *Service) GetCustomerDetail(ctx context.Context, customerID int64, limit, offset int32) (CustomerDetail, error) {
 	if s.pool == nil {
 		return CustomerDetail{}, ErrNotFound
 	}
@@ -324,7 +367,12 @@ func (s *Service) GetCustomerDetail(ctx context.Context, customerID int64) (Cust
 		}
 		return CustomerDetail{}, fmt.Errorf("get customer %d: %w", customerID, err)
 	}
+	stats, err := queries.GetCustomerSalesSummary(ctx, row.ID)
+	if err != nil {
+		return CustomerDetail{}, fmt.Errorf("get customer stats: %w", err)
+	}
 	ordRows, err := queries.ListAdminCustomerOrders(ctx, sqlcgen.ListAdminCustomerOrdersParams{
+		RowLimit: limit, RowOffset: offset,
 		CustomerID: &row.ID,
 		Email:      row.Email,
 	})
@@ -353,6 +401,7 @@ func (s *Service) GetCustomerDetail(ctx context.Context, customerID int64) (Cust
 			TotalMinor:      o.TotalMinor,
 			TrackingNumber:  o.TrackingNumber,
 			ReferralCode:    o.ReferralCode,
+			AcquisitionCode: o.AcquisitionCode,
 			DiscountCode:    o.DiscountCode,
 			CreatedAt:       o.CreatedAt.UTC(),
 		})
@@ -375,8 +424,8 @@ func (s *Service) GetCustomerDetail(ctx context.Context, customerID int64) (Cust
 			ReferredByCode:    row.ReferredByCode,
 			MarketingOptIn:    row.MarketingOptIn,
 			IsActive:          row.IsActive,
-			OrdersCount:       int64(len(orders)),
-			CreatedAt:         row.CreatedAt.UTC(),
+			OrdersCount:       stats.OrdersCount, LifetimeHKDMinor: stats.LifetimeHkdMinor, LifetimeCHFCents: stats.LifetimeChfCents,
+			CreatedAt: row.CreatedAt.UTC(),
 		},
 		Orders: orders,
 	}, nil
@@ -387,7 +436,12 @@ func (s *Service) UpdateCustomerCRM(ctx context.Context, customerID int64, in Up
 	if s.pool == nil {
 		return CustomerDetail{}, ErrNotFound
 	}
-	queries := sqlcgen.New(s.pool)
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return CustomerDetail{}, fmt.Errorf("begin customer update: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	queries := sqlcgen.New(tx)
 	tags := in.Tags
 	if tags == nil {
 		tags = make([]string, 0)
@@ -395,12 +449,20 @@ func (s *Service) UpdateCustomerCRM(ctx context.Context, customerID int64, in Up
 	var agID *int64
 	if in.AssignedAgentID != nil && *in.AssignedAgentID > 0 {
 		val := *in.AssignedAgentID
+		assigned, err := queries.GetAgentByID(ctx, val)
+		if errors.Is(err, pgx.ErrNoRows) || err == nil && assigned.Status != "active" {
+			return CustomerDetail{}, fmt.Errorf("%w: 请指定有效代理", ErrInvalidInput)
+		}
+		if err != nil {
+			return CustomerDetail{}, err
+		}
 		agID = &val
 	}
 	if _, err := queries.UpdateAdminCustomerCRM(ctx, sqlcgen.UpdateAdminCustomerCRMParams{
 		Tags:            tags,
 		Notes:           strings.TrimSpace(in.Notes),
 		AssignedAgentID: agID,
+		SetAssignment:   in.AssignedAgentID != nil,
 		IsActive:        in.IsActive,
 		ID:              customerID,
 	}); err != nil {
@@ -409,15 +471,17 @@ func (s *Service) UpdateCustomerCRM(ctx context.Context, customerID int64, in Up
 		}
 		return CustomerDetail{}, fmt.Errorf("update customer crm %d: %w", customerID, err)
 	}
-	_ = queries.InsertAuditLog(ctx, sqlcgen.InsertAuditLogParams{
-		Actor:      "super_admin",
-		Action:     "customer.updated",
-		EntityType: "customer",
-		EntityID:   fmt.Sprintf("%d", customerID),
-		Summary:    "Updated customer CRM notes and agent assignment",
-		Metadata:   []byte("{}"),
-	})
-	return s.GetCustomerDetail(ctx, customerID)
+	meta := map[string]string{"is_active": fmt.Sprint(in.IsActive)}
+	if in.AssignedAgentID != nil {
+		meta["assigned_agent_id"] = fmt.Sprint(*in.AssignedAgentID)
+	}
+	if err := recordAudit(ctx, queries, "customer.updated", "customer", fmt.Sprint(customerID), "Updated customer CRM notes and agent assignment", meta); err != nil {
+		return CustomerDetail{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return CustomerDetail{}, fmt.Errorf("commit customer update: %w", err)
+	}
+	return s.GetCustomerDetail(ctx, customerID, 50, 0)
 }
 
 // ListDiscounts lists configured storefront promo codes.

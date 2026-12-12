@@ -1,8 +1,8 @@
 import { formatMinorAmount, VernierGauge } from "@repo/ui";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
-import { type ReactElement, useEffect } from "react";
+import type { ReactElement } from "react";
 import { Badge } from "../../components/ui/badge";
 import { PageGuideButton } from "../../components/ui/page-guide";
 import { adminApiClient } from "../../lib/api";
@@ -11,14 +11,12 @@ import { ADMIN_LABELS } from "../../lib/i18n";
 import { useAdminLang } from "../layout/admin-shell";
 import { QueryResult } from "../operations/query-result";
 import { WorkspaceTable } from "../operations/table";
-import { readOrderStream } from "./order-stream";
 
 /** Shows operating metrics, low stock, and recent orders. */
 export function OverviewPage(): ReactElement {
   const { lang } = useAdminLang();
   const copy = ADMIN_LABELS[lang].overview;
   const zh = lang === "zh";
-  const queryClient = useQueryClient();
   const overviewQuery = useQuery({
     queryKey: ["admin-overview", lang],
     queryFn: async () => {
@@ -30,30 +28,6 @@ export function OverviewPage(): ReactElement {
       return result.data;
     },
   });
-
-  useEffect(() => {
-    const controller = new AbortController();
-    let retry: ReturnType<typeof setTimeout> | undefined;
-    function refreshOrders() {
-      void queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
-      void queryClient.invalidateQueries({ queryKey: ["admin-orders"] });
-      void queryClient.invalidateQueries({ queryKey: ["admin-skus"] });
-    }
-    function connect() {
-      function reconnect() {
-        if (!controller.signal.aborted) retry = setTimeout(connect, 5000);
-      }
-      void readOrderStream(controller.signal, refreshOrders, refreshOrders).then(
-        reconnect,
-        reconnect,
-      );
-    }
-    connect();
-    return () => {
-      controller.abort();
-      clearTimeout(retry);
-    };
-  }, [queryClient]);
 
   return (
     <section className="space-y-8">

@@ -216,4 +216,11 @@ test("lost checkout response can be retried without placing a second order", asy
   expect(response.status()).toBe(201);
   expect(response.request().headers()["idempotency-key"]).toBe(initialKey);
   await expect(page.locator("main dl")).toContainText(committedOrder);
+  await page.reload();
+  await expect(page.locator("main dl")).toContainText(committedOrder);
+  const tracker = page.locator('main a[href*="/orders/track"]');
+  await expect(tracker).not.toHaveAttribute("href", /email|%40/);
+  await tracker.click();
+  await expect(page.locator("main")).toContainText(committedOrder);
+  expect(page.url()).not.toContain("email=");
 });

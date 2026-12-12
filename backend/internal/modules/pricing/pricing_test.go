@@ -44,7 +44,7 @@ func TestCalculateQuoteHaitaoRules(t *testing.T) {
 				ProductTitle:      "Test Single",
 				PackagingLabel:    "Single",
 				SticksCount:       1,
-				BasePriceHKDMinor: 35860, // HK$358.60 -> below HK$1,500 free shipping
+				BasePriceHKDMinor: 35860, // HK$358.60 -> below the free shipping threshold
 				BundleQty:         1,
 				Quantity:          1,
 			},
@@ -166,5 +166,47 @@ func TestMarginBPS(t *testing.T) {
 	const sales int64 = 8_000_000_000_000_000
 	if pricing.MarginBPS(sales/2, sales) != 5000 || pricing.MarginBPS(-sales/2, sales) != -5000 || pricing.MarginBPS(-1, 20000) != -1 || pricing.MarginBPS(1, 0) != 0 {
 		t.Fatal("incorrect HKD profit margin")
+	}
+}
+
+func TestQuoteShippingAndTierBoundaries(t *testing.T) {
+	t.Parallel()
+	const threshold = pricing.FreeShippingThresholdHKDMinor
+	const shipping = pricing.StandardShippingHKDMinor
+	voucher := pricing.PromoDiscount{Code: "SAVE10", Type: "fixed_hkd_minor", ValueInt: 1000}
+	for _, tc := range []struct {
+		name     string
+		price    int64
+		apply    bool
+		fee, gap int64
+		bps      int
+	}{
+		{"one cent below", threshold - 1, false, shipping, 1, 0},
+		{"exact", threshold, false, 0, 0, 0},
+		{"one cent over", threshold + 1, false, 0, 0, 0},
+		{"voucher crosses threshold", threshold, true, shipping, 1000, 0},
+		{"voucher leaves one cent short", threshold + 999, true, shipping, 1, 0},
+		{"voucher keeps free shipping", threshold + 1000, true, 0, 0, 0},
+		{"one cent below first tier", pricing.Tier1ThresholdHKDMinor - 1, false, 0, 0, 0},
+		{"first tier", pricing.Tier1ThresholdHKDMinor, false, 0, 0, pricing.Tier1DiscountBPS},
+		{"one cent below second tier", pricing.Tier2ThresholdHKDMinor - 1, false, 0, 0, pricing.Tier1DiscountBPS},
+		{"second tier", pricing.Tier2ThresholdHKDMinor, false, 0, 0, pricing.Tier2DiscountBPS},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			line := pricing.QuoteLineInput{SKUID: 1, BasePriceHKDMinor: tc.price, BundleQty: 1, Quantity: 1}
+			var code string
+			var reduction int64
+			if tc.apply {
+				code = voucher.Code
+				reduction = voucher.ValueInt
+			}
+			quote, err := pricing.CalculateQuoteWithPromo([]pricing.QuoteLineInput{line}, pricing.HKDRatePPM, "HKD", &voucher, code)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if quote.ShippingMinor != tc.fee || quote.AmountToFreeShippingMinor != tc.gap || quote.TierDiscountBPS != tc.bps || quote.PromoDiscountMinor != reduction || quote.TotalMinor != tc.price-quote.TierDiscountMinor-reduction+tc.fee {
+				t.Fatalf("incorrect quote at %d: %+v", tc.price, quote)
+			}
+		})
 	}
 }

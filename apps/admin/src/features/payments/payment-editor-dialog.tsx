@@ -98,6 +98,11 @@ export function PaymentEditorDialog({
       whatsapp_number: whatsappNumber.trim(),
     };
 
+    const config: Record<string, string> = isManualIM
+      ? manualConfig
+      : providerType === "hosted_demo"
+        ? {}
+        : { ...channel?.config, redirect_external: String(Boolean(checkoutBaseUrl.trim())) };
     setSaving(true);
     setErrorMsg(null);
     try {
@@ -113,7 +118,7 @@ export function PaymentEditorDialog({
             public_key: publicKey.trim(),
             ...(secretKey.trim() ? { secret_key: secretKey.trim() } : {}),
             ...(webhookSecret.trim() ? { webhook_secret: webhookSecret.trim() } : {}),
-            ...(isManualIM ? { config: manualConfig } : {}),
+            config,
             supported_currencies: currencies,
             is_enabled: isEnabled,
           },
@@ -135,7 +140,7 @@ export function PaymentEditorDialog({
             secret_key: secretKey.trim(),
             webhook_secret: webhookSecret.trim(),
             supported_currencies: currencies,
-            config: isManualIM ? manualConfig : {},
+            config,
             is_enabled: isEnabled,
             sort_order: 20,
           },
@@ -239,8 +244,10 @@ export function PaymentEditorDialog({
             </label>
 
             <label className="block">
-              <span className="font-semibold text-[#0f2140]">Hosted Checkout URL</span>
+              <span className="font-semibold text-[#0f2140]">托管收银台地址（HTTPS）</span>
               <input
+                type="url"
+                placeholder="https://…"
                 value={checkoutBaseUrl}
                 onChange={(event) => setCheckoutBaseUrl(event.target.value)}
                 className={`${ADMIN_INPUT_CLASS} mt-1 font-mono`}

@@ -145,6 +145,41 @@ export interface paths {
         patch: operations["update-admin-channel"];
         trace?: never;
     };
+    "/v1/admin/commission-reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List cleared commissions on refunded orders */
+        get: operations["list-commission-reviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/commission-reviews/{id}/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the resolution history of a refunded commission */
+        get: operations["list-commission-review-actions"];
+        put?: never;
+        /** Absorb a refund expense or offset it against payable commission */
+        post: operations["resolve-commission-review"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/commissions": {
         parameters: {
             query?: never;
@@ -619,7 +654,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Read an editable SKU snapshot */
+        get: operations["read-admin-sku"];
         put?: never;
         post?: never;
         /**
@@ -1096,6 +1132,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orders/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Recover an order without putting contact information in a URL */
+        post: operations["lookup-order"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orders/{order_number}": {
         parameters: {
             query?: never;
@@ -1300,12 +1353,22 @@ export interface components {
              */
             delta?: number;
             /**
+             * Format: date-time
+             * @description Required for absolute inventory counts
+             */
+            expected_updated_at?: string;
+            /**
              * Format: int32
              * @description Absolute stock quantity override
              */
             quantity?: number;
             /** @description Audit reason for adjustment */
             reason: string;
+            /**
+             * Format: uuid
+             * @description Stable operation identifier, reused for all delivery retries
+             */
+            request_key: string;
         };
         AgentItem: {
             /**
@@ -1349,6 +1412,8 @@ export interface components {
              * @description Paid direct + team SKU cost in HKD cents
              */
             paid_cost_hkd_minor: number;
+            /** Format: int64 */
+            paid_direct_commission_hkd_minor: number;
             /** Format: int64 */
             paid_orders_count: number;
             /**
@@ -1429,11 +1494,14 @@ export interface components {
              */
             readonly $schema?: string;
             agent: components["schemas"]["AgentItem"];
+            /** Format: int64 */
+            matched_count: number;
             orders: components["schemas"]["AgentReportOrderItem"][];
             sub_agents: components["schemas"]["AgentSubPartnerSummary"][];
             summary: components["schemas"]["AgentProfitSummary"];
         };
         AgentReportOrderItem: {
+            acquisition_code: string;
             /** Format: int64 */
             agent_commission_hkd_minor: number;
             /** Format: int64 */
@@ -1549,6 +1617,8 @@ export interface components {
             width: number;
         };
         AttributedOrder: {
+            /** @description First referral recorded at checkout */
+            acquisition_code: string;
             /** @description pending, available, settled, or cancelled */
             commission_status: string;
             /** @description direct or upstream_difference */
@@ -1679,7 +1749,7 @@ export interface components {
             orders_count: number;
             /** @description Contact phone */
             phone: string;
-            /** @description Binding referral code */
+            /** @description First acquisition code */
             referred_by_code: string;
         };
         BrandDetails: {
@@ -1809,6 +1879,8 @@ export interface components {
              * @description Promotional coupon discount amount in minor units
              */
             promo_discount_minor: number;
+            /** @description Fingerprint of the displayed cart and amounts */
+            quote_version: string;
             /**
              * Format: int64
              * @description International shipping charge in minor units (0 = Free Swiss Registered Air Mail)
@@ -1931,6 +2003,54 @@ export interface components {
             /** Format: date */
             start_day: string;
         };
+        CommissionReview: {
+            /** Format: int64 */
+            absorbed: number;
+            agent_code: string;
+            /** Format: int64 */
+            agent_id: number;
+            /** Format: int64 */
+            amount_minor: number;
+            /** Format: int64 */
+            commission_id: number;
+            /** Format: date-time */
+            created_at: string;
+            display_name: string;
+            /** Format: int64 */
+            offset_amount: number;
+            order_number: string;
+            /** Format: int64 */
+            outstanding: number;
+            /** Format: int64 */
+            pending: number;
+            /** Format: int64 */
+            previously_offset: number;
+        };
+        CommissionReviewAction: {
+            actor: string;
+            /** Format: int64 */
+            amount_minor: number;
+            /** Format: date-time */
+            created_at: string;
+            decision: string;
+            /** Format: int64 */
+            id: number;
+            note: string;
+            /** Format: int64 */
+            settlement_id: number;
+        };
+        CommissionReviewSummary: {
+            /** Format: int64 */
+            absorbed: number;
+            /** Format: int64 */
+            offset_amount: number;
+            /** Format: int64 */
+            open_count: number;
+            /** Format: int64 */
+            pending: number;
+            /** Format: int64 */
+            total: number;
+        };
         CommissionRow: {
             /**
              * Format: int64
@@ -2014,6 +2134,8 @@ export interface components {
             readonly $schema?: string;
             /** @description Agent commission ledger */
             commissions: components["schemas"]["CommissionRow"][];
+            /** Format: int64 */
+            matched_count: number;
         };
         CompleteInput: {
             /**
@@ -2130,6 +2252,10 @@ export interface components {
             locale: string;
             /** @description Optional customs / humidor note */
             order_note: string;
+            /** @description Confirmed quote fingerprint */
+            quote_version: string;
+            /** @description Random, per-tab secret for recovering this purchase */
+            receipt_key?: string;
             /** @description Optional partner referral code from ?ref= */
             referral_code: string;
             /** @description Street address */
@@ -2408,6 +2534,7 @@ export interface components {
             orders: components["schemas"]["CustomerOrderMini"][];
         };
         CustomerOrderMini: {
+            acquisition_code: string;
             /** Format: date-time */
             created_at: string;
             discount_code: string;
@@ -2430,8 +2557,14 @@ export interface components {
              * @example https://example.com/schemas/CustomerOrdersResult.json
              */
             readonly $schema?: string;
+            /** Format: int64 */
+            lifetime_hkd_minor: number;
             /** @description Customer linked orders */
             orders: components["schemas"]["Detail"][];
+            /** Format: int64 */
+            orders_count: number;
+            /** Format: int64 */
+            return_order_count: number;
             /** @description Associated return/exchange requests */
             returns: components["schemas"]["ReturnRequestSummary"][];
         };
@@ -2470,7 +2603,7 @@ export interface components {
             marketing_opt_in: boolean;
             /** @description Mobile phone */
             phone: string;
-            /** @description Permanently bound partner referral code */
+            /** @description First acquisition code */
             referred_by_code: string;
         };
         CustomerSummary: {
@@ -3146,6 +3279,8 @@ export interface components {
              */
             readonly $schema?: string;
             commissions: components["schemas"]["CommissionItem"][];
+            /** Format: int64 */
+            matched_count: number;
         };
         ListCustomersResponseBody: {
             /**
@@ -3196,6 +3331,10 @@ export interface components {
              * @example https://example.com/schemas/ListReturnsResponseBody.json
              */
             readonly $schema?: string;
+            /** Format: int64 */
+            matched_count: number;
+            /** Format: int64 */
+            pending_count: number;
             returns: components["schemas"]["ReturnItem"][];
         };
         ListReviewsResponseBody: {
@@ -3252,6 +3391,18 @@ export interface components {
             agent: components["schemas"]["Profile"];
             /** @description Signed partner Bearer token */
             token: string;
+        };
+        LookupInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/LookupInputBody.json
+             */
+            readonly $schema?: string;
+            /** Format: email */
+            email?: string;
+            order_number?: string;
+            receipt_key?: string;
         };
         OperatingAgent: {
             agent_code: string;
@@ -3320,6 +3471,14 @@ export interface components {
             placed_orders: number;
             /** Format: int64 */
             profit: number;
+            /** Format: int64 */
+            refund_absorbed: number;
+            /** Format: int64 */
+            refund_offset: number;
+            /** Format: int64 */
+            refund_opened: number;
+            /** Format: int64 */
+            refund_pending: number;
             /** Format: int64 */
             repeat_buyers: number;
             /** Format: int64 */
@@ -3420,6 +3579,7 @@ export interface components {
              * @example https://example.com/schemas/OrderDetail.json
              */
             readonly $schema?: string;
+            acquisition_code: string;
             /**
              * Format: int64
              * @description Attributed affiliate agent ID (0 when organic)
@@ -3454,11 +3614,13 @@ export interface components {
             discount_code: string;
             /** @description ISO-4217 currency code */
             display_currency: string;
+            exchange_pending: boolean;
             /**
              * Format: int64
              * @description Exchange rate snapshot in ppm
              */
             exchange_rate_ppm: number;
+            expired_by_worker: boolean;
             /**
              * Format: date-time
              * @description Pending payment reservation expiration UTC timestamp
@@ -3481,6 +3643,7 @@ export interface components {
             payment_contacts: components["schemas"]["Contact"][];
             /** @description Assigned payment provider */
             payment_provider: string;
+            payment_reported: boolean;
             /** @description Hosted payment or order tracking URL */
             payment_session_url: string;
             /**
@@ -3488,8 +3651,11 @@ export interface components {
              * @description Coupon discount deducted in minor units
              */
             promo_discount_minor: number;
+            /** Format: date-time */
+            received_at?: string;
             /** @description Attributed partner referral code */
             referral_code: string;
+            refund_approved: boolean;
             /** @description ISO-4217 settlement currency code */
             settlement_currency: string;
             /**
@@ -3545,6 +3711,7 @@ export interface components {
              * @description Order last update UTC timestamp
              */
             updated_at: string;
+            verified_by: string;
         };
         OrderListResult: {
             /**
@@ -3553,6 +3720,8 @@ export interface components {
              * @example https://example.com/schemas/OrderListResult.json
              */
             readonly $schema?: string;
+            /** Format: int64 */
+            matched_count: number;
             /** @description Matching orders sorted newest first */
             orders: components["schemas"]["OrderSummaryItem"][];
             /** @description Store-wide order counts grouped by status */
@@ -3597,6 +3766,7 @@ export interface components {
             order_number: string;
             /** @description Assigned payment provider */
             payment_provider: string;
+            payment_reported: boolean;
             /**
              * Format: int64
              * @description Amount in HKD cents
@@ -3632,6 +3802,8 @@ export interface components {
              * @example https://example.com/schemas/OrdersResponseBody.json
              */
             readonly $schema?: string;
+            /** Format: int64 */
+            matched_count: number;
             /** @description Direct and downstream team orders */
             orders: components["schemas"]["AttributedOrder"][];
         };
@@ -4427,6 +4599,8 @@ export interface components {
             refund_hkd_minor: number;
             /** Format: int64 */
             refund_minor: number;
+            replacement_carrier: string;
+            replacement_tracking: string;
             restock_items: boolean;
             return_number: string;
             return_type: string;
@@ -4462,6 +4636,8 @@ export interface components {
              * @description Requested refund amount in minor units
              */
             refund_minor: number;
+            replacement_carrier: string;
+            replacement_tracking: string;
             /** @description Public RMA reference */
             return_number: string;
             /** @description refund or exchange */
@@ -4504,6 +4680,48 @@ export interface components {
              * @description Star rating 1-5
              */
             rating: number;
+        };
+        ReviewDecision: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ReviewDecision.json
+             */
+            readonly $schema?: string;
+            /** Format: int64 */
+            agent_id: number;
+            /** Format: int64 */
+            amount_minor: number;
+            /** @enum {string} */
+            decision: "absorb" | "offset";
+            /** Format: int64 */
+            expected_outstanding: number;
+            /** Format: int64 */
+            expected_pending: number;
+            note: string;
+            /** Format: uuid */
+            request_key: string;
+        };
+        ReviewHistoryResponseBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ReviewHistoryResponseBody.json
+             */
+            readonly $schema?: string;
+            actions: components["schemas"]["CommissionReviewAction"][];
+            /** Format: int64 */
+            next: number;
+        };
+        ReviewResponseBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ReviewResponseBody.json
+             */
+            readonly $schema?: string;
+            reviews: components["schemas"]["CommissionReview"][];
+            summary: components["schemas"]["CommissionReviewSummary"];
         };
         RoleItem: {
             /**
@@ -4895,6 +5113,8 @@ export interface components {
             entries: number;
             /** Format: int64 */
             id: number;
+            /** @description Refunded order number for a non-cash offset, empty for a payment */
+            offset_order: string;
             paid_day: string;
             start_day: string;
         };
@@ -5134,7 +5354,10 @@ export interface components {
              * @example https://example.com/schemas/UpdateCustomerCRMInput.json
              */
             readonly $schema?: string;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Omit to preserve assignment. Zero explicitly unassigns.
+             */
             assigned_agent_id?: number;
             is_active: boolean;
             notes: string;
@@ -5149,6 +5372,11 @@ export interface components {
             readonly $schema?: string;
             /** @description Optional operator audit note */
             note: string;
+            /**
+             * Format: date-time
+             * @description Verified actual transfer time for a late payment
+             */
+            received_at?: string;
             /**
              * @description Requested next order status
              * @enum {string}
@@ -5241,6 +5469,8 @@ export interface components {
              */
             readonly $schema?: string;
             admin_note: string;
+            replacement_carrier?: string;
+            replacement_tracking?: string;
             restock_items: boolean;
             /** @enum {string} */
             status: "requested" | "approved" | "completed" | "rejected";
@@ -5287,6 +5517,11 @@ export interface components {
              * @description Updated cost in HKD cents
              */
             cost_hkd_minor?: number;
+            /**
+             * Format: date-time
+             * @description Version of the SKU fields being edited
+             */
+            expected_updated_at: string;
             /** @description Replacement ordered SKU gallery object keys */
             gallery_image_keys?: string[];
             /**
@@ -5531,7 +5766,12 @@ export interface operations {
     };
     "get-admin-agent-report": {
         parameters: {
-            query?: never;
+            query?: {
+                scope?: "all" | "direct" | "team";
+                status?: string;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 id: number;
@@ -5822,9 +6062,112 @@ export interface operations {
             };
         };
     };
+    "list-commission-reviews": {
+        parameters: {
+            query?: {
+                agent_id?: number;
+                include_closed?: boolean;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewResponseBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-commission-review-actions": {
+        parameters: {
+            query?: {
+                before?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewHistoryResponseBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "resolve-commission-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewDecision"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentResponseBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "list-admin-commissions": {
         parameters: {
             query?: {
+                limit?: number;
+                offset?: number;
                 agent_id?: number;
                 status?: string;
             };
@@ -5918,7 +6261,10 @@ export interface operations {
     };
     "get-admin-customer": {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 id: number;
@@ -6238,6 +6584,7 @@ export interface operations {
     "list-admin-orders": {
         parameters: {
             query?: {
+                offset?: number;
                 /** @description Optional order status filter */
                 status?: string;
                 /** @description Search by order number, email, recipient, phone, or tracking number */
@@ -6628,7 +6975,12 @@ export interface operations {
     };
     "list-admin-returns": {
         parameters: {
-            query?: never;
+            query?: {
+                q?: string;
+                status?: string;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -6947,6 +7299,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SKUPriceAmounts"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "read-admin-sku": {
+        parameters: {
+            query?: {
+                locale?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SKUItem"];
                 };
             };
             /** @description Error */
@@ -7421,9 +7806,11 @@ export interface operations {
     };
     "list-agent-commissions": {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
             header: {
-                /** @description Partner Bearer JWT */
                 Authorization: string;
             };
             path?: never;
@@ -7485,9 +7872,11 @@ export interface operations {
     };
     "list-agent-orders": {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
             header: {
-                /** @description Partner Bearer JWT */
                 Authorization: string;
             };
             path?: never;
@@ -7983,9 +8372,12 @@ export interface operations {
     };
     "list-customer-orders": {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                offset?: number;
+                with_returns?: boolean;
+            };
             header: {
-                /** @description Customer Bearer JWT */
                 Authorization: string;
             };
             path?: never;
@@ -8101,6 +8493,41 @@ export interface operations {
         responses: {
             /** @description Created */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Detail"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "lookup-order": {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LookupInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

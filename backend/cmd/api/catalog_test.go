@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/google/uuid"
 )
 
 func exerciseCatalog(t *testing.T, public, admin session) {
@@ -89,16 +91,33 @@ func exerciseCatalog(t *testing.T, public, admin session) {
 	admin.call(t, "POST", "admin/skus", data, 409)
 	path := "admin/skus/" + field(t, sku, "id")
 	for key, value := range map[string]any{"title": "   ", "sku_code": "   ", "packaging_label_zh": "   ", "brand": "no-such-brand", "compare_at_hkd_minor": 900, "cost_hkd_minor": 9007199254740992} {
-		admin.call(t, "PATCH", path, object{key: value}, 422)
+		admin.call(t, "PATCH", path, object{"expected_updated_at": sku["updated_at"], key: value}, 422)
 	}
 	delete(data, "available_stock")
 	data["title"] = "春叶测试二"
 	data["low_stock_threshold"] = 2
-	admin.call(t, "PATCH", path, data)
-	admin.call(t, "POST", path+"/stock", object{"delta": -7, "reason": "reconciliation"}, 409)
-	after := admin.call(t, "POST", path+"/stock", object{"quantity": 12, "reason": "reconciliation"})
+	data["expected_updated_at"] = sku["updated_at"]
+	changed := admin.call(t, "PATCH", path, data)
+	admin.call(t, "PATCH", path, object{"expected_updated_at": sku["updated_at"], "base_price_hkd_minor": 1070}, 409)
+	admin.call(t, "POST", path+"/stock", object{"request_key": uuid.NewString(), "delta": -7, "reason": "reconciliation"}, 409)
+	after := admin.call(t, "POST", path+"/stock", object{"request_key": uuid.NewString(), "expected_updated_at": changed["updated_at"], "quantity": 12, "reason": "reconciliation"})
 	if field(t, after, "available_stock") != "12" {
 		t.Fatal("wrong inventory")
+	}
+	adjustment := object{"request_key": uuid.NewString(), "delta": 3, "reason": "warehouse stock"}
+	for range 3 {
+		row := admin.call(t, "POST", path+"/stock", adjustment)
+		if field(t, row, "available_stock") != "15" {
+			t.Fatal("duplicate adjustment applied")
+		}
+	}
+	adjustment["delta"] = 4
+	admin.call(t, "POST", path+"/stock", adjustment, 409)
+	adjustment["delta"] = 3
+	adjustment["request_key"] = uuid.NewString()
+	admin.call(t, "POST", path+"/stock", adjustment)
+	if field(t, admin.get(t, path), "available_stock") != "18" {
+		t.Fatal("distinct operation incorrectly deduplicated")
 	}
 	admin.call(t, "DELETE", path, nil)
 	admin.call(t, "DELETE", path, nil, 404)

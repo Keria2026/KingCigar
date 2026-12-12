@@ -1,6 +1,6 @@
 import { GlassTabs, toast } from "@repo/liquid-glass";
 import { Button, DialogSkeleton, formatMinorAmount } from "@repo/ui";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactElement, useEffect, useState } from "react";
 import { AdminDialog } from "../../components/ui/admin-dialog";
 import { AdminSelect } from "../../components/ui/admin-select";
@@ -9,6 +9,7 @@ import { type AgentReportOrderItem, adminApiClient } from "../../lib/api";
 import { ORDER_STATUS_BADGES, statusLabel } from "../../lib/badges";
 import { useAdminLang, useAdminSession } from "../layout/admin-shell";
 import { requireSuccess } from "./action-form";
+import { PageControls } from "./page-controls";
 import { WorkspaceTable } from "./table";
 
 function formatBpsPercent(bps: number): string {
@@ -67,7 +68,8 @@ function CommissionBreakdownCell({
           <Badge className="border-[#e2ddd2] bg-[#faf8f4] text-[#0f2140]">
             {zh ? "本代理：" : "Partner: "}
             {fmt(row.agent_commission_hkd_minor)} · {statusLabel(row.agent_commission_status, lang)}
-            {row.agent_paid_minor > 0 && ` · ${zh ? "已付" : "Paid"} ${fmt(row.agent_paid_minor)}`}
+            {row.agent_paid_minor > 0 &&
+              ` · ${zh ? "已结清（含抵扣）" : "Cleared incl. offsets"} ${fmt(row.agent_paid_minor)}`}
           </Badge>
           {row.agent_commission_status === "available" &&
           row.agent_paid_minor === 0 &&
@@ -108,12 +110,15 @@ export function AgentReportDialog({
   const queryClient = useQueryClient();
   const [scopeFilter, setScopeFilter] = useState<"all" | "direct" | "team">("all");
   const [statusFilter, setStatusFilter] = useState<string>("");
+  const [offset, setOffset] = useState(0);
+  const limit = 30;
   const [settleError, setSettleError] = useState("");
 
   const fmt = (minor: number) => formatMinorAmount(minor, "HKD", lang);
 
   useEffect(() => {
     if (agentId !== null) {
+      setOffset(0);
       setScopeFilter("all");
       setStatusFilter("");
       setSettleError("");
@@ -121,12 +126,17 @@ export function AgentReportDialog({
   }, [agentId]);
 
   const reportQuery = useQuery({
-    queryKey: ["operations", "agent-report", agentId],
+    queryKey: ["operations", "agent-report", agentId, scopeFilter, statusFilter, offset],
+    placeholderData: (previous, query) =>
+      query?.queryKey[2] === agentId ? keepPreviousData(previous) : undefined,
     enabled: agentId !== null,
     queryFn: async () => {
       if (agentId === null) return null;
       const result = await adminApiClient.GET("/v1/admin/agents/{id}/report", {
-        params: { path: { id: agentId } },
+        params: {
+          path: { id: agentId },
+          query: { limit, offset, scope: scopeFilter, status: statusFilter },
+        },
       });
       requireSuccess(result);
       return result.data ?? null;
@@ -158,12 +168,6 @@ export function AgentReportDialog({
   });
 
   const report = reportQuery.data;
-  const filteredOrders = (report?.orders ?? []).filter((order) => {
-    if (scopeFilter === "direct" && !order.is_direct_order) return false;
-    if (scopeFilter === "team" && order.is_direct_order) return false;
-    if (statusFilter && order.status !== statusFilter) return false;
-    return true;
-  });
 
   return (
     <AdminDialog
@@ -278,7 +282,8 @@ export function AgentReportDialog({
               </dd>
               <p className="mt-1 text-xs text-slate-600 tabular-nums">
                 {zh ? "待结" : "Due"} {fmt(report.summary.agent_available_commission_hkd_minor)} ·{" "}
-                {zh ? "已结" : "Paid"} {fmt(report.summary.agent_settled_commission_hkd_minor)}
+                {zh ? "已结（含抵扣）" : "Cleared incl. offsets"}{" "}
+                {fmt(report.summary.agent_settled_commission_hkd_minor)}
               </p>
             </div>
 
@@ -381,21 +386,24 @@ export function AgentReportDialog({
                   aria-label={zh ? "订单归属筛选" : "Filter order scope"}
                   size="sm"
                   value={scopeFilter}
-                  onValueChange={setScopeFilter}
+                  onValueChange={(value) => {
+                    setOffset(0);
+                    setScopeFilter(value);
+                  }}
                   highlightClassName="bg-white shadow-xs ring-1 ring-[#dcba83]/85"
                   className="bg-[#eee9dd]"
                   options={[
                     {
                       value: "all" as const,
-                      label: `${zh ? "全部" : "All"} (${report.orders.length})`,
+                      label: `${zh ? "全部" : "All"} (${report.summary.total_orders_count})`,
                     },
                     {
                       value: "direct" as const,
-                      label: `${zh ? "直推" : "Direct"} (${report.orders.filter((o) => o.is_direct_order).length})`,
+                      label: `${zh ? "直推" : "Direct"} (${report.agent.direct_orders_count})`,
                     },
                     {
                       value: "team" as const,
-                      label: `${zh ? "下级团队" : "Team"} (${report.orders.filter((o) => !o.is_direct_order).length})`,
+                      label: `${zh ? "下级团队" : "Team"} (${report.agent.team_orders_count})`,
                     },
                   ]}
                 />
@@ -404,7 +412,10 @@ export function AgentReportDialog({
                   hideLabel
                   className="w-40"
                   value={statusFilter}
-                  onValueChange={setStatusFilter}
+                  onValueChange={(value) => {
+                    setOffset(0);
+                    setStatusFilter(value);
+                  }}
                   options={[
                     { value: "", label: zh ? "全部订单状态" : "All statuses" },
                     { value: "paid", label: statusLabel("paid", lang) },
@@ -425,8 +436,16 @@ export function AgentReportDialog({
               </p>
             ) : null}
 
+            <PageControls
+              label={zh ? "代理订单分页" : "Partner order pages"}
+              total={report.matched_count}
+              offset={offset}
+              onChange={setOffset}
+              limit={limit}
+              busy={reportQuery.isPlaceholderData}
+            />
             <WorkspaceTable
-              rows={filteredOrders}
+              rows={report.orders}
               rowKey={(row) => row.id}
               columns={[
                 {
@@ -457,11 +476,14 @@ export function AgentReportDialog({
                     <div className="space-y-0.5 text-xs">
                       <div className="font-semibold text-[#0f2140]">{row.customer_name}</div>
                       <div className="text-slate-600">{row.customer_email}</div>
+                      <div>
+                        {zh ? "首次推荐" : "First referral"} · {row.acquisition_code || "—"}
+                      </div>
                       <div className="font-medium text-[#1e3872]">
                         {row.is_direct_order
                           ? zh
-                            ? "直推订单"
-                            : "Direct"
+                            ? `直推订单 · ${row.source_agent_code}`
+                            : `Direct · ${row.source_agent_code}`
                           : `${zh ? "团队下级" : "Sub"} · ${row.source_agent_name} (${row.source_agent_code})`}
                       </div>
                     </div>

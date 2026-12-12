@@ -35,7 +35,7 @@ func TestAgentOrderProfitReportAndRolesLifecycle(t *testing.T) {
 
 	ctx := t.Context()
 	adminSvc := admin.NewService(pool, nil, "test_secret")
-	orderSvc := order.NewService(pool, payment.NewStaticResolver(payment.NewHostedDemoProvider("test")), nil, "zh", "HKD", true, nil)
+	orderSvc := order.NewService(pool, payment.NewStaticResolver(payment.NewHostedDemoProvider("test")), nil, "zh", "HKD", true)
 
 	// 1. Insert isolated Level-1 parent and Level-2 child agent plus an isolated active SKU with known cost.
 	suffix := strings.ToUpper(strings.ReplaceAll(uuid.NewString()[:6], "-", ""))
@@ -103,7 +103,12 @@ func TestAgentOrderProfitReportAndRolesLifecycle(t *testing.T) {
 		_, _ = pool.Exec(context.Background(), "DELETE FROM product_skus WHERE id = $1", skuID)
 	})
 
+	quoted, qerr := orderSvc.QuoteCart(ctx, "zh", "HKD", "", []order.CartItemInput{{SKUID: skuID, BundleQty: 1, Quantity: 1}})
+	if qerr != nil {
+		t.Fatal(qerr)
+	}
 	createdOrder, err := orderSvc.CreateOrder(ctx, "idem-report-"+suffix, order.CreateOrderInput{
+		QuoteVersion:       quoted.QuoteVersion,
 		Locale:             "zh",
 		Currency:           "HKD",
 		CustomerEmail:      buyerEmail,
@@ -136,7 +141,7 @@ func TestAgentOrderProfitReportAndRolesLifecycle(t *testing.T) {
 	if err = partners.SetChildRate(ctx, l2.ID, l3.ID, 300); err != nil {
 		t.Fatal(err)
 	}
-	leafReport, err := adminSvc.GetAgentReport(ctx, l3.ID)
+	leafReport, err := adminSvc.GetAgentReport(ctx, admin.AgentReportInput{ID: l3.ID, Scope: "all", Limit: 100})
 	if err != nil {
 		t.Fatalf("GetAgentReport L2: %v", err)
 	}
@@ -162,7 +167,7 @@ func TestAgentOrderProfitReportAndRolesLifecycle(t *testing.T) {
 		t.Fatalf("expected L2 order to be direct & commission available, got %+v", ordReport)
 	}
 
-	l1Report, err := adminSvc.GetAgentReport(ctx, l1.ID)
+	l1Report, err := adminSvc.GetAgentReport(ctx, admin.AgentReportInput{ID: l1.ID, Scope: "all", Limit: 100})
 	if err != nil {
 		t.Fatalf("GetAgentReport L1: %v", err)
 	}
@@ -186,7 +191,7 @@ func TestAgentOrderProfitReportAndRolesLifecycle(t *testing.T) {
 	}{
 		{l3.ID, 200, budget(200)}, {l2.ID, 300, budget(500) - budget(200)}, {l1.ID, 1500, budget(2000) - budget(500)},
 	} {
-		entries, listErr := partners.ListCommissions(ctx, want.id)
+		entries, _, listErr := partners.ListCommissions(ctx, want.id, 100, 0)
 		if listErr != nil || len(entries) != 1 || entries[0].CommissionHKDMinor != want.amount || entries[0].RateBPS != want.rate || entries[0].Status != "available" {
 			t.Fatalf("unexpected payout for %d: %+v %v", want.id, entries, listErr)
 		}

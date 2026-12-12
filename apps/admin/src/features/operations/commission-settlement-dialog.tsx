@@ -8,6 +8,7 @@ import { adminApiClient } from "../../lib/api";
 import { formatMinorToMajorInput, parseMajorToMinor } from "../../lib/money-input";
 import { periodStart, shanghaiDay } from "../../lib/report-dates";
 import { useAdminLang } from "../layout/admin-shell";
+import { CommissionReviews } from "./commission-reviews";
 import { QueryResult } from "./query-result";
 
 type Payment = components["schemas"]["CommissionPayment"];
@@ -162,6 +163,11 @@ export function CommissionSettlementDialog({
             {t("付款已登记，结算单", "Payment recorded, receipt")} #{receipt}
           </p>
         )}
+        <CommissionReviews
+          key={agent}
+          agentId={agent}
+          writable={writable && !review && !payment.isPending}
+        />
         <QueryResult query={statement}>
           {(s) => (
             <div className="space-y-5">
@@ -294,11 +300,9 @@ export function CommissionSettlementDialog({
                 </div>
               )}
               <section>
-                <h3 className="mb-3 font-bold">{t("付款登记记录", "Payment history")}</h3>
+                <h3 className="mb-3 font-bold">{t("结算凭证", "Settlement history")}</h3>
                 {s.history.length === 0 ? (
-                  <p className="text-sm text-slate-600">
-                    {t("暂无付款记录。", "No payments recorded.")}
-                  </p>
+                  <p className="text-sm text-slate-600">{t("暂无结算记录。", "No settlements.")}</p>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full whitespace-nowrap text-left text-sm">
@@ -306,10 +310,11 @@ export function CommissionSettlementDialog({
                         <tr>
                           {[
                             t("单号", "Receipt"),
+                            t("方式", "Method"),
                             t("结算周期", "Period"),
-                            t("付款日", "Paid on"),
-                            t("实付金额", "Paid"),
-                            t("抵扣笔数", "Entries"),
+                            t("结算日", "Cleared on"),
+                            t("结清金额", "Cleared"),
+                            t("明细笔数", "Entries"),
                           ].map((label) => (
                             <th className="p-2" key={label}>
                               {label}
@@ -321,6 +326,11 @@ export function CommissionSettlementDialog({
                         {s.history.map((r) => (
                           <tr key={r.id} className="border-b border-stone-100 tabular-nums">
                             <td className="p-2">#{r.id}</td>
+                            <td className="p-2">
+                              {r.offset_order
+                                ? `${t("非现金抵扣", "Non-cash offset")} · ${r.offset_order}`
+                                : t("付款", "Payment")}
+                            </td>
                             <td className="p-2">
                               {r.start_day} — {r.end_day}
                             </td>

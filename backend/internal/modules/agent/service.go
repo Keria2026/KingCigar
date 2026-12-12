@@ -89,7 +89,7 @@ type BoundCustomer struct {
 	DefaultCountry   string    `json:"default_country" doc:"Country"`
 	DefaultState     string    `json:"default_state" doc:"Province/state"`
 	DefaultCity      string    `json:"default_city" doc:"City"`
-	ReferredByCode   string    `json:"referred_by_code" doc:"Binding referral code"`
+	ReferredByCode   string    `json:"referred_by_code" doc:"First acquisition code"`
 	OrdersCount      int64     `json:"orders_count" doc:"Total orders placed"`
 	LifetimeCHFCents int64     `json:"lifetime_chf_cents" doc:"Paid order volume normalized to CHF cents"`
 	CreatedAt        time.Time `json:"created_at" doc:"Attribution UTC timestamp"`
@@ -97,6 +97,7 @@ type BoundCustomer struct {
 
 // AttributedOrder summarizes an order credited directly or via downstream sub-agent override.
 type AttributedOrder struct {
+	AcquisitionCode      string    `json:"acquisition_code" doc:"First referral recorded at checkout"`
 	ID                   int64     `json:"id" doc:"Order ID"`
 	OrderNumber          string    `json:"order_number" doc:"Public order reference"`
 	Status               string    `json:"status" doc:"Current order status"`
@@ -317,14 +318,17 @@ func (s *Service) ListCustomers(ctx context.Context, agentID int64) ([]BoundCust
 }
 
 // ListOrders lists direct customer orders and downstream team orders for this partner.
-func (s *Service) ListOrders(ctx context.Context, agentID int64) ([]AttributedOrder, error) {
+func (s *Service) ListOrders(ctx context.Context, agentID int64, limit, offset int32) ([]AttributedOrder, int64, error) {
 	if s.pool == nil {
-		return make([]AttributedOrder, 0), nil
+		return []AttributedOrder{}, 0, nil
 	}
-	queries := sqlcgen.New(s.pool)
-	rows, err := queries.ListOrdersByAgentTree(ctx, &agentID)
+	rows, err := sqlcgen.New(s.pool).ListOrdersByAgentTree(ctx, sqlcgen.ListOrdersByAgentTreeParams{AgentID: &agentID, RowLimit: limit, RowOffset: offset})
 	if err != nil {
-		return nil, fmt.Errorf("list tree orders for agent %d: %w", agentID, err)
+		return nil, 0, fmt.Errorf("list agent orders: %w", err)
+	}
+	var matched int64
+	if len(rows) > 0 {
+		matched = rows[0].MatchedCount
 	}
 	out := make([]AttributedOrder, 0, len(rows))
 	for _, r := range rows {
@@ -340,6 +344,7 @@ func (s *Service) ListOrders(ctx context.Context, agentID int64) ([]AttributedOr
 			TotalMinor:           r.TotalMinor,
 			SettlementHKDMinor:   r.SettlementHkdMinor,
 			ReferralCode:         r.ReferralCode,
+			AcquisitionCode:      r.AcquisitionCode,
 			TrackingNumber:       r.TrackingNumber,
 			SourceAgentCode:      r.SourceAgentCode,
 			SourceAgentName:      r.SourceAgentName,
@@ -351,21 +356,21 @@ func (s *Service) ListOrders(ctx context.Context, agentID int64) ([]AttributedOr
 			CreatedAt:            r.CreatedAt.UTC(),
 		})
 	}
-	return out, nil
+	return out, matched, nil
 }
 
 // ListCommissions returns commission ledger entries credited to this partner.
-func (s *Service) ListCommissions(ctx context.Context, agentID int64) ([]CommissionRow, error) {
+func (s *Service) ListCommissions(ctx context.Context, agentID int64, limit, offset int32) ([]CommissionRow, int64, error) {
 	if s.pool == nil {
-		return make([]CommissionRow, 0), nil
+		return []CommissionRow{}, 0, nil
 	}
-	queries := sqlcgen.New(s.pool)
-	rows, err := queries.ListAgentCommissions(ctx, sqlcgen.ListAgentCommissionsParams{
-		BeneficiaryAgentID: agentID,
-		Status:             "",
-	})
+	rows, err := sqlcgen.New(s.pool).ListAgentCommissions(ctx, sqlcgen.ListAgentCommissionsParams{BeneficiaryAgentID: agentID, RowLimit: limit, RowOffset: offset})
 	if err != nil {
-		return nil, fmt.Errorf("list commissions for agent %d: %w", agentID, err)
+		return nil, 0, fmt.Errorf("list agent commissions: %w", err)
+	}
+	var matched int64
+	if len(rows) > 0 {
+		matched = rows[0].MatchedCount
 	}
 	out := make([]CommissionRow, 0, len(rows))
 	for _, r := range rows {
@@ -390,7 +395,7 @@ func (s *Service) ListCommissions(ctx context.Context, agentID int64) ([]Commiss
 			CreatedAt:          r.CreatedAt.UTC(),
 		})
 	}
-	return out, nil
+	return out, matched, nil
 }
 
 // ListSubAgents lists downstream sub-agents reporting to a root master agent.

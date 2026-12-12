@@ -54,10 +54,9 @@ func (p *ManualIMProvider) CreateSession(_ context.Context, req SessionRequest) 
 	return Session{
 		Provider: p.cfg.Code,
 		SessionURL: fmt.Sprintf(
-			"/%s/orders/track?order=%s&email=%s&provider=%s",
+			"/%s/orders/track?order=%s&provider=%s",
 			loc,
 			url.QueryEscape(req.OrderNumber),
-			url.QueryEscape(req.CustomerEmail),
 			url.QueryEscape(p.cfg.Code),
 		),
 	}, nil

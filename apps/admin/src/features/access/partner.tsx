@@ -10,6 +10,7 @@ import { PageGuideButton } from "../../components/ui/page-guide";
 import { adminApiClient, STOREFRONT_BASE_URL } from "../../lib/api";
 import { ORDER_STATUS_BADGES, statusLabel } from "../../lib/badges";
 import { ActionForm, requireSuccess } from "../operations/action-form";
+import { PageControls } from "../operations/page-controls";
 import { QueryResult } from "../operations/query-result";
 import { WorkspaceTable } from "../operations/table";
 import {
@@ -57,22 +58,29 @@ function PartnerWorkspace({ token, signOut }: { token: string; signOut: () => vo
       return result.data;
     },
   });
+  const [orderOffset, setOrderOffset] = useState(0);
+  const [ledgerOffset, setLedgerOffset] = useState(0);
+  const limit = 50;
   const orders = useQuery({
-    queryKey: ["partner", token, "orders"],
+    queryKey: ["partner", token, "orders", orderOffset],
     enabled: section === "orders",
     queryFn: async () => {
-      const result = await adminApiClient.GET("/v1/agent/orders", { params });
+      const result = await adminApiClient.GET("/v1/agent/orders", {
+        params: { ...params, query: { limit, offset: orderOffset } },
+      });
       if (!result.data) throw new Error(result.error?.detail ?? "无法加载订单。");
-      return result.data.orders;
+      return result.data;
     },
   });
   const commissions = useQuery({
-    queryKey: ["partner", token, "commissions"],
+    queryKey: ["partner", token, "commissions", ledgerOffset],
     enabled: section === "commissions",
     queryFn: async () => {
-      const result = await adminApiClient.GET("/v1/agent/commissions", { params });
+      const result = await adminApiClient.GET("/v1/agent/commissions", {
+        params: { ...params, query: { limit, offset: ledgerOffset } },
+      });
       if (!result.data) throw new Error(result.error?.detail ?? "无法加载佣金。");
-      return result.data.commissions;
+      return result.data;
     },
   });
   const [historyPages, setHistoryPages] = useState<number[]>([0]);
@@ -179,7 +187,7 @@ function PartnerWorkspace({ token, signOut }: { token: string; signOut: () => vo
                     </dd>
                   </div>
                   <div className="rounded-xl border border-[#ece8df] bg-[#faf8f4] p-4">
-                    <dt className="text-xs font-medium text-slate-600">已结算佣金</dt>
+                    <dt className="text-xs font-medium text-slate-600">已结算佣金（含抵扣）</dt>
                     <dd className="mt-1.5 text-2xl font-bold text-emerald-800 tabular-nums">
                       {formatMinorAmount(stats.settled_commission_hkd_minor, "HKD", "zh")}
                     </dd>
@@ -265,8 +273,17 @@ function PartnerWorkspace({ token, signOut }: { token: string; signOut: () => vo
 
         <div key={section} className="admin-view">
           {section === "orders" && (
+            <PageControls
+              label="订单分页"
+              offset={orderOffset}
+              onChange={setOrderOffset}
+              limit={limit}
+              total={orders.data?.matched_count ?? 0}
+            />
+          )}
+          {section === "orders" && (
             <QueryResult query={orders}>
-              {(rows) => (
+              {({ orders: rows }) => (
                 <WorkspaceTable
                   rows={rows}
                   rowKey={(r) => r.id}
@@ -284,8 +301,14 @@ function PartnerWorkspace({ token, signOut }: { token: string; signOut: () => vo
                       cell: (r) => r.customer_name,
                     },
                     {
-                      label: "归属",
-                      cell: (r) => (r.is_direct_order ? "直属" : r.source_agent_name),
+                      label: "订单归属",
+                      cell: (r) => (
+                        <div>
+                          成交 · {r.source_agent_code}（
+                          {r.is_direct_order ? "直属" : r.source_agent_name}）
+                          <small className="block">首次推荐 · {r.acquisition_code || "—"}</small>
+                        </div>
+                      ),
                     },
                     {
                       label: "状态",
@@ -317,7 +340,7 @@ function PartnerWorkspace({ token, signOut }: { token: string; signOut: () => vo
           )}
           {section === "commissions" && (
             <section className="space-y-3">
-              <h2 className="text-lg font-semibold">我的付款记录</h2>
+              <h2 className="text-lg font-semibold">我的结算记录</h2>
               <QueryResult query={history}>
                 {(data) => (
                   <>
@@ -326,9 +349,13 @@ function PartnerWorkspace({ token, signOut }: { token: string; signOut: () => vo
                       rowKey={(r) => r.id}
                       columns={[
                         { label: "结算周期", cell: (r) => `${r.start_day} — ${r.end_day}` },
-                        { label: "付款日", cell: (r) => r.paid_day },
                         {
-                          label: "实付金额",
+                          label: "方式",
+                          cell: (r) => (r.offset_order ? `非现金抵扣 · ${r.offset_order}` : "付款"),
+                        },
+                        { label: "结算日", cell: (r) => r.paid_day },
+                        {
+                          label: "结清金额",
                           align: "right",
                           cell: (r) => formatMinorAmount(r.amount_minor, r.currency, "zh"),
                         },
@@ -357,8 +384,17 @@ function PartnerWorkspace({ token, signOut }: { token: string; signOut: () => vo
             </section>
           )}
           {section === "commissions" && (
+            <PageControls
+              label="佣金分页"
+              offset={ledgerOffset}
+              onChange={setLedgerOffset}
+              limit={limit}
+              total={commissions.data?.matched_count ?? 0}
+            />
+          )}
+          {section === "commissions" && (
             <QueryResult query={commissions}>
-              {(rows) => (
+              {({ commissions: rows }) => (
                 <WorkspaceTable
                   rows={rows}
                   rowKey={(r) => r.id}
@@ -386,7 +422,7 @@ function PartnerWorkspace({ token, signOut }: { token: string; signOut: () => vo
                         <span className="font-semibold">
                           {formatMinorAmount(r.commission_hkd_minor, "HKD", "zh")}
                           <small className="block text-slate-600">
-                            已付 {formatMinorAmount(r.paid_hkd_minor, "HKD", "zh")}
+                            已结清（含抵扣） {formatMinorAmount(r.paid_hkd_minor, "HKD", "zh")}
                           </small>
                         </span>
                       ),
@@ -396,7 +432,7 @@ function PartnerWorkspace({ token, signOut }: { token: string; signOut: () => vo
                       cell: (r) => (
                         <Badge className="border-[#e2ddd2] bg-[#faf8f4] text-[#0f2140]">
                           {r.status === "available" && r.paid_hkd_minor > 0
-                            ? "部分已付"
+                            ? "部分结清"
                             : statusLabel(r.status)}
                         </Badge>
                       ),

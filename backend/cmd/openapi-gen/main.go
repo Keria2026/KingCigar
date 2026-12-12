@@ -36,7 +36,7 @@ func export(outPath string) error {
 		AuthManager:    authMgr,
 		StoreService:   store.NewService(nil, "zh", "HKD"),
 		CatalogService: catalog.NewService(nil, "zh", "HKD"),
-		OrderService:   order.NewService(nil, payment.NewStaticResolver(payment.NewHostedDemoProvider("openapi")), nil, "zh", "HKD", true, nil),
+		OrderService:   order.NewService(nil, payment.NewStaticResolver(payment.NewHostedDemoProvider("openapi")), nil, "zh", "HKD", true),
 		AdminService:   admin.NewService(nil, nil, "openapi"),
 		MediaService:   media.NewService(nil, nil),
 		AccountService: account.NewService(nil, authMgr),

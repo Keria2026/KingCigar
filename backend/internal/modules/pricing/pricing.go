@@ -2,6 +2,8 @@
 package pricing
 
 import (
+	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"math"
 	"math/big"
@@ -84,6 +86,7 @@ type QuotedLine struct {
 
 // CartQuote aggregates priced lines, automatic tier discounts, shipping, and gift eligibility.
 type CartQuote struct {
+	QuoteVersion               string       `json:"quote_version" doc:"Fingerprint of the displayed cart and amounts"`
 	Currency                   string       `json:"currency" minLength:"3" maxLength:"3" doc:"ISO-4217 display currency code"`
 	ExchangeRatePPM            int64        `json:"exchange_rate_ppm" minimum:"1" doc:"Exchange rate snapshot relative to CHF in ppm"`
 	Lines                      []QuotedLine `json:"lines" nullable:"false" doc:"Priced cart items"`
@@ -399,7 +402,7 @@ func CalculateQuoteWithPromo(
 
 	freeGift := len(quoted) > 0 && (totalUnits >= FreeGiftMinUnits || afterBundleMinor >= tier1Minor)
 
-	return CartQuote{
+	quote := CartQuote{
 		Currency:                   currency,
 		ExchangeRatePPM:            ratePPM,
 		Lines:                      quoted,
@@ -421,5 +424,12 @@ func CalculateQuoteWithPromo(
 		NextTierThresholdMinor:     nextThreshold,
 		AmountToNextTierMinor:      amountToNext,
 		NextTierDiscountBPS:        nextBPS,
-	}, nil
+	}
+	// Hash only the public quote. Internal costs never affect customer confirmation.
+	payload, err := json.Marshal(quote)
+	if err != nil {
+		return CartQuote{}, fmt.Errorf("encode quote: %w", err)
+	}
+	quote.QuoteVersion = fmt.Sprintf("%x", sha256.Sum256(payload))
+	return quote, nil
 }

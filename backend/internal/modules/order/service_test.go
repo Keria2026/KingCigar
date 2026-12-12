@@ -90,7 +90,7 @@ func TestOrderPostgresConcurrencyIdempotencyAndTimeout(t *testing.T) {
 
 	payProvider := payment.NewHostedDemoProvider("test_webhook_secret")
 	scheduler := order.NewRiverTimeoutScheduler(riverClient)
-	svc := order.NewService(pool, payment.NewStaticResolver(payProvider), scheduler, "zh", "HKD", true, nil)
+	svc := order.NewService(pool, payment.NewStaticResolver(payProvider), scheduler, "zh", "HKD", true)
 	worker := order.NewCancelExpiredOrderWorker(pool, nil)
 
 	ctx := t.Context()
@@ -113,6 +113,10 @@ func TestOrderPostgresConcurrencyIdempotencyAndTimeout(t *testing.T) {
 		_, _ = pool.Exec(context.Background(), "DELETE FROM product_skus WHERE id = $1", testSKUID)
 	})
 
+	quoted, qerr := svc.QuoteCart(ctx, "zh", "HKD", "", []order.CartItemInput{{SKUID: testSKUID, BundleQty: 1, Quantity: 1}})
+	if qerr != nil {
+		t.Fatal(qerr)
+	}
 	const callers = 5
 	var wg sync.WaitGroup
 	results := make([]order.Detail, 0, callers)
@@ -124,6 +128,7 @@ func TestOrderPostgresConcurrencyIdempotencyAndTimeout(t *testing.T) {
 		go func(idx int) {
 			defer wg.Done()
 			detail, createErr := svc.CreateOrder(ctx, fmt.Sprintf("idem-race-%s-%d", uuid.NewString(), idx), order.CreateOrderInput{
+				QuoteVersion:       quoted.QuoteVersion,
 				Locale:             "zh",
 				Currency:           "HKD",
 				CustomerEmail:      fmt.Sprintf("buyer%d@example.com", idx),
@@ -201,6 +206,7 @@ func TestOrderPostgresConcurrencyIdempotencyAndTimeout(t *testing.T) {
 	// Idempotency & Webhook deduplication
 	idemKey := "idem-replay-" + uuid.NewString()
 	first, err := svc.CreateOrder(ctx, idemKey, order.CreateOrderInput{
+		QuoteVersion:       quoted.QuoteVersion,
 		Locale:             "zh",
 		Currency:           "HKD",
 		CustomerEmail:      "idem@example.com",
@@ -218,6 +224,7 @@ func TestOrderPostgresConcurrencyIdempotencyAndTimeout(t *testing.T) {
 		t.Fatalf("create idempotent order: %v", err)
 	}
 	second, err := svc.CreateOrder(ctx, idemKey, order.CreateOrderInput{
+		QuoteVersion:  quoted.QuoteVersion,
 		Locale:        "zh",
 		Currency:      "HKD",
 		CustomerEmail: "idem@example.com",

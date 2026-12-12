@@ -256,20 +256,24 @@ async function runRefund(
         await editor.getByText("收货验真后自动补回库存", { exact: true }).click();
       }
       await expect(restock).toBeChecked();
+      const completion = admin.waitForRequest(
+        (r) => r.url().includes("/v1/admin/returns/") && r.method() === "PATCH",
+      );
       await editor.getByRole("button", { name: "保存售后状态" }).click();
       await expect(ticket).toContainText("已完成");
       await expect(orderRow).toContainText("已退款");
       await ticket.screenshot({ path: testInfo.outputPath("04-refund.png") });
-      await processReturn.click();
-      const [response] = await Promise.all([
-        admin.waitForResponse(
-          (res) => res.url().includes("/v1/admin/returns/") && res.request().method() === "PATCH",
-        ),
-        editor.getByRole("button", { name: "保存售后状态" }).click(),
-      ]);
+      await expect(processReturn).toHaveCount(0);
+      const original = await completion;
+      const response = await admin.request.patch(original.url(), {
+        headers: {
+          authorization: (await original.headerValue("authorization")) ?? "",
+          "content-type": "application/json",
+        },
+        data: original.postData() ?? "",
+      });
       duplicateStatus = response.status();
       expect(duplicateStatus).toBe(409);
-      await editor.getByRole("button", { name: "取消", exact: true }).click();
       await buyer.reload();
       const order = buyer.locator("article", { hasText: orderNumber });
       await expect(order).toContainText("已退款");

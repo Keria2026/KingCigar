@@ -37,6 +37,7 @@ export function SkuImagePreviewDialog({
       const res = await adminApiClient.PATCH("/v1/admin/skus/{id}", {
         params: { path: { id: target.id }, query: { locale: lang } },
         body: {
+          expected_updated_at: target.updated_at,
           image_key: nextImageKey,
           gallery_image_keys: nextGallery,
           image_width: target.image_width || 800,

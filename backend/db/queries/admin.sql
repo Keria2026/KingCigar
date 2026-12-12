@@ -212,7 +212,7 @@ UPDATE product_skus
 SET available_stock = available_stock + @delta::int,
     updated_at = NOW()
 WHERE id = @id
-  AND available_stock + @delta::int >= 0
+  AND available_stock::bigint + @delta::int BETWEEN 0 AND 2147483647
 RETURNING available_stock;
 
 -- name: SetAdminSKUStock :one
@@ -240,6 +240,8 @@ WHERE id = @id
 
 -- name: ListAdminOrdersFiltered :many
 SELECT
+    count(*) OVER()::bigint AS matched_count,
+    EXISTS (SELECT 1 FROM order_payment_reviews pr WHERE pr.order_id=orders.id AND pr.payment_reported_at IS NOT NULL AND pr.received_at IS NULL) AS payment_reported,
     id,
     order_number,
     status,
@@ -269,7 +271,7 @@ WHERE (@status::text = '' OR status = @status::text)
       OR tracking_number ILIKE '%' || @query::text || '%'
   )
 ORDER BY created_at DESC, id DESC
-LIMIT @row_limit::int;
+LIMIT @row_limit::int OFFSET @row_offset::int;
 
 -- name: GetAdminOrderStatusCounts :many
 SELECT
@@ -320,7 +322,8 @@ SELECT
     hkd_exchange_rate_ppm,
     settlement_hkd_minor,
     payment_contacts,
-    discount_id
+    discount_id,
+    acquisition_code
 FROM orders
 WHERE order_number = @order_number::text;
 
@@ -337,7 +340,7 @@ SELECT
     total_minor,
     payment_provider,
     tracking_carrier,
-    tracking_number
+    tracking_number, created_at, expires_at
 FROM orders
 WHERE order_number = @order_number::text
 FOR UPDATE;
@@ -390,7 +393,8 @@ RETURNING
     hkd_exchange_rate_ppm,
     settlement_hkd_minor,
     payment_contacts,
-    discount_id;
+    discount_id,
+    acquisition_code;
 
 -- name: InsertAuditLog :exec
 INSERT INTO audit_logs (

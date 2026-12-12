@@ -9,12 +9,12 @@ test("a returning customer recovers after an interrupted history request and an 
   const main = page.locator("main");
   await main.locator('a[href="/zh/shop"]').first().click();
   await expect(page).toHaveURL(/\/zh\/shop$/);
-  await page.route("**/v1/customer/orders", (route) =>
+  await page.route(/\/v1\/customer\/orders(?:\?.*)?$/, (route) =>
     route.fulfill({ status: 408, json: { detail: "timeout" } }),
   );
   await page.getByRole("banner").locator('a[href$="/account"]:visible').click();
   await expect(button(main, "重试")).toBeVisible({ timeout: 20000 });
-  await page.unroute("**/v1/customer/orders");
+  await page.unroute(/\/v1\/customer\/orders(?:\?.*)?$/);
   await button(main, "重试").click();
   await expect(main).toContainText("暂无订单记录");
   await button(main, "退出登录").click();

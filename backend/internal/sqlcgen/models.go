@@ -109,6 +109,43 @@ type CatalogOriginName struct {
 	Keywords string
 }
 
+type CheckoutReceipt struct {
+	KeyHash   []byte
+	OrderID   int64
+	SignedIn  bool
+	ExpiresAt time.Time
+}
+
+type CommissionRefundAction struct {
+	ID                 int64
+	CommissionID       int64
+	AgentID            int64
+	RequestKey         uuid.UUID
+	Decision           string
+	AmountMinor        int64
+	Actor              string
+	Note               string
+	OffsetSettlementID *int64
+	CreatedAt          time.Time
+}
+
+type CommissionRefundBalance struct {
+	CommissionID int64
+	AgentID      int64
+	AmountMinor  int64
+	CreatedAt    time.Time
+	Pending      int64
+	Absorbed     int64
+	OffsetAmount int64
+}
+
+type CommissionRefundReview struct {
+	CommissionID int64
+	AgentID      int64
+	AmountMinor  int64
+	CreatedAt    time.Time
+}
+
 type CommissionSettlement struct {
 	ID          int64
 	AgentID     int64
@@ -131,6 +168,14 @@ type CurrencyArchive30 struct {
 	Source   string
 	SourceID int64
 	Amounts  []byte
+}
+
+type CurrentReportCatalog struct {
+	SkuID     int64
+	ProductID int64
+	Brand     string
+	SkuCode   string
+	Titles    interface{}
 }
 
 type Customer struct {
@@ -162,6 +207,14 @@ type CustomerEmailVerification struct {
 	LastSentAt time.Time
 }
 
+type CustomerSalesSummary struct {
+	CustomerID       int64
+	OrdersCount      int64
+	ReturnOrderCount int64
+	LifetimeChfCents int64
+	LifetimeHkdMinor int64
+}
+
 type Discount struct {
 	ID               int64
 	Code             string
@@ -177,6 +230,17 @@ type Discount struct {
 	EndsAt           pgtype.Timestamptz
 	CreatedAt        time.Time
 	UpdatedAt        time.Time
+}
+
+type InventoryAdjustmentRequest struct {
+	SkuID         int64
+	RequestKey    uuid.UUID
+	OperatorEmail string
+	Adjustment    int32
+	Relative      bool
+	Reason        string
+	StockAfter    int32
+	CreatedAt     time.Time
 }
 
 type InventoryMovement struct {
@@ -244,6 +308,7 @@ type Order struct {
 	SettlementHkdMinor   int64
 	PaymentContacts      []byte
 	DiscountID           *int64
+	AcquisitionCode      string
 }
 
 type OrderItem struct {
@@ -264,21 +329,32 @@ type OrderItem struct {
 	LineCostHkdMinor  int64
 }
 
+type OrderPaymentReview struct {
+	OrderID               int64
+	ReservationReleasedAt pgtype.Timestamptz
+	PaymentReportedAt     pgtype.Timestamptz
+	ReceivedAt            pgtype.Timestamptz
+	VerifiedBy            string
+	VerifiedAt            pgtype.Timestamptz
+}
+
 type OrderReturn struct {
-	ID            int64
-	ReturnNumber  string
-	OrderID       int64
-	OrderNumber   string
-	CustomerEmail string
-	ReturnType    string
-	Reason        string
-	Status        string
-	RefundMinor   int64
-	Currency      string
-	RestockItems  bool
-	AdminNote     string
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
+	ID                  int64
+	ReturnNumber        string
+	OrderID             int64
+	OrderNumber         string
+	CustomerEmail       string
+	ReturnType          string
+	Reason              string
+	Status              string
+	RefundMinor         int64
+	Currency            string
+	RestockItems        bool
+	AdminNote           string
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
+	ReplacementCarrier  string
+	ReplacementTracking string
 }
 
 type PaymentProvider struct {
@@ -380,6 +456,21 @@ type ProductTranslation struct {
 	ShortDescription string
 	Description      string
 	TerroirLabel     string
+}
+
+type ReportCatalogVersion struct {
+	ID          int64
+	SkuID       int64
+	EffectiveAt time.Time
+	Brand       string
+	SkuCode     string
+	Titles      []byte
+	Estimated   bool
+}
+
+type ReportItemCatalog struct {
+	ItemID    int64
+	VersionID int64
 }
 
 type ReportPaidOrder struct {

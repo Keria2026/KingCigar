@@ -64,6 +64,33 @@ test("reversible inventory movements, listing filters, and price and brand retri
     if (change < 0) await button(row, "调库存").click();
     await delta.fill(String(change));
     await modal.getByLabel("备注原因").fill("测试盘点并还原");
+    if (change > 0) {
+      // Simulate the warehouse losing its response after the adjustment committed.
+      const endpoint = /\/v1\/admin\/skus\/\d+\/stock(?:\?.*)?$/;
+      await page.route(
+        endpoint,
+        async (route) => {
+          const committed = await route.fetch();
+          expect(committed.ok()).toBe(true);
+          await route.abort("failed");
+        },
+        { times: 1 },
+      );
+      const interrupted = page.waitForEvent("requestfailed", {
+        predicate: (request) => endpoint.test(request.url()),
+      });
+      await button(modal, "确认调整").click();
+      await interrupted;
+      await expect(modal.getByRole("alert")).toBeVisible();
+      await page.reload();
+      await main.getByLabel("搜索 SKU", { exact: true }).fill(sku);
+      await expect(
+        row.getByRole("cell", { name: String(available + 3), exact: true }),
+      ).toBeVisible();
+      await button(row, "调库存").click();
+      await delta.fill("3");
+      await modal.getByLabel("备注原因").fill("测试盘点并还原");
+    }
     await button(modal, "确认调整").click();
     await expect(modal).toBeHidden();
     await expect(

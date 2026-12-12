@@ -7,7 +7,7 @@ import Link from "next/link";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import type { StoreLocale } from "../../i18n/config";
 import { getStoreApiClient } from "../../lib/api";
-import { readReferral } from "./session";
+import { consumeReferral, readReferral } from "./session";
 import { TurnstileWidget } from "./turnstile-widget";
 
 const inputClass =
@@ -222,13 +222,14 @@ export function AccountAuthForm({
         email: String(form.get("email") ?? "").trim(),
         password: String(form.get("password") ?? ""),
       };
+      const referral = register ? readReferral() : "";
       const result = register
         ? await client.POST("/v1/auth/customer/register", {
             body: {
               ...credentials,
               full_name: String(form.get("name") ?? "").trim(),
               phone: "",
-              referral_code: readReferral(),
+              referral_code: referral,
               verification_code: String(form.get("verification_code") ?? "").trim(),
             },
           })
@@ -237,6 +238,7 @@ export function AccountAuthForm({
         const fallback = register ? t.createAccountFailed : t.signInFailed;
         throw new Error(result.error?.detail ?? fallback);
       }
+      consumeReferral(referral);
       return result.data.token;
     },
     onSuccess: onAuthenticated,

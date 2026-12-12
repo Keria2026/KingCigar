@@ -129,7 +129,8 @@ SELECT
     hkd_exchange_rate_ppm,
     settlement_hkd_minor,
     payment_contacts,
-    discount_id
+    discount_id,
+    acquisition_code
 FROM orders
 WHERE idempotency_key = $1::text
 `
@@ -179,6 +180,7 @@ func (q *Queries) GetOrderByIdempotencyKey(ctx context.Context, idempotencyKey s
 		&i.SettlementHkdMinor,
 		&i.PaymentContacts,
 		&i.DiscountID,
+		&i.AcquisitionCode,
 	)
 	return i, err
 }
@@ -225,7 +227,8 @@ SELECT
     hkd_exchange_rate_ppm,
     settlement_hkd_minor,
     payment_contacts,
-    discount_id
+    discount_id,
+    acquisition_code
 FROM orders
 WHERE order_number = $1::text
   AND LOWER(customer_email) = LOWER($2::text)
@@ -281,6 +284,7 @@ func (q *Queries) GetOrderByNumberAndEmail(ctx context.Context, arg GetOrderByNu
 		&i.SettlementHkdMinor,
 		&i.PaymentContacts,
 		&i.DiscountID,
+		&i.AcquisitionCode,
 	)
 	return i, err
 }
@@ -406,6 +410,7 @@ INSERT INTO orders (
     payment_session_url,
     payment_contacts,
     discount_id,
+    acquisition_code,
     tracking_carrier,
     tracking_number,
     customer_id,
@@ -453,6 +458,7 @@ INSERT INTO orders (
     $34,
     $35,
     $36,
+    $37,
     CASE WHEN $14::char(3) = 'HKD' THEN $16
          ELSE (SELECT exchange_rate_ppm FROM store_currencies WHERE code = 'HKD')
     END
@@ -498,7 +504,8 @@ RETURNING
     hkd_exchange_rate_ppm,
     settlement_hkd_minor,
     payment_contacts,
-    discount_id
+    discount_id,
+    acquisition_code
 `
 
 type InsertOrderParams struct {
@@ -529,6 +536,7 @@ type InsertOrderParams struct {
 	PaymentSessionUrl    string
 	PaymentContacts      []byte
 	DiscountID           *int64
+	AcquisitionCode      string
 	TrackingCarrier      string
 	TrackingNumber       string
 	CustomerID           *int64
@@ -569,6 +577,7 @@ func (q *Queries) InsertOrder(ctx context.Context, arg InsertOrderParams) (Order
 		arg.PaymentSessionUrl,
 		arg.PaymentContacts,
 		arg.DiscountID,
+		arg.AcquisitionCode,
 		arg.TrackingCarrier,
 		arg.TrackingNumber,
 		arg.CustomerID,
@@ -622,6 +631,7 @@ func (q *Queries) InsertOrder(ctx context.Context, arg InsertOrderParams) (Order
 		&i.SettlementHkdMinor,
 		&i.PaymentContacts,
 		&i.DiscountID,
+		&i.AcquisitionCode,
 	)
 	return i, err
 }

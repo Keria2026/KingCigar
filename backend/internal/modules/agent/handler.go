@@ -26,6 +26,13 @@ type AuthHeaderInput struct {
 	Authorization string `header:"Authorization" required:"true" doc:"Partner Bearer JWT"`
 }
 
+// LedgerInput pages the authenticated partner's order or commission history.
+type LedgerInput struct {
+	Authorization string `header:"Authorization" required:"true"`
+	Limit         int32  `query:"limit" default:"100" minimum:"1" maximum:"200"`
+	Offset        int32  `query:"offset" default:"0" minimum:"0"`
+}
+
 // OverviewHTTPResponse wraps OverviewResponse.
 type OverviewHTTPResponse struct {
 	Body OverviewResponse
@@ -41,14 +48,16 @@ type CustomersResponse struct {
 // OrdersResponse wraps attributed orders.
 type OrdersResponse struct {
 	Body struct {
-		Orders []AttributedOrder `json:"orders" nullable:"false" doc:"Direct and downstream team orders"`
+		MatchedCount int64             `json:"matched_count"`
+		Orders       []AttributedOrder `json:"orders" nullable:"false" doc:"Direct and downstream team orders"`
 	}
 }
 
 // CommissionsResponse wraps agent commission ledger entries.
 type CommissionsResponse struct {
 	Body struct {
-		Commissions []CommissionRow `json:"commissions" nullable:"false" doc:"Agent commission ledger"`
+		MatchedCount int64           `json:"matched_count"`
+		Commissions  []CommissionRow `json:"commissions" nullable:"false" doc:"Agent commission ledger"`
 	}
 }
 
@@ -198,30 +207,32 @@ func (h *Handler) customers(ctx context.Context, in *AuthHeaderInput) (*Customer
 	return resp, nil
 }
 
-func (h *Handler) orders(ctx context.Context, in *AuthHeaderInput) (*OrdersResponse, error) {
+func (h *Handler) orders(ctx context.Context, in *LedgerInput) (*OrdersResponse, error) {
 	claims, err := h.activeAgent(ctx, in.Authorization)
 	if err != nil {
 		return nil, huma.Error401Unauthorized("partner authentication required")
 	}
-	list, err := h.svc.ListOrders(ctx, claims.Subject)
+	list, count, err := h.svc.ListOrders(ctx, claims.Subject, in.Limit, in.Offset)
 	if err != nil {
 		return nil, h.mapError(ctx, "list agent orders failed", err)
 	}
 	resp := &OrdersResponse{}
+	resp.Body.MatchedCount = count
 	resp.Body.Orders = list
 	return resp, nil
 }
 
-func (h *Handler) commissions(ctx context.Context, in *AuthHeaderInput) (*CommissionsResponse, error) {
+func (h *Handler) commissions(ctx context.Context, in *LedgerInput) (*CommissionsResponse, error) {
 	claims, err := h.activeAgent(ctx, in.Authorization)
 	if err != nil {
 		return nil, huma.Error401Unauthorized("partner authentication required")
 	}
-	list, err := h.svc.ListCommissions(ctx, claims.Subject)
+	list, count, err := h.svc.ListCommissions(ctx, claims.Subject, in.Limit, in.Offset)
 	if err != nil {
 		return nil, h.mapError(ctx, "list agent commissions failed", err)
 	}
 	resp := &CommissionsResponse{}
+	resp.Body.MatchedCount = count
 	resp.Body.Commissions = list
 	return resp, nil
 }
