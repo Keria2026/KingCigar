@@ -652,7 +652,7 @@ function RoleEditorDialog({
             <Input
               id={`${formId}-code`}
               value={code}
-              onChange={(event) => setCode(event.target.value)}
+              onValueChange={setCode}
               disabled={Boolean(role)}
               placeholder="fulfillment_clerk"
               pattern="^[a-z][a-z0-9_]{1,47}$"
@@ -664,7 +664,7 @@ function RoleEditorDialog({
             <Input
               id={`${formId}-name`}
               value={name}
-              onChange={(event) => setName(event.target.value)}
+              onValueChange={setName}
               placeholder={zh ? "例如 履约专员" : "e.g. Fulfillment Clerk"}
               minLength={2}
               required
@@ -677,7 +677,7 @@ function RoleEditorDialog({
           <Input
             id={`${formId}-desc`}
             value={description}
-            onChange={(event) => setDescription(event.target.value)}
+            onValueChange={setDescription}
             placeholder={
               zh ? "说明该角色在后台可操作的业务范围" : "Describe workspace responsibilities"
             }
@@ -897,7 +897,7 @@ function StaffEditorDialog({
               id={`${formId}-email`}
               type="email"
               value={email}
-              onChange={(event) => setEmail(event.target.value)}
+              onValueChange={setEmail}
               disabled={Boolean(staff)}
               placeholder="operator@cigarwharf.example"
               required={!staff}
@@ -908,7 +908,7 @@ function StaffEditorDialog({
             <Input
               id={`${formId}-display-name`}
               value={displayName}
-              onChange={(event) => setDisplayName(event.target.value)}
+              onValueChange={setDisplayName}
               placeholder={zh ? "例如 订单履约主管" : "e.g. Fulfillment Lead"}
               minLength={2}
               required
@@ -937,7 +937,7 @@ function StaffEditorDialog({
             id={`${formId}-password`}
             type="password"
             value={password}
-            onChange={(event) => setPassword(event.target.value)}
+            onValueChange={setPassword}
             minLength={staff ? undefined : 6}
             required={!staff}
             autoComplete="new-password"

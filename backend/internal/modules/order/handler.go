@@ -18,7 +18,7 @@ import (
 type QuoteCartInput struct {
 	Body struct {
 		Locale       string          `json:"locale" default:"zh" doc:"BCP-47 locale"`
-		Currency     string          `json:"currency" default:"CNY" minLength:"3" maxLength:"3" doc:"ISO-4217 currency"`
+		Currency     string          `json:"currency" default:"HKD" minLength:"3" maxLength:"3" doc:"ISO-4217 currency"`
 		DiscountCode string          `json:"discount_code" maxLength:"40" doc:"Optional promotional coupon code"`
 		Items        []CartItemInput `json:"items" nullable:"false" maxItems:"25" doc:"Cart line items"`
 	}

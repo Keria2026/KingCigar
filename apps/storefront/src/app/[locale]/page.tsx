@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import type { ReactElement } from "react";
+import { getStoreCurrency } from "@/lib/currency-server";
 import { HomepageRenderer } from "../../features/layout/homepage-renderer";
 import { getDictionary, isSupportedLocale } from "../../i18n/config";
 import { getJournalArticles } from "../../i18n/static-pages";
@@ -19,10 +20,11 @@ export default async function HomePage({
     notFound();
   }
 
+  const currency = await getStoreCurrency();
   const [newProducts, promotions, brands, reviews] = await Promise.all([
-    fetchProducts({ locale, currency: "CNY", new_only: true, sort: "date_desc" }),
-    fetchProducts({ locale, currency: "CNY", on_sale: true, sort: "discount_desc" }),
-    fetchBrands(),
+    fetchProducts({ locale, currency, new_only: true, sort: "date_desc" }),
+    fetchProducts({ locale, currency, on_sale: true, sort: "discount_desc" }),
+    fetchBrands(locale),
     fetchReviews(locale, 4),
   ]);
 

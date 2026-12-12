@@ -34,9 +34,9 @@ func export(outPath string) error {
 	authMgr := auth.NewManager("openapi")
 	_, api := httpserver.NewRouter(httpserver.Dependencies{
 		AuthManager:    authMgr,
-		StoreService:   store.NewService(nil, "zh", "CNY"),
-		CatalogService: catalog.NewService(nil, "zh", "CNY"),
-		OrderService:   order.NewService(nil, payment.NewStaticResolver(payment.NewHostedDemoProvider("openapi")), nil, "zh", "CNY", true, nil),
+		StoreService:   store.NewService(nil, "zh", "HKD"),
+		CatalogService: catalog.NewService(nil, "zh", "HKD"),
+		OrderService:   order.NewService(nil, payment.NewStaticResolver(payment.NewHostedDemoProvider("openapi")), nil, "zh", "HKD", true, nil),
 		AdminService:   admin.NewService(nil, nil, "openapi"),
 		MediaService:   media.NewService(nil, nil),
 		AccountService: account.NewService(nil, authMgr),

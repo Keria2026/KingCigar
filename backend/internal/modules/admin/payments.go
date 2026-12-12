@@ -457,7 +457,7 @@ func (s *Service) DeletePaymentChannel(ctx context.Context, code string) error {
 func mapPaymentChannel(r sqlcgen.PaymentProvider) PaymentChannel {
 	currencies := append([]string(nil), r.SupportedCurrencies...)
 	if len(currencies) == 0 {
-		currencies = []string{"CNY"}
+		currencies = []string{"HKD", "USD"}
 	}
 
 	return PaymentChannel{
@@ -494,7 +494,7 @@ func normalizeCurrencies(in []string) []string {
 		out = append(out, code)
 	}
 	if len(out) == 0 {
-		return []string{"CNY"}
+		return []string{"HKD", "USD"}
 	}
 	return out
 }
@@ -502,6 +502,9 @@ func normalizeCurrencies(in []string) []string {
 // Run the same local diagnostics when activating and when editing the active channel.
 // An incomplete draft can still be saved on an inactive channel.
 func (s *Service) validateActiveChannel(ctx context.Context, cfg payment.GatewayConfig) error {
+	if !slices.Contains(cfg.SupportedCurrencies, "HKD") || !slices.Contains(cfg.SupportedCurrencies, "USD") {
+		return fmt.Errorf("%w: the active payment channel must support both HKD and USD", ErrInvalidInput)
+	}
 	result := payment.TestProviderConfig(ctx, cfg, s.fallbackWebhookSecret)
 	for _, check := range result.Checks {
 		if check.Status == "fail" {

@@ -7,13 +7,14 @@ import { AdminSelect } from "../../components/ui/admin-select";
 
 import { ADMIN_INPUT_CLASS } from "../../components/ui/input";
 import { adminApiClient, type SKUItem } from "../../lib/api";
-import { formatMinorToMajorInput, parseMajorToMinor } from "../../lib/money-input";
+import { skuPriceMetrics } from "../../lib/money-input";
 import { useAdminLang } from "../layout/admin-shell";
 import { buildOrderedSkuImages, SkuMediaManager } from "./sku-media-manager";
+import { SkuPriceEntry, useSkuPriceEntry } from "./sku-price-entry";
 
 import { readSpecifications, SkuSpecificationFields } from "./sku-specification-fields";
 
-/** Centered dialog form for creating or editing a cigar SKU variant with strict integer CNY math and live margin preview. */
+/** Centered dialog form for creating or editing a cigar SKU variant with strict integer HKD math and live margin preview. */
 export function SkuEditorDialog({
   open,
   sku,
@@ -39,9 +40,7 @@ export function SkuEditorDialog({
   const [sticksCount, setSticksCount] = useState("25");
   const [packagingLabelZh, setPackagingLabelZh] = useState("");
   const [packagingLabelEn, setPackagingLabelEn] = useState("");
-  const [saleMajor, setSaleMajor] = useState("0.00");
-  const [compareMajor, setCompareMajor] = useState("0.00");
-  const [costMajor, setCostMajor] = useState("0.00");
+  const prices = useSkuPriceEntry(open, sku);
   const [availableStock, setAvailableStock] = useState("20");
   const [lowStockThreshold, setLowStockThreshold] = useState("5");
   const [imageKey, setImageKey] = useState("");
@@ -64,9 +63,6 @@ export function SkuEditorDialog({
       setSticksCount(String(sku.sticks_count));
       setPackagingLabelZh(sku.packaging_label_zh);
       setPackagingLabelEn(sku.packaging_label_en);
-      setSaleMajor(formatMinorToMajorInput(sku.base_price_chf_cents));
-      setCompareMajor(formatMinorToMajorInput(sku.compare_at_chf_cents));
-      setCostMajor(formatMinorToMajorInput(sku.cost_chf_cents));
       setAvailableStock(String(sku.available_stock));
       setLowStockThreshold(String(sku.low_stock_threshold));
       const initialPrimary = sku.image_key || sku.product_image_key;
@@ -83,9 +79,6 @@ export function SkuEditorDialog({
       setSticksCount("25");
       setPackagingLabelZh("原装 25 支木盒");
       setPackagingLabelEn("Box of 25");
-      setSaleMajor("");
-      setCompareMajor("");
-      setCostMajor("0");
       setAvailableStock("0");
       setLowStockThreshold("5");
       setImageKey("");
@@ -98,32 +91,25 @@ export function SkuEditorDialog({
     setErrorMsg(null);
   }, [sku, initialBrand, open]);
 
-  // Strict integer-minor margin preview (no floating point currency math).
-  const parsedSale = parseMajorToMinor(saleMajor);
-  const parsedCost = parseMajorToMinor(costMajor);
-  const parsedCompare = parseMajorToMinor(compareMajor || saleMajor);
-  const grossProfitCents =
-    parsedSale !== null && parsedCost !== null ? parsedSale - parsedCost : null;
-  const marginBps =
-    grossProfitCents !== null && parsedSale !== null && parsedSale > 0
-      ? Math.round((grossProfitCents * 10000) / parsedSale)
-      : null;
-  const discountPct =
-    parsedCompare !== null && parsedSale !== null && parsedCompare > parsedSale && parsedCompare > 0
-      ? Math.round(((parsedCompare - parsedSale) * 100) / parsedCompare)
-      : 0;
+  const metrics = skuPriceMetrics(prices.hkd);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
-    const saleCents = parseMajorToMinor(saleMajor);
-    const compareCents = parseMajorToMinor(compareMajor || saleMajor);
-    const costCents = parseMajorToMinor(costMajor);
-    if (saleCents === null || compareCents === null || costCents === null) {
+    if (!prices.hkd || !prices.draft.sale_minor) {
       setErrorMsg(
-        zh ? "人民币金额格式无效（示例：3200.00）" : "Invalid CNY amount format (use e.g. 3200.00)",
+        zh
+          ? prices.currency === "HKD"
+            ? "港币金额格式无效（示例：3200.00）"
+            : "请检查美元金额，等待港币换算完成。"
+          : "Enter a valid amount and wait for the HKD conversion.",
       );
       return;
     }
+    const {
+      sale_minor: saleCents,
+      compare_minor: compareCents,
+      cost_minor: costCents,
+    } = prices.hkd;
     const sticks = Number.parseInt(sticksCount, 10) || 1;
     const stock = Number.parseInt(availableStock, 10) || 0;
     const threshold = Number.parseInt(lowStockThreshold || "5", 10);
@@ -148,9 +134,9 @@ export function SkuEditorDialog({
             sticks_count: sticks,
             packaging_label_zh: packagingLabelZh.trim(),
             packaging_label_en: packagingLabelEn.trim(),
-            base_price_chf_cents: saleCents,
-            compare_at_chf_cents: compareCents,
-            cost_chf_cents: costCents,
+            base_price_hkd_minor: saleCents,
+            compare_at_hkd_minor: compareCents,
+            cost_hkd_minor: costCents,
             ...(stock !== sku.available_stock ? { available_stock: stock } : {}),
             low_stock_threshold: threshold,
             image_key: imageKey.trim(),
@@ -176,9 +162,9 @@ export function SkuEditorDialog({
             sticks_count: sticks,
             packaging_label_zh: packagingLabelZh.trim(),
             packaging_label_en: packagingLabelEn.trim(),
-            base_price_chf_cents: saleCents,
-            compare_at_chf_cents: compareCents,
-            cost_chf_cents: costCents,
+            base_price_hkd_minor: saleCents,
+            compare_at_hkd_minor: compareCents,
+            cost_hkd_minor: costCents,
             available_stock: stock,
             low_stock_threshold: threshold,
             image_key: imageKey.trim(),
@@ -301,53 +287,20 @@ export function SkuEditorDialog({
           </label>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <label className="block">
-            <span className="font-semibold text-[#0f2140]">
-              {zh ? "销售价（人民币 ¥）*" : "Sale price (CNY ¥) *"}
-            </span>
-            <input
-              required
-              value={saleMajor}
-              onChange={(event) => setSaleMajor(event.target.value)}
-              className={`${ADMIN_INPUT_CLASS} mt-1 font-mono tabular-nums`}
-            />
-          </label>
-          <label className="block">
-            <span className="font-semibold text-[#0f2140]">
-              {zh ? "原价（选填）" : "Compare-at (optional)"}
-            </span>
-            <input
-              placeholder={saleMajor}
-              value={compareMajor}
-              onChange={(event) => setCompareMajor(event.target.value)}
-              className={`${ADMIN_INPUT_CLASS} mt-1 font-mono tabular-nums`}
-            />
-          </label>
-          <label className="block">
-            <span className="font-semibold text-[#0f2140]">
-              {zh ? "采购成本（人民币 ¥）" : "Unit cost (CNY ¥)"}
-            </span>
-            <input
-              value={costMajor}
-              onChange={(event) => setCostMajor(event.target.value)}
-              className={`${ADMIN_INPUT_CLASS} mt-1 font-mono tabular-nums`}
-            />
-          </label>
-        </div>
-
-        {grossProfitCents !== null && marginBps !== null ? (
+        <SkuPriceEntry entry={prices} lang={lang} />
+        {metrics ? (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e2ddd2] bg-[#faf8f4] px-4 py-2.5 text-xs tabular-nums">
             <span className="font-medium text-slate-700">
               {zh ? "预估单件毛利：" : "Est. gross margin: "}
-              <strong className={grossProfitCents >= 0 ? "text-emerald-800" : "text-rose-700"}>
-                {formatMinorAmount(grossProfitCents, "CNY", lang)} ({Math.trunc(marginBps / 100)}.
-                {String(Math.abs(marginBps) % 100).padStart(2, "0")}%)
+              <strong className={metrics.profit >= 0 ? "text-emerald-800" : "text-rose-700"}>
+                {formatMinorAmount(metrics.profit, "HKD", lang)} ({metrics.margin})
               </strong>
             </span>
-            {discountPct > 0 ? (
+            {metrics.discount > 0 ? (
               <span className="font-semibold text-[#5f7d41]">
-                {zh ? `前台展示折扣：-${discountPct}%` : `Storefront discount: -${discountPct}%`}
+                {zh
+                  ? `前台展示折扣：-${metrics.discount}%`
+                  : `Storefront discount: -${metrics.discount}%`}
               </span>
             ) : null}
           </div>
@@ -416,7 +369,10 @@ export function SkuEditorDialog({
           <Button type="button" variant="secondary" onClick={onClose} disabled={saving}>
             {zh ? "取消" : "Cancel"}
           </Button>
-          <Button type="submit" disabled={saving}>
+          <Button
+            type="submit"
+            disabled={saving || (prices.currency === "USD" && !!prices.input && !prices.hkd)}
+          >
             {saving ? (zh ? "保存中…" : "Saving…") : zh ? "保存 SKU 规格" : "Save SKU"}
           </Button>
         </div>

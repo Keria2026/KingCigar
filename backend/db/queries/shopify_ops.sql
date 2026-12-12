@@ -2,7 +2,7 @@
 SELECT
     r.id, r.return_number, r.order_id, r.order_number, r.customer_email,
     r.return_type, r.reason, r.status, r.refund_minor, r.currency, r.restock_items, r.admin_note, r.created_at, r.updated_at,
-    ROUND(r.refund_minor::numeric * o.cny_exchange_rate_ppm / o.exchange_rate_ppm)::bigint AS refund_cny_minor
+    ROUND(r.refund_minor::numeric * o.hkd_exchange_rate_ppm / o.exchange_rate_ppm)::bigint AS refund_hkd_minor
 FROM order_returns r
 JOIN orders o ON o.id = r.order_id
 ORDER BY r.created_at DESC, r.id DESC
@@ -26,7 +26,7 @@ FROM orders o
 WHERE r.id = @id AND o.id = r.order_id
 RETURNING r.id, r.return_number, r.order_id, r.order_number, r.customer_email,
           r.return_type, r.reason, r.status, r.refund_minor, r.currency, r.restock_items, r.admin_note, r.created_at, r.updated_at,
-          ROUND(r.refund_minor::numeric * o.cny_exchange_rate_ppm / o.exchange_rate_ppm)::bigint AS refund_cny_minor;
+          ROUND(r.refund_minor::numeric * o.hkd_exchange_rate_ppm / o.exchange_rate_ppm)::bigint AS refund_hkd_minor;
 
 -- name: ListAdminCustomers :many
 SELECT
@@ -35,8 +35,8 @@ SELECT
     COALESCE(a.agent_code, '')::text AS assigned_agent_code,
     COALESCE(a.display_name, '')::text AS assigned_agent_name,
     COUNT(o.id)::bigint AS orders_count,
-    COALESCE(SUM(CASE WHEN o.status IN ('paid','processing','shipped','delivered') THEN (o.total_minor * 1000000 + (o.exchange_rate_ppm / 2)) / o.exchange_rate_ppm ELSE 0 END), 0)::bigint AS lifetime_chf_cents,
-    COALESCE(SUM(o.settlement_cny_minor) FILTER (WHERE o.status IN ('paid','processing','shipped','delivered')), 0)::bigint AS lifetime_cny_minor
+    COALESCE(SUM(CASE WHEN o.status IN ('paid','processing','shipped','delivered') THEN ROUND(o.total_minor::numeric * 1000000 / o.exchange_rate_ppm) ELSE 0 END), 0)::bigint AS lifetime_chf_cents,
+    COALESCE(SUM(o.settlement_hkd_minor) FILTER (WHERE o.status IN ('paid','processing','shipped','delivered')), 0)::bigint AS lifetime_hkd_minor
 FROM customers c
 LEFT JOIN agents a ON a.id = c.assigned_agent_id
 LEFT JOIN orders o ON o.customer_id = c.id OR LOWER(o.customer_email) = LOWER(c.email)
@@ -48,7 +48,7 @@ WHERE (
     OR c.referred_by_code ILIKE '%' || @query::text || '%'
 )
 GROUP BY c.id, a.agent_code, a.display_name
-ORDER BY lifetime_cny_minor DESC, c.created_at DESC
+ORDER BY lifetime_hkd_minor DESC, c.created_at DESC
 LIMIT 150;
 
 -- name: UpdateAdminCustomerCRM :one
@@ -62,14 +62,14 @@ WHERE id = @id
 RETURNING id, email, full_name, phone, tags, notes, assigned_agent_id, referred_by_code, is_active, created_at, updated_at;
 
 -- name: ListAdminDiscounts :many
-SELECT id, code, title, discount_type, value_int, min_order_chf_cents, max_uses, used_count, is_automatic, status, starts_at, ends_at, created_at
+SELECT id, code, title, discount_type, value_int, min_order_hkd_minor, max_uses, used_count, is_automatic, status, starts_at, ends_at, created_at
 FROM discounts
 ORDER BY id DESC;
 
 -- name: InsertAdminDiscount :one
-INSERT INTO discounts (code, title, discount_type, value_int, min_order_chf_cents, max_uses, is_automatic, status)
-VALUES (UPPER(TRIM(@code::text)), @title, @discount_type, @value_int, @min_order_chf_cents, @max_uses, @is_automatic, @status)
-RETURNING id, code, title, discount_type, value_int, min_order_chf_cents, max_uses, used_count, is_automatic, status, starts_at, ends_at, created_at;
+INSERT INTO discounts (code, title, discount_type, value_int, min_order_hkd_minor, max_uses, is_automatic, status)
+VALUES (UPPER(TRIM(@code::text)), @title, @discount_type, @value_int, @min_order_hkd_minor, @max_uses, @is_automatic, @status)
+RETURNING id, code, title, discount_type, value_int, min_order_hkd_minor, max_uses, used_count, is_automatic, status, starts_at, ends_at, created_at;
 
 -- name: UpdateAdminDiscount :one
 UPDATE discounts
@@ -77,13 +77,13 @@ SET code = UPPER(TRIM(@code::text)),
     title = @title::text,
     discount_type = @discount_type::text,
     value_int = @value_int::bigint,
-    min_order_chf_cents = @min_order_chf_cents::bigint,
+    min_order_hkd_minor = @min_order_hkd_minor::bigint,
     max_uses = @max_uses::int,
     is_automatic = @is_automatic::boolean,
     status = @status::text,
     updated_at = NOW()
 WHERE id = @id
-RETURNING id, code, title, discount_type, value_int, min_order_chf_cents, max_uses, used_count, is_automatic, status, starts_at, ends_at, created_at;
+RETURNING id, code, title, discount_type, value_int, min_order_hkd_minor, max_uses, used_count, is_automatic, status, starts_at, ends_at, created_at;
 
 -- name: DeleteAdminDiscount :exec
 DELETE FROM discounts WHERE id = @id;

@@ -39,7 +39,7 @@ export function PaymentEditorDialog({
   const [publicKey, setPublicKey] = useState("");
   const [secretKey, setSecretKey] = useState("");
   const [webhookSecret, setWebhookSecret] = useState("");
-  const [currenciesText, setCurrenciesText] = useState("CNY");
+  const [currenciesText, setCurrenciesText] = useState("HKD, USD");
   const [telegramUsername, setTelegramUsername] = useState("");
   const [whatsappNumber, setWhatsappNumber] = useState("");
   const [isEnabled, setIsEnabled] = useState(true);
@@ -79,7 +79,7 @@ export function PaymentEditorDialog({
       setPublicKey("");
       setSecretKey("");
       setWebhookSecret("");
-      setCurrenciesText("CNY");
+      setCurrenciesText("HKD, USD");
       setTelegramUsername("");
       setWhatsappNumber("");
       setIsEnabled(true);

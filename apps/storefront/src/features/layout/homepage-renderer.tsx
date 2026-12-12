@@ -121,7 +121,7 @@ export function HomepageRenderer({
                     field={cardField(id, "href")}
                     key={id}
                     href={section.cards?.[id]?.href || card.href}
-                    className="group block px-2 py-6 transition hover:bg-white/70 md:px-6"
+                    className="group block px-1 py-3 transition hover:bg-white/70 md:px-6 md:py-6"
                   >
                     <span className="text-xs font-bold uppercase tracking-[0.16em] text-[#7c6131]">
                       {cardText(id, "badge", card.badge)}
@@ -140,7 +140,7 @@ export function HomepageRenderer({
         );
       case "editorial":
         return (
-          <section className="bg-white py-14 sm:py-16">
+          <section className="bg-white py-8 sm:py-16">
             <div className="mc-container grid items-center gap-10 lg:grid-cols-12">
               <div className="lg:col-span-7">
                 <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#7c6131]">
@@ -150,7 +150,7 @@ export function HomepageRenderer({
                     zh ? "品牌介绍眉题" : "Editorial eyebrow",
                   )}
                 </p>
-                <h2 className="mt-2 font-serif text-3xl font-semibold text-[#0f2140] sm:text-4xl">
+                <h2 className="mt-2 font-serif text-2xl font-semibold text-[#0f2140] sm:text-4xl">
                   {heading}
                 </h2>
                 <p className="mt-3 font-serif text-lg leading-relaxed text-[#1e3872]">
@@ -200,7 +200,7 @@ export function HomepageRenderer({
             }`}
           >
             <div className="mc-container">
-              <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2 sm:mb-7 sm:gap-4">
                 <div className="min-w-0">
                   <h2 className="wrap-anywhere font-serif text-2xl font-semibold text-[#0f2140] sm:text-3xl">
                     {heading}
@@ -215,13 +215,13 @@ export function HomepageRenderer({
                   field={sectionField("cta_href")}
                   locale={locale}
                   href={section.cta_href || `/shop?${isNew ? "new" : "on_sale"}=1`}
-                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1e3872] hover:text-[#7c6131]"
+                  className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[#1e3872] hover:text-[#7c6131]"
                 >
                   <span>{button(copy.home.viewAll)}</span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </InlineLink>
               </div>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
+              <div className="sku-grid grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-4 lg:grid-cols-5">
                 {products.slice(0, 5).map((product) => (
                   <ProductCard key={product.id} product={product} locale={locale} />
                 ))}
@@ -340,7 +340,7 @@ export function HomepageRenderer({
                   field={sectionField("cta_href")}
                   locale={locale}
                   href={section.cta_href || "/blog"}
-                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1e3872] hover:text-[#7c6131]"
+                  className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[#1e3872] hover:text-[#7c6131]"
                 >
                   <span>{button(copy.home.viewAll)}</span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />

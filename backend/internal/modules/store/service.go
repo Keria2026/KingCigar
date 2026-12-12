@@ -84,7 +84,7 @@ func NewService(repo Repository, defaultLocale, defaultCurrency string) *Service
 	}
 	defaultCurrency = strings.ToUpper(strings.TrimSpace(defaultCurrency))
 	if len(defaultCurrency) != 3 {
-		defaultCurrency = "CNY"
+		defaultCurrency = "HKD"
 	}
 
 	return &Service{
@@ -139,16 +139,7 @@ func (s *Service) GetConfig(ctx context.Context) (Config, error) {
 	defaultCurrency := s.defaultCurrency
 	for _, row := range currencyRows {
 		code := strings.ToUpper(strings.TrimSpace(row.Code))
-		currencies = append(currencies, Currency{
-			Code:                       code,
-			Symbol:                     row.Symbol,
-			MinorUnit:                  int(row.MinorUnit),
-			ExchangeRatePPM:            row.ExchangeRatePpm,
-			IsDefault:                  row.IsDefault,
-			FreeShippingThresholdMinor: pricing.ConvertFromCHFCents(pricing.FreeShippingThresholdCHFCents, row.ExchangeRatePpm),
-			Tier1ThresholdMinor:        pricing.ConvertFromCHFCents(pricing.Tier1ThresholdCHFCents, row.ExchangeRatePpm),
-			Tier2ThresholdMinor:        pricing.ConvertFromCHFCents(pricing.Tier2ThresholdCHFCents, row.ExchangeRatePpm),
-		})
+		currencies = append(currencies, currencyConfig(code, row.Symbol, int(row.MinorUnit), row.ExchangeRatePpm, row.IsDefault))
 		if row.IsDefault {
 			defaultCurrency = code
 		}
@@ -158,16 +149,8 @@ func (s *Service) GetConfig(ctx context.Context) (Config, error) {
 		locales = []Locale{{Code: defaultLocale, Label: "简体中文", IsDefault: true}}
 	}
 	if len(currencies) == 0 {
-		currencies = []Currency{{
-			Code:                       "CNY",
-			Symbol:                     "¥",
-			MinorUnit:                  2,
-			ExchangeRatePPM:            pricing.PPMScale,
-			IsDefault:                  true,
-			FreeShippingThresholdMinor: pricing.ConvertFromCHFCents(pricing.FreeShippingThresholdCHFCents, pricing.PPMScale),
-			Tier1ThresholdMinor:        pricing.ConvertFromCHFCents(pricing.Tier1ThresholdCHFCents, pricing.PPMScale),
-			Tier2ThresholdMinor:        pricing.ConvertFromCHFCents(pricing.Tier2ThresholdCHFCents, pricing.PPMScale),
-		}}
+		currencies = presetCurrencies()
+		defaultCurrency = "HKD"
 	}
 
 	theme := DefaultThemeSettings()
@@ -208,27 +191,28 @@ func DefaultThemeSettings() ThemeSettings {
 	}
 }
 
+func currencyConfig(code, symbol string, minor int, rate int64, primary bool) Currency {
+	return Currency{
+		Code: code, Symbol: symbol, MinorUnit: minor, ExchangeRatePPM: rate, IsDefault: primary,
+		FreeShippingThresholdMinor: pricing.FromHKDMinor(pricing.FreeShippingThresholdHKDMinor, rate),
+		Tier1ThresholdMinor:        pricing.FromHKDMinor(pricing.Tier1ThresholdHKDMinor, rate),
+		Tier2ThresholdMinor:        pricing.FromHKDMinor(pricing.Tier2ThresholdHKDMinor, rate),
+	}
+}
+
+func presetCurrencies() []Currency {
+	return []Currency{currencyConfig("HKD", "HK$", 2, pricing.HKDRatePPM, true), currencyConfig("USD", "US$", 2, 1_130_000, false)}
+}
+
 func (s *Service) fallbackConfig() Config {
-	rate := pricing.PPMScale
 	theme := DefaultThemeSettings()
 	return Config{
 		DefaultLocale:   s.defaultLocale,
-		DefaultCurrency: "CNY",
+		DefaultCurrency: "HKD",
 		Locales: []Locale{
 			{Code: s.defaultLocale, Label: "简体中文", IsDefault: true},
 		},
-		Currencies: []Currency{
-			{
-				Code:                       s.defaultCurrency,
-				Symbol:                     "¥",
-				MinorUnit:                  2,
-				ExchangeRatePPM:            rate,
-				IsDefault:                  true,
-				FreeShippingThresholdMinor: pricing.ConvertFromCHFCents(pricing.FreeShippingThresholdCHFCents, rate),
-				Tier1ThresholdMinor:        pricing.ConvertFromCHFCents(pricing.Tier1ThresholdCHFCents, rate),
-				Tier2ThresholdMinor:        pricing.ConvertFromCHFCents(pricing.Tier2ThresholdCHFCents, rate),
-			},
-		},
+		Currencies: presetCurrencies(),
 		ActivePaymentProvider: &PaymentSummary{
 			Code:         "hosted_demo",
 			DisplayName:  "瑞士保税跨境收银台（演示环境 · 支持银联/支付宝/微信）",

@@ -26,23 +26,23 @@ func TestCatalogQueriesAndFilters(t *testing.T) {
 	}
 	t.Cleanup(pool.Close)
 
-	svc := catalog.NewService(sqlcgen.New(pool), "zh", "CNY")
+	svc := catalog.NewService(sqlcgen.New(pool), "zh", "HKD")
 
-	products, facets, curr, err := svc.ListProducts(t.Context(), "zh", "CNY", catalog.ProductFilterOptions{
+	products, facets, curr, err := svc.ListProducts(t.Context(), "zh", "HKD", catalog.ProductFilterOptions{
 		OriginCountry: "CU",
 		Sort:          "rating_desc",
 	})
 	if err != nil {
 		t.Fatalf("ListProducts error: %v", err)
 	}
-	if curr != "CNY" || len(products) < 5 {
+	if curr != "HKD" || len(products) < 5 {
 		t.Fatalf("unexpected Cuban catalog result: curr=%s count=%d", curr, len(products))
 	}
 	if len(facets.Brands) == 0 {
 		t.Fatal("expected populated filter facets")
 	}
 
-	pdp, err := svc.GetProduct(t.Context(), "arturo-fuente-don-carlos-sangre-de-toro-robusto", "zh", "CNY")
+	pdp, err := svc.GetProduct(t.Context(), "arturo-fuente-don-carlos-sangre-de-toro-robusto", "zh", "HKD")
 	if err != nil {
 		t.Fatalf("GetProduct error: %v", err)
 	}
@@ -55,12 +55,12 @@ func TestCatalogQueriesAndFilters(t *testing.T) {
 			t.Fatalf("missing related SKU identity or packaging: %+v", card)
 		}
 	}
-	enPDP, err := svc.GetProduct(t.Context(), "arturo-fuente-don-carlos-sangre-de-toro-robusto", "en", "CNY")
+	enPDP, err := svc.GetProduct(t.Context(), "arturo-fuente-don-carlos-sangre-de-toro-robusto", "en", "HKD")
 	if err != nil {
 		t.Fatalf("GetProduct(en) error: %v", err)
 	}
 	for _, locale := range []string{"ja", "ko"} {
-		localizedPDP, getErr := svc.GetProduct(t.Context(), "arturo-fuente-don-carlos-sangre-de-toro-robusto", locale, "CNY")
+		localizedPDP, getErr := svc.GetProduct(t.Context(), "arturo-fuente-don-carlos-sangre-de-toro-robusto", locale, "HKD")
 		if getErr != nil {
 			t.Fatalf("GetProduct(%s) error: %v", locale, getErr)
 		}
@@ -96,22 +96,22 @@ func TestSearchStoreMultiLayer(t *testing.T) {
 	}
 	t.Cleanup(pool.Close)
 
-	svc := catalog.NewService(sqlcgen.New(pool), "zh", "CNY")
+	svc := catalog.NewService(sqlcgen.New(pool), "zh", "HKD")
 
-	res, err := svc.SearchStore(t.Context(), "zh", "CNY", "Cohiba", 6)
+	res, err := svc.SearchStore(t.Context(), "zh", "HKD", "Cohiba", 6)
 	if err != nil {
 		t.Fatalf("SearchStore(Cohiba) error: %v", err)
 	}
-	if res.Currency != "CNY" || len(res.Products) == 0 {
-		t.Fatalf("expected CNY Cohiba search results, got %+v", res)
+	if res.Currency != "HKD" || len(res.Products) == 0 {
+		t.Fatalf("expected HKD Cohiba search results, got %+v", res)
 	}
 	for _, item := range res.Products {
-		if item.SalePriceMinor <= 0 || item.Currency != "CNY" {
-			t.Fatalf("expected integer CNY price > 0, got %+v", item)
+		if item.SalePriceMinor <= 0 || item.Currency != "HKD" {
+			t.Fatalf("expected integer HKD price > 0, got %+v", item)
 		}
 	}
 
-	allRes, err := svc.SearchStore(t.Context(), "zh", "CNY", "", 6)
+	allRes, err := svc.SearchStore(t.Context(), "zh", "HKD", "", 6)
 	if err != nil {
 		t.Fatalf("SearchStore empty query error: %v", err)
 	}

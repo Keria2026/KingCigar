@@ -144,7 +144,7 @@ SELECT
     customer_phone,
     display_currency,
     total_minor,
-    settlement_cny_minor
+    settlement_hkd_minor
 FROM orders
 WHERE (
     $1::text = ''
@@ -172,7 +172,7 @@ type SearchAdminOrdersRow struct {
 	CustomerPhone      string
 	DisplayCurrency    string
 	TotalMinor         int64
-	SettlementCnyMinor int64
+	SettlementHkdMinor int64
 }
 
 func (q *Queries) SearchAdminOrders(ctx context.Context, arg SearchAdminOrdersParams) ([]SearchAdminOrdersRow, error) {
@@ -193,7 +193,7 @@ func (q *Queries) SearchAdminOrders(ctx context.Context, arg SearchAdminOrdersPa
 			&i.CustomerPhone,
 			&i.DisplayCurrency,
 			&i.TotalMinor,
-			&i.SettlementCnyMinor,
+			&i.SettlementHkdMinor,
 		); err != nil {
 			return nil, err
 		}
@@ -213,7 +213,7 @@ SELECT
     CASE WHEN $1::text='zh' THEN s.packaging_label_zh
         ELSE coalesce(nullif(s.packaging_label_en,''),s.packaging_label_zh) END::text AS packaging_label,
     s.available_stock,
-    s.base_price_chf_cents,
+    s.base_price_hkd_minor,
     s.is_active
 FROM product_skus s
 INNER JOIN products p ON p.id = s.product_id
@@ -249,7 +249,7 @@ type SearchAdminSKUsRow struct {
 	ProductTitle      string
 	PackagingLabel    string
 	AvailableStock    int32
-	BasePriceChfCents int64
+	BasePriceHkdMinor int64
 	IsActive          bool
 }
 
@@ -268,7 +268,7 @@ func (q *Queries) SearchAdminSKUs(ctx context.Context, arg SearchAdminSKUsParams
 			&i.ProductTitle,
 			&i.PackagingLabel,
 			&i.AvailableStock,
-			&i.BasePriceChfCents,
+			&i.BasePriceHkdMinor,
 			&i.IsActive,
 		); err != nil {
 			return nil, err

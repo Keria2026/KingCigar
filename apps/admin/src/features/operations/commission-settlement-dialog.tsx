@@ -34,7 +34,7 @@ export function CommissionSettlementDialog({
   const [review, setReview] = useState<Payment | null>(null);
   const [receipt, setReceipt] = useState(0);
   const client = useQueryClient();
-  const fmt = (n: number) => formatMinorAmount(n, "CNY", lang);
+  const fmt = (n: number) => formatMinorAmount(n, "HKD", lang);
   const t = (cn: string, en: string) => (zh ? cn : en);
   const statement = useQuery({
     queryKey: ["operations", "commission-statement", agent, start, end, cursors.at(-1)],
@@ -239,7 +239,7 @@ export function CommissionSettlementDialog({
                     >
                       <div className="grid gap-3 sm:grid-cols-2">
                         <label className="grid gap-1 text-xs font-semibold">
-                          {t("本次实付金额（人民币）", "Actual payment (CNY)")}
+                          {t("本次实付金额（港币）", "Actual payment (HKD)")}
                           <input
                             className="ops-input"
                             inputMode="decimal"
@@ -325,7 +325,9 @@ export function CommissionSettlementDialog({
                               {r.start_day} — {r.end_day}
                             </td>
                             <td className="p-2">{r.paid_day}</td>
-                            <td className="p-2 font-semibold">{fmt(r.amount_minor)}</td>
+                            <td className="p-2 font-semibold">
+                              {formatMinorAmount(r.amount_minor, r.currency, lang)}
+                            </td>
                             <td className="p-2">{r.entries}</td>
                           </tr>
                         ))}

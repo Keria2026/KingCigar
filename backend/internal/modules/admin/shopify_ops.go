@@ -24,7 +24,7 @@ type ReturnItem struct {
 	Reason         string    `json:"reason"`
 	Status         string    `json:"status"`
 	RefundMinor    int64     `json:"refund_minor"`
-	RefundCNYMinor int64     `json:"refund_cny_minor" doc:"Refund amount in CNY fen"`
+	RefundHKDMinor int64     `json:"refund_hkd_minor" doc:"Refund amount in HKD cents"`
 	Currency       string    `json:"currency"`
 	RestockItems   bool      `json:"restock_items"`
 	AdminNote      string    `json:"admin_note"`
@@ -57,7 +57,7 @@ type CustomerSummary struct {
 	IsActive          bool      `json:"is_active"`
 	OrdersCount       int64     `json:"orders_count"`
 	LifetimeCHFCents  int64     `json:"lifetime_chf_cents"`
-	LifetimeCNYMinor  int64     `json:"lifetime_cny_minor" doc:"Amount in CNY fen"`
+	LifetimeHKDMinor  int64     `json:"lifetime_hkd_minor" doc:"Amount in HKD cents"`
 	CreatedAt         time.Time `json:"created_at"`
 }
 
@@ -97,7 +97,7 @@ type DiscountItem struct {
 	Title            string    `json:"title"`
 	DiscountType     string    `json:"discount_type"`
 	ValueInt         int64     `json:"value_int"`
-	MinOrderCHFCents int64     `json:"min_order_chf_cents"`
+	MinOrderHKDMinor int64     `json:"min_order_hkd_minor"`
 	MaxUses          int32     `json:"max_uses"`
 	UsedCount        int32     `json:"used_count"`
 	IsAutomatic      bool      `json:"is_automatic"`
@@ -109,9 +109,9 @@ type DiscountItem struct {
 type UpsertDiscountInput struct {
 	Code             string `json:"code" minLength:"2" maxLength:"40"`
 	Title            string `json:"title" minLength:"2" maxLength:"120"`
-	DiscountType     string `json:"discount_type" enum:"percentage_bps,fixed_chf_cents,free_shipping"`
-	ValueInt         int64  `json:"value_int" minimum:"0"`
-	MinOrderCHFCents int64  `json:"min_order_chf_cents" minimum:"0"`
+	DiscountType     string `json:"discount_type" enum:"percentage_bps,fixed_hkd_minor,free_shipping"`
+	ValueInt         int64  `json:"value_int" minimum:"0" maximum:"9007199254740991" doc:"HKD cents for fixed discounts, basis points for percentages"`
+	MinOrderHKDMinor int64  `json:"min_order_hkd_minor" minimum:"0" maximum:"9007199254740991" doc:"Minimum spend in HKD cents"`
 	MaxUses          int32  `json:"max_uses" minimum:"0"`
 	IsAutomatic      bool   `json:"is_automatic"`
 	Status           string `json:"status" enum:"active,disabled" default:"active"`
@@ -159,7 +159,7 @@ func (s *Service) ListReturns(ctx context.Context) ([]ReturnItem, error) {
 			Reason:         r.Reason,
 			Status:         r.Status,
 			RefundMinor:    r.RefundMinor,
-			RefundCNYMinor: r.RefundCnyMinor,
+			RefundHKDMinor: r.RefundHkdMinor,
 			Currency:       strings.TrimSpace(r.Currency),
 			RestockItems:   r.RestockItems,
 			AdminNote:      r.AdminNote,
@@ -258,7 +258,7 @@ func (s *Service) UpdateReturn(ctx context.Context, returnID int64, in UpdateRet
 		Reason:         updated.Reason,
 		Status:         updated.Status,
 		RefundMinor:    updated.RefundMinor,
-		RefundCNYMinor: updated.RefundCnyMinor,
+		RefundHKDMinor: updated.RefundHkdMinor,
 		Currency:       strings.TrimSpace(updated.Currency),
 		RestockItems:   updated.RestockItems,
 		AdminNote:      updated.AdminNote,
@@ -304,7 +304,7 @@ func (s *Service) ListCustomers(ctx context.Context, query string) ([]CustomerSu
 			IsActive:          r.IsActive,
 			OrdersCount:       r.OrdersCount,
 			LifetimeCHFCents:  r.LifetimeChfCents,
-			LifetimeCNYMinor:  r.LifetimeCnyMinor,
+			LifetimeHKDMinor:  r.LifetimeHkdMinor,
 			CreatedAt:         r.CreatedAt.UTC(),
 		})
 	}
@@ -438,7 +438,7 @@ func (s *Service) ListDiscounts(ctx context.Context) ([]DiscountItem, error) {
 			Title:            r.Title,
 			DiscountType:     r.DiscountType,
 			ValueInt:         r.ValueInt,
-			MinOrderCHFCents: r.MinOrderChfCents,
+			MinOrderHKDMinor: r.MinOrderHkdMinor,
 			MaxUses:          r.MaxUses,
 			UsedCount:        r.UsedCount,
 			IsAutomatic:      r.IsAutomatic,
@@ -466,7 +466,7 @@ func (s *Service) UpsertDiscount(ctx context.Context, id int64, in UpsertDiscoun
 			Title:            in.Title,
 			DiscountType:     in.DiscountType,
 			ValueInt:         in.ValueInt,
-			MinOrderChfCents: in.MinOrderCHFCents,
+			MinOrderHkdMinor: in.MinOrderHKDMinor,
 			MaxUses:          in.MaxUses,
 			IsAutomatic:      in.IsAutomatic,
 			Status:           in.Status,
@@ -483,7 +483,7 @@ func (s *Service) UpsertDiscount(ctx context.Context, id int64, in UpsertDiscoun
 			Title:            r.Title,
 			DiscountType:     r.DiscountType,
 			ValueInt:         r.ValueInt,
-			MinOrderCHFCents: r.MinOrderChfCents,
+			MinOrderHKDMinor: r.MinOrderHkdMinor,
 			MaxUses:          r.MaxUses,
 			UsedCount:        r.UsedCount,
 			IsAutomatic:      r.IsAutomatic,
@@ -497,7 +497,7 @@ func (s *Service) UpsertDiscount(ctx context.Context, id int64, in UpsertDiscoun
 		Title:            in.Title,
 		DiscountType:     in.DiscountType,
 		ValueInt:         in.ValueInt,
-		MinOrderChfCents: in.MinOrderCHFCents,
+		MinOrderHkdMinor: in.MinOrderHKDMinor,
 		MaxUses:          in.MaxUses,
 		IsAutomatic:      in.IsAutomatic,
 		Status:           in.Status,
@@ -518,7 +518,7 @@ func (s *Service) UpsertDiscount(ctx context.Context, id int64, in UpsertDiscoun
 		Title:            r.Title,
 		DiscountType:     r.DiscountType,
 		ValueInt:         r.ValueInt,
-		MinOrderCHFCents: r.MinOrderChfCents,
+		MinOrderHKDMinor: r.MinOrderHkdMinor,
 		MaxUses:          r.MaxUses,
 		UsedCount:        r.UsedCount,
 		IsAutomatic:      r.IsAutomatic,

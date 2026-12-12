@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { ReactElement } from "react";
+import { getStoreCurrency } from "@/lib/currency-server";
 import { ShopBrowser } from "../../../features/catalog/shop-browser";
 import { getDictionary, isSupportedLocale } from "../../../i18n/config";
 import { fetchBrands, fetchProducts } from "../../../lib/api";
 import { defaultCatalogSort } from "../../../lib/discovery";
+import { singleValueQuery } from "../../../lib/page-query";
 import { buildStorefrontMetadata } from "../../../lib/seo";
 
 export const dynamic = "force-dynamic";
@@ -28,24 +30,13 @@ export async function generateMetadata({
 export default async function ShopPage({
   params,
   searchParams,
-}: {
-  params: Promise<{ locale: string }>;
-  searchParams: Promise<{
-    q?: string;
-    brand?: string;
-    origin?: string;
-    vitola?: string;
-    on_sale?: string;
-    new?: string;
-    sort?: string;
-  }>;
-}): Promise<ReactElement> {
+}: PageProps<"/[locale]/shop">): Promise<ReactElement> {
   const { locale } = await params;
   if (!isSupportedLocale(locale)) {
     notFound();
   }
 
-  const query = await searchParams;
+  const query = singleValueQuery(await searchParams);
   const copy = getDictionary(locale);
 
   const onSale = query.on_sale === "1" || query.on_sale === "true";
@@ -57,7 +48,7 @@ export default async function ShopPage({
   const [catalog, brands] = await Promise.all([
     fetchProducts({
       locale,
-      currency: "CNY",
+      currency: await getStoreCurrency(),
       q: query.q,
       brand: query.brand,
       origin: query.origin,
@@ -66,11 +57,12 @@ export default async function ShopPage({
       new_only: newOnly,
       sort,
     }),
-    fetchBrands(),
+    fetchBrands(locale),
   ]);
 
   return (
     <ShopBrowser
+      key={catalog.currency}
       locale={locale}
       title={onSale ? copy.nav.deals : newOnly ? copy.nav.arrivals : copy.shop.title}
       subtitle={copy.shop.subtitle}

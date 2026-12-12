@@ -217,7 +217,7 @@ func NewService(repo Repository, defaultLocale, defaultCurrency string) *Service
 	return &Service{
 		repo:            repo,
 		defaultLocale:   i18n.NormalizeLocale(defaultLocale),
-		defaultCurrency: normalizeCurrency(defaultCurrency, "CNY"),
+		defaultCurrency: normalizeCurrency(defaultCurrency, "HKD"),
 	}
 }
 
@@ -446,8 +446,8 @@ func (s *Service) GetProduct(ctx context.Context, slug, locale, currency string)
 		return ProductDetail{}, fmt.Errorf("list related products %d: %w", pRow.ID, err)
 	}
 
-	saleMinor := pricing.ConvertFromCHFCents(sr.BasePriceChfCents, curr.ratePPM)
-	compareMinor := pricing.ConvertFromCHFCents(sr.CompareAtChfCents, curr.ratePPM)
+	saleMinor := pricing.UnitPriceMinor(sr.BasePriceHkdMinor, curr.ratePPM)
+	compareMinor := pricing.UnitPriceMinor(sr.CompareAtHkdMinor, curr.ratePPM)
 
 	skuGallery := make([]string, 0, len(sr.GalleryImageKeys))
 	skuGallery = append(skuGallery, sr.GalleryImageKeys...)
@@ -462,14 +462,14 @@ func (s *Service) GetProduct(ctx context.Context, slug, locale, currency string)
 		PackagingLabel:      LocalizePackaging(loc, sr.PackagingLabelZh, sr.PackagingLabelEn),
 		SalePriceMinor:      saleMinor,
 		CompareAtPriceMinor: compareMinor,
-		DiscountPercent:     pricing.DiscountPercent(sr.BasePriceChfCents, sr.CompareAtChfCents),
+		DiscountPercent:     pricing.DiscountPercent(sr.BasePriceHkdMinor, sr.CompareAtHkdMinor),
 		Currency:            curr.code,
 		AvailableStock:      sr.AvailableStock,
 		ImageKey:            sr.ImageKey,
 		GalleryImageKeys:    skuGallery,
 		ImageWidth:          sr.ImageWidth,
 		ImageHeight:         sr.ImageHeight,
-		BundleTiers:         pricing.BuildBundleTiers(sr.BasePriceChfCents, sr.CompareAtChfCents, curr.ratePPM, curr.code, int(sr.SticksCount)),
+		BundleTiers:         pricing.BuildBundleTiers(sr.BasePriceHkdMinor, sr.CompareAtHkdMinor, curr.ratePPM, curr.code, int(sr.SticksCount)),
 	}
 
 	reviews := make([]Review, 0, len(reviewRows))
@@ -575,8 +575,8 @@ func (s *Service) ListReviews(ctx context.Context, locale string, limit int) ([]
 }
 
 func toProductCard(r sqlcgen.SearchProductsRow, loc string, curr resolvedCurrency) ProductCard {
-	saleMinor := pricing.ConvertFromCHFCents(r.BasePriceChfCents, curr.ratePPM)
-	compareMinor := pricing.ConvertFromCHFCents(r.CompareAtChfCents, curr.ratePPM)
+	saleMinor := pricing.UnitPriceMinor(r.BasePriceHkdMinor, curr.ratePPM)
+	compareMinor := pricing.UnitPriceMinor(r.CompareAtHkdMinor, curr.ratePPM)
 	saveMinor := max(compareMinor-saleMinor, 0)
 
 	return ProductCard{
@@ -605,9 +605,9 @@ func toProductCard(r sqlcgen.SearchProductsRow, loc string, curr resolvedCurrenc
 		SticksCount:         int(r.SticksCount),
 		SalePriceMinor:      saleMinor,
 		CompareAtPriceMinor: compareMinor,
-		IsDiscounted:        r.BasePriceChfCents < r.CompareAtChfCents,
+		IsDiscounted:        r.BasePriceHkdMinor < r.CompareAtHkdMinor,
 		SaveAmountMinor:     saveMinor,
-		DiscountPercent:     pricing.DiscountPercent(r.BasePriceChfCents, r.CompareAtChfCents),
+		DiscountPercent:     pricing.DiscountPercent(r.BasePriceHkdMinor, r.CompareAtHkdMinor),
 		Currency:            curr.code,
 		TotalAvailableStock: r.TotalAvailableStock,
 		IsFeatured:          r.IsFeatured,

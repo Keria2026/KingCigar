@@ -109,7 +109,11 @@ export function StorefrontEditorPanel({
           onSelect={onSelectRegion}
           onChange={(items) => {
             const next = cloneRevision(revision);
-            next.layout.header.navigation = { items, catalog_links_configured: true };
+            next.layout.header.navigation = {
+              items,
+              catalog_links_configured: true,
+              origin_menu_configured: true,
+            };
             onChange(next);
           }}
         />

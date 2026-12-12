@@ -24,7 +24,7 @@ export function ProductCard({
   eager?: boolean;
   locale: StoreLocale;
 }): ReactElement {
-  const { addItem, remainingQuantity, isWishlisted, toggleWishlist } = useCart();
+  const { hydrated, addItem, remainingQuantity, isWishlisted, toggleWishlist } = useCart();
   const copy = getDictionary(locale);
   const [quickMounted, setQuickMounted] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
@@ -52,12 +52,15 @@ export function ProductCard({
 
   return (
     <>
-      <article className="group relative flex flex-col justify-between overflow-hidden rounded-xl border border-[#e6e0d5] bg-white transition-[border-color,box-shadow] duration-200 ease-out hover:border-[#c9a66b] hover:shadow-[0_12px_28px_rgba(15,33,64,0.08)]">
+      <article className="sku-card group relative flex flex-col justify-between overflow-hidden rounded-xl border border-[#e6e0d5] bg-white transition-[border-color,box-shadow] duration-200 ease-out hover:border-[#c9a66b] hover:shadow-[0_12px_28px_rgba(15,33,64,0.08)]">
         {/* Image Frame (clean photography, max 2 corner items) */}
-        <div className="relative overflow-hidden bg-[#f8f7f4] p-3.5">
+        <div
+          data-offer={product.is_discounted}
+          className="sku-photo relative overflow-hidden bg-[#f8f7f4] p-3.5"
+        >
           {primaryBadge ? (
             <span
-              className={`pointer-events-none absolute ${product.is_discounted ? "right-3" : "left-3"} top-3 z-10 inline-flex items-center rounded-full px-2.5 py-1 text-xs font-bold tracking-wide shadow-xs ${primaryBadge.className}`}
+              className={`sku-badge pointer-events-none absolute ${product.is_discounted ? "right-3" : "left-3"} top-3 z-10 inline-flex items-center rounded-full px-2.5 py-1 text-xs font-bold tracking-wide shadow-xs ${primaryBadge.className}`}
             >
               {primaryBadge.label}
             </span>
@@ -66,9 +69,10 @@ export function ProductCard({
           <button
             type="button"
             aria-label={`${copy.wishlistLabel}: ${product.title}`}
+            disabled={!hydrated}
             aria-pressed={wishlisted}
             onClick={() => toggleWishlist(product.slug)}
-            className={`kc-pressable absolute ${product.is_discounted ? "left-3" : "right-3"} top-3 z-10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full shadow-xs transition ${
+            className={`sku-heart kc-pressable absolute ${product.is_discounted ? "left-3" : "right-3"} top-3 z-10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full shadow-xs transition ${
               wishlisted
                 ? "bg-[#ab0000] text-white"
                 : "bg-white/95 text-[#0f2140] hover:text-[#ab0000]"
@@ -83,7 +87,7 @@ export function ProductCard({
 
           <Link
             href={`/${locale}/products/${product.slug}`}
-            className="block aspect-square overflow-hidden"
+            className="sku-open relative block aspect-square overflow-hidden"
           >
             <MediaImage
               loading={eager ? "eager" : "lazy"}
@@ -94,12 +98,18 @@ export function ProductCard({
               height={400}
               className="h-full w-full object-contain will-change-transform transition-transform duration-200 ease-out group-hover:scale-105"
             />
+            {!inStock && (
+              <span className="absolute inset-x-0 bottom-0 bg-[#0a172d]/85 px-1 py-1 text-center text-xs font-semibold text-white md:hidden">
+                {copy.card.outOfStock}
+              </span>
+            )}
           </Link>
 
           {/* Hover & Keyboard-Accessible Action Bar */}
-          <div className="mt-3 grid grid-cols-2 gap-2 opacity-100 transition-opacity duration-150 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100">
+          <div className="sku-actions mt-3 grid grid-cols-2 gap-2 opacity-100 transition-opacity duration-150 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100">
             <button
               type="button"
+              aria-haspopup="dialog"
               onClick={() => {
                 setQuickMounted(true);
                 setQuickOpen(true);
@@ -111,7 +121,11 @@ export function ProductCard({
             </button>
             <button
               type="button"
-              disabled={remainingQuantity(product.sku_id, 1, product.total_available_stock) === 0}
+              aria-label={inStock ? copy.card.addToCart : copy.card.outOfStock}
+              disabled={
+                !hydrated ||
+                remainingQuantity(product.sku_id, 1, product.total_available_stock) === 0
+              }
               onClick={() =>
                 addItem({
                   availableStock: product.total_available_stock,
@@ -134,7 +148,7 @@ export function ProductCard({
         </div>
 
         {/* Metadata, Critic Scores & Pricing */}
-        <div className="flex flex-1 flex-col justify-between p-4 text-center">
+        <div className="sku-copy flex min-w-0 flex-1 flex-col justify-between p-4 text-center">
           <div>
             <p className="text-xs font-semibold tracking-[0.06em] text-[#7c6131]">
               {[product.origin_label, product.brand].filter(Boolean).join(" · ")}
@@ -167,7 +181,7 @@ export function ProductCard({
             ) : null}
           </div>
 
-          <div className="mt-3.5 border-t border-[#f0ece3] pt-3 tabular-nums">
+          <div className="sku-prices mt-3.5 border-t border-[#f0ece3] pt-3 tabular-nums">
             <div className="flex flex-wrap items-baseline justify-center gap-2">
               {product.compare_at_price_minor > product.sale_price_minor ? (
                 <span className="text-xs text-slate-600 line-through">

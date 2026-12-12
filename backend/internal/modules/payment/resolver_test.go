@@ -59,12 +59,15 @@ func TestCheckoutRequiresConfiguredChannel(t *testing.T) {
 func TestHostedRedirectAndNotification(t *testing.T) {
 	for _, kind := range []string{payment.TypeAlipayGlobal, payment.TypeWechatGlobal, payment.TypePayPal, payment.TypeCustomHosted} {
 		t.Run(kind, func(t *testing.T) {
-			cfg := payment.GatewayConfig{Code: " PAY ", ProviderType: kind, CheckoutBaseURL: "https://pay.example.test/checkout?shop=demo", Config: map[string]string{"redirect_external": "true"}, WebhookSecret: "test-key", SecretKey: "key", Mode: payment.ModeLive, SupportedCurrencies: []string{"CNY"}}
+			cfg := payment.GatewayConfig{Code: " PAY ", ProviderType: kind, CheckoutBaseURL: "https://pay.example.test/checkout?shop=demo", Config: map[string]string{"redirect_external": "true"}, WebhookSecret: "test-key", SecretKey: "key", Mode: payment.ModeLive, SupportedCurrencies: []string{"HKD"}}
 			p, err := payment.BuildProvider(cfg, "")
 			if err != nil {
 				t.Fatal(err)
 			}
-			sess, err := p.CreateSession(t.Context(), payment.SessionRequest{OrderNumber: "KC+A", Currency: " cny ", Locale: "en", AmountMinor: 789})
+			if _, err = p.CreateSession(t.Context(), payment.SessionRequest{OrderNumber: "KC+A", Currency: "USD", AmountMinor: 789}); err == nil {
+				t.Fatal("redirected a buyer to a channel without USD support")
+			}
+			sess, err := p.CreateSession(t.Context(), payment.SessionRequest{OrderNumber: "KC+A", Currency: " hkd ", Locale: "en", AmountMinor: 789})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -72,7 +75,7 @@ func TestHostedRedirectAndNotification(t *testing.T) {
 			if err != nil || u.Host != "pay.example.test" {
 				t.Fatalf("redirect %v %v", u, err)
 			}
-			for k, v := range map[string]string{"provider": "pay", "order": "KC+A", "currency": "CNY", "amount_minor": "789", "locale": "en", "shop": "demo"} {
+			for k, v := range map[string]string{"provider": "pay", "order": "KC+A", "currency": "HKD", "amount_minor": "789", "locale": "en", "shop": "demo"} {
 				if u.Query().Get(k) != v {
 					t.Errorf("%s: %v", k, u.Query())
 				}
@@ -82,9 +85,9 @@ func TestHostedRedirectAndNotification(t *testing.T) {
 			}
 			sign := payment.NewHostedDemoProvider("test-key")
 			for _, kind := range []string{"TRADE_SUCCESS", "payment.succeeded", "PAYMENT.CAPTURE.COMPLETED", "other"} {
-				body := []byte(fmt.Sprintf(`{"event_id":" e-1 ","event_type":"%s","order_number":" KC+A ","amount_minor":789,"currency":"cny"}`, kind))
+				body := []byte(fmt.Sprintf(`{"event_id":" e-1 ","event_type":"%s","order_number":" KC+A ","amount_minor":789,"currency":"hkd"}`, kind))
 				ev, err := p.VerifyWebhook("sha256="+sign.SignPayload(body), body)
-				if err != nil || ev.Paid != (kind != "other") || ev.OrderNumber != "KC+A" || ev.EventID != "e-1" || ev.AmountMinor == nil || *ev.AmountMinor != 789 || ev.Currency != "CNY" {
+				if err != nil || ev.Paid != (kind != "other") || ev.OrderNumber != "KC+A" || ev.EventID != "e-1" || ev.AmountMinor == nil || *ev.AmountMinor != 789 || ev.Currency != "HKD" {
 					t.Fatalf("notification %+v: %v", ev, err)
 				}
 			}
@@ -93,7 +96,7 @@ func TestHostedRedirectAndNotification(t *testing.T) {
 					t.Errorf("accepted bad signature: %v", err)
 				}
 			}
-			for _, body := range []string{"{", "{}", `{"event_id":"e","order_number":"o"}`, `{"event_id":"e","order_number":"o","event_type":"payment.succeeded","amount_minor":12}`} {
+			for _, body := range []string{"{", "{}", `{"event_id":"e","order_number":"o"}`, `{"event_id":"e","order_number":"o","event_type":"payment.succeeded"}`, `{"event_id":"e","order_number":"o","event_type":"payment.succeeded","amount_minor":12}`} {
 				if _, err := p.VerifyWebhook(sign.SignPayload([]byte(body)), []byte(body)); !errors.Is(err, payment.ErrInvalidPayload) {
 					t.Errorf("accepted incomplete event %s: %v", body, err)
 				}
@@ -109,7 +112,7 @@ func TestInvalidGatewaySettings(t *testing.T) {
 		{Code: "pay", ProviderType: payment.TypePayPal, CheckoutBaseURL: "https://%"},
 		{Code: "pay", ProviderType: payment.TypePayPal, APIBaseURL: "file:///path"},
 		{Code: "pay", ProviderType: payment.TypeCustomHosted, Config: map[string]string{"redirect_external": "true"}},
-		{Code: "pay", ProviderType: payment.TypeCustomHosted, CheckoutBaseURL: "ftp://example.test", SupportedCurrencies: []string{"CNY"}},
+		{Code: "pay", ProviderType: payment.TypeCustomHosted, CheckoutBaseURL: "ftp://example.test", SupportedCurrencies: []string{"HKD"}},
 	} {
 		if payment.TestProviderConfig(t.Context(), cfg, "").OK {
 			t.Errorf("invalid config accepted: %s", cfg.ProviderType)

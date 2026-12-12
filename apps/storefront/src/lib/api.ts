@@ -22,6 +22,7 @@ export function getStoreApiClient() {
 }
 
 export type StoreConfigDTO = components["schemas"]["Config"];
+export type CatalogOrigin = components["schemas"]["StoreSearchOrigin"];
 export type CatalogBrand = components["schemas"]["CatalogBrand"];
 export type ProductCardDTO = components["schemas"]["ProductCard"];
 export type FilterFacetsDTO = components["schemas"]["FilterFacets"];
@@ -42,14 +43,22 @@ export async function fetchStoreConfig(): Promise<StoreConfigDTO | null> {
   }
 }
 
-export async function fetchBrands(): Promise<CatalogBrand[]> {
+export async function fetchDirectory(
+  locale: string,
+): Promise<components["schemas"]["CatalogBrandListBody"]> {
   try {
-    const result = await getStoreApiClient().GET("/v1/brands");
-    return result.data?.brands ?? [];
+    const result = await getStoreApiClient().GET("/v1/brands", { params: { query: { locale } } });
+    if (result.data) return result.data;
   } catch {
-    return [];
+    // Other pages stay usable if the directory is unavailable.
   }
+  return { brands: [], origins: [] };
 }
+
+export async function fetchBrands(locale: string): Promise<CatalogBrand[]> {
+  return (await fetchDirectory(locale)).brands;
+}
+
 type ProductQueryParams = NonNullable<operations["list-products"]["parameters"]["query"]>;
 export type ProductSort = NonNullable<ProductQueryParams["sort"]>;
 
@@ -64,7 +73,7 @@ export async function fetchProducts(
     // Graceful empty fallback when backend is unreachable during static checks.
   }
   return {
-    currency: params.currency ?? "CNY",
+    currency: params.currency ?? "HKD",
     products: [],
     facets: {
       brands: [],

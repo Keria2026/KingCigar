@@ -19,7 +19,7 @@ var (
 // HeaderNavItem is one ordered top-level entrance in the site-wide navigation.
 type HeaderNavItem struct {
 	ID        string            `json:"id" doc:"Stable navigation item identifier"`
-	Kind      string            `json:"kind" enum:"cigar_menu,brand,link" doc:"Destination type"`
+	Kind      string            `json:"kind" enum:"cigar_menu,origin_menu,brand,link" doc:"Destination type"`
 	Enabled   bool              `json:"enabled" doc:"Show this entrance in the storefront"`
 	Label     map[string]string `json:"label,omitempty" doc:"Localized navigation label overrides"`
 	BrandName string            `json:"brand_name,omitempty" doc:"Brand used to filter the shop"`
@@ -28,6 +28,7 @@ type HeaderNavItem struct {
 
 // HeaderNavigation replaces the built-in menu when supplied. An empty list hides all entrances.
 type HeaderNavigation struct {
+	OriginMenuConfigured   bool            `json:"origin_menu_configured,omitempty" doc:"An operator has chosen whether to include the origin menu"`
 	CatalogLinksConfigured bool            `json:"catalog_links_configured,omitempty" doc:"Navigation has been edited with the sale and new-arrival links available"`
 	Items                  []HeaderNavItem `json:"items" nullable:"false" maxItems:"24" doc:"Ordered primary navigation items"`
 }
@@ -293,7 +294,7 @@ func validateHeaderNavigation(nav *HeaderNavigation) error {
 		return fmt.Errorf("navigation must be a list of at most 24 items")
 	}
 	ids := make(map[string]bool, len(nav.Items))
-	hasMenu := false
+	menus := make(map[string]bool)
 	for _, item := range nav.Items {
 		if !homeElementIDPattern.MatchString(item.ID) || ids[item.ID] {
 			return fmt.Errorf("invalid or duplicate navigation id %q", item.ID)
@@ -303,11 +304,11 @@ func validateHeaderNavigation(nav *HeaderNavigation) error {
 			return err
 		}
 		switch item.Kind {
-		case "cigar_menu":
-			if hasMenu {
-				return fmt.Errorf("navigation supports one cigar menu")
+		case "cigar_menu", "origin_menu":
+			if menus[item.Kind] {
+				return fmt.Errorf("duplicate navigation menu %q", item.Kind)
 			}
-			hasMenu = true
+			menus[item.Kind] = true
 		case "brand":
 			if strings.TrimSpace(item.BrandName) == "" || utf8.RuneCountInString(item.BrandName) > 80 {
 				return fmt.Errorf("invalid navigation brand")

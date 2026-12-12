@@ -50,13 +50,13 @@ func TestReportAttributionAndInventory(t *testing.T) {
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	_, err = tx.Exec(ctx, `
- INSERT INTO orders(order_number,idempotency_key,status,customer_email,customer_name,shipping_country,shipping_state,shipping_city,shipping_address_line1,shipping_postal_code,display_currency,exchange_rate_ppm,subtotal_minor,shipping_minor,total_minor,payment_provider,payment_session_url,expires_at,cny_exchange_rate_ppm,agent_id,created_at)
- SELECT 'RPT-'||n,'rpt-test-'||n,st,'report@example.test','Test','CN','','','','','CNY',1000000,900,100,1000,'test','',now(),1000000,(select min(id) from agents),date '2081-04-01'+n*interval '1 hour'
+ INSERT INTO orders(order_number,idempotency_key,status,customer_email,customer_name,shipping_country,shipping_state,shipping_city,shipping_address_line1,shipping_postal_code,display_currency,exchange_rate_ppm,subtotal_minor,shipping_minor,total_minor,payment_provider,payment_session_url,expires_at,hkd_exchange_rate_ppm,agent_id,created_at)
+ SELECT 'RPT-'||n,'rpt-test-'||n,st,'report@example.test','Test','CN','','','','','HKD',1000000,900,100,1000,'test','',now(),1000000,(select min(id) from agents),date '2081-04-01'+n*interval '1 hour'
  FROM (values (-1,'paid'),(1,'delivered'),(2,'paid'),(3,'refunded'),(4,'pending_payment')) v(n,st);
  INSERT INTO customers(email,full_name,created_at) VALUES ('report-new@example.test','test','2081-04-01 01:00Z');
- INSERT INTO order_items(order_id,sku_id,product_slug,product_title,packaging_label,bundle_qty,quantity,total_units,unit_price_minor,line_total_minor,line_cost_cny_minor)
+ INSERT INTO order_items(order_id,sku_id,product_slug,product_title,packaging_label,bundle_qty,quantity,total_units,unit_price_minor,line_total_minor,line_cost_hkd_minor)
  SELECT o.id,(select min(id) from product_skus),'test','test','box',1,1,1,900,900,200 FROM orders o WHERE o.order_number IN ('RPT-1','RPT-2');
- INSERT INTO agent_commissions(order_id,order_number,beneficiary_agent_id,commission_type,rate_bps,base_amount_chf_cents,commission_chf_cents,commission_cny_minor)
+ INSERT INTO agent_commissions(order_id,order_number,beneficiary_agent_id,commission_type,rate_bps,base_amount_chf_cents,commission_chf_cents,commission_hkd_minor)
  SELECT o.id,o.order_number,a.id,case when a.parent_agent_id is null then 'upstream_difference' else 'direct' end,100,100,10,50
  FROM orders o CROSS JOIN agents a WHERE o.order_number IN ('RPT-1','RPT-2') AND a.agent_code IN ('HZ666','SH888');
  INSERT INTO report_stock_levels(sku_id,observed_at,quantity)

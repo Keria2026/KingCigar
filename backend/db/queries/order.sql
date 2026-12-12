@@ -41,8 +41,8 @@ SELECT
     discount_code,
     promo_discount_minor,
     channel_code,
-    cny_exchange_rate_ppm,
-    settlement_cny_minor,
+    hkd_exchange_rate_ppm,
+    settlement_hkd_minor,
     payment_contacts,
     discount_id
 FROM orders
@@ -87,8 +87,8 @@ SELECT
     discount_code,
     promo_discount_minor,
     channel_code,
-    cny_exchange_rate_ppm,
-    settlement_cny_minor,
+    hkd_exchange_rate_ppm,
+    settlement_hkd_minor,
     payment_contacts,
     discount_id
 FROM orders
@@ -125,8 +125,8 @@ SELECT
     unit_price_minor,
     bundle_saving_minor,
     line_total_minor,
-    unit_cost_chf_cents,
-    line_cost_cny_minor
+    unit_cost_hkd_minor,
+    line_cost_hkd_minor
 FROM order_items
 WHERE order_id = @order_id
 ORDER BY id ASC;
@@ -239,7 +239,7 @@ INSERT INTO orders (
     promo_discount_minor,
     channel_code,
     expires_at,
-    cny_exchange_rate_ppm
+    hkd_exchange_rate_ppm
 ) VALUES (
     @order_number,
     @idempotency_key,
@@ -277,8 +277,8 @@ INSERT INTO orders (
     @promo_discount_minor,
     @channel_code,
     @expires_at,
-    CASE WHEN @display_currency::char(3) = 'CNY' THEN @exchange_rate_ppm
-         ELSE (SELECT exchange_rate_ppm FROM store_currencies WHERE code = 'CNY')
+    CASE WHEN @display_currency::char(3) = 'HKD' THEN @exchange_rate_ppm
+         ELSE (SELECT exchange_rate_ppm FROM store_currencies WHERE code = 'HKD')
     END
 )
 RETURNING
@@ -319,8 +319,8 @@ RETURNING
     discount_code,
     promo_discount_minor,
     channel_code,
-    cny_exchange_rate_ppm,
-    settlement_cny_minor,
+    hkd_exchange_rate_ppm,
+    settlement_hkd_minor,
     payment_contacts,
     discount_id;
 
@@ -338,8 +338,8 @@ INSERT INTO order_items (
     unit_price_minor,
     bundle_saving_minor,
     line_total_minor,
-    unit_cost_chf_cents,
-    line_cost_cny_minor
+    unit_cost_hkd_minor,
+    line_cost_hkd_minor
 ) VALUES (
     @order_id,
     @sku_id,
@@ -353,8 +353,8 @@ INSERT INTO order_items (
     @unit_price_minor,
     @bundle_saving_minor,
     @line_total_minor,
-    @unit_cost_chf_cents,
-    @line_cost_cny_minor
+    @unit_cost_hkd_minor,
+    @line_cost_hkd_minor
 )
 RETURNING
     id,
@@ -370,8 +370,8 @@ RETURNING
     unit_price_minor,
     bundle_saving_minor,
     line_total_minor,
-    unit_cost_chf_cents,
-    line_cost_cny_minor;
+    unit_cost_hkd_minor,
+    line_cost_hkd_minor;
 
 -- name: UpdateOrderStatus :exec
 UPDATE orders

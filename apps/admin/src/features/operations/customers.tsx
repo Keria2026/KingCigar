@@ -91,12 +91,12 @@ export function CustomersPage() {
                   cell: (r) => <span className="font-semibold">{r.orders_count}</span>,
                 },
                 {
-                  label: zh ? "累计消费 (CNY)" : "Lifetime (CNY)",
+                  label: zh ? "累计消费 (HKD)" : "Lifetime (HKD)",
                   align: "right",
-                  sortValue: (r) => r.lifetime_cny_minor,
+                  sortValue: (r) => r.lifetime_hkd_minor,
                   cell: (r) => (
                     <span className="font-semibold text-[#0f2140]">
-                      {formatMinorAmount(r.lifetime_cny_minor, "CNY", lang)}
+                      {formatMinorAmount(r.lifetime_hkd_minor, "HKD", lang)}
                     </span>
                   ),
                 },

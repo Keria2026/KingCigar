@@ -20,7 +20,7 @@ import {
 import { QueryResult } from "./query-result";
 import { WorkspaceTable } from "./table";
 
-const discountTypes = ["percentage_bps", "fixed_chf_cents", "free_shipping"] as const;
+const discountTypes = ["percentage_bps", "fixed_hkd_minor", "free_shipping"] as const;
 export function MarketingPage() {
   const { lang } = useAdminLang();
   const zh = lang === "zh";
@@ -186,7 +186,7 @@ function DiscountEditor({
           title: formText(form, "title"),
           discount_type: discountType,
           value_int: value,
-          min_order_chf_cents: threshold,
+          min_order_hkd_minor: threshold,
           max_uses: Number(form.get("limit")),
           is_automatic: current?.is_automatic ?? false,
           status: form.get("status") === "disabled" ? ("disabled" as const) : ("active" as const),
@@ -218,8 +218,8 @@ function DiscountEditor({
                 ? "减免比例（%）"
                 : "Percentage (%)"
               : zh
-                ? "减免金额（人民币 ¥）"
-                : "Fixed discount (CNY ¥)"}
+                ? "减免金额（港币 HK$）"
+                : "Fixed discount (HKD HK$)"}
           </span>
           <input
             className="ops-input tabular-nums"
@@ -237,7 +237,7 @@ function DiscountEditor({
       )}
       <label>
         <span className="font-medium text-[#0f2140]">
-          {zh ? "最低消费门槛（人民币 ¥）" : "Minimum order (CNY ¥)"}
+          {zh ? "最低消费门槛（港币 HK$）" : "Minimum order (HKD HK$)"}
         </span>
         <input
           className="ops-input tabular-nums"
@@ -246,7 +246,7 @@ function DiscountEditor({
           min={0}
           step="0.01"
           required
-          defaultValue={formatMinorToMajorInput(current?.min_order_chf_cents ?? 0)}
+          defaultValue={formatMinorToMajorInput(current?.min_order_hkd_minor ?? 0)}
         />
       </label>
       <NumberField

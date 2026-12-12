@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"maps"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -12,6 +13,32 @@ func exerciseCatalog(t *testing.T, public, admin session) {
 		public.get(t, path)
 	}
 	public.call(t, "GET", "products/missing-slug", nil, 404)
+	t.Run("catalog currency and authenticated price preview", func(t *testing.T) {
+		config := public.get(t, "store/config")
+		currencies := config["currencies"].([]any)
+		if field(t, config, "default_currency") != "HKD" || len(currencies) != 2 ||
+			field(t, currencies[0].(object), "code") != "HKD" || field(t, currencies[1].(object), "code") != "USD" {
+			t.Fatalf("unexpected currencies: %v", currencies)
+		}
+		const preview = "admin/skus/price-preview"
+		input := object{"currency": "USD", "sale_minor": 11300, "compare_minor": 22600, "cost_minor": 1130}
+		public.call(t, "POST", preview, input, 401)
+		hkd := admin.call(t, "POST", preview, input)
+		if field(t, hkd, "currency") != "HKD" || field(t, hkd, "sale_minor") != "88000" || field(t, hkd, "compare_minor") != "176000" || field(t, hkd, "cost_minor") != "8800" {
+			t.Fatalf("wrong USD conversion: %v", hkd)
+		}
+		input["currency"] = "HKD"
+		input["sale_minor"] = 1
+		usd := admin.call(t, "POST", preview, input)
+		if field(t, usd, "currency") != "USD" || field(t, usd, "sale_minor") != "1" {
+			t.Fatalf("positive price rounded to zero: %v", usd)
+		}
+		input["currency"] = "CNY"
+		admin.call(t, "POST", preview, input, 422)
+		input["currency"] = "USD"
+		input["sale_minor"] = 9007199254740991
+		admin.call(t, "POST", preview, input, 422)
+	})
 	for _, path := range []string{"me", "roles", "staff", "overview", "orders", "brands", "commissions", "customers", "channels", "agents", "audit-logs", "skus", "reports/operations", "discounts", "returns", "search?q=oliva", "payment-providers", "storefront/homepage"} {
 		admin.get(t, "admin/"+path)
 	}
@@ -30,9 +57,30 @@ func exerciseCatalog(t *testing.T, public, admin session) {
 	brand["name"] = "Spring Leaf"
 	brand["origin"] = "洪都拉斯"
 	admin.call(t, "PATCH", "admin/brands", brand)
-	data := object{"title": "春叶测试", "brand": "Spring Leaf", "sku_code": "LEAF-01", "sticks_count": 20, "base_price_chf_cents": 1000, "compare_at_chf_cents": 1250, "cost_chf_cents": 500, "is_active": true, "gallery_image_keys": []string{key}, "image_key": key, "image_width": 400, "image_height": 400, "available_stock": 6, "packaging_label_en": "Box", "packaging_label_zh": "盒装"}
+	data := object{"title": "春叶测试", "brand": "Spring Leaf", "sku_code": "LEAF-01", "sticks_count": 20, "base_price_hkd_minor": 1000, "compare_at_hkd_minor": 1250, "cost_hkd_minor": 500, "is_active": true, "gallery_image_keys": []string{key}, "image_key": key, "image_width": 400, "image_height": 400, "available_stock": 6, "packaging_label_en": "Box", "packaging_label_zh": "盒装"}
+	hondurasCount := func() int {
+		t.Helper()
+		for _, value := range public.get(t, "brands?locale=zh")["origins"].([]any) {
+			row := value.(object)
+			if field(t, row, "code") == "HN" {
+				if field(t, row, "label") != "洪都拉斯" {
+					t.Fatalf("wrong localized origin: %v", row)
+				}
+				count, err := strconv.Atoi(field(t, row, "product_count"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				return count
+			}
+		}
+		return 0
+	}
+	before := hondurasCount()
 	sku := admin.call(t, "POST", "admin/skus", data)
-	for key, value := range map[string]any{"title": "   ", "sku_code": "   ", "packaging_label_zh": "   ", "brand": "no-such-brand", "compare_at_chf_cents": 900, "cost_chf_cents": 9007199254740992} {
+	if got := hondurasCount(); got != before+1 {
+		t.Fatalf("active SKU missing from its brand origin: before %d after %d", before, got)
+	}
+	for key, value := range map[string]any{"title": "   ", "sku_code": "   ", "packaging_label_zh": "   ", "brand": "no-such-brand", "compare_at_hkd_minor": 900, "cost_hkd_minor": 9007199254740992} {
 		bad := maps.Clone(data)
 		bad["sku_code"] = "NEW-LEAF"
 		bad[key] = value
@@ -40,7 +88,7 @@ func exerciseCatalog(t *testing.T, public, admin session) {
 	}
 	admin.call(t, "POST", "admin/skus", data, 409)
 	path := "admin/skus/" + field(t, sku, "id")
-	for key, value := range map[string]any{"title": "   ", "sku_code": "   ", "packaging_label_zh": "   ", "brand": "no-such-brand", "compare_at_chf_cents": 900, "cost_chf_cents": 9007199254740992} {
+	for key, value := range map[string]any{"title": "   ", "sku_code": "   ", "packaging_label_zh": "   ", "brand": "no-such-brand", "compare_at_hkd_minor": 900, "cost_hkd_minor": 9007199254740992} {
 		admin.call(t, "PATCH", path, object{key: value}, 422)
 	}
 	delete(data, "available_stock")
@@ -99,9 +147,9 @@ func exerciseCatalogFilters(t *testing.T, public session) {
 		}
 	}
 	for _, sort := range []string{"alpha_asc", "alpha_desc", "price_asc", "price_desc", "date_asc", "date_desc"} {
-		result := public.get(t, "products?currency=cny&locale=en&sort="+sort)
+		result := public.get(t, "products?currency=hkd&locale=en&sort="+sort)
 		rows := result["products"].([]any)
-		if result["currency"] != "CNY" || len(rows) < 2 {
+		if result["currency"] != "HKD" || len(rows) < 2 {
 			t.Fatalf("bad %s response", sort)
 		}
 		for i := 1; i < len(rows); i++ {

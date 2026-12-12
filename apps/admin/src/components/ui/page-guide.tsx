@@ -149,7 +149,7 @@ const PAGE_GUIDES: Record<PageGuideId, { zh: GuideCopy; en: GuideCopy }> = {
       title: "优惠码",
       summary: "管理顾客可在结账时使用的优惠码。",
       howTo: [
-        "创建百分比折扣、人民币固定减免或免运费券，并设置最低消费门槛与次数上限。",
+        "创建百分比折扣、港币固定减免或免运费券，并设置最低消费门槛与次数上限。",
         "在优惠码列表中编辑、停用或删除优惠码。",
       ],
       impacts: ["启用的优惠码会立即在商城结账页生效。"],
@@ -158,7 +158,7 @@ const PAGE_GUIDES: Record<PageGuideId, { zh: GuideCopy; en: GuideCopy }> = {
       title: "Discount codes",
       summary: "Manage the codes customers can apply at checkout.",
       howTo: [
-        "Create percentage, fixed CNY, or free-shipping codes with minimum spend and usage limits.",
+        "Create percentage, fixed HKD, or free-shipping codes with minimum spend and usage limits.",
         "Edit, disable, or delete a code from the list.",
       ],
       impacts: ["Active discount codes take effect immediately at checkout."],

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { ReactElement } from "react";
+import { getStoreCurrency } from "@/lib/currency-server";
 import { WishlistBrowser } from "../../../features/catalog/wishlist-browser";
 import { getDictionary, isSupportedLocale } from "../../../i18n/config";
 import { fetchProducts } from "../../../lib/api";
@@ -34,7 +35,7 @@ export default async function WishlistPage({
     notFound();
   }
   const copy = getDictionary(locale);
-  const catalog = await fetchProducts({ locale, currency: "CNY" });
+  const catalog = await fetchProducts({ locale, currency: await getStoreCurrency() });
 
   return (
     <div className="mc-container py-10">

@@ -17,13 +17,13 @@ func TestLoadValidation(t *testing.T) {
 	t.Setenv("API_HOST", "")
 	t.Setenv("API_PORT", "")
 	t.Setenv("DEFAULT_LOCALE", "zh")
-	t.Setenv("DEFAULT_CURRENCY", "cny")
+	t.Setenv("DEFAULT_CURRENCY", "hkd")
 
 	cfg, err := config.Load()
 	if err != nil {
 		t.Fatalf("unexpected Load error: %v", err)
 	}
-	if cfg.DefaultLocale != "zh" || cfg.DefaultCurrency != "CNY" {
+	if cfg.DefaultLocale != "zh" || cfg.DefaultCurrency != "HKD" {
 		t.Fatalf("unexpected locale/currency: %s/%s", cfg.DefaultLocale, cfg.DefaultCurrency)
 	}
 	if cfg.ListenAddr() != "0.0.0.0:8082" {
@@ -60,7 +60,7 @@ func TestStartupRejectsInvalidSettings(t *testing.T) {
 	for label, settings := range map[string]map[string]string{
 		"api port": {"API_PORT": "65536"}, "smtp port": {"SMTP_PORT": "0"}, "tls": {"SMTP_IMPLICIT_TLS": "maybe"}, "uploads": {"MEDIA_UPLOADS_ENABLED": "maybe"},
 		"environment": {"APP_ENV": "unknown"}, "missing password": {"SMTP_USERNAME": "shop"}, "insecure SMTP": {"SMTP_USERNAME": "shop", "SMTP_PASSWORD": "test"},
-		"currency": {"DEFAULT_CURRENCY": "Y"}, "webhook": {"APP_ENV": "production", "TURNSTILE_SECRET_KEY": "set"}, "primary login": {"PRIMARY_ADMIN_PASSWORD": "short"},
+		"currency": {"DEFAULT_CURRENCY": "CNY"}, "webhook": {"APP_ENV": "production", "TURNSTILE_SECRET_KEY": "set"}, "primary login": {"PRIMARY_ADMIN_PASSWORD": "short"},
 		"session signature": {"APP_ENV": "production", "TURNSTILE_SECRET_KEY": "set", "WEBHOOK_SECRET": "signing-key"},
 	} {
 		t.Run(label, func(t *testing.T) {

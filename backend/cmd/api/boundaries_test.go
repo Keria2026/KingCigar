@@ -25,7 +25,7 @@ func exerciseBoundaries(t *testing.T, public, admin session) {
 			{"DELETE", "skus/" + absent, nil},
 			{"GET", "orders/KC-UNKNOWN", nil}, {"PATCH", "orders/KC-UNKNOWN", object{"note": "", "status": "paid"}}, {"DELETE", "orders/KC-UNKNOWN", nil},
 			{"PATCH", "returns/" + absent, object{"status": "approved", "admin_note": "", "restock_items": false}},
-			{"PATCH", "discounts/" + absent, object{"code": "CLOSED", "title": "Closed", "discount_type": "fixed_chf_cents", "value_int": 10, "min_order_chf_cents": 0, "max_uses": 0, "status": "disabled", "is_automatic": false}},
+			{"PATCH", "discounts/" + absent, object{"code": "CLOSED", "title": "Closed", "discount_type": "fixed_hkd_minor", "value_int": 10, "min_order_hkd_minor": 0, "max_uses": 0, "status": "disabled", "is_automatic": false}},
 			{"DELETE", "discounts/" + absent, nil}, {"PATCH", "channels/unknown", object{"is_enabled": false, "auto_sync_stock": true, "custom_utm_param": ""}},
 			{"PATCH", "roles/" + absent, object{"name": "Tester", "description": "", "permissions": []string{"orders:read"}}}, {"DELETE", "roles/" + absent, nil},
 			{"PATCH", "staff/" + absent, object{"role_id": 1, "display_name": "Tester", "new_password": "", "is_active": true}}, {"DELETE", "staff/" + absent, nil},
@@ -57,10 +57,10 @@ func exerciseBoundaries(t *testing.T, public, admin session) {
 	})
 	t.Run("pricing and stock", func(t *testing.T) {
 		product := public.get(t, "products/oliva-serie-v-melanio-no-4")["sku"].(object)
-		params := object{"locale": "zh", "currency": "CNY", "discount_code": "", "items": []object{{"sku_id": product["id"], "quantity": 1, "bundle_qty": 1}}}
+		params := object{"locale": "zh", "currency": "HKD", "discount_code": "", "items": []object{{"sku_id": product["id"], "quantity": 1, "bundle_qty": 1}}}
 		params["currency"] = "ZZZ"
 		public.call(t, "POST", "cart/quote", params, 422)
-		params["currency"] = "CNY"
+		params["currency"] = "HKD"
 		for _, code := range []string{"VIP200", "FREESHIP", "GENEVA88", "NOT-A-COUPON"} {
 			params["discount_code"] = code
 			quote := public.call(t, "POST", "cart/quote", params, 200)
@@ -137,7 +137,7 @@ func exerciseBoundaries(t *testing.T, public, admin session) {
 		}
 	})
 	t.Run("discount caps", func(t *testing.T) {
-		payload := object{"code": "QA_INVALID", "title": "Welcome", "discount_type": "percentage_bps", "value_int": 10001, "min_order_chf_cents": 0, "max_uses": 1, "is_automatic": false, "status": "active"}
+		payload := object{"code": "QA_INVALID", "title": "Welcome", "discount_type": "percentage_bps", "value_int": 10001, "min_order_hkd_minor": 0, "max_uses": 1, "is_automatic": false, "status": "active"}
 		admin.call(t, "POST", "admin/discounts", payload, 422)
 		bad := maps.Clone(payload)
 		bad["code"] = strings.Repeat(" ", 5)

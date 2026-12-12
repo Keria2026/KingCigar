@@ -32,7 +32,7 @@ export function ReportTrend({
   const count = Math.max(points.length, prior.length, 1);
   const selected = Math.min(cursor ?? Math.max(points.length - 1, 0), count - 1);
   const fmt = (n: number) =>
-    metric === "orders" ? String(n) : formatMinorAmount(n, "CNY", zh ? "zh" : "en");
+    metric === "orders" ? String(n) : formatMinorAmount(n, "HKD", zh ? "zh" : "en");
   const values = [...points, ...prior].map((p) => p[metric]);
   const low = Math.min(0, ...values),
     high = Math.max(metric === "orders" ? 1 : 100, ...values);
@@ -71,7 +71,7 @@ export function ReportTrend({
       <div className="report-legend">
         <span>{zh ? "本期" : "Current"}</span>
         <span>{zh ? "上期" : "Previous"}</span>
-        <small>{metric === "orders" ? (zh ? "单" : "orders") : "CNY"}</small>
+        <small>{metric === "orders" ? (zh ? "单" : "orders") : "HKD"}</small>
       </div>
       <div className="report-plot" ref={ref}>
         <svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">

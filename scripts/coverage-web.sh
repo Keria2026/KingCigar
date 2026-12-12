@@ -4,6 +4,8 @@
 set -euo pipefail
 root=$PWD
 out=$root/test-results/web-coverage
+if [[ ${CW_CONTROLS:-0} == 1 ]]; then out=$root/test-results/ui-controls; fi
+if [[ -n ${E2E_DAILY_USERS:-} ]]; then out=$root/test-results/daily-traffic; fi
 work=$out/workspace
 tmp=$(mktemp -d)
 stack() { docker compose -p "cwcoverage$$" -f "$tmp/compose.yml" "$@"; }
@@ -46,9 +48,30 @@ ready() {
 }
 ready "$!" "$INTERNAL_API_BASE_URL/v1/products?locale=zh" api
 node scripts/web-coverage.mjs prepare
-for pkg in apps/admin apps/storefront packages/ui packages/api-client packages/liquid-glass; do
-  (cd "$work/$pkg" && COVERAGE_HITS="$out/unit.json" bun test --preload "$root/scripts/coverage-preload.cjs" src)
-done
+if [[ -n ${E2E_DAILY_USERS:-} ]]; then
+  (cd "$work" && bun run --filter @repo/storefront build)
+  (cd "$work/apps/storefront" && exec node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 13002) >"$tmp/shop.log" 2>&1 &
+  pids+=("$!")
+  ready "$!" "$E2E_STOREFRONT_URL/zh" shop
+  (cd apps/storefront && bunx playwright test e2e/daily-traffic.spec.ts --workers=3 --trace=off --output="$out/playwright")
+  totals=$(stack exec -T postgres psql -XAt -v ON_ERROR_STOP=1 -U king_cigar -d king_cigar <<'SQL'
+SELECT count(*), count(*) FILTER (WHERE display_currency='HKD'),
+       count(*) FILTER (WHERE display_currency='USD'),
+       bool_and(status='paid' AND display_currency=settlement_currency
+         AND settlement_hkd_minor=round(total_minor::numeric*hkd_exchange_rate_ppm/exchange_rate_ppm)),
+       (SELECT available_stock FROM product_skus WHERE sku_code='AF-DC-SDT-ROB-1')
+FROM orders;
+SQL
+  )
+  echo "Orders | HKD | USD | reconciled | stock: $totals"
+  [[ $totals == '24|12|12|t|56' ]]
+  exit 0
+fi
+if [[ ${CW_CONTROLS:-0} != 1 ]]; then
+  for pkg in apps/admin apps/storefront packages/ui packages/api-client packages/liquid-glass; do
+    (cd "$work/$pkg" && COVERAGE_HITS="$out/unit.json" bun test --preload "$root/scripts/coverage-preload.cjs" src)
+  done
+fi
 (cd "$work" && bun run --filter @repo/storefront build && cd apps/admin && bunx vite build)
 node scripts/web-coverage.mjs collect >"$tmp/collector.log" 2>&1 &
 pids+=("$!")
@@ -58,6 +81,8 @@ ready "$!" "$E2E_STOREFRONT_URL/zh" shop
 (cd "$work/apps/admin" && exec node node_modules/vite/bin/vite.js preview --port 15175 --strictPort) >"$tmp/admin.log" 2>&1 &
 pids+=("$!")
 ready "$!" "$ADMIN_ORIGIN" admin
-(cd apps/storefront && GLASS_TEST_ROOT="$work/apps/storefront" bunx playwright test --output="$out/playwright")
+status=0
+(cd apps/storefront && GLASS_TEST_ROOT="$work/apps/storefront" bunx playwright test --trace=off --output="$out/playwright") || status=$?
 kill -0 "${pids[1]}" || { cat "$tmp/collector.log"; exit 1; }
 node scripts/web-coverage.mjs report
+exit "$status"

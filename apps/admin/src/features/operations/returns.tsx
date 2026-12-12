@@ -81,11 +81,20 @@ export function ReturnsSection({
               {
                 label: zh ? "退款金额" : "Refund",
                 align: "right",
-                sortValue: (r) => r.refund_cny_minor,
+                sortValue: (r) => r.refund_hkd_minor,
                 cell: (r) =>
-                  r.return_type === "refund"
-                    ? formatMinorAmount(r.refund_cny_minor, "CNY", lang)
-                    : "—",
+                  r.return_type === "refund" ? (
+                    <span className="font-semibold tabular-nums">
+                      {formatMinorAmount(r.refund_hkd_minor, "HKD", lang)}
+                      {r.currency !== "HKD" && (
+                        <span className="block text-xs font-normal text-slate-600">
+                          {formatMinorAmount(r.refund_minor, r.currency, lang)}
+                        </span>
+                      )}
+                    </span>
+                  ) : (
+                    "—"
+                  ),
               },
               { label: zh ? "申请原因" : "Reason", cell: (r) => r.reason },
               {
@@ -111,7 +120,7 @@ export function ReturnsSection({
                   >
                     {(close) => (
                       <div className="space-y-3">
-                        {r.return_type === "refund" && r.currency !== "CNY" && (
+                        {r.return_type === "refund" && r.currency !== "HKD" && (
                           <p className="rounded-lg bg-[#faf8f4] px-3 py-2 text-sm tabular-nums">
                             {zh ? "原币退款额：" : "Original refund: "}
                             <strong>{formatMinorAmount(r.refund_minor, r.currency, lang)}</strong>

@@ -72,6 +72,7 @@ export function HeroSlider({
     };
   });
   const [activeIndex, setActiveIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
   const visibleIndex = preview
     ? Math.max(
         0,
@@ -82,6 +83,7 @@ export function HeroSlider({
   useEffect(() => {
     if (
       preview ||
+      paused ||
       slides.length <= 1 ||
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
     ) {
@@ -92,7 +94,7 @@ export function HeroSlider({
       setActiveIndex((prev) => (prev + 1) % slides.length);
     }, 6500);
     return () => window.clearInterval(timer);
-  }, [slides.length, preview]);
+  }, [slides.length, preview, paused]);
 
   const current = slides[visibleIndex];
   if (!current) {
@@ -169,8 +171,12 @@ export function HeroSlider({
     );
   };
   return (
-    <section className="relative overflow-clip bg-[#0a172d] text-white">
-      <div className="relative min-h-[420px] sm:min-h-[480px] lg:min-h-[520px]">
+    <section
+      className="store-hero relative overflow-clip bg-[#0a172d] text-white"
+      onFocusCapture={() => setPaused(true)}
+      onTouchStart={() => setPaused(true)}
+    >
+      <div className="relative min-h-[356px] sm:min-h-[480px] lg:min-h-[520px]">
         <MediaImage
           fill
           sizes="100vw"
@@ -187,10 +193,10 @@ export function HeroSlider({
         />
 
         <div
-          className={`mc-container relative z-10 flex min-h-[420px] items-center py-12 sm:min-h-[480px] lg:min-h-[520px] ${editable ? "cw-editing-hero" : ""}`}
+          className={`mc-container relative z-10 flex min-h-[356px] items-center pt-6 pb-20 sm:py-12 sm:min-h-[480px] lg:min-h-[520px] ${editable ? "cw-editing-hero" : ""}`}
         >
           <div className="min-w-0 max-w-2xl">
-            <div className="inline-flex flex-wrap items-center gap-2.5 rounded-full border border-[#dcba83]/35 bg-[#0f2140]/80 px-3.5 py-1.5 backdrop-blur-sm">
+            <div className="inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-0.5 wrap-anywhere rounded-xl sm:rounded-full border border-[#dcba83]/35 bg-[#0f2140]/80 px-3.5 py-1.5 backdrop-blur-sm">
               <span className="h-1.5 w-1.5 rounded-full bg-[#dcba83]" aria-hidden="true" />
               <span className="text-xs font-semibold tracking-[0.14em] text-[#dcba83]">
                 <InlineText
@@ -207,11 +213,11 @@ export function HeroSlider({
               </span>
             </div>
 
-            <h1 className="mt-5 wrap-anywhere font-serif text-3xl font-semibold leading-tight tracking-wide text-white sm:text-5xl">
+            <h1 className="mt-4 wrap-anywhere font-serif text-[clamp(1.5rem,6.8vw,1.875rem)] font-semibold leading-tight tracking-wide text-white sm:text-5xl">
               {text("headline", current.headline, zh ? "轮播主标题" : "Slide headline")}
             </h1>
             {current.subheadline || editable ? (
-              <p className="mt-4 line-clamp-4 max-w-xl wrap-anywhere text-sm leading-relaxed text-slate-200 sm:text-base">
+              <p className="mt-3 line-clamp-4 max-w-xl wrap-anywhere text-sm leading-relaxed text-slate-200 sm:text-base">
                 {text(
                   "subheadline",
                   current.subheadline,
@@ -221,7 +227,7 @@ export function HeroSlider({
               </p>
             ) : null}
 
-            <div className="mt-8 flex flex-wrap items-center gap-3.5">
+            <div className="hero-links mt-5 flex flex-wrap items-center gap-2 sm:mt-8 sm:gap-3.5">
               {cta(false)}
               {cta(true)}
             </div>
@@ -230,7 +236,7 @@ export function HeroSlider({
 
         {/* Shared Glass Slide Controls */}
         {slides.length > 1 ? (
-          <div className="absolute bottom-5 right-5 z-20">
+          <div className="hero-controls absolute bottom-2 right-3 z-20 sm:bottom-5 sm:right-5">
             {preview ? (
               <div
                 ref={register}
@@ -300,7 +306,7 @@ export function HeroSlider({
         {/* Bottom Slide Dots */}
         <div
           ref={preview ? register : undefined}
-          className="absolute bottom-5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2"
+          className="hero-dots absolute bottom-2 left-3 z-20 flex max-w-[calc(100%-9rem)] items-center overflow-x-auto sm:bottom-4 sm:left-1/2 sm:-translate-x-1/2"
         >
           {slides.map((slide, index) => (
             <button
@@ -312,12 +318,14 @@ export function HeroSlider({
                 if (preview) event.stopPropagation();
                 goto(index);
               }}
-              className={`h-2 w-6 origin-center cursor-pointer rounded-full transition-[transform,background-color] duration-200 ease-out ${
-                index === visibleIndex
-                  ? "scale-x-100 bg-[#dcba83]"
-                  : "scale-x-[0.35] bg-white/45 hover:bg-white/75"
-              }`}
-            />
+              aria-current={index === visibleIndex ? "true" : undefined}
+              className="group grid size-11 shrink-0 cursor-pointer place-items-center sm:w-8"
+            >
+              <span
+                aria-hidden="true"
+                className={`h-2 w-6 rounded-full transition-[transform,background-color] duration-200 ease-out motion-reduce:transition-none ${index === visibleIndex ? "bg-[#dcba83]" : "scale-x-[0.35] bg-white/55 group-hover:bg-white/80"}`}
+              />
+            </button>
           ))}
         </div>
       </div>

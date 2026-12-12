@@ -13,11 +13,11 @@ import (
 )
 
 const applySettlementAmount = `-- name: ApplySettlementAmount :execrows
-UPDATE agent_commissions SET paid_cny_minor=paid_cny_minor + $1::bigint,
- status=CASE WHEN paid_cny_minor + $1 = commission_cny_minor THEN 'settled' ELSE 'available' END,
- settled_at=CASE WHEN paid_cny_minor + $1 = commission_cny_minor THEN timezone('Asia/Shanghai',$2::text::timestamp) ELSE NULL END,
+UPDATE agent_commissions SET paid_hkd_minor=paid_hkd_minor + $1::bigint,
+ status=CASE WHEN paid_hkd_minor + $1 = commission_hkd_minor THEN 'settled' ELSE 'available' END,
+ settled_at=CASE WHEN paid_hkd_minor + $1 = commission_hkd_minor THEN timezone('Asia/Shanghai',$2::text::timestamp) ELSE NULL END,
  updated_at=now()
- WHERE id = $3 AND status='available' AND $1 >= 0 AND $1 <= commission_cny_minor-paid_cny_minor
+ WHERE id = $3 AND status='available' AND $1 >= 0 AND $1 <= commission_hkd_minor-paid_hkd_minor
 `
 
 type ApplySettlementAmountParams struct {
@@ -35,7 +35,7 @@ func (q *Queries) ApplySettlementAmount(ctx context.Context, arg ApplySettlement
 }
 
 const findSettlementRequest = `-- name: FindSettlementRequest :one
-SELECT id,amount_minor,to_char(start_day,'YYYY-MM-DD')::text AS start_day,to_char(end_day,'YYYY-MM-DD')::text AS end_day,
+SELECT id,amount_minor,currency,to_char(start_day,'YYYY-MM-DD')::text AS start_day,to_char(end_day,'YYYY-MM-DD')::text AS end_day,
 to_char(paid_day,'YYYY-MM-DD')::text AS paid_day FROM commission_settlements WHERE agent_id = $1 AND request_key = $2
 `
 
@@ -47,6 +47,7 @@ type FindSettlementRequestParams struct {
 type FindSettlementRequestRow struct {
 	ID          int64
 	AmountMinor int64
+	Currency    string
 	StartDay    string
 	EndDay      string
 	PaidDay     string
@@ -58,6 +59,7 @@ func (q *Queries) FindSettlementRequest(ctx context.Context, arg FindSettlementR
 	err := row.Scan(
 		&i.ID,
 		&i.AmountMinor,
+		&i.Currency,
 		&i.StartDay,
 		&i.EndDay,
 		&i.PaidDay,
@@ -66,10 +68,10 @@ func (q *Queries) FindSettlementRequest(ctx context.Context, arg FindSettlementR
 }
 
 const getSettlementBalance = `-- name: GetSettlementBalance :one
-SELECT coalesce(sum(c.commission_cny_minor-c.paid_cny_minor),0)::bigint AS outstanding,
+SELECT coalesce(sum(c.commission_hkd_minor-c.paid_hkd_minor),0)::bigint AS outstanding,
     coalesce(to_char(timezone('Asia/Shanghai',min(c.available_at)),'YYYY-MM-DD'),'')::text AS oldest,
-    coalesce(sum(c.commission_cny_minor-c.paid_cny_minor) FILTER (WHERE c.available_at >= $1::timestamptz AND c.available_at < $2::timestamptz),0)::bigint AS period_balance
-FROM agents a LEFT JOIN agent_commissions c ON a.id=c.beneficiary_agent_id AND c.status='available' AND c.commission_cny_minor>c.paid_cny_minor
+    coalesce(sum(c.commission_hkd_minor-c.paid_hkd_minor) FILTER (WHERE c.available_at >= $1::timestamptz AND c.available_at < $2::timestamptz),0)::bigint AS period_balance
+FROM agents a LEFT JOIN agent_commissions c ON a.id=c.beneficiary_agent_id AND c.status='available' AND c.commission_hkd_minor>c.paid_hkd_minor
 WHERE a.id = $3::bigint GROUP BY a.id
 `
 
@@ -137,7 +139,7 @@ func (q *Queries) InsertSettlementItem(ctx context.Context, arg InsertSettlement
 
 const listSettlementHistory = `-- name: ListSettlementHistory :many
 SELECT b.id,to_char(b.start_day,'YYYY-MM-DD')::text AS start_day,to_char(b.end_day,'YYYY-MM-DD')::text AS end_day,
-to_char(b.paid_day,'YYYY-MM-DD')::text AS paid_day,b.amount_minor,
+to_char(b.paid_day,'YYYY-MM-DD')::text AS paid_day,b.amount_minor,b.currency,
 (SELECT count(*) FROM commission_settlement_items i WHERE i.settlement_id=b.id)::bigint AS entries
 FROM commission_settlements b WHERE b.agent_id = $1 AND ($2::bigint=0 OR b.id < $2)
 ORDER BY b.id DESC LIMIT 21
@@ -154,6 +156,7 @@ type ListSettlementHistoryRow struct {
 	EndDay      string
 	PaidDay     string
 	AmountMinor int64
+	Currency    string
 	Entries     int64
 }
 
@@ -172,6 +175,7 @@ func (q *Queries) ListSettlementHistory(ctx context.Context, arg ListSettlementH
 			&i.EndDay,
 			&i.PaidDay,
 			&i.AmountMinor,
+			&i.Currency,
 			&i.Entries,
 		); err != nil {
 			return nil, err
@@ -185,8 +189,8 @@ func (q *Queries) ListSettlementHistory(ctx context.Context, arg ListSettlementH
 }
 
 const lockOutstandingCommissions = `-- name: LockOutstandingCommissions :many
-SELECT c.id,(c.commission_cny_minor-c.paid_cny_minor)::bigint AS remaining
-FROM agent_commissions c WHERE c.beneficiary_agent_id = $1 AND c.status='available' AND c.commission_cny_minor>c.paid_cny_minor
+SELECT c.id,(c.commission_hkd_minor-c.paid_hkd_minor)::bigint AS remaining
+FROM agent_commissions c WHERE c.beneficiary_agent_id = $1 AND c.status='available' AND c.commission_hkd_minor>c.paid_hkd_minor
 AND c.available_at >= $2::timestamptz AND c.available_at < $3::timestamptz
 ORDER BY c.available_at,c.id FOR UPDATE
 `

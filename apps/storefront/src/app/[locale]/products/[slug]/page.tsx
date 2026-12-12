@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactElement } from "react";
+import { getStoreCurrency } from "@/lib/currency-server";
 import { PDPAssuranceAccordion } from "../../../../features/catalog/pdp-assurance-accordion";
 import { ProductBuyBox } from "../../../../features/catalog/product-buy-box";
 import { ProductCard } from "../../../../features/catalog/product-card";
@@ -24,7 +25,7 @@ export async function generateMetadata({
   if (!isSupportedLocale(locale)) {
     return {};
   }
-  const detail = await fetchProductDetail(slug, locale, "CNY");
+  const detail = await fetchProductDetail(slug, locale, await getStoreCurrency());
   return buildStorefrontMetadata(locale, `products/${slug}`, {
     title: detail?.title ?? slug.replaceAll("-", " "),
     description: detail?.short_description,
@@ -44,7 +45,7 @@ export default async function ProductDetailPage({
 
   const copy = getDictionary(locale);
 
-  const product = await fetchProductDetail(slug, locale, "CNY");
+  const product = await fetchProductDetail(slug, locale, await getStoreCurrency());
   if (!product) {
     notFound();
   }
@@ -107,7 +108,7 @@ export default async function ProductDetailPage({
   ];
 
   return (
-    <div className="bg-white py-8">
+    <div className="bg-white py-4 wrap-anywhere md:py-8">
       <script
         type="application/ld+json"
         // biome-ignore lint/security/noDangerouslySetInnerHtml: serialized JSON-LD with `<` escaped per OWASP policy
@@ -118,7 +119,7 @@ export default async function ProductDetailPage({
         {/* Breadcrumb */}
         <nav
           aria-label="Breadcrumb"
-          className="mb-6 flex flex-wrap items-center gap-2 text-xs text-[#6d6658]"
+          className="mb-3 flex flex-wrap items-center md:mb-6 gap-2 text-xs text-[#6d6658]"
         >
           <Link href={`/${locale}`} className="hover:text-[#0f2140] hover:underline">
             {copy.shop.breadcrumbHome}
@@ -132,7 +133,7 @@ export default async function ProductDetailPage({
         </nav>
 
         {/* Top Two-Column PDP Showcase */}
-        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:gap-10">
           <div className="min-w-0 lg:col-span-6">
             <ProductGallery
               title={product.title}
@@ -146,7 +147,7 @@ export default async function ProductDetailPage({
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#7c6131]">
               {[product.origin_label, product.brand].filter(Boolean).join(" · ")}
             </p>
-            <h1 className="mt-2 font-serif text-3xl font-semibold leading-tight text-[#0f2140] sm:text-4xl">
+            <h1 className="mt-2 font-serif text-2xl font-semibold leading-tight text-[#0f2140] sm:text-4xl">
               {product.title}
             </h1>
             <p className="mt-2.5 text-sm leading-relaxed text-slate-700">
@@ -186,13 +187,13 @@ export default async function ProductDetailPage({
         </div>
 
         {/* Lower Details: Specification Table + Tasting Notes */}
-        <section className="mt-14 grid gap-10 border-t border-[#e5e1d8] pt-10 lg:grid-cols-12">
+        <section className="mt-8 grid gap-6 lg:mt-14 lg:gap-10 border-t border-[#e5e1d8] pt-10 lg:grid-cols-12">
           <div className="lg:col-span-6">
             <h2 className="mb-4 font-serif text-2xl font-semibold text-[#0f2140]">
               {copy.pdp.specHeading}
             </h2>
             <div className="overflow-hidden rounded-xl border border-[#e5e1d8]">
-              <table className="w-full text-left text-sm">
+              <table className="w-full table-fixed text-left text-sm">
                 <tbody>
                   {specRows
                     .filter((row) => row.value && row.value !== "—")
@@ -280,7 +281,7 @@ export default async function ProductDetailPage({
             <h2 className="mb-6 font-serif text-2xl font-semibold text-[#0f2140]">
               {copy.pdp.relatedHeading}
             </h2>
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="sku-grid grid grid-cols-2 gap-2.5 md:gap-5 lg:grid-cols-4">
               {product.related_products.slice(0, 4).map((rel) => (
                 <ProductCard key={rel.id} product={rel} locale={locale} />
               ))}

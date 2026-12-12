@@ -6,7 +6,7 @@ import type { ReactElement } from "react";
 import { getDictionary, type StoreLocale } from "../../i18n/config";
 import type { ProductCardDTO } from "../../lib/api";
 import { useCart } from "../cart/cart-context";
-import { ProductCard } from "./product-card";
+import { ProductGrid } from "./product-grid";
 
 /** Client-filtered wishlist grid syncing with localStorage slugs and live backend prices. */
 export function WishlistBrowser({
@@ -36,11 +36,5 @@ export function WishlistBrowser({
     );
   }
 
-  return (
-    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
-      {savedProducts.map((product) => (
-        <ProductCard key={product.id} product={product} locale={locale} />
-      ))}
-    </div>
-  );
+  return <ProductGrid products={savedProducts} locale={locale} wide />;
 }

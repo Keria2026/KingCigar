@@ -90,7 +90,7 @@ func TestOrderPostgresConcurrencyIdempotencyAndTimeout(t *testing.T) {
 
 	payProvider := payment.NewHostedDemoProvider("test_webhook_secret")
 	scheduler := order.NewRiverTimeoutScheduler(riverClient)
-	svc := order.NewService(pool, payment.NewStaticResolver(payProvider), scheduler, "zh", "CNY", true, nil)
+	svc := order.NewService(pool, payment.NewStaticResolver(payProvider), scheduler, "zh", "HKD", true, nil)
 	worker := order.NewCancelExpiredOrderWorker(pool, nil)
 
 	ctx := t.Context()
@@ -101,7 +101,7 @@ func TestOrderPostgresConcurrencyIdempotencyAndTimeout(t *testing.T) {
 		INSERT INTO product_skus (
 			product_id, sku_code, sticks_count,
 			packaging_label_zh, packaging_label_en,
-			base_price_chf_cents, compare_at_chf_cents, available_stock, is_active
+			base_price_hkd_minor, compare_at_hkd_minor, available_stock, is_active
 		) VALUES ($1, $2, 10, '测试 10 支装', 'Test Box of 10', 25000, 30000, 1, TRUE)
 		RETURNING id
 	`, productID, skuCode).Scan(&testSKUID)
@@ -125,7 +125,7 @@ func TestOrderPostgresConcurrencyIdempotencyAndTimeout(t *testing.T) {
 			defer wg.Done()
 			detail, createErr := svc.CreateOrder(ctx, fmt.Sprintf("idem-race-%s-%d", uuid.NewString(), idx), order.CreateOrderInput{
 				Locale:             "zh",
-				Currency:           "CNY",
+				Currency:           "HKD",
 				CustomerEmail:      fmt.Sprintf("buyer%d@example.com", idx),
 				CustomerName:       "陈先生",
 				CustomerPhone:      "+8613800138000",
@@ -202,7 +202,7 @@ func TestOrderPostgresConcurrencyIdempotencyAndTimeout(t *testing.T) {
 	idemKey := "idem-replay-" + uuid.NewString()
 	first, err := svc.CreateOrder(ctx, idemKey, order.CreateOrderInput{
 		Locale:             "zh",
-		Currency:           "CNY",
+		Currency:           "HKD",
 		CustomerEmail:      "idem@example.com",
 		CustomerName:       "林先生",
 		CustomerPhone:      "+8613900139000",
@@ -219,7 +219,7 @@ func TestOrderPostgresConcurrencyIdempotencyAndTimeout(t *testing.T) {
 	}
 	second, err := svc.CreateOrder(ctx, idemKey, order.CreateOrderInput{
 		Locale:        "zh",
-		Currency:      "CNY",
+		Currency:      "HKD",
 		CustomerEmail: "idem@example.com",
 		CustomerName:  "林先生",
 		CustomerPhone: "+8613900139000",

@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
-import { expect, test } from "@playwright/test";
+import { type Browser, expect, type Page, type TestInfo, test } from "@playwright/test";
 import { fetchVerificationCodeFromMailpit, slideToConfirm } from "./checkout-helpers";
+import { runWithManualPayment, verifyPaymentLinks } from "./manual-gateway";
 
 const adminUrl = process.env.E2E_ADMIN_URL ?? "http://localhost:15175";
 const shopUrl = process.env.E2E_STOREFRONT_URL ?? "http://localhost:13002";
-const manualPayment = process.env.E2E_MANUAL_IM === "1";
 
 test.use({ actionTimeout: 20_000 });
 
@@ -14,6 +14,30 @@ test("publish a SKU, buy two units, approve the full refund and restock exactly 
   browser,
 }, testInfo) => {
   test.setTimeout(180_000);
+  await runRefund(admin, browser, testInfo, process.env.E2E_MANUAL_IM === "1");
+});
+
+if (process.env.E2E_EXERCISE_MANUAL === "1") {
+  test("switch to manual payment, confirm a USD sale in the back office, refund and restore the demo gateway", async ({
+    page,
+    browser,
+  }, info) => {
+    test.setTimeout(245_000);
+    const control = await page.context().newPage();
+    try {
+      await runWithManualPayment(control, () => runRefund(page, browser, info, true));
+    } finally {
+      await control.close();
+    }
+  });
+}
+
+async function runRefund(
+  admin: Page,
+  browser: Browser,
+  testInfo: TestInfo,
+  manualPayment: boolean,
+) {
   const password = process.env.PRIMARY_ADMIN_PASSWORD;
   test.skip(!password, "Requires the test administrator");
   const id = randomUUID().slice(0, 8).toUpperCase();
@@ -21,7 +45,16 @@ test("publish a SKU, buy two units, approve the full refund and restock exactly 
   const title = `联调雪茄双支装 ${id}`;
   const email = `trade-${id.toLowerCase()}@example.test`;
   const searchUrl = `${shopUrl}/zh/shop?q=${sku}`;
-  const customer = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const customer = await browser.newContext(
+    process.env.E2E_MOBILE_BUYER === "1"
+      ? {
+          viewport: { width: 375, height: 667 },
+          isMobile: true,
+          hasTouch: true,
+          deviceScaleFactor: 2,
+        }
+      : { viewport: { width: 1440, height: 900 } },
+  );
   const buyer = await customer.newPage();
   const errors: string[] = [];
   for (const page of [admin, buyer]) {
@@ -54,6 +87,10 @@ test("publish a SKU, buy two units, approve the full refund and restock exactly 
       await editor.getByLabel(/SKU 编码/).fill(sku);
       await editor.getByLabel(/销售价/).fill("198.00");
       await editor.getByLabel(/采购成本/).fill("90.00");
+      await expect(editor).toContainText("US$25.43");
+      await editor.getByText("美元 USD", { exact: true }).click();
+      await expect(editor.getByLabel(/销售价/)).toHaveValue("25.43");
+      await expect(editor).toContainText("HK$198.00");
       await editor.getByLabel("单件含支数").fill("2");
       await editor.getByLabel("中文包装名称", { exact: false }).fill("双支盒装");
       await editor.getByLabel("英文包装名称", { exact: false }).fill("Box of 2");
@@ -112,18 +149,28 @@ test("publish a SKU, buy two units, approve the full refund and restock exactly 
         "396.00",
       );
       const quotedTotal = quote.getByText("应付合计", { exact: true }).locator("..").locator("dd");
-      total = ((await quotedTotal.textContent()) ?? "").trim();
-      expect(total).toMatch(/\d+\.\d{2}/);
+      await expect(quotedTotal).toContainText("HK$642.18");
       await buyer.getByPlaceholder("收件人真实姓名").fill("联调买家");
       await buyer.getByPlaceholder("+86 138 0000 0000").fill("+86 13900000000");
       await buyer.getByPlaceholder(/上海市/).fill("浙江省");
       await buyer.getByPlaceholder(/静安区/).fill("杭州市");
       await buyer.getByPlaceholder(/200040/).fill("310000");
       await buyer.getByPlaceholder(/街道/).fill("测试路 8 号");
+      await buyer.getByRole("combobox", { name: "计价币种" }).click();
+      await buyer.getByRole("option", { name: /USD/ }).click();
+      await expect(quote).toContainText("US$50.86");
+      await expect(quotedTotal).toContainText("US$82.47");
+      await expect(buyer.getByPlaceholder("收件人真实姓名")).toHaveValue("联调买家");
+      total = ((await quotedTotal.textContent()) ?? "").trim();
       await quote.screenshot({ path: testInfo.outputPath("02-checkout.png") });
       await buyer.locator('main button[type="submit"]').click();
       const summary = buyer.locator("main dl");
       await expect(summary).toContainText("待付款");
+      await expect(buyer.locator("main h1")).toBeFocused();
+      await expect(buyer.locator("main")).toContainText("请在 30 分钟内完成支付");
+      await expect(
+        buyer.locator("[data-glass-toast]").filter({ hasText: "订单已创建" }),
+      ).toHaveCount(0);
       await expect(summary).toContainText(total);
       orderNumber = ((await summary.locator("dd.font-mono").textContent()) ?? "").trim();
       expect(orderNumber).toMatch(/^KC-/);
@@ -139,6 +186,7 @@ test("publish a SKU, buy two units, approve the full refund and restock exactly 
           orderNumber,
         );
         await expect(buyer.getByRole("slider")).toHaveCount(0);
+        if (process.env.E2E_EXERCISE_MANUAL === "1") await verifyPaymentLinks(buyer, orderNumber);
         await admin.locator('#admin-nav a[href="/orders"]').click();
         await admin
           .locator('button[aria-haspopup="dialog"]')
@@ -151,8 +199,18 @@ test("publish a SKU, buy two units, approve the full refund and restock exactly 
       } else {
         const slider = buyer.getByRole("slider");
         await slider.scrollIntoViewIfNeeded();
-        await slideToConfirm(buyer, slider);
+        const [confirmed] = await Promise.all([
+          buyer.waitForResponse(
+            (response) =>
+              response.url().endsWith(`/orders/${orderNumber}/demo-confirm`) &&
+              response.request().method() === "POST",
+          ),
+          slideToConfirm(buyer, slider),
+        ]);
+        expect(confirmed.ok()).toBe(true);
         await expect(buyer.locator("main dl")).toContainText("已付款");
+        await expect(buyer.locator("main")).not.toContainText("请在 30 分钟内完成支付");
+        await expect(slider).toHaveCount(0);
       }
       await buyer.goto(`${shopUrl}/zh/account`);
       const order = buyer.locator("article", { hasText: orderNumber });
@@ -178,6 +236,11 @@ test("publish a SKU, buy two units, approve the full refund and restock exactly 
       await expect(orderRow).toContainText("已付款");
       await expect(ticket).toContainText(orderNumber);
       await expect(ticket).toContainText(total);
+      await expect(ticket).toContainText("HK$642.24");
+      await ticket.getByRole("button", { name: orderNumber, exact: true }).click();
+      await expect(editor).toContainText(orderNumber);
+      await editor.getByRole("button", { name: "取消", exact: true }).click();
+      await expect(editor).toHaveCount(0);
       const processReturn = ticket.getByRole("button", { name: "处理售后" });
       await processReturn.click();
       const status = editor.getByRole("combobox", { name: "售后状态" });
@@ -240,4 +303,4 @@ test("publish a SKU, buy two units, approve the full refund and restock exactly 
   } finally {
     await customer.close();
   }
-});
+}

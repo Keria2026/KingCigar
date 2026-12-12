@@ -27,7 +27,7 @@ function difference(value: number, prior: number, money: boolean, zh: boolean) {
       signDisplay: "always",
     }).format((value - prior) / prior);
   const delta = value - prior;
-  return `${delta > 0 ? "+" : ""}${money ? formatMinorAmount(delta, "CNY", zh ? "zh" : "en") : delta}`;
+  return `${delta > 0 ? "+" : ""}${money ? formatMinorAmount(delta, "HKD", zh ? "zh" : "en") : delta}`;
 }
 function Turnover({ data, zh }: { data: Report["turnover"]; zh: boolean }) {
   const [kind, setKind] = useState<"brand" | "sku">("brand");
@@ -123,7 +123,7 @@ function Turnover({ data, zh }: { data: Report["turnover"]; zh: boolean }) {
 function ReportBody({ r, period, zh }: { r: Report; period: Period; zh: boolean }) {
   const c = r.current,
     p = r.prior;
-  const money = (v: number) => formatMinorAmount(v, "CNY", zh ? "zh" : "en");
+  const money = (v: number) => formatMinorAmount(v, "HKD", zh ? "zh" : "en");
   const compare = (n: number, old: number, m = false) => (
     <small className="report-diff">
       {zh ? "较上期" : "vs prior"} <b data-sign={Math.sign(n - old)}>{difference(n, old, m, zh)}</b>
@@ -133,7 +133,7 @@ function ReportBody({ r, period, zh }: { r: Report; period: Period; zh: boolean 
     <>
       <div className="report-range">
         {shanghaiDay(new Date(r.start))} — {shanghaiDay(new Date(Date.parse(r.end) - 1))}
-        <span>UTC+8 · CNY</span>
+        <span>UTC+8 · HKD</span>
       </div>
       <dl className="report-totals">
         {(
@@ -256,7 +256,7 @@ function ReportBody({ r, period, zh }: { r: Report; period: Period; zh: boolean 
         </p>
         <p>
           {zh
-            ? "销售额含运费，只计已支付、处理中、已发货和已送达订单，排除已退款订单。经营利润按人民币结算额扣除运费、下单时商品成本及未取消的各级佣金估算，未扣固定经营费用。"
+            ? "销售额含运费，只计已支付、处理中、已发货和已送达订单，排除已退款订单。经营利润按港币结算额扣除运费、下单时商品成本及未取消的各级佣金估算，未扣固定经营费用。"
             : "Sales include shipping on paid, processing, shipped and delivered orders. Profit deducts shipping, frozen product costs and non-cancelled commissions, before overhead."}
         </p>
         <p>

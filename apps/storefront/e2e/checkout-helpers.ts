@@ -19,6 +19,16 @@ export async function slideToConfirm(page: Page, slider: Locator): Promise<void>
   const endX = box.x + box.width - 8;
   const centerY = box.y + box.height / 2;
 
+  const target = await slider.evaluate(
+    (rail, point) => {
+      const hit = document.elementFromPoint(point.x, point.y);
+      if (rail.contains(hit)) return "slider";
+      if (hit?.closest("[data-glass-toast]")) return "toast";
+      return hit?.getAttribute("role") ?? hit?.tagName ?? "outside viewport";
+    },
+    { x: startX, y: centerY },
+  );
+  expect(target, "The initial drag must reach the slider thumb").toBe("slider");
   await page.mouse.move(startX, centerY);
   await page.mouse.down();
   await page.mouse.move(endX, centerY, { steps: 20 });

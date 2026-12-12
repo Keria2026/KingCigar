@@ -8,7 +8,7 @@ SELECT
     customer_phone,
     display_currency,
     total_minor,
-    settlement_cny_minor
+    settlement_hkd_minor
 FROM orders
 WHERE (
     @query::text = ''
@@ -29,7 +29,7 @@ SELECT
     CASE WHEN @locale::text='zh' THEN s.packaging_label_zh
         ELSE coalesce(nullif(s.packaging_label_en,''),s.packaging_label_zh) END::text AS packaging_label,
     s.available_stock,
-    s.base_price_chf_cents,
+    s.base_price_hkd_minor,
     s.is_active
 FROM product_skus s
 INNER JOIN products p ON p.id = s.product_id

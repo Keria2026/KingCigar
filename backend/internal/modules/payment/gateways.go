@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -18,9 +19,9 @@ import (
 const (
 	// TypeHostedDemo identifies the built-in local hosted demo payment provider.
 	TypeHostedDemo = "hosted_demo"
-	// TypeAlipayGlobal identifies an Alipay+ cross-border RMB checkout gateway.
+	// TypeAlipayGlobal identifies an Alipay+ cross-border checkout gateway.
 	TypeAlipayGlobal = "alipay_global"
-	// TypeWechatGlobal identifies a WeChat Pay cross-border RMB checkout gateway.
+	// TypeWechatGlobal identifies a WeChat Pay cross-border checkout gateway.
 	TypeWechatGlobal = "wechat_global"
 	// TypeStripe identifies a Stripe Hosted Checkout gateway configuration.
 	TypeStripe = "stripe"
@@ -85,6 +86,10 @@ func (p *HostedGatewayProvider) Name() string {
 
 // CreateSession generates a hosted checkout URL without handling raw PAN/CVV card data.
 func (p *HostedGatewayProvider) CreateSession(_ context.Context, req SessionRequest) (Session, error) {
+	currency := strings.ToUpper(strings.TrimSpace(req.Currency))
+	if !slices.Contains(p.cfg.SupportedCurrencies, currency) {
+		return Session{}, fmt.Errorf("payment provider %s does not accept %s", p.cfg.Code, currency)
+	}
 	loc := i18n.NormalizeLocale(req.Locale)
 	redirectExternal := strings.EqualFold(strings.TrimSpace(p.cfg.Config["redirect_external"]), "true")
 
@@ -95,7 +100,7 @@ func (p *HostedGatewayProvider) CreateSession(_ context.Context, req SessionRequ
 			query.Set("provider", p.cfg.Code)
 			query.Set("order", req.OrderNumber)
 			query.Set("amount_minor", strconv.FormatInt(req.AmountMinor, 10))
-			query.Set("currency", strings.ToUpper(strings.TrimSpace(req.Currency)))
+			query.Set("currency", currency)
 			query.Set("locale", loc)
 			parsed.RawQuery = query.Encode()
 
@@ -137,7 +142,11 @@ func (p *HostedGatewayProvider) VerifyWebhook(signature string, payload []byte) 
 		if !verifyHexHMACSignature(signature, secret, payload) {
 			return WebhookEvent{}, ErrInvalidSignature
 		}
-		return parseGenericWebhookPayload(payload)
+		event, err := parseGenericWebhookPayload(payload)
+		if err == nil && event.Paid && event.AmountMinor == nil {
+			return WebhookEvent{}, ErrInvalidPayload
+		}
+		return event, err
 	default:
 		return WebhookEvent{}, fmt.Errorf("%w: unsupported provider type %s", ErrProviderNotFound, p.cfg.ProviderType)
 	}
@@ -281,7 +290,7 @@ func firstCurrencyOrDefault(currencies []string) string {
 			return trimmed
 		}
 	}
-	return "CNY"
+	return "HKD"
 }
 
 func isValidHTTPURL(raw string) bool {

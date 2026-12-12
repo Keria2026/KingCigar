@@ -43,7 +43,7 @@ type OrderSummaryItem struct {
 	ShippingPreference string    `json:"shipping_preference" doc:"Haitao packing mode"`
 	DisplayCurrency    string    `json:"display_currency" doc:"ISO-4217 currency code"`
 	TotalMinor         int64     `json:"total_minor" doc:"Order total in minor units"`
-	SettlementCNYMinor int64     `json:"settlement_cny_minor" doc:"Amount in CNY fen"`
+	SettlementHKDMinor int64     `json:"settlement_hkd_minor" doc:"Amount in HKD cents"`
 	FreeGiftIncluded   bool      `json:"free_gift_included" doc:"Whether complimentary humidor gift is included"`
 	PaymentProvider    string    `json:"payment_provider" doc:"Assigned payment provider"`
 	TrackingCarrier    string    `json:"tracking_carrier" doc:"Assigned shipping carrier"`
@@ -121,7 +121,7 @@ func (s *Service) ListOrders(ctx context.Context, statusFilter, query string, li
 			ShippingPreference: r.ShippingPreference,
 			DisplayCurrency:    strings.TrimSpace(r.DisplayCurrency),
 			TotalMinor:         r.TotalMinor,
-			SettlementCNYMinor: r.SettlementCnyMinor,
+			SettlementHKDMinor: r.SettlementHkdMinor,
 			FreeGiftIncluded:   r.FreeGiftIncluded,
 			PaymentProvider:    r.PaymentProvider,
 			TrackingCarrier:    r.TrackingCarrier,

@@ -171,15 +171,15 @@ export function AllSkusPanel({
               {
                 label: copy.priceCol,
                 align: "right",
-                sortValue: (sku) => sku.base_price_chf_cents,
+                sortValue: (sku) => sku.base_price_hkd_minor,
                 cell: (sku) => (
                   <div className="font-mono">
                     <p className="font-bold text-[#0f2140]">
-                      {formatMinorAmount(sku.base_price_chf_cents, "CNY", lang)}
+                      {formatMinorAmount(sku.base_price_hkd_minor, "HKD", lang)}
                     </p>
-                    {sku.compare_at_chf_cents > sku.base_price_chf_cents ? (
+                    {sku.compare_at_hkd_minor > sku.base_price_hkd_minor ? (
                       <p className="text-xs text-slate-500 line-through">
-                        {formatMinorAmount(sku.compare_at_chf_cents, "CNY", lang)}
+                        {formatMinorAmount(sku.compare_at_hkd_minor, "HKD", lang)}
                       </p>
                     ) : null}
                   </div>

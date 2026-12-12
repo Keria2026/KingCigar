@@ -4,14 +4,17 @@ import { GlassToaster } from "@repo/liquid-glass";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type ReactElement, type ReactNode, useState } from "react";
 import type { StoreLocale } from "../../i18n/config";
+import type { StoreCurrency } from "../../lib/currency";
 import { CartProvider } from "../cart/cart-context";
 
 /** Top-level client providers wrapping React Query, persistent Haitao cart, and GlassToaster. */
 export function AppProviders({
   locale,
+  currency,
   children,
 }: {
   locale: StoreLocale;
+  currency: StoreCurrency;
   children: ReactNode;
 }): ReactElement {
   const [queryClient] = useState(
@@ -28,10 +31,10 @@ export function AppProviders({
 
   return (
     <QueryClientProvider client={queryClient}>
-      <CartProvider locale={locale}>
+      <CartProvider locale={locale} currency={currency}>
         {children}
         <GlassToaster
-          side="top"
+          side="bottom"
           align="end"
           title={
             locale === "zh"

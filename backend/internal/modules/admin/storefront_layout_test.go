@@ -84,7 +84,7 @@ func TestHomepageDraftPublishConflictAndReset(t *testing.T) {
 		t.Fatalf("published workspace revision=%d dirty=%v", published.Revision, published.Dirty)
 	}
 
-	publicConfig, err := store.NewService(sqlcgen.New(pool), "zh", "CNY").GetConfig(ctx)
+	publicConfig, err := store.NewService(sqlcgen.New(pool), "zh", "HKD").GetConfig(ctx)
 	if err != nil {
 		t.Fatalf("read public config: %v", err)
 	}

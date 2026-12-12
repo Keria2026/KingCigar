@@ -41,7 +41,7 @@ func TestManualIMOrderExposesContactsAndRejectsWebhooks(t *testing.T) {
 		},
 	})
 	resolver := &swappingResolver{current: manual}
-	svc := order.NewService(pool, resolver, nil, "zh", "CNY", false, nil)
+	svc := order.NewService(pool, resolver, nil, "zh", "HKD", false, nil)
 
 	ctx := t.Context()
 	productID := testutil.NewListing(t, pool)
@@ -51,7 +51,7 @@ func TestManualIMOrderExposesContactsAndRejectsWebhooks(t *testing.T) {
 		INSERT INTO product_skus (
 			product_id, sku_code, sticks_count,
 			packaging_label_zh, packaging_label_en,
-			base_price_chf_cents, compare_at_chf_cents, available_stock, is_active
+			base_price_hkd_minor, compare_at_hkd_minor, available_stock, is_active
 		) VALUES ($1, $2, 10, '测试 10 支装', 'Test Box of 10', 25000, 30000, 2, TRUE)
 		RETURNING id
 	`, productID, skuCode).Scan(&skuID)
@@ -67,7 +67,7 @@ func TestManualIMOrderExposesContactsAndRejectsWebhooks(t *testing.T) {
 	idemKey := "idem-im-" + uuid.NewString()
 	input := order.CreateOrderInput{
 		Locale:             "zh",
-		Currency:           "CNY",
+		Currency:           "HKD",
 		CustomerEmail:      email,
 		CustomerName:       "陈先生",
 		CustomerPhone:      "+8613800138000",
@@ -142,7 +142,7 @@ func TestManualIMOrderExposesContactsAndRejectsWebhooks(t *testing.T) {
 		t.Fatalf("manual channel webhook error = %v, want ErrInvalidSignature", err)
 	}
 	demo := payment.NewHostedDemoProvider("demo-test")
-	demoService := order.NewService(pool, payment.NewStaticResolver(demo), nil, "zh", "CNY", true, nil)
+	demoService := order.NewService(pool, payment.NewStaticResolver(demo), nil, "zh", "HKD", true, nil)
 	if _, err := demoService.HandlePaymentWebhook(ctx, demo.Name(), demo.SignPayload(body), body); !errors.Is(err, order.ErrUnsupportedProvider) {
 		t.Errorf("other channel must not settle a manual order: %v", err)
 	}
@@ -155,8 +155,10 @@ func TestManualIMOrderExposesContactsAndRejectsWebhooks(t *testing.T) {
 	}
 	t.Run("signed Stripe payment must match the frozen amount and currency", func(t *testing.T) {
 		const key = "stripe-qa"
-		resolver.current = payment.NewHostedGatewayProvider(payment.GatewayConfig{Code: "stripe", ProviderType: payment.TypeStripe, WebhookSecret: key})
-		stripe, err := svc.CreateOrder(ctx, uuid.NewString(), input)
+		resolver.current = payment.NewHostedGatewayProvider(payment.GatewayConfig{Code: "stripe", ProviderType: payment.TypeStripe, WebhookSecret: key, SupportedCurrencies: []string{"HKD", "USD"}})
+		usdInput := input
+		usdInput.Currency = "USD"
+		stripe, err := svc.CreateOrder(ctx, uuid.NewString(), usdInput)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -170,7 +172,7 @@ func TestManualIMOrderExposesContactsAndRejectsWebhooks(t *testing.T) {
 		for _, tc := range []struct {
 			amount   int64
 			currency string
-		}{{stripe.TotalMinor - 1, "cny"}, {stripe.TotalMinor, "usd"}} {
+		}{{stripe.TotalMinor - 1, "usd"}, {stripe.TotalMinor, "hkd"}} {
 			if _, err := send(tc.amount, tc.currency); !errors.Is(err, payment.ErrInvalidPayload) {
 				t.Fatalf("incorrect payment accepted %v", err)
 			}
@@ -179,7 +181,7 @@ func TestManualIMOrderExposesContactsAndRejectsWebhooks(t *testing.T) {
 			}
 		}
 		for _, dup := range []bool{false, true} {
-			if got, err := send(stripe.TotalMinor, "cny"); err != nil || got != dup {
+			if got, err := send(stripe.TotalMinor, "usd"); err != nil || got != dup {
 				t.Fatalf("corrected event duplicate=%t err=%v", got, err)
 			}
 		}

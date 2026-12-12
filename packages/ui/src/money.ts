@@ -1,7 +1,4 @@
-/**
- * Formats an exact integer minor-unit monetary value using Intl.NumberFormat.
- * Never performs currency conversion on the client.
- */
+/** Format integer minor units without converting currencies or losing cents to binary division. */
 export function formatMinorAmount(
   amountMinor: number,
   currency: string,
@@ -11,17 +8,28 @@ export function formatMinorAmount(
   if (!Number.isSafeInteger(amountMinor)) {
     throw new RangeError("amountMinor must be a safe integer in smallest currency units");
   }
-  const divisor = 10 ** minorUnit;
+  if (!Number.isInteger(minorUnit) || minorUnit < 0 || minorUnit > 4) {
+    throw new RangeError("Invalid minor unit");
+  }
   const code = currency.toUpperCase();
-  const formatted = new Intl.NumberFormat(locale === "zh" ? "zh-CN" : locale, {
+  const formatter = new Intl.NumberFormat(locale === "zh" ? "zh-CN" : locale, {
     style: "currency",
     currency: code,
     minimumFractionDigits: minorUnit,
     maximumFractionDigits: minorUnit,
-  }).format(amountMinor / divisor);
-
-  if (locale.startsWith("zh") && code === "CHF") {
-    return formatted.replace("CHF", "瑞士法郎 ");
-  }
-  return formatted;
+  });
+  const scale = 10n ** BigInt(minorUnit);
+  const major = BigInt(amountMinor) / scale;
+  const fraction = (BigInt(Math.abs(amountMinor)) % scale).toString().padStart(minorUnit, "0");
+  return formatter
+    .formatToParts(major === 0n && amountMinor < 0 ? -0 : major)
+    .map(({ type, value }) => {
+      if (type === "fraction") return fraction;
+      if (type !== "currency") return value;
+      if (code === "USD") return "US$";
+      if (code === "HKD") return "HK$";
+      if (locale.startsWith("zh") && code === "CHF") return "瑞士法郎";
+      return value;
+    })
+    .join("");
 }

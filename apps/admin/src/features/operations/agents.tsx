@@ -193,40 +193,40 @@ export function AgentsPage() {
               {
                 label: zh ? "有效成交额" : "Paid sales",
                 align: "right",
-                sortValue: (r) => r.paid_sales_cny_minor,
+                sortValue: (r) => r.paid_sales_hkd_minor,
                 cell: (r) => (
                   <span className="whitespace-nowrap font-semibold text-[#0f2140]">
-                    {formatMinorAmount(r.paid_sales_cny_minor, "CNY", lang)}
+                    {formatMinorAmount(r.paid_sales_hkd_minor, "HKD", lang)}
                   </span>
                 ),
               },
               {
                 label: zh ? "估算净利" : "Net profit",
                 align: "right",
-                sortValue: (r) => r.estimated_net_profit_cny_minor,
+                sortValue: (r) => r.estimated_net_profit_hkd_minor,
                 cell: (r) => (
                   <span
                     className={`whitespace-nowrap font-semibold ${
-                      r.estimated_net_profit_cny_minor >= 0 ? "text-emerald-800" : "text-rose-700"
+                      r.estimated_net_profit_hkd_minor >= 0 ? "text-emerald-800" : "text-rose-700"
                     }`}
                   >
-                    {formatMinorAmount(r.estimated_net_profit_cny_minor, "CNY", lang)}
+                    {formatMinorAmount(r.estimated_net_profit_hkd_minor, "HKD", lang)}
                   </span>
                 ),
               },
               {
                 label: zh ? "累计提成" : "Commission",
                 align: "right",
-                sortValue: (r) => r.total_commission_cny_minor,
+                sortValue: (r) => r.total_commission_hkd_minor,
                 cell: (r) => (
                   <div className="text-xs">
                     <div className="font-semibold text-[#0f2140]">
-                      {formatMinorAmount(r.total_commission_cny_minor, "CNY", lang)}
+                      {formatMinorAmount(r.total_commission_hkd_minor, "HKD", lang)}
                     </div>
-                    {r.available_commission_cny_minor > 0 ? (
+                    {r.available_commission_hkd_minor > 0 ? (
                       <div className="font-medium text-amber-800">
                         {zh ? "待结" : "Due"}{" "}
-                        {formatMinorAmount(r.available_commission_cny_minor, "CNY", lang)}
+                        {formatMinorAmount(r.available_commission_hkd_minor, "HKD", lang)}
                       </div>
                     ) : null}
                   </div>
@@ -396,15 +396,15 @@ export function AgentsPage() {
                     } · ${formatRateBps(r.rate_bps)}`,
                 },
                 {
-                  label: zh ? "佣金 (CNY)" : "Commission",
+                  label: zh ? "佣金 (HKD)" : "Commission",
                   align: "right",
-                  sortValue: (r) => r.commission_cny_minor,
+                  sortValue: (r) => r.commission_hkd_minor,
                   cell: (r) => (
                     <span className="font-semibold text-[#0f2140]">
-                      {formatMinorAmount(r.commission_cny_minor, "CNY", lang)}
-                      {r.paid_cny_minor > 0 && (
+                      {formatMinorAmount(r.commission_hkd_minor, "HKD", lang)}
+                      {r.paid_hkd_minor > 0 && (
                         <small className="block text-slate-600">
-                          {zh ? "已付" : "Paid"} {formatMinorAmount(r.paid_cny_minor, "CNY", lang)}
+                          {zh ? "已付" : "Paid"} {formatMinorAmount(r.paid_hkd_minor, "HKD", lang)}
                         </small>
                       )}
                     </span>
@@ -414,7 +414,7 @@ export function AgentsPage() {
                   label: zh ? "状态" : "Status",
                   cell: (r) => (
                     <Badge className="border-[#e2ddd2] bg-[#faf8f4] text-[#0f2140]">
-                      {r.status === "available" && r.paid_cny_minor > 0
+                      {r.status === "available" && r.paid_hkd_minor > 0
                         ? zh
                           ? "部分已付"
                           : "Partially paid"
@@ -426,7 +426,7 @@ export function AgentsPage() {
                   label: zh ? "结算" : "Payout",
                   align: "right",
                   cell: (r) =>
-                    r.status === "available" && r.paid_cny_minor > 0 && canSettleCommissions ? (
+                    r.status === "available" && r.paid_hkd_minor > 0 && canSettleCommissions ? (
                       <Button
                         variant="secondary"
                         size="sm"
@@ -455,7 +455,7 @@ export function AgentsPage() {
                                 {zh ? "订单" : "Order"} {r.order_number} ·{" "}
                                 {zh ? "结算金额" : "Amount"}{" "}
                                 <strong className="text-[#0f2140]">
-                                  {formatMinorAmount(r.commission_cny_minor, "CNY", lang)}
+                                  {formatMinorAmount(r.commission_hkd_minor, "HKD", lang)}
                                 </strong>
                               </p>
                             </div>
@@ -474,7 +474,7 @@ export function AgentsPage() {
                                 );
                                 await Promise.all([ledger.refetch(), agents.refetch()]);
                                 toast.success(zh ? "佣金付款已登记" : "Commission settled", {
-                                  description: `${r.order_number} · ${formatMinorAmount(r.commission_cny_minor, "CNY", lang)}`,
+                                  description: `${r.order_number} · ${formatMinorAmount(r.commission_hkd_minor, "HKD", lang)}`,
                                 });
                                 window.setTimeout(close, 260);
                               }}
@@ -489,8 +489,8 @@ export function AgentsPage() {
                               }}
                             >
                               {zh
-                                ? `右滑确认已付 ${formatMinorAmount(r.commission_cny_minor, "CNY", lang)}`
-                                : `Slide to settle ${formatMinorAmount(r.commission_cny_minor, "CNY", lang)}`}
+                                ? `右滑确认已付 ${formatMinorAmount(r.commission_hkd_minor, "HKD", lang)}`
+                                : `Slide to settle ${formatMinorAmount(r.commission_hkd_minor, "HKD", lang)}`}
                             </GlassSlideToConfirm>
                           </div>
                         )}

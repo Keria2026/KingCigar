@@ -1,6 +1,6 @@
 # 雪茄码头 — 瑞士保税直邮中国海淘雪茄独立站
 
-基于 `Indep-Ciga` 同源技术栈（**Go + Chi + Huma OpenAPI 3.1 + PostgreSQL 16 + sqlc + goose + River + Redis + Cloudflare R2/MinIO + Next.js 16 + Vite/TanStack + Bun**）构建，并通过 **REA 逆向工程证据链** 1:1 复刻 `https://mistercigar.com/zh/` 的视觉体系、雪茄规格参数表、产区分类树与交互体验，面向中国海淘雪茄客提供简体中文优先、人民币（CNY）直显、Boveda 69% 恒湿密封与跨境分箱清关下单能力。
+基于 `Indep-Ciga` 同源技术栈（**Go + Chi + Huma OpenAPI 3.1 + PostgreSQL 16 + sqlc + goose + River + Redis + Cloudflare R2/MinIO + Next.js 16 + Vite/TanStack + Bun**）构建，并通过 **REA 逆向工程证据链** 1:1 复刻 `https://mistercigar.com/zh/` 的视觉体系、雪茄规格参数表、产区分类树与交互体验，面向中国海淘雪茄客提供简体中文优先、港币（HKD）默认计价、美元（USD）切换与原币支付、Boveda 69% 恒湿密封与跨境分箱清关下单能力。
 
 ## 快速启动
 
@@ -21,6 +21,14 @@ make check && make test && make build
 # 5. 一键启动开发服务 (API:8082, Worker, Storefront:3002, Admin:5175)
 make dev
 ```
+
+## 浏览器回归测试
+
+本机需安装 Docker Compose、Go、goose、Bun 和 Playwright 的 Chromium 或系统 Chrome。这三个命令共用测试端口，请依次运行。每个命令单独创建并清理数据库、Redis、邮件和对象存储，测试账号仅在该次运行中有效。
+
+- `make coverage-controls` 跑顾客、管理员、员工和代理的操作流程，同时检查应用 JSX 中的事件回调、按钮、链接和表单输入。另有四个独立购物会话同时预订最后一件库存，校验取消释放和跨币种重试。未触发的交互会使检查失败，文件、行号和动作可在 `test-results/ui-controls/controls.json` 查看。同一组件在多行商品中复用时按声明位置计一次。第三方验证码和独立的 Liquid Glass 库不计入这个指标。
+- `make test-traffic` 用 3 个并行浏览器工作进程模拟 192 位独立访客，覆盖 8 种屏幕尺寸。使用本地演示收款，结束后核对 12 笔港币订单、12 笔美元订单、逐单港币折算和剩余库存。
+- `make coverage-web` 汇总前端单元测试、服务端渲染与浏览器操作的语句和行覆盖率。单独用 `make coverage-go` 检查后端语句覆盖率，需先配置独立测试数据库并运行迁移。
 
 ## 默认访问入口
 

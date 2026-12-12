@@ -301,7 +301,7 @@ export function AdminShell({ children }: { children: ReactNode }): ReactElement 
           return data.orders.map((ord) => ({
             value: ord.order_number,
             label: ord.order_number,
-            description: `${ord.customer_name} · ${formatMinorAmount(ord.settlement_cny_minor, "CNY", lang)}`,
+            description: `${ord.customer_name} · ${formatMinorAmount(ord.settlement_hkd_minor, "HKD", lang)}`,
             keywords: [ord.customer_email, ord.customer_phone, ord.status],
           }));
         },

@@ -1,6 +1,6 @@
 "use client";
 
-import { GlassSlideToConfirm, toast } from "@repo/liquid-glass";
+import { GlassSlideToConfirm } from "@repo/liquid-glass";
 import { Button, formatMinorAmount } from "@repo/ui";
 import { AlertCircle, CheckCircle2, PackageSearch, Truck } from "lucide-react";
 import { type FormEvent, type ReactElement, useCallback, useEffect, useState } from "react";
@@ -125,13 +125,9 @@ export function OrderTracker({
     if (res.error || !res.data) {
       const msg = res.error?.detail ?? extra.paymentFailed;
       setErrorMessage(msg);
-      toast.error(msg);
       throw new Error(msg);
     }
     setOrder(res.data);
-    toast.success(copy.checkout.orderPaidTitle, {
-      description: res.data.order_number,
-    });
   };
 
   const resolvePackingLabel = (code: string): string =>
@@ -144,7 +140,7 @@ export function OrderTracker({
     currentStepIdx > 0 ? Math.min(100, Math.round((currentStepIdx * 100) / totalSegments)) : 0;
 
   return (
-    <div className="mc-container py-10">
+    <div className="mc-container wrap-anywhere py-5 md:py-10">
       <div className="mx-auto max-w-3xl">
         <div className="mb-6 border-b border-[#e5e1d8] pb-4">
           <h1 className="font-serif text-3xl font-semibold text-[#0f2140]">{copy.tracker.title}</h1>
@@ -153,7 +149,7 @@ export function OrderTracker({
 
         <form
           onSubmit={handleSubmit}
-          className="grid gap-3.5 rounded-2xl border border-[#e5e1d8] bg-[#faf8f4] p-5 sm:grid-cols-12"
+          className="grid grid-cols-1 gap-3.5 rounded-2xl border border-[#e5e1d8] bg-[#faf8f4] p-5 sm:grid-cols-12"
         >
           <label className="text-sm sm:col-span-5">
             <span className="font-semibold text-[#0f2140]">{copy.tracker.orderNumberLabel}</span>
@@ -162,7 +158,7 @@ export function OrderTracker({
               value={orderNumber}
               onChange={(event) => setOrderNumber(event.target.value)}
               placeholder="KC-20261206-XXXXXX"
-              className="mt-1.5 min-h-10 w-full rounded-lg border border-[#d6d0c4] bg-white px-3 text-sm text-[#0f2140] focus:border-[#0f2140] focus:outline-none"
+              className="mt-1.5 min-h-11 min-w-0 w-full rounded-lg border border-[#d6d0c4] bg-white px-3 text-sm text-[#0f2140] focus:border-[#0f2140] focus:outline-none"
             />
           </label>
           <label className="text-sm sm:col-span-4">
@@ -173,11 +169,11 @@ export function OrderTracker({
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               placeholder="name@example.com"
-              className="mt-1.5 min-h-10 w-full rounded-lg border border-[#d6d0c4] bg-white px-3 text-sm text-[#0f2140] focus:border-[#0f2140] focus:outline-none"
+              className="mt-1.5 min-h-11 min-w-0 w-full rounded-lg border border-[#d6d0c4] bg-white px-3 text-sm text-[#0f2140] focus:border-[#0f2140] focus:outline-none"
             />
           </label>
           <div className="flex items-end sm:col-span-3">
-            <Button type="submit" disabled={loading} className="w-full">
+            <Button type="submit" disabled={loading} className="min-h-11 w-full">
               <PackageSearch className="h-4 w-4" aria-hidden="true" />
               <span>{loading ? copy.tracker.searching : copy.tracker.lookupButton}</span>
             </Button>
@@ -203,6 +199,7 @@ export function OrderTracker({
                 </p>
               </div>
               <span
+                aria-live="polite"
                 className={`rounded-full px-3.5 py-1 text-xs font-bold ${
                   isTerminalClosed
                     ? "border border-rose-200 bg-rose-50 text-rose-800"

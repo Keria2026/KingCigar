@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { headerNavItems, headerNavLabel } from "./navigation";
 import type { components } from "./schema";
 import { applyFieldEdit, isCanvasField, isStorefrontDestination } from "./storefront-fields";
 
@@ -119,4 +120,34 @@ test("localized header edits preserve translations and asset keys", () => {
     "x".repeat(501),
   ])
     expect(isStorefrontDestination(value)).toBe(false);
+});
+
+test("origin directory appears once beside brands and respects an operator removing it", () => {
+  const header = original.layout.header;
+  const items = headerNavItems(header);
+  expect(items.map((item) => headerNavLabel(item, "zh"))).toEqual([
+    "品牌",
+    "产区",
+    "全部商品",
+    "惊喜促销",
+    "最新上架",
+  ]);
+  const saved = items.filter((item) => item.kind !== "origin_menu");
+  const legacy = { ...header, navigation: { items: saved, catalog_links_configured: true } };
+  expect(headerNavItems(legacy)).toEqual(items);
+  expect(headerNavItems({ ...header, navigation: { items } })).toEqual(items);
+  expect(
+    headerNavItems({ ...header, navigation: { items: saved, origin_menu_configured: true } }),
+  ).toEqual(saved);
+  expect(headerNavItems({ ...header, navigation: { items: [] } })).toEqual([]);
+  const edited = applyFieldEdit(
+    original,
+    { scope: "navigation", itemId: "origins", key: "label" },
+    "Browse regions",
+    "en",
+  );
+  expect(edited.layout.header.navigation?.origin_menu_configured).toBe(true);
+  expect(headerNavItems(edited.layout.header).map((item) => headerNavLabel(item, "en"))).toContain(
+    "Browse regions",
+  );
 });

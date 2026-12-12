@@ -73,21 +73,21 @@ export function ProductGallery({
 
   return (
     <div>
-      <div className="group relative overflow-hidden rounded-2xl border border-[#e5e1d8] bg-[#faf8f4] p-6">
+      <div className="group relative overflow-hidden rounded-2xl border border-[#e5e1d8] bg-[#faf8f4] p-3 sm:p-6">
         {aficionadoScore > 0 || journalScore > 0 ? (
-          <div className="pointer-events-none absolute right-4 top-4 z-10 flex flex-col items-end gap-2">
+          <div className="pointer-events-none absolute right-2 top-2 z-10 flex flex-wrap items-end gap-1.5 md:right-4 md:top-4 md:flex-col md:gap-2">
             {aficionadoScore > 0 ? (
-              <div className="rounded-lg bg-[#4e321b] px-3 py-1.5 text-center shadow-sm">
+              <div className="rounded-lg bg-[#4e321b] flex items-center gap-1.5 px-2 py-1 text-center shadow-sm md:block md:px-3 md:py-1.5">
                 <p className="text-xs font-semibold tracking-wide text-[#f2ddb0]">Aficionado</p>
-                <p className="font-serif text-xl font-bold leading-tight text-white tabular-nums">
+                <p className="font-serif text-sm font-bold leading-tight text-white tabular-nums md:text-xl">
                   {aficionadoScore}
                 </p>
               </div>
             ) : null}
             {journalScore > 0 ? (
-              <div className="rounded-lg bg-[#a61d4c] px-3 py-1.5 text-center shadow-sm">
+              <div className="rounded-lg bg-[#a61d4c] flex items-center gap-1.5 px-2 py-1 text-center shadow-sm md:block md:px-3 md:py-1.5">
                 <p className="text-xs font-semibold tracking-wide text-pink-100">Journal</p>
-                <p className="font-serif text-xl font-bold leading-tight text-white tabular-nums">
+                <p className="font-serif text-sm font-bold leading-tight text-white tabular-nums md:text-xl">
                   {journalScore}
                 </p>
               </div>
@@ -110,7 +110,7 @@ export function ProductGallery({
             alt={title}
             width={800}
             height={800}
-            className="kc-crossfade mx-auto aspect-square max-h-[460px] w-auto object-contain"
+            className="kc-crossfade mx-auto aspect-square max-h-[34svh] sm:max-h-[460px] w-auto object-contain"
           />
           <span className="pointer-events-none absolute bottom-1 right-1 inline-flex items-center gap-1 rounded-full border border-[#e5e1d8] bg-white/90 px-2.5 py-1 text-xs font-medium text-[#0f2140] opacity-80 shadow-xs transition group-hover:opacity-100">
             <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
@@ -126,7 +126,7 @@ export function ProductGallery({
               type="button"
               aria-label="Previous image"
               onClick={() => stepImage(-1)}
-              className="kc-pressable absolute left-3 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-[#e2ddd2] bg-white/90 text-[#0f2140] shadow-xs transition hover:border-[#0f2140] hover:bg-white"
+              className="kc-pressable absolute left-1 top-1/2 md:left-3 z-10 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-[#e2ddd2] bg-white/90 text-[#0f2140] shadow-xs transition hover:border-[#0f2140] hover:bg-white"
             >
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -134,7 +134,7 @@ export function ProductGallery({
               type="button"
               aria-label="Next image"
               onClick={() => stepImage(1)}
-              className="kc-pressable absolute right-3 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-[#e2ddd2] bg-white/90 text-[#0f2140] shadow-xs transition hover:border-[#0f2140] hover:bg-white"
+              className="kc-pressable absolute right-1 top-1/2 md:right-3 z-10 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-[#e2ddd2] bg-white/90 text-[#0f2140] shadow-xs transition hover:border-[#0f2140] hover:bg-white"
             >
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -179,7 +179,7 @@ export function ProductGallery({
             type="button"
             onClick={() => setLightboxOpen(false)}
             aria-label="Close lightbox"
-            className="kc-pressable absolute right-4 top-4 z-10 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[#e2ddd2] bg-white text-[#0f2140] shadow-xs hover:bg-[#dcba83]"
+            className="kc-pressable absolute right-4 top-4 z-10 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-[#e2ddd2] bg-white text-[#0f2140] shadow-xs hover:bg-[#dcba83]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -198,7 +198,7 @@ export function ProductGallery({
                 type="button"
                 aria-label="Previous image"
                 onClick={() => stepImage(-1)}
-                className="kc-pressable inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[#d6cfc2] bg-white text-[#0f2140] hover:border-[#0f2140]"
+                className="kc-pressable inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-[#d6cfc2] bg-white text-[#0f2140] hover:border-[#0f2140]"
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -209,7 +209,7 @@ export function ProductGallery({
                 type="button"
                 aria-label="Next image"
                 onClick={() => stepImage(1)}
-                className="kc-pressable inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[#d6cfc2] bg-white text-[#0f2140] hover:border-[#0f2140]"
+                className="kc-pressable inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-[#d6cfc2] bg-white text-[#0f2140] hover:border-[#0f2140]"
               >
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </button>

@@ -1,7 +1,8 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { EB_Garamond, Lato, Noto_Sans_SC, Noto_Serif_SC } from "next/font/google";
 import { notFound } from "next/navigation";
 import type { ReactElement, ReactNode } from "react";
+import { getStoreCurrency } from "@/lib/currency-server";
 import { StoreNavigation } from "../../features/account/store-navigation";
 import { CartDrawer } from "../../features/cart/cart-drawer";
 import { SiteFooter } from "../../features/layout/site-footer";
@@ -9,7 +10,7 @@ import { SiteHeader } from "../../features/layout/site-header";
 import { PreviewRegion, VisualPreviewProvider } from "../../features/preview/visual-preview";
 import { AppProviders } from "../../features/providers/app-providers";
 import { isSupportedLocale, LOCALES } from "../../i18n/config";
-import { fetchBrands, fetchStoreConfig } from "../../lib/api";
+import { fetchDirectory, fetchStoreConfig } from "../../lib/api";
 import { buildStorefrontMetadata } from "../../lib/seo";
 import "../globals.css";
 
@@ -41,6 +42,13 @@ const notoSansSC = Noto_Sans_SC({
   preload: false,
 });
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#0a172d",
+};
+
 export const dynamic = "force-dynamic";
 
 export function generateStaticParams(): Array<{ locale: string }> {
@@ -71,7 +79,10 @@ export default async function LocaleLayout({
     notFound();
   }
 
-  const [storeConfig, brands] = await Promise.all([fetchStoreConfig(), fetchBrands()]);
+  const [storeConfig, { brands, origins }] = await Promise.all([
+    fetchStoreConfig(),
+    fetchDirectory(locale),
+  ]);
   const theme = storeConfig?.theme;
   const accent = theme?.accent_gold_hex ?? "";
 
@@ -92,7 +103,7 @@ export default async function LocaleLayout({
           } as Record<string, string>
         }
       >
-        <AppProviders locale={locale}>
+        <AppProviders locale={locale} currency={await getStoreCurrency()}>
           <VisualPreviewProvider
             initialTheme={theme}
             initialLayout={storeConfig?.homepage}
@@ -100,6 +111,7 @@ export default async function LocaleLayout({
           >
             <PreviewRegion id="header" label={locale === "zh" ? "页眉" : "Header"}>
               <SiteHeader
+                origins={origins ?? []}
                 brands={brands}
                 announcement={
                   locale === "zh"

@@ -34,7 +34,7 @@ export function SiteFooter({
     />
   );
   return (
-    <footer className="mt-16 border-t border-[#e5e1d8]">
+    <footer className="mt-8 wrap-anywhere border-t sm:mt-16 border-[#e5e1d8]">
       {/* Official Partner & Distributor Crest Strip */}
       <section className={`bg-[#f4f1ea] py-8 ${footer.show_partners ? "" : "hidden"}`}>
         <div className="mc-container">
@@ -68,7 +68,7 @@ export function SiteFooter({
       </section>
 
       {/* Main Navy 3-Column Footer (#222f4c) */}
-      <div className="bg-[#222f4c] py-12 text-slate-200">
+      <div className="bg-[#222f4c] py-8 sm:py-12 text-slate-200">
         <div className="mc-container grid gap-10 md:grid-cols-3">
           {/* Column 1: About & Age Verification */}
           <div>
@@ -92,7 +92,7 @@ export function SiteFooter({
                 <h4 className="mb-3 font-serif text-base font-semibold tracking-wider text-white">
                   {text("brandHeading")}
                 </h4>
-                <ul className="space-y-2.5 text-slate-200">
+                <ul className="footer-links sm:space-y-2.5 text-slate-200">
                   {brands.map(({ name }) => (
                     <li key={name}>
                       <Link
@@ -111,7 +111,7 @@ export function SiteFooter({
               <h4 className="mb-3 font-serif text-base font-semibold tracking-wider text-white">
                 {text("haitaoHeading")}
               </h4>
-              <ul className="space-y-2.5 text-slate-200">
+              <ul className="footer-links sm:space-y-2.5 text-slate-200">
                 {content.policies.map((policy) => (
                   <li key={policy.id}>
                     <InlineLink

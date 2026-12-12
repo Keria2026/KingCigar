@@ -41,7 +41,7 @@ export const JA_COPY: StorefrontCopy = {
       badge: "GENEVA FREEPORT · 18°C / 69% RH",
       headline: "スイス・ジュネーブ恒温恒湿保税庫より直送",
       subheadline:
-        "明朗な人民元（CNY）整数価格表示でチェックアウト時の隠れた手数料なし。すべての注文に 69% Boveda 保湿パックを同梱します。",
+        "香港ドルと米ドルでの価格表示でチェックアウト時の隠れた手数料なし。すべての注文に 69% Boveda 保湿パックを同梱します。",
       ctaLabel: "全カタログを見る",
       ctaHref: "/shop",
       secondaryCtaLabel: "配送・通関ガイド",

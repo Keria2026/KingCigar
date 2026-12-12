@@ -27,15 +27,19 @@ test("create a least-privilege role, assign staff, disable and remove both", asy
   await page.getByRole("button", { name: "创建角色", exact: true }).click();
   await dlg.getByLabel(/角色标识/).fill(`role_${id}`);
   await dlg.getByLabel("角色名称").fill(role);
-  await dlg.getByLabel("职责说明").fill("只查看订单");
+  await dlg.getByLabel("职责说明").fill("仅查看订单和店铺");
   await dlg.getByText("全部勾选").click();
   await dlg.getByText("清空").click();
   await dlg.getByText("创建角色", { exact: true }).click();
   await expect(dlg).toContainText("请至少勾选");
   await dlg.getByText("查看订单与售后", { exact: true }).click();
+  await dlg.getByText("查看店铺与渠道", { exact: true }).click();
   await dlg.getByText("创建角色", { exact: true }).click();
   await expect(dlg).toHaveCount(0);
   const row = page.getByRole("row").filter({ hasText: role });
+  await row.getByText("编辑权限").click();
+  await dlg.getByLabel("关闭弹窗").click();
+  await expect(dlg).toBeHidden();
   await row.getByText("编辑权限").click();
   await dlg.getByText("全选本组").first().click();
   await dlg.getByText("取消本组").first().click();
@@ -47,17 +51,54 @@ test("create a least-privilege role, assign staff, disable and remove both", asy
   await dlg.getByLabel("显示名称").fill(`查单员${id}`);
   await dlg.getByRole("combobox", { name: "分配角色" }).click();
   await page.getByRole("option", { name: role }).click();
-  await dlg.getByLabel(/初始登录密码/).fill(randomUUID());
+  const staffPassword = randomUUID();
+  await dlg.getByLabel(/初始登录密码/).fill(staffPassword);
   await dlg.getByRole("button", { name: "创建账号", exact: true }).click();
   const staff = page.getByRole("row").filter({ hasText: email });
+  await expect(staff).toBeVisible();
+  const restricted = await page.context().newPage();
+  try {
+    await restricted.goto(`${admin}/payments`);
+    await restricted.getByLabel("邮箱地址").fill(email);
+    await restricted.locator('input[name="password"]').fill(staffPassword);
+    await restricted.getByRole("button", { name: "安全登录" }).click();
+    await expect(restricted.locator('#admin-nav a[href="/payments"]')).toHaveCount(0);
+    await restricted.getByRole("link", { name: "返回可用工作台" }).click();
+    await expect(restricted).toHaveURL(/\/orders$/);
+    await restricted.locator('#admin-nav a[href="/storefront"]').click();
+    await expect(restricted.getByText("真实商城预览已连接", { exact: true })).toBeVisible();
+    await expect(restricted.getByRole("button", { name: "保存草稿" })).toBeDisabled();
+    const viewer = restricted.frameLocator("iframe[title='商城草稿实时预览']");
+    await expect(viewer.locator("[data-inline-field]")).toHaveCount(0);
+    const contentLink = viewer.locator("main [data-preview-region] a[href]").first();
+    await contentLink.press("Enter");
+    await viewer.locator('footer a[href*="/pages/"]').first().click();
+    await expect(viewer.locator('[data-preview-region="header"]')).toBeAttached();
+    await expect(restricted.getByRole("button", { name: "发布上线" })).toBeDisabled();
+  } finally {
+    await restricted.close();
+  }
+  await staff.getByText("编辑账号").click();
+  await dlg.getByLabel("关闭弹窗").click();
+  await expect(dlg).toBeHidden();
+  await staff.getByText("编辑账号").click();
+  await dlg.getByRole("button", { name: "取消", exact: true }).click();
   await staff.getByText("编辑账号").click();
   await dlg.getByText("启用此管理员账号").click();
   await dlg.getByRole("button", { name: "保存变更", exact: true }).click();
   await expect(staff).toContainText("已停用");
   await staff.getByText("删除").click();
+  await dlg.getByRole("button", { name: "关闭弹窗" }).click();
+  await staff.getByText("删除").click();
+  await dlg.getByRole("button", { name: "取消", exact: true }).click();
+  await staff.getByText("删除").click();
   await dlg.getByRole("button", { name: "确认删除", exact: true }).click();
   await expect(staff).toHaveCount(0);
   await page.getByText(/^角色与权限范围 \(/).click();
+  await row.getByText("删除").click();
+  await dlg.getByRole("button", { name: "关闭弹窗" }).click();
+  await row.getByText("删除").click();
+  await dlg.getByRole("button", { name: "取消", exact: true }).click();
   await row.getByText("删除").click();
   await dlg.getByRole("button", { name: "确认删除", exact: true }).click();
   await expect(row).toHaveCount(0);
@@ -72,6 +113,9 @@ test("inspect a payment channel, configure and remove an inactive test gateway",
   await page.getByRole("button", { name: "检测连接", exact: true }).first().click();
   await expect(dlg).toBeVisible();
   await dlg.getByLabel("关闭弹窗").click();
+  await page.getByRole("button", { name: "新建支付渠道" }).click();
+  await dlg.getByLabel("关闭弹窗").click();
+  await expect(dlg).toBeHidden();
   await page.getByRole("button", { name: "新建支付渠道" }).click();
   await dlg.getByPlaceholder("alipay_global").fill(`qa_${id}`);
   await dlg.getByLabel(/前台展示名称/).fill(label);
@@ -112,7 +156,7 @@ test("attributed order, CRM, partner report filters and partial settlement", asy
     params: { header: { "Idempotency-Key": randomUUID() } },
     body: {
       locale: "zh",
-      currency: "CNY",
+      currency: "HKD",
       customer_email: email,
       customer_phone: "+8613800000000",
       customer_name: "分销买家",
@@ -163,7 +207,7 @@ test("attributed order, CRM, partner report filters and partial settlement", asy
   await dlg.getByText("核对付款").click();
   await dlg.getByText("确认已付款").click();
   await expect(dlg).toContainText("付款已登记");
-  await expect(dlg).toContainText("¥1.00");
+  await expect(dlg).toContainText("HK$1.00");
   await dlg.getByText("填入全部余额").click();
   await expect(amount).not.toHaveValue("");
 });
@@ -213,12 +257,28 @@ test("SKU gallery uploads, keyboard preview, primary image and removal", async (
     await drop.dispatchEvent(type, { dataTransfer });
   }
   await dataTransfer.dispose();
-  for (const index of [1, 2]) {
-    await files.setInputFiles({ name: `sku${index}.png`, mimeType: "image/png", buffer: image });
-    await expect(previews).toHaveCount(index);
-  }
-  await previews.first().click();
+  const [picker] = await Promise.all([page.waitForEvent("filechooser"), drop.click()]);
+  await picker.setFiles({ name: "sku1.png", mimeType: "image/png", buffer: image });
+  await expect(previews).toHaveCount(1);
+  await files.setInputFiles({ name: "sku2.png", mimeType: "image/png", buffer: image });
+  await expect(previews).toHaveCount(2);
+  const primary = editor.getByPlaceholder(/products\/cohiba-siglo-vi/);
+  const firstKey = await primary.inputValue();
+  await primary.clear();
+  await primary.fill(firstKey);
+  await editor.getByRole("button", { name: "设为主图", exact: true }).click();
+  await expect(primary).not.toHaveValue(firstKey);
+  await editor
+    .getByRole("button", { name: /^放大预览 uploads/ })
+    .first()
+    .click();
   const preview = page.getByRole("dialog", { name: /图片预览/ }).last();
+  await preview.getByLabel("上一张").click();
+  await expect(preview).toContainText("2/2");
+  await preview.locator("button:has(img)").first().click();
+  await expect(preview).toContainText("1/2");
+  await preview.getByLabel("关闭弹窗").click();
+  await previews.first().click();
   await expect(preview).toContainText("1/2");
   await page.keyboard.press("ArrowRight");
   await expect(preview).toContainText("2/2");
@@ -229,6 +289,8 @@ test("SKU gallery uploads, keyboard preview, primary image and removal", async (
   await editor.getByRole("button", { name: "保存 SKU 规格" }).click();
   await expect(editor).toHaveCount(0);
   await page.getByRole("button", { name: `预览 SKU 图片 · ${sku}` }).click();
+  await editor.getByLabel("上一张").click();
+  await editor.locator("button:has(img)").first().click();
   await editor.getByLabel("下一张").click();
   await editor.getByRole("button", { name: "设为该 SKU 主图" }).click();
   await expect(editor).toContainText("当前为主图");

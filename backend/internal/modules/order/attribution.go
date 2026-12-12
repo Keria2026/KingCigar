@@ -24,7 +24,7 @@ func promoFromDiscount(row sqlcgen.Discount) *pricing.PromoDiscount {
 		Code:             row.Code,
 		Type:             row.DiscountType,
 		ValueInt:         row.ValueInt,
-		MinOrderCHFCents: row.MinOrderChfCents,
+		MinOrderHKDMinor: row.MinOrderHkdMinor,
 	}
 }
 
@@ -135,11 +135,11 @@ func (s *Service) recordOrderCommissions(
 	net := max(quote.SubtotalMinor-quote.BundleDiscountMinor-quote.TierDiscountMinor-quote.PromoDiscountMinor, 0)
 	base := pricing.ConvertToCHFCents(net, quote.ExchangeRatePPM)
 	var childRate int32
-	var childCNY, childBase int64
+	var childHKD, childBase int64
 	for i, agent := range chain {
 		rate := agent.DirectCommissionBps
 		// Subtract rounded cumulative budgets so all levels together pay exactly the root budget.
-		budgetCNY := commissionInCNY(net, ord, rate)
+		budgetHKD := commissionInHKD(net, ord, rate)
 		budgetBase := (base/pricing.BPSScale)*int64(rate) + ((base%pricing.BPSScale)*int64(rate)+pricing.BPSScale/2)/pricing.BPSScale
 		kind := "upstream_difference"
 		if i == 0 {
@@ -150,21 +150,21 @@ func (s *Service) recordOrderCommissions(
 				OrderID: ord.ID, OrderNumber: ord.OrderNumber, SourceAgentID: attr.agentID,
 				BeneficiaryAgentID: agent.ID, CommissionType: kind, RateBps: rate - childRate,
 				BaseAmountChfCents: base, CommissionChfCents: budgetBase - childBase,
-				CommissionCnyMinor: budgetCNY - childCNY, Status: "pending",
+				CommissionHkdMinor: budgetHKD - childHKD, Status: "pending",
 			})
 			if err != nil {
 				return fmt.Errorf("record agent %d commission: %w", agent.ID, err)
 			}
 		}
-		childRate, childBase, childCNY = rate, budgetBase, budgetCNY
+		childRate, childBase, childHKD = rate, budgetBase, budgetHKD
 	}
 	return nil
 }
 
-// commissionInCNY applies the frozen rate and commission percentage with one half-up rounding.
-func commissionInCNY(netMinor int64, ord sqlcgen.Order, rateBPS int32) int64 {
+// commissionInHKD applies the frozen rate and commission percentage with one half-up rounding.
+func commissionInHKD(netMinor int64, ord sqlcgen.Order, rateBPS int32) int64 {
 	numerator := big.NewInt(netMinor)
-	numerator.Mul(numerator, big.NewInt(ord.CnyExchangeRatePpm))
+	numerator.Mul(numerator, big.NewInt(ord.HkdExchangeRatePpm))
 	numerator.Mul(numerator, big.NewInt(int64(rateBPS)))
 	denominator := big.NewInt(ord.ExchangeRatePpm)
 	denominator.Mul(denominator, big.NewInt(pricing.BPSScale))

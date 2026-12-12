@@ -171,8 +171,8 @@ SELECT
     discount_code,
     promo_discount_minor,
     channel_code,
-    cny_exchange_rate_ppm,
-    settlement_cny_minor,
+    hkd_exchange_rate_ppm,
+    settlement_hkd_minor,
     payment_contacts,
     discount_id
 FROM orders
@@ -220,8 +220,8 @@ func (q *Queries) GetAdminOrderByNumber(ctx context.Context, orderNumber string)
 		&i.DiscountCode,
 		&i.PromoDiscountMinor,
 		&i.ChannelCode,
-		&i.CnyExchangeRatePpm,
-		&i.SettlementCnyMinor,
+		&i.HkdExchangeRatePpm,
+		&i.SettlementHkdMinor,
 		&i.PaymentContacts,
 		&i.DiscountID,
 	)
@@ -321,12 +321,12 @@ SELECT
     (SELECT COUNT(*)::bigint FROM orders) AS total_orders,
     (SELECT COUNT(*)::bigint FROM orders WHERE status = 'pending_payment') AS pending_orders,
     COALESCE((
-        SELECT SUM((total_minor * 1000000 + (exchange_rate_ppm / 2)) / exchange_rate_ppm)::bigint
+        SELECT SUM(ROUND(total_minor::numeric * 1000000 / exchange_rate_ppm))::bigint
         FROM orders
         WHERE status IN ('paid', 'processing', 'shipped', 'delivered')
     ), 0)::bigint AS paid_revenue_chf_cents,
-    COALESCE((SELECT SUM(settlement_cny_minor) FROM orders
-        WHERE status IN ('paid', 'processing', 'shipped', 'delivered')), 0)::bigint AS paid_revenue_cny_minor,
+    COALESCE((SELECT SUM(settlement_hkd_minor) FROM orders
+        WHERE status IN ('paid', 'processing', 'shipped', 'delivered')), 0)::bigint AS paid_revenue_hkd_minor,
     (SELECT COUNT(*)::bigint FROM product_skus WHERE is_active = TRUE) AS active_skus,
     (SELECT COUNT(*)::bigint FROM product_skus WHERE is_active = TRUE AND available_stock <= low_stock_threshold) AS low_stock_skus
 `
@@ -336,7 +336,7 @@ type GetAdminOverviewStatsRow struct {
 	TotalOrders         int64
 	PendingOrders       int64
 	PaidRevenueChfCents int64
-	PaidRevenueCnyMinor int64
+	PaidRevenueHkdMinor int64
 	ActiveSkus          int64
 	LowStockSkus        int64
 }
@@ -349,7 +349,7 @@ func (q *Queries) GetAdminOverviewStats(ctx context.Context) (GetAdminOverviewSt
 		&i.TotalOrders,
 		&i.PendingOrders,
 		&i.PaidRevenueChfCents,
-		&i.PaidRevenueCnyMinor,
+		&i.PaidRevenueHkdMinor,
 		&i.ActiveSkus,
 		&i.LowStockSkus,
 	)
@@ -375,9 +375,9 @@ SELECT
     s.sticks_count,
     s.packaging_label_zh,
     s.packaging_label_en,
-    s.base_price_chf_cents,
-    s.compare_at_chf_cents,
-    s.cost_chf_cents,
+    s.base_price_hkd_minor,
+    s.compare_at_hkd_minor,
+    s.cost_hkd_minor,
     s.available_stock,
     s.low_stock_threshold,
     s.is_active,
@@ -424,9 +424,9 @@ type GetAdminSKUByIDRow struct {
 	SticksCount       int16
 	PackagingLabelZh  string
 	PackagingLabelEn  string
-	BasePriceChfCents int64
-	CompareAtChfCents int64
-	CostChfCents      int64
+	BasePriceHkdMinor int64
+	CompareAtHkdMinor int64
+	CostHkdMinor      int64
 	AvailableStock    int32
 	LowStockThreshold int32
 	IsActive          bool
@@ -462,9 +462,9 @@ func (q *Queries) GetAdminSKUByID(ctx context.Context, arg GetAdminSKUByIDParams
 		&i.SticksCount,
 		&i.PackagingLabelZh,
 		&i.PackagingLabelEn,
-		&i.BasePriceChfCents,
-		&i.CompareAtChfCents,
-		&i.CostChfCents,
+		&i.BasePriceHkdMinor,
+		&i.CompareAtHkdMinor,
+		&i.CostHkdMinor,
 		&i.AvailableStock,
 		&i.LowStockThreshold,
 		&i.IsActive,
@@ -482,9 +482,9 @@ SELECT
     sticks_count,
     packaging_label_zh,
     packaging_label_en,
-    base_price_chf_cents,
-    compare_at_chf_cents,
-    cost_chf_cents,
+    base_price_hkd_minor,
+    compare_at_hkd_minor,
+    cost_hkd_minor,
     available_stock,
     low_stock_threshold,
     image_key,
@@ -506,9 +506,9 @@ type GetAdminSKUByIDForUpdateRow struct {
 	SticksCount       int16
 	PackagingLabelZh  string
 	PackagingLabelEn  string
-	BasePriceChfCents int64
-	CompareAtChfCents int64
-	CostChfCents      int64
+	BasePriceHkdMinor int64
+	CompareAtHkdMinor int64
+	CostHkdMinor      int64
 	AvailableStock    int32
 	LowStockThreshold int32
 	ImageKey          string
@@ -530,9 +530,9 @@ func (q *Queries) GetAdminSKUByIDForUpdate(ctx context.Context, id int64) (GetAd
 		&i.SticksCount,
 		&i.PackagingLabelZh,
 		&i.PackagingLabelEn,
-		&i.BasePriceChfCents,
-		&i.CompareAtChfCents,
-		&i.CostChfCents,
+		&i.BasePriceHkdMinor,
+		&i.CompareAtHkdMinor,
+		&i.CostHkdMinor,
 		&i.AvailableStock,
 		&i.LowStockThreshold,
 		&i.ImageKey,
@@ -553,9 +553,9 @@ INSERT INTO product_skus (
     sticks_count,
     packaging_label_zh,
     packaging_label_en,
-    base_price_chf_cents,
-    compare_at_chf_cents,
-    cost_chf_cents,
+    base_price_hkd_minor,
+    compare_at_hkd_minor,
+    cost_hkd_minor,
     available_stock,
     low_stock_threshold,
     image_key,
@@ -589,9 +589,9 @@ type InsertAdminSKUParams struct {
 	SticksCount       int16
 	PackagingLabelZh  string
 	PackagingLabelEn  string
-	BasePriceChfCents int64
-	CompareAtChfCents int64
-	CostChfCents      int64
+	BasePriceHkdMinor int64
+	CompareAtHkdMinor int64
+	CostHkdMinor      int64
 	AvailableStock    int32
 	LowStockThreshold int32
 	ImageKey          string
@@ -608,9 +608,9 @@ func (q *Queries) InsertAdminSKU(ctx context.Context, arg InsertAdminSKUParams) 
 		arg.SticksCount,
 		arg.PackagingLabelZh,
 		arg.PackagingLabelEn,
-		arg.BasePriceChfCents,
-		arg.CompareAtChfCents,
-		arg.CostChfCents,
+		arg.BasePriceHkdMinor,
+		arg.CompareAtHkdMinor,
+		arg.CostHkdMinor,
 		arg.AvailableStock,
 		arg.LowStockThreshold,
 		arg.ImageKey,
@@ -676,7 +676,7 @@ SELECT
     shipping_preference,
     display_currency,
     total_minor,
-    settlement_cny_minor,
+    settlement_hkd_minor,
     free_gift_included,
     payment_provider,
     tracking_carrier,
@@ -715,7 +715,7 @@ type ListAdminOrdersFilteredRow struct {
 	ShippingPreference string
 	DisplayCurrency    string
 	TotalMinor         int64
-	SettlementCnyMinor int64
+	SettlementHkdMinor int64
 	FreeGiftIncluded   bool
 	PaymentProvider    string
 	TrackingCarrier    string
@@ -745,7 +745,7 @@ func (q *Queries) ListAdminOrdersFiltered(ctx context.Context, arg ListAdminOrde
 			&i.ShippingPreference,
 			&i.DisplayCurrency,
 			&i.TotalMinor,
-			&i.SettlementCnyMinor,
+			&i.SettlementHkdMinor,
 			&i.FreeGiftIncluded,
 			&i.PaymentProvider,
 			&i.TrackingCarrier,
@@ -775,7 +775,7 @@ SELECT
     shipping_preference,
     display_currency,
     total_minor,
-    settlement_cny_minor,
+    settlement_hkd_minor,
     free_gift_included,
     payment_provider,
     created_at
@@ -795,7 +795,7 @@ type ListAdminRecentOrdersRow struct {
 	ShippingPreference string
 	DisplayCurrency    string
 	TotalMinor         int64
-	SettlementCnyMinor int64
+	SettlementHkdMinor int64
 	FreeGiftIncluded   bool
 	PaymentProvider    string
 	CreatedAt          time.Time
@@ -821,7 +821,7 @@ func (q *Queries) ListAdminRecentOrders(ctx context.Context, rowLimit int32) ([]
 			&i.ShippingPreference,
 			&i.DisplayCurrency,
 			&i.TotalMinor,
-			&i.SettlementCnyMinor,
+			&i.SettlementHkdMinor,
 			&i.FreeGiftIncluded,
 			&i.PaymentProvider,
 			&i.CreatedAt,
@@ -845,7 +845,7 @@ SELECT
     s.packaging_label_zh,
     s.packaging_label_en,
     s.sticks_count,
-    s.base_price_chf_cents,
+    s.base_price_hkd_minor,
     s.available_stock,
     s.low_stock_threshold,
     s.is_active
@@ -865,7 +865,7 @@ type ListAdminSKUInventoryRow struct {
 	PackagingLabelZh  string
 	PackagingLabelEn  string
 	SticksCount       int16
-	BasePriceChfCents int64
+	BasePriceHkdMinor int64
 	AvailableStock    int32
 	LowStockThreshold int32
 	IsActive          bool
@@ -888,7 +888,7 @@ func (q *Queries) ListAdminSKUInventory(ctx context.Context, locale string) ([]L
 			&i.PackagingLabelZh,
 			&i.PackagingLabelEn,
 			&i.SticksCount,
-			&i.BasePriceChfCents,
+			&i.BasePriceHkdMinor,
 			&i.AvailableStock,
 			&i.LowStockThreshold,
 			&i.IsActive,
@@ -922,9 +922,9 @@ SELECT
     s.sticks_count,
     s.packaging_label_zh,
     s.packaging_label_en,
-    s.base_price_chf_cents,
-    s.compare_at_chf_cents,
-    s.cost_chf_cents,
+    s.base_price_hkd_minor,
+    s.compare_at_hkd_minor,
+    s.cost_hkd_minor,
     s.available_stock,
     s.low_stock_threshold,
     s.is_active,
@@ -966,9 +966,9 @@ type ListAdminSKUsRow struct {
 	SticksCount       int16
 	PackagingLabelZh  string
 	PackagingLabelEn  string
-	BasePriceChfCents int64
-	CompareAtChfCents int64
-	CostChfCents      int64
+	BasePriceHkdMinor int64
+	CompareAtHkdMinor int64
+	CostHkdMinor      int64
 	AvailableStock    int32
 	LowStockThreshold int32
 	IsActive          bool
@@ -1010,9 +1010,9 @@ func (q *Queries) ListAdminSKUs(ctx context.Context, locale string) ([]ListAdmin
 			&i.SticksCount,
 			&i.PackagingLabelZh,
 			&i.PackagingLabelEn,
-			&i.BasePriceChfCents,
-			&i.CompareAtChfCents,
-			&i.CostChfCents,
+			&i.BasePriceHkdMinor,
+			&i.CompareAtHkdMinor,
+			&i.CostHkdMinor,
 			&i.AvailableStock,
 			&i.LowStockThreshold,
 			&i.IsActive,
@@ -1297,8 +1297,8 @@ RETURNING
     discount_code,
     promo_discount_minor,
     channel_code,
-    cny_exchange_rate_ppm,
-    settlement_cny_minor,
+    hkd_exchange_rate_ppm,
+    settlement_hkd_minor,
     payment_contacts,
     discount_id
 `
@@ -1356,8 +1356,8 @@ func (q *Queries) UpdateAdminOrderFulfillment(ctx context.Context, arg UpdateAdm
 		&i.DiscountCode,
 		&i.PromoDiscountMinor,
 		&i.ChannelCode,
-		&i.CnyExchangeRatePpm,
-		&i.SettlementCnyMinor,
+		&i.HkdExchangeRatePpm,
+		&i.SettlementHkdMinor,
 		&i.PaymentContacts,
 		&i.DiscountID,
 	)
@@ -1370,9 +1370,9 @@ SET sku_code = $1,
     sticks_count = $2,
     packaging_label_zh = $3,
     packaging_label_en = $4,
-    base_price_chf_cents = $5,
-    compare_at_chf_cents = $6,
-    cost_chf_cents = $7,
+    base_price_hkd_minor = $5,
+    compare_at_hkd_minor = $6,
+    cost_hkd_minor = $7,
     available_stock = $8,
     low_stock_threshold = $9,
     image_key = $10,
@@ -1390,9 +1390,9 @@ type UpdateAdminSKUParams struct {
 	SticksCount       int16
 	PackagingLabelZh  string
 	PackagingLabelEn  string
-	BasePriceChfCents int64
-	CompareAtChfCents int64
-	CostChfCents      int64
+	BasePriceHkdMinor int64
+	CompareAtHkdMinor int64
+	CostHkdMinor      int64
 	AvailableStock    int32
 	LowStockThreshold int32
 	ImageKey          string
@@ -1409,9 +1409,9 @@ func (q *Queries) UpdateAdminSKU(ctx context.Context, arg UpdateAdminSKUParams) 
 		arg.SticksCount,
 		arg.PackagingLabelZh,
 		arg.PackagingLabelEn,
-		arg.BasePriceChfCents,
-		arg.CompareAtChfCents,
-		arg.CostChfCents,
+		arg.BasePriceHkdMinor,
+		arg.CompareAtHkdMinor,
+		arg.CostHkdMinor,
 		arg.AvailableStock,
 		arg.LowStockThreshold,
 		arg.ImageKey,

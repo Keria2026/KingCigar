@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import type { ReactElement } from "react";
 import { OrderTracker } from "../../../../features/orders/order-tracker";
 import { getDictionary, isSupportedLocale } from "../../../../i18n/config";
+import { singleValueQuery } from "../../../../lib/page-query";
 import { buildStorefrontMetadata } from "../../../../lib/seo";
 
 export const dynamic = "force-dynamic";
@@ -26,15 +27,12 @@ export async function generateMetadata({
 export default async function TrackOrderPage({
   params,
   searchParams,
-}: {
-  params: Promise<{ locale: string }>;
-  searchParams: Promise<{ order?: string; email?: string }>;
-}): Promise<ReactElement> {
+}: PageProps<"/[locale]/orders/track">): Promise<ReactElement> {
   const { locale } = await params;
   if (!isSupportedLocale(locale)) {
     notFound();
   }
-  const query = await searchParams;
+  const query = singleValueQuery(await searchParams);
   return (
     <OrderTracker
       locale={locale}

@@ -5,8 +5,14 @@ import { createServer } from "node:http";
 import { dirname, resolve } from "node:path";
 import istanbul from "istanbul-lib-coverage";
 import instrument from "istanbul-lib-instrument";
+import { controlReport, instrumentControls } from "./ui-controls.mjs";
 
-const root = resolve("test-results/web-coverage");
+const controls = process.env.CW_CONTROLS === "1";
+const traffic = Boolean(process.env.E2E_DAILY_USERS);
+const root = resolve(
+  "test-results",
+  traffic ? "daily-traffic" : controls ? "ui-controls" : "web-coverage",
+);
 const app = resolve(root, "workspace");
 const manifest = resolve(root, "manifest.json");
 const read = (path) => JSON.parse(readFileSync(path, "utf8"));
@@ -18,7 +24,7 @@ const workspaces = [
   "packages/api-client",
   "packages/liquid-glass",
 ];
-const port = 18459;
+const port = controls ? 18460 : 18459;
 
 // Only collect statement hits. Never transmit application data, URLs or form values.
 function observe(endpoint) {
@@ -38,6 +44,7 @@ function observe(endpoint) {
     if (Object.keys(hits).length) navigator.sendBeacon(endpoint, JSON.stringify(hits));
   }
   window.addEventListener("pagehide", flush);
+  window.__cwFlush = flush;
   window.setInterval(flush, 250);
 }
 
@@ -67,11 +74,17 @@ function prepare() {
     const dst = resolve(app, name);
     mkdirSync(dirname(dst), { recursive: true });
     if (
+      traffic ||
       !workspaces.some((ws) => name.startsWith(`${ws}/src/`)) ||
       !/\.tsx?$/.test(name) ||
       /\.(test|spec|d)\.tsx?$/.test(name)
     ) {
       copyFileSync(name, dst);
+      continue;
+    }
+    if (controls) {
+      const code = instrumentControls(name, readFileSync(name, "utf8"), map);
+      writeFileSync(dst, `${code}\n;(${observe.toString()})('http://127.0.0.1:${port}');\n`);
       continue;
     }
     const compiler = instrument.createInstrumenter({
@@ -91,6 +104,8 @@ function prepare() {
     map[name] = compiler.lastFileCoverage();
     writeFileSync(dst, `${code}\n;(${observe.toString()})('http://127.0.0.1:${port}');\n`);
   }
+  execFileSync("bun", ["install", "--frozen-lockfile"], { cwd: app, stdio: "inherit" });
+  if (traffic) return;
   save(manifest, map);
   for (const name of ["browser", "server", "unit"])
     rmSync(resolve(root, `${name}.json`), { force: true });
@@ -103,7 +118,6 @@ function prepare() {
       "$& typescript: {ignoreBuildErrors: true},",
     ),
   );
-  execFileSync("bun", ["install", "--frozen-lockfile"], { cwd: app, stdio: "inherit" });
 }
 
 function collect() {
@@ -146,6 +160,16 @@ function report() {
     for (const [name, ids] of Object.entries(read(path))) {
       if (files[name]) for (const id of ids) files[name].s[id] = 1;
     }
+  }
+  if (controls) {
+    const rows = controlReport(files);
+    save(resolve(root, "controls.json"), rows);
+    const gaps = rows.filter((row) => !row.hit);
+    for (const { file, line, column, action } of gaps) {
+      console.error(`Unexercised control: ${file}:${line}:${column} ${action}`);
+    }
+    if (!rows.length || gaps.length) process.exitCode = 1;
+    return;
   }
   const details = {};
   const summary = {};

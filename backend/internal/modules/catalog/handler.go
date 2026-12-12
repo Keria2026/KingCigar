@@ -12,7 +12,7 @@ import (
 // ListProductsInput binds search and filter parameters for GET /v1/products.
 type ListProductsInput struct {
 	Locale        string `query:"locale" default:"zh" doc:"Requested BCP-47 locale code"`
-	Currency      string `query:"currency" default:"CNY" doc:"Requested ISO-4217 currency code"`
+	Currency      string `query:"currency" default:"HKD" doc:"Requested ISO-4217 currency code"`
 	Query         string `query:"q" default:"" doc:"Optional search term matching title, brand, vitola, or slug"`
 	Brand         string `query:"brand" default:"" doc:"Filter by exact cigar brand"`
 	OriginCountry string `query:"origin" default:"" doc:"Filter by brand origin key (country code or custom origin)"`
@@ -38,7 +38,7 @@ type ListProductsResponse struct {
 type GetProductInput struct {
 	Slug     string `path:"slug" minLength:"1" doc:"Product slug"`
 	Locale   string `query:"locale" default:"zh" doc:"Requested BCP-47 locale code"`
-	Currency string `query:"currency" default:"CNY" doc:"Requested ISO-4217 currency code"`
+	Currency string `query:"currency" default:"HKD" doc:"Requested ISO-4217 currency code"`
 }
 
 // GetProductResponse returns complete localized cigar details, specs, SKUs, and related products.
@@ -63,7 +63,7 @@ type ListReviewsResponse struct {
 type SearchStoreInput struct {
 	Query    string `query:"q" default:"" maxLength:"100" doc:"Search term for cigars, brands, vitolas, or origins"`
 	Locale   string `query:"locale" default:"zh" doc:"Requested BCP-47 locale code"`
-	Currency string `query:"currency" default:"CNY" doc:"Requested ISO-4217 currency code"`
+	Currency string `query:"currency" default:"HKD" doc:"Requested ISO-4217 currency code"`
 	Limit    int    `query:"limit" default:"6" minimum:"1" maximum:"15" doc:"Maximum items returned per search layer"`
 }
 

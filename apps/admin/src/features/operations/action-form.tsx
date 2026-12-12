@@ -153,7 +153,7 @@ const selectLabels: Record<string, { zh: string; en: string }> = {
   completed: { zh: "完成", en: "Completed" },
   rejected: { zh: "拒绝", en: "Rejected" },
   percentage_bps: { zh: "百分比折扣", en: "Percentage" },
-  fixed_chf_cents: { zh: "固定金额", en: "Fixed amount" },
+  fixed_hkd_minor: { zh: "固定金额", en: "Fixed amount" },
   free_shipping: { zh: "免运费", en: "Free shipping" },
   classic_navy_gold: { zh: "经典海军蓝", en: "Classic Navy & Gold" },
   midnight_obsidian: { zh: "午夜黑", en: "Midnight Obsidian" },

@@ -36,7 +36,7 @@ type OverviewStats struct {
 	TotalOrders         int64 `json:"total_orders" doc:"Total orders placed"`
 	PendingOrders       int64 `json:"pending_orders" doc:"Orders currently awaiting payment"`
 	PaidRevenueCHFCents int64 `json:"paid_revenue_chf_cents" doc:"Settled revenue normalized to CHF cents"`
-	PaidRevenueCNYMinor int64 `json:"paid_revenue_cny_minor" doc:"Amount in CNY fen"`
+	PaidRevenueHKDMinor int64 `json:"paid_revenue_hkd_minor" doc:"Amount in HKD cents"`
 	ActiveSKUs          int64 `json:"active_skus" doc:"Number of active SKUs"`
 	LowStockSKUs        int64 `json:"low_stock_skus" doc:"Active SKUs at or below low stock threshold"`
 }
@@ -49,7 +49,7 @@ type SKUInventoryItem struct {
 	ProductTitle      string `json:"product_title" doc:"Localized product title"`
 	PackagingLabel    string `json:"packaging_label" doc:"Packaging variant label"`
 	SticksCount       int    `json:"sticks_count" doc:"Cigars included per SKU unit"`
-	BasePriceCHFCents int64  `json:"base_price_chf_cents" doc:"Base single-unit price in CHF cents"`
+	BasePriceHKDMinor int64  `json:"base_price_hkd_minor" doc:"Base single-unit price in HKD cents"`
 	AvailableStock    int32  `json:"available_stock" doc:"Current sellable unit count"`
 	LowStockThreshold int32  `json:"low_stock_threshold" doc:"Configured low stock warning threshold"`
 	IsActive          bool   `json:"is_active" doc:"Whether SKU is active"`
@@ -67,7 +67,7 @@ type RecentOrderSummary struct {
 	ShippingPreference string    `json:"shipping_preference" doc:"Haitao packing mode"`
 	DisplayCurrency    string    `json:"display_currency" doc:"ISO-4217 currency code"`
 	TotalMinor         int64     `json:"total_minor" doc:"Order total in minor currency units"`
-	SettlementCNYMinor int64     `json:"settlement_cny_minor" doc:"Amount in CNY fen"`
+	SettlementHKDMinor int64     `json:"settlement_hkd_minor" doc:"Amount in HKD cents"`
 	FreeGiftIncluded   bool      `json:"free_gift_included" doc:"Whether complimentary humidor gift was included"`
 	PaymentProvider    string    `json:"payment_provider" doc:"Payment provider identifier"`
 	CreatedAt          time.Time `json:"created_at" doc:"Creation UTC timestamp"`
@@ -182,7 +182,7 @@ func (s *Service) GetOverview(ctx context.Context, locale string) (OverviewRespo
 			ProductTitle:      r.ProductTitle,
 			PackagingLabel:    catalog.LocalizePackaging(loc, r.PackagingLabelZh, r.PackagingLabelEn),
 			SticksCount:       int(r.SticksCount),
-			BasePriceCHFCents: r.BasePriceChfCents,
+			BasePriceHKDMinor: r.BasePriceHkdMinor,
 			AvailableStock:    r.AvailableStock,
 			LowStockThreshold: r.LowStockThreshold,
 			IsActive:          r.IsActive,
@@ -202,7 +202,7 @@ func (s *Service) GetOverview(ctx context.Context, locale string) (OverviewRespo
 			ShippingPreference: r.ShippingPreference,
 			DisplayCurrency:    strings.TrimSpace(r.DisplayCurrency),
 			TotalMinor:         r.TotalMinor,
-			SettlementCNYMinor: r.SettlementCnyMinor,
+			SettlementHKDMinor: r.SettlementHkdMinor,
 			FreeGiftIncluded:   r.FreeGiftIncluded,
 			PaymentProvider:    r.PaymentProvider,
 			CreatedAt:          r.CreatedAt.UTC(),
@@ -215,7 +215,7 @@ func (s *Service) GetOverview(ctx context.Context, locale string) (OverviewRespo
 			TotalOrders:         statsRow.TotalOrders,
 			PendingOrders:       statsRow.PendingOrders,
 			PaidRevenueCHFCents: statsRow.PaidRevenueChfCents,
-			PaidRevenueCNYMinor: statsRow.PaidRevenueCnyMinor,
+			PaidRevenueHKDMinor: statsRow.PaidRevenueHkdMinor,
 			ActiveSKUs:          statsRow.ActiveSkus,
 			LowStockSKUs:        statsRow.LowStockSkus,
 		},

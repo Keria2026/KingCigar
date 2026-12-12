@@ -215,8 +215,8 @@ SELECT
     discount_code,
     promo_discount_minor,
     channel_code,
-    cny_exchange_rate_ppm,
-    settlement_cny_minor,
+    hkd_exchange_rate_ppm,
+    settlement_hkd_minor,
     payment_contacts,
     discount_id
 FROM orders

@@ -38,8 +38,8 @@ SELECT
     sku.sku_code, sku.packaging_label_zh, sku.packaging_label_en,
     sku.id AS sku_id,
     sku.sticks_count,
-    sku.base_price_chf_cents,
-    sku.compare_at_chf_cents,
+    sku.base_price_hkd_minor,
+    sku.compare_at_hkd_minor,
     sku.available_stock AS total_available_stock
 FROM products p
 JOIN catalog_brand_origins o ON o.brand = p.brand
@@ -64,7 +64,7 @@ WHERE p.is_active = TRUE
   AND p.status = 'active'
   AND (NOT @featured_only::boolean OR p.is_featured = TRUE)
   AND (NOT @new_only::boolean OR sku.listed_at BETWEEN now() - interval '168 hours' AND now())
-  AND (NOT @on_sale_only::boolean OR sku.compare_at_chf_cents > sku.base_price_chf_cents)
+  AND (NOT @on_sale_only::boolean OR sku.compare_at_hkd_minor > sku.base_price_hkd_minor)
   AND (@brand::text = '' OR LOWER(p.brand) = LOWER(@brand::text))
   AND (@vitola::text = '' OR LOWER(p.vitola) = LOWER(@vitola::text))
   AND NOT EXISTS (
@@ -78,7 +78,7 @@ ORDER BY CASE WHEN @sales_sort::boolean THEN COALESCE(sales.units_sold, 0) END D
     CASE WHEN @sales_sort::boolean THEN p.review_count END DESC,
     CASE WHEN @sales_sort::boolean THEN p.rating_tenths END DESC,
     CASE WHEN @discount_sort::boolean THEN
-    (sku.compare_at_chf_cents - sku.base_price_chf_cents)::numeric / NULLIF(sku.compare_at_chf_cents,0)
+    (sku.compare_at_hkd_minor - sku.base_price_hkd_minor)::numeric / NULLIF(sku.compare_at_hkd_minor,0)
     END DESC NULLS LAST,
     (lower(sku.sku_code) = lower(trim(@query::text))) DESC,
     p.is_featured DESC, p.id ASC, sku.id ASC;
@@ -150,8 +150,8 @@ SELECT
     sku.sku_code, sku.packaging_label_zh, sku.packaging_label_en,
     sku.id AS sku_id,
     sku.sticks_count,
-    sku.base_price_chf_cents,
-    sku.compare_at_chf_cents,
+    sku.base_price_hkd_minor,
+    sku.compare_at_hkd_minor,
     sku.available_stock AS total_available_stock
 FROM products p
 JOIN catalog_brand_origins o ON o.brand = p.brand
@@ -171,7 +171,7 @@ LIMIT @row_limit::int;
 
 -- name: GetListingSKU :one
 SELECT id, sku_code, sticks_count, packaging_label_zh, packaging_label_en,
-       base_price_chf_cents, compare_at_chf_cents, available_stock,
+       base_price_hkd_minor, compare_at_hkd_minor, available_stock,
        image_key, gallery_image_keys, image_width, image_height
 FROM product_skus
 WHERE product_id = @product_id AND is_active;
@@ -184,9 +184,9 @@ SELECT
     s.sticks_count,
     s.packaging_label_zh,
     s.packaging_label_en,
-    s.base_price_chf_cents,
-    s.compare_at_chf_cents,
-    s.cost_chf_cents,
+    s.base_price_hkd_minor,
+    s.compare_at_hkd_minor,
+    s.cost_hkd_minor,
     s.available_stock,
     p.slug AS product_slug,
     COALESCE(NULLIF(s.image_key, ''), p.primary_image_key)::text AS primary_image_key,

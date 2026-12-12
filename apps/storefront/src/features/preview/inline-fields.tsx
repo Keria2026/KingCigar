@@ -167,7 +167,8 @@ export function InlineLink({
   block?: boolean;
   region?: string;
 }) {
-  const { editable, active } = useVisualPreview();
+  const { editable } = useVisualPreview();
+  // The preview provider intercepts navigation for every link on the canvas.
   if (!editable)
     return (
       <Link
@@ -175,7 +176,6 @@ export function InlineLink({
         href={storefrontHref(href || "#", locale)}
         className={className}
         data-editor-region={region}
-        onClick={active ? (event) => event.preventDefault() : undefined}
       >
         {children}
       </Link>

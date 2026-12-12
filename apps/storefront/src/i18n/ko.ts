@@ -41,7 +41,7 @@ export const KO_COPY: StorefrontCopy = {
       badge: "GENEVA FREEPORT · 18°C / 69% RH",
       headline: "스위스 제네바 항온항습 보세 창고 직배송",
       subheadline:
-        "결제 시 숨겨진 수수료 없는 투명한 위안화(CNY) 정수 가격표. 모든 주문에 69% Boveda 보습팩을 함께 밀봉 발송합니다.",
+        "결제 시 숨겨진 수수료 없는 투명한 홍콩 달러 및 미국 달러 가격 표시. 모든 주문에 69% Boveda 보습팩을 함께 밀봉 발송합니다.",
       ctaLabel: "전체 카탈로그 보기",
       ctaHref: "/shop",
       secondaryCtaLabel: "배송·통관 안내",

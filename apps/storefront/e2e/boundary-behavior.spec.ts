@@ -93,13 +93,26 @@ test("SKU minimum price, duplicate code, zero alert threshold and last sellable 
     await editor.getByLabel("预警阈值").fill("0");
   }
   await fillNew();
-  await editor.getByLabel(/销售价/).fill("0.001");
+  const sale = editor.getByLabel(/销售价/);
+  const cost = editor.getByLabel(/采购成本/);
+  const usd = editor.getByText("美元 USD", { exact: true });
+  const hkd = editor.getByText("港币 HKD", { exact: true });
+  await expect(editor).toContainText("US$0.01");
+  await usd.click();
+  await expect(sale).toHaveValue("0.01");
+  await cost.fill("1.13");
+  await expect(editor).toContainText("HK$8.80");
+  await hkd.click();
+  await expect(sale).toHaveValue("0.01");
+  await expect(cost).toHaveValue("8.80");
+  await cost.fill("0");
+  await sale.fill("0.001");
   await save.click();
-  await expect(editor).toContainText("人民币金额格式无效");
+  await expect(editor).toContainText("港币金额格式无效");
   await editor.getByLabel(/销售价/).fill("0.01");
   await save.click();
   await expect(editor).toBeHidden();
-  await expect(row).toContainText("¥0.01");
+  await expect(row).toContainText("HK$0.01");
   await fillNew();
   const duplicate = page.waitForResponse(
     (r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/v1/admin/skus",

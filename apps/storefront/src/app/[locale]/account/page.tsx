@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AccountPanel } from "../../../features/account/account-panel";
 import { getDictionary, isSupportedLocale } from "../../../i18n/config";
+import { singleValueQuery } from "../../../lib/page-query";
 import { buildStorefrontMetadata } from "../../../lib/seo";
 
 export async function generateMetadata({
@@ -17,11 +18,9 @@ export async function generateMetadata({
 export default async function AccountPage({
   params,
   searchParams,
-}: {
-  params: Promise<{ locale: string }>;
-  searchParams: Promise<{ mode?: string | string[] }>;
-}) {
-  const [{ locale }, { mode }] = await Promise.all([params, searchParams]);
+}: PageProps<"/[locale]/account">) {
+  const [{ locale }, query] = await Promise.all([params, searchParams]);
   if (!isSupportedLocale(locale)) notFound();
+  const { mode } = singleValueQuery(query);
   return <AccountPanel locale={locale} register={mode === "register"} />;
 }
