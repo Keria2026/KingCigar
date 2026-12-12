@@ -4869,10 +4869,16 @@
             "description": "ISO-4217 currency code",
             "type": "string"
           },
+          "exchange_pending": {
+            "type": "boolean"
+          },
           "exchange_rate_ppm": {
             "description": "Exchange rate snapshot in ppm",
             "format": "int64",
             "type": "integer"
+          },
+          "expired_by_worker": {
+            "type": "boolean"
           },
           "expires_at": {
             "description": "Pending payment reservation expiration UTC timestamp",
@@ -4914,6 +4920,9 @@
             "description": "Assigned payment provider",
             "type": "string"
           },
+          "payment_reported": {
+            "type": "boolean"
+          },
           "payment_session_url": {
             "description": "Hosted payment or order tracking URL",
             "type": "string"
@@ -4923,9 +4932,16 @@
             "format": "int64",
             "type": "integer"
           },
+          "received_at": {
+            "format": "date-time",
+            "type": "string"
+          },
           "referral_code": {
             "description": "Attributed partner referral code",
             "type": "string"
+          },
+          "refund_approved": {
+            "type": "boolean"
           },
           "settlement_currency": {
             "description": "ISO-4217 settlement currency code",
@@ -5001,9 +5017,17 @@
             "description": "Order last update UTC timestamp",
             "format": "date-time",
             "type": "string"
+          },
+          "verified_by": {
+            "type": "string"
           }
         },
         "required": [
+          "refund_approved",
+          "exchange_pending",
+          "expired_by_worker",
+          "payment_reported",
+          "verified_by",
           "allowed_transitions",
           "id",
           "order_number",
@@ -6719,6 +6743,12 @@
             "format": "int64",
             "type": "integer"
           },
+          "replacement_carrier": {
+            "type": "string"
+          },
+          "replacement_tracking": {
+            "type": "string"
+          },
           "restock_items": {
             "type": "boolean"
           },
@@ -6733,6 +6763,8 @@
           }
         },
         "required": [
+          "replacement_carrier",
+          "replacement_tracking",
           "id",
           "return_number",
           "order_id",
@@ -6793,6 +6825,12 @@
             "format": "int64",
             "type": "integer"
           },
+          "replacement_carrier": {
+            "type": "string"
+          },
+          "replacement_tracking": {
+            "type": "string"
+          },
           "return_number": {
             "description": "Public RMA reference",
             "type": "string"
@@ -6807,6 +6845,8 @@
           }
         },
         "required": [
+          "replacement_carrier",
+          "replacement_tracking",
           "id",
           "return_number",
           "order_number",
@@ -8329,6 +8369,11 @@
             "maxLength": 240,
             "type": "string"
           },
+          "received_at": {
+            "description": "Verified actual transfer time for a late payment",
+            "format": "date-time",
+            "type": "string"
+          },
           "status": {
             "description": "Requested next order status",
             "enum": [
@@ -8537,6 +8582,14 @@
           },
           "admin_note": {
             "maxLength": 300,
+            "type": "string"
+          },
+          "replacement_carrier": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "replacement_tracking": {
+            "maxLength": 120,
             "type": "string"
           },
           "restock_items": {

@@ -622,7 +622,11 @@ func (s *Service) HandlePaymentWebhook(ctx context.Context, providerName, signat
 		if ev.AmountMinor != nil && (*ev.AmountMinor != ord.TotalMinor || ev.Currency != ord.DisplayCurrency) {
 			return false, payment.ErrInvalidPayload
 		}
-		if CanTransition(ord.Status, StatusPaid) {
+		if (ord.Status == StatusPendingPayment && !time.Now().Before(ord.ExpiresAt)) || ord.Status == StatusCancelled {
+			if err := qtx.ReportDelayedPayment(ctx, ord.ID); err != nil {
+				return false, fmt.Errorf("flag late payment: %w", err)
+			}
+		} else if CanTransition(ord.Status, StatusPaid) {
 			if err := qtx.UpdateOrderStatus(ctx, sqlcgen.UpdateOrderStatusParams{
 				Status: StatusPaid,
 				ID:     ord.ID,
@@ -696,6 +700,9 @@ func (s *Service) ConfirmDemoPayment(ctx context.Context, orderNumber, email str
 	}
 	if ord.PaymentProvider != "hosted_demo" {
 		return Detail{}, ErrDemoDisabled
+	}
+	if !time.Now().Before(ord.ExpiresAt) {
+		return Detail{}, fmt.Errorf("%w: expired reservation requires manual verification", ErrInvalidOrderState)
 	}
 	if err := ValidateTransition(ord.Status, StatusPaid); err != nil {
 		return Detail{}, err

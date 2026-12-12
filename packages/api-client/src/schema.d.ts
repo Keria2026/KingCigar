@@ -3489,11 +3489,13 @@ export interface components {
             discount_code: string;
             /** @description ISO-4217 currency code */
             display_currency: string;
+            exchange_pending: boolean;
             /**
              * Format: int64
              * @description Exchange rate snapshot in ppm
              */
             exchange_rate_ppm: number;
+            expired_by_worker: boolean;
             /**
              * Format: date-time
              * @description Pending payment reservation expiration UTC timestamp
@@ -3516,6 +3518,7 @@ export interface components {
             payment_contacts: components["schemas"]["Contact"][];
             /** @description Assigned payment provider */
             payment_provider: string;
+            payment_reported: boolean;
             /** @description Hosted payment or order tracking URL */
             payment_session_url: string;
             /**
@@ -3523,8 +3526,11 @@ export interface components {
              * @description Coupon discount deducted in minor units
              */
             promo_discount_minor: number;
+            /** Format: date-time */
+            received_at?: string;
             /** @description Attributed partner referral code */
             referral_code: string;
+            refund_approved: boolean;
             /** @description ISO-4217 settlement currency code */
             settlement_currency: string;
             /**
@@ -3580,6 +3586,7 @@ export interface components {
              * @description Order last update UTC timestamp
              */
             updated_at: string;
+            verified_by: string;
         };
         OrderListResult: {
             /**
@@ -4462,6 +4469,8 @@ export interface components {
             refund_hkd_minor: number;
             /** Format: int64 */
             refund_minor: number;
+            replacement_carrier: string;
+            replacement_tracking: string;
             restock_items: boolean;
             return_number: string;
             return_type: string;
@@ -4497,6 +4506,8 @@ export interface components {
              * @description Requested refund amount in minor units
              */
             refund_minor: number;
+            replacement_carrier: string;
+            replacement_tracking: string;
             /** @description Public RMA reference */
             return_number: string;
             /** @description refund or exchange */
@@ -5185,6 +5196,11 @@ export interface components {
             /** @description Optional operator audit note */
             note: string;
             /**
+             * Format: date-time
+             * @description Verified actual transfer time for a late payment
+             */
+            received_at?: string;
+            /**
              * @description Requested next order status
              * @enum {string}
              */
@@ -5276,6 +5292,8 @@ export interface components {
              */
             readonly $schema?: string;
             admin_note: string;
+            replacement_carrier?: string;
+            replacement_tracking?: string;
             restock_items: boolean;
             /** @enum {string} */
             status: "requested" | "approved" | "completed" | "rejected";

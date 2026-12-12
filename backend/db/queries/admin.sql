@@ -337,7 +337,7 @@ SELECT
     total_minor,
     payment_provider,
     tracking_carrier,
-    tracking_number
+    tracking_number, created_at, expires_at
 FROM orders
 WHERE order_number = @order_number::text
 FOR UPDATE;

@@ -300,7 +300,7 @@ func (q *Queries) GetCustomerByID(ctx context.Context, id int64) (Customer, erro
 
 const hasOpenOrCompletedReturn = `-- name: HasOpenOrCompletedReturn :one
 SELECT EXISTS (
-    SELECT 1 FROM order_returns WHERE order_id = $1 AND status IN ('requested', 'approved', 'completed')
+    SELECT 1 FROM order_returns WHERE order_id = $1 AND (status IN ('requested','approved') OR (status='completed' AND return_type='refund'))
 )
 `
 
@@ -349,7 +349,7 @@ RETURNING
     restock_items,
     admin_note,
     created_at,
-    updated_at
+    updated_at, replacement_carrier, replacement_tracking
 `
 
 type InsertOrderReturnParams struct {
@@ -392,6 +392,8 @@ func (q *Queries) InsertOrderReturn(ctx context.Context, arg InsertOrderReturnPa
 		&i.AdminNote,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ReplacementCarrier,
+		&i.ReplacementTracking,
 	)
 	return i, err
 }
@@ -528,7 +530,7 @@ SELECT
     restock_items,
     admin_note,
     created_at,
-    updated_at
+    updated_at, replacement_carrier, replacement_tracking
 FROM order_returns
 WHERE order_id = ANY($1::bigint[])
 ORDER BY created_at DESC
@@ -558,6 +560,8 @@ func (q *Queries) ListReturnsByOrderIDs(ctx context.Context, orderIds []int64) (
 			&i.AdminNote,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.ReplacementCarrier,
+			&i.ReplacementTracking,
 		); err != nil {
 			return nil, err
 		}

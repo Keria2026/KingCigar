@@ -1,7 +1,7 @@
 -- name: ListAdminOrderReturns :many
 SELECT
     r.id, r.return_number, r.order_id, r.order_number, r.customer_email,
-    r.return_type, r.reason, r.status, r.refund_minor, r.currency, r.restock_items, r.admin_note, r.created_at, r.updated_at,
+    r.return_type, r.reason, r.status, r.refund_minor, r.currency, r.restock_items, r.admin_note, r.created_at, r.updated_at, r.replacement_carrier, r.replacement_tracking,
     ROUND(r.refund_minor::numeric * o.hkd_exchange_rate_ppm / o.exchange_rate_ppm)::bigint AS refund_hkd_minor
 FROM order_returns r
 JOIN orders o ON o.id = r.order_id
@@ -21,11 +21,12 @@ UPDATE order_returns r
 SET status = @status::text,
     admin_note = @admin_note::text,
     restock_items = @restock_items::boolean,
+    replacement_carrier = @replacement_carrier, replacement_tracking = @replacement_tracking,
     updated_at = NOW()
 FROM orders o
 WHERE r.id = @id AND o.id = r.order_id
 RETURNING r.id, r.return_number, r.order_id, r.order_number, r.customer_email,
-          r.return_type, r.reason, r.status, r.refund_minor, r.currency, r.restock_items, r.admin_note, r.created_at, r.updated_at,
+          r.return_type, r.reason, r.status, r.refund_minor, r.currency, r.restock_items, r.admin_note, r.created_at, r.updated_at, r.replacement_carrier, r.replacement_tracking,
           ROUND(r.refund_minor::numeric * o.hkd_exchange_rate_ppm / o.exchange_rate_ppm)::bigint AS refund_hkd_minor;
 
 -- name: ListAdminCustomers :many

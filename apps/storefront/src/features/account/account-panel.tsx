@@ -349,7 +349,11 @@ export function AccountPanel({
             );
             const canReturn =
               ["paid", "processing", "shipped", "delivered"].includes(order.status) &&
-              orderReturns.every((ticket) => ticket.status === "rejected");
+              orderReturns.every(
+                (ticket) =>
+                  ticket.status === "rejected" ||
+                  (ticket.return_type === "exchange" && ticket.status === "completed"),
+              );
             const isFormOpen = activeReturnOrder === order.order_number;
 
             return (
@@ -396,6 +400,12 @@ export function AccountPanel({
                         </span>
                         <span className="rounded-full border border-[#d9d2c5] bg-white px-2.5 py-0.5 font-semibold text-[#0f2140]">
                           {returnStatusLabel(ticket.status, locale)}
+                          {ticket.replacement_tracking && (
+                            <>
+                              {" "}
+                              · {ticket.replacement_carrier} · {ticket.replacement_tracking}
+                            </>
+                          )}
                         </span>
                       </div>
                     ))}

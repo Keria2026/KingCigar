@@ -514,7 +514,7 @@ func (q *Queries) ListAdminDiscounts(ctx context.Context) ([]ListAdminDiscountsR
 const listAdminOrderReturns = `-- name: ListAdminOrderReturns :many
 SELECT
     r.id, r.return_number, r.order_id, r.order_number, r.customer_email,
-    r.return_type, r.reason, r.status, r.refund_minor, r.currency, r.restock_items, r.admin_note, r.created_at, r.updated_at,
+    r.return_type, r.reason, r.status, r.refund_minor, r.currency, r.restock_items, r.admin_note, r.created_at, r.updated_at, r.replacement_carrier, r.replacement_tracking,
     ROUND(r.refund_minor::numeric * o.hkd_exchange_rate_ppm / o.exchange_rate_ppm)::bigint AS refund_hkd_minor
 FROM order_returns r
 JOIN orders o ON o.id = r.order_id
@@ -523,21 +523,23 @@ LIMIT 100
 `
 
 type ListAdminOrderReturnsRow struct {
-	ID             int64
-	ReturnNumber   string
-	OrderID        int64
-	OrderNumber    string
-	CustomerEmail  string
-	ReturnType     string
-	Reason         string
-	Status         string
-	RefundMinor    int64
-	Currency       string
-	RestockItems   bool
-	AdminNote      string
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
-	RefundHkdMinor int64
+	ID                  int64
+	ReturnNumber        string
+	OrderID             int64
+	OrderNumber         string
+	CustomerEmail       string
+	ReturnType          string
+	Reason              string
+	Status              string
+	RefundMinor         int64
+	Currency            string
+	RestockItems        bool
+	AdminNote           string
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
+	ReplacementCarrier  string
+	ReplacementTracking string
+	RefundHkdMinor      int64
 }
 
 func (q *Queries) ListAdminOrderReturns(ctx context.Context) ([]ListAdminOrderReturnsRow, error) {
@@ -564,6 +566,8 @@ func (q *Queries) ListAdminOrderReturns(ctx context.Context) ([]ListAdminOrderRe
 			&i.AdminNote,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.ReplacementCarrier,
+			&i.ReplacementTracking,
 			&i.RefundHkdMinor,
 		); err != nil {
 			return nil, err
@@ -749,37 +753,42 @@ UPDATE order_returns r
 SET status = $1::text,
     admin_note = $2::text,
     restock_items = $3::boolean,
+    replacement_carrier = $4, replacement_tracking = $5,
     updated_at = NOW()
 FROM orders o
-WHERE r.id = $4 AND o.id = r.order_id
+WHERE r.id = $6 AND o.id = r.order_id
 RETURNING r.id, r.return_number, r.order_id, r.order_number, r.customer_email,
-          r.return_type, r.reason, r.status, r.refund_minor, r.currency, r.restock_items, r.admin_note, r.created_at, r.updated_at,
+          r.return_type, r.reason, r.status, r.refund_minor, r.currency, r.restock_items, r.admin_note, r.created_at, r.updated_at, r.replacement_carrier, r.replacement_tracking,
           ROUND(r.refund_minor::numeric * o.hkd_exchange_rate_ppm / o.exchange_rate_ppm)::bigint AS refund_hkd_minor
 `
 
 type UpdateAdminOrderReturnParams struct {
-	Status       string
-	AdminNote    string
-	RestockItems bool
-	ID           int64
+	Status              string
+	AdminNote           string
+	RestockItems        bool
+	ReplacementCarrier  string
+	ReplacementTracking string
+	ID                  int64
 }
 
 type UpdateAdminOrderReturnRow struct {
-	ID             int64
-	ReturnNumber   string
-	OrderID        int64
-	OrderNumber    string
-	CustomerEmail  string
-	ReturnType     string
-	Reason         string
-	Status         string
-	RefundMinor    int64
-	Currency       string
-	RestockItems   bool
-	AdminNote      string
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
-	RefundHkdMinor int64
+	ID                  int64
+	ReturnNumber        string
+	OrderID             int64
+	OrderNumber         string
+	CustomerEmail       string
+	ReturnType          string
+	Reason              string
+	Status              string
+	RefundMinor         int64
+	Currency            string
+	RestockItems        bool
+	AdminNote           string
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
+	ReplacementCarrier  string
+	ReplacementTracking string
+	RefundHkdMinor      int64
 }
 
 func (q *Queries) UpdateAdminOrderReturn(ctx context.Context, arg UpdateAdminOrderReturnParams) (UpdateAdminOrderReturnRow, error) {
@@ -787,6 +796,8 @@ func (q *Queries) UpdateAdminOrderReturn(ctx context.Context, arg UpdateAdminOrd
 		arg.Status,
 		arg.AdminNote,
 		arg.RestockItems,
+		arg.ReplacementCarrier,
+		arg.ReplacementTracking,
 		arg.ID,
 	)
 	var i UpdateAdminOrderReturnRow
@@ -805,6 +816,8 @@ func (q *Queries) UpdateAdminOrderReturn(ctx context.Context, arg UpdateAdminOrd
 		&i.AdminNote,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ReplacementCarrier,
+		&i.ReplacementTracking,
 		&i.RefundHkdMinor,
 	)
 	return i, err

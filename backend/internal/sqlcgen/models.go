@@ -271,21 +271,32 @@ type OrderItem struct {
 	LineCostHkdMinor  int64
 }
 
+type OrderPaymentReview struct {
+	OrderID               int64
+	ReservationReleasedAt pgtype.Timestamptz
+	PaymentReportedAt     pgtype.Timestamptz
+	ReceivedAt            pgtype.Timestamptz
+	VerifiedBy            string
+	VerifiedAt            pgtype.Timestamptz
+}
+
 type OrderReturn struct {
-	ID            int64
-	ReturnNumber  string
-	OrderID       int64
-	OrderNumber   string
-	CustomerEmail string
-	ReturnType    string
-	Reason        string
-	Status        string
-	RefundMinor   int64
-	Currency      string
-	RestockItems  bool
-	AdminNote     string
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
+	ID                  int64
+	ReturnNumber        string
+	OrderID             int64
+	OrderNumber         string
+	CustomerEmail       string
+	ReturnType          string
+	Reason              string
+	Status              string
+	RefundMinor         int64
+	Currency            string
+	RestockItems        bool
+	AdminNote           string
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
+	ReplacementCarrier  string
+	ReplacementTracking string
 }
 
 type PaymentProvider struct {

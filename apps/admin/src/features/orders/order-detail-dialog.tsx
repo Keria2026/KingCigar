@@ -35,6 +35,8 @@ export function OrderDetailDialog({
   const [nextStatus, setNextStatus] = useState<OrderDetail["status"]>("processing");
   const [carrier, setCarrier] = useState("Swiss Post International / EMS");
   const [trackingNumber, setTrackingNumber] = useState("");
+  const [receivedAt, setReceivedAt] = useState("");
+  const [expired, setExpired] = useState(false);
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -58,6 +60,23 @@ export function OrderDetailDialog({
   });
 
   const order = detailQuery.data;
+  const verifying =
+    nextStatus === "paid" &&
+    (order?.status === "cancelled" ||
+      (order?.status === "pending_payment" && (expired || order.payment_reported)));
+  useEffect(() => {
+    if (order?.status !== "pending_payment") {
+      setExpired(false);
+      return;
+    }
+    const remaining = Date.parse(order.expires_at) - Date.now();
+    setExpired(remaining <= 0);
+    if (remaining > 0) {
+      const tick = window.setTimeout(() => setExpired(true), remaining + 10);
+      return () => window.clearTimeout(tick);
+    }
+    return undefined;
+  }, [order]);
 
   useEffect(() => {
     if (order) {
@@ -65,6 +84,7 @@ export function OrderDetailDialog({
       setCarrier(order.tracking_carrier || "Swiss Post International / EMS");
       setTrackingNumber(order.tracking_number);
       setNote("");
+      setReceivedAt("");
       setConfirmDelete(false);
       setErrorMsg(null);
     }
@@ -116,8 +136,10 @@ export function OrderDetailDialog({
             | "delivered"
             | "cancelled"
             | "refunded",
-          tracking_carrier: carrier.trim(),
-          tracking_number: trackingNumber.trim(),
+          ...(verifying && receivedAt ? { received_at: new Date(receivedAt).toISOString() } : {}),
+          ...(!order.refund_approved
+            ? { tracking_carrier: carrier.trim(), tracking_number: trackingNumber.trim() }
+            : {}),
           note: note.trim(),
         },
       });
@@ -128,6 +150,11 @@ export function OrderDetailDialog({
       await queryClient.invalidateQueries({ queryKey: ["admin-orders"] });
       await queryClient.invalidateQueries({ queryKey: ["admin-order-detail", orderNumber] });
       await queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
+      await Promise.all(
+        ["admin-skus", "operations", "operating-report"].map((key) =>
+          queryClient.invalidateQueries({ queryKey: [key] }),
+        ),
+      );
       toast.success(zh ? "订单状态已保存" : "Order updated", {
         description: `${order.order_number} · ${statusLabel(nextStatus, lang)}`,
       });
@@ -161,7 +188,46 @@ export function OrderDetailDialog({
             </Badge>
           </div>
 
-          {order.status === "pending_payment" ? (
+          {order.refund_approved && (
+            <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm">
+              {zh
+                ? "退款已批准，已暂停出库。请在售后工单确认收货与回库。"
+                : "Refund approved. Shipping is paused. Confirm restocking on the return ticket."}
+            </p>
+          )}
+          {order.exchange_pending && (
+            <p className="rounded-xl bg-amber-50 p-3 text-sm">
+              {zh
+                ? "有待处理的换货申请，请先核对售后工单。"
+                : "An exchange request is pending. Review the ticket first."}
+            </p>
+          )}
+          {order.received_at && (
+            <p className="rounded-xl bg-emerald-50 p-3 text-sm">
+              {zh ? "已核实到账" : "Transfer verified"} ·{" "}
+              {new Date(order.received_at).toLocaleString()} · {order.verified_by}
+            </p>
+          )}
+          {order.payment_reported ||
+          (order.status === "cancelled" && order.expired_by_worker) ||
+          (order.status === "pending_payment" && expired) ? (
+            <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
+              {order.payment_reported && (
+                <strong className="block">
+                  {zh
+                    ? "支付渠道已通知到账，请核对流水。"
+                    : "Payment reported. Check the transfer."}
+                </strong>
+              )}
+              {order.allowed_transitions.includes("paid")
+                ? zh
+                  ? "已超过预留时间。选择「已付款」并填写实际到账时间，库存充足时才能补确认。"
+                  : "Reservation expired. Select Paid and verify the receipt time. Stock is checked before confirmation."
+                : zh
+                  ? "人工取消的订单不能恢复，请线下核对款项。"
+                  : "Manually cancelled. Reconcile the transfer separately."}
+            </p>
+          ) : order.status === "pending_payment" ? (
             <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">
               {zh
                 ? "待付款：客户通过 Telegram / WhatsApp 完成付款且与客服核实到账后，将订单状态改为「已付款」并保存。未付款订单在 30 分钟后自动释放库存。"
@@ -228,9 +294,28 @@ export function OrderDetailDialog({
               ).map((status) => ({ value: status, label: statusLabel(status, lang) }))}
             />
 
+            {verifying && (
+              <label className="block rounded-xl border border-amber-200 bg-amber-50 p-3">
+                <span className="font-semibold text-[#0f2140]">
+                  {zh ? "实际到账时间（本地时间）" : "Actual receipt time (local)"}
+                </span>
+                <input
+                  type="datetime-local"
+                  step="1"
+                  required
+                  value={receivedAt}
+                  onChange={(e) => setReceivedAt(e.target.value)}
+                  className={`${ADMIN_INPUT_CLASS} mt-1`}
+                />
+                <span className="mt-1 block text-xs text-amber-900">
+                  {zh ? "下单时间" : "Placed"} · {new Date(order.created_at).toLocaleString()}
+                </span>
+              </label>
+            )}
             <label className="block">
               <span className="font-semibold text-[#0f2140]">{zh ? "承运商" : "Carrier"}</span>
               <input
+                disabled={order.refund_approved}
                 value={carrier}
                 onChange={(event) => setCarrier(event.target.value)}
                 className={`${ADMIN_INPUT_CLASS} mt-1`}
@@ -242,6 +327,7 @@ export function OrderDetailDialog({
                 {zh ? "运单号" : "Tracking number"}
               </span>
               <input
+                disabled={order.refund_approved}
                 value={trackingNumber}
                 onChange={(event) => setTrackingNumber(event.target.value)}
                 placeholder="RR123456789CH"
@@ -269,7 +355,7 @@ export function OrderDetailDialog({
 
             <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-stone-200 pt-3.5">
               <div>
-                {order.status === "cancelled" ? (
+                {order.status === "cancelled" && !order.payment_reported ? (
                   confirmDelete ? (
                     <div className="inline-flex items-center gap-2">
                       <Button

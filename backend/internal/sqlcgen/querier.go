@@ -16,6 +16,7 @@ type Querier interface {
 	BindOrdersByEmailToCustomer(ctx context.Context, arg BindOrdersByEmailToCustomerParams) error
 	ChangeSKUBrand(ctx context.Context, arg ChangeSKUBrandParams) error
 	ConfigurePrimaryAdmin(ctx context.Context, passwordHash string) error
+	ConfirmVerifiedReceipt(ctx context.Context, arg ConfirmVerifiedReceiptParams) error
 	ConsumeEmailVerificationAttempt(ctx context.Context, arg ConsumeEmailVerificationAttemptParams) (string, error)
 	CountActiveSKUsByOrigin(ctx context.Context, arg CountActiveSKUsByOriginParams) ([]CountActiveSKUsByOriginRow, error)
 	CountActiveSuperAdminsExcluding(ctx context.Context, excludeID int64) (int64, error)
@@ -65,6 +66,7 @@ type Querier interface {
 	GetCurrencyByCode(ctx context.Context, code string) (GetCurrencyByCodeRow, error)
 	GetCustomerByEmail(ctx context.Context, email string) (Customer, error)
 	GetCustomerByID(ctx context.Context, id int64) (Customer, error)
+	GetFulfillmentRules(ctx context.Context, orderID int64) (GetFulfillmentRulesRow, error)
 	GetListingSKU(ctx context.Context, productID int64) (GetListingSKURow, error)
 	GetOperatingTotals(ctx context.Context, arg GetOperatingTotalsParams) (GetOperatingTotalsRow, error)
 	GetOrderByIdempotencyKey(ctx context.Context, idempotencyKey string) (Order, error)
@@ -142,11 +144,16 @@ type Querier interface {
 	LockSingleCommission(ctx context.Context, id int64) (LockSingleCommissionRow, error)
 	PublishStorefrontLayoutDocument(ctx context.Context, arg PublishStorefrontLayoutDocumentParams) (StorefrontLayoutDocument, error)
 	PurgeExpiredReceipts(ctx context.Context) error
+	RecordReservationExpiry(ctx context.Context, orderID int64) error
+	// Honor the actual transfer amount, never attach a new voucher with the same code.
+	RecountOriginalDiscount(ctx context.Context, orderID int64) error
 	ReleasePendingOrderDiscount(ctx context.Context, orderID int64) error
 	RemoveStorefrontPageOverride(ctx context.Context, arg RemoveStorefrontPageOverrideParams) error
+	ReportDelayedPayment(ctx context.Context, orderID int64) error
 	ReserveCheckoutDiscount(ctx context.Context, code string) (Discount, error)
 	ResetStorefrontLayoutDraft(ctx context.Context, expectedRevision int64) (StorefrontLayoutDocument, error)
 	RestoreSKUStockReturning(ctx context.Context, arg RestoreSKUStockReturningParams) (int32, error)
+	ReturnOrderNumber(ctx context.Context, id int64) (string, error)
 	SaveStorefrontPageOverride(ctx context.Context, arg SaveStorefrontPageOverrideParams) error
 	SearchAdminAgents(ctx context.Context, arg SearchAdminAgentsParams) ([]SearchAdminAgentsRow, error)
 	SearchAdminCustomers(ctx context.Context, arg SearchAdminCustomersParams) ([]SearchAdminCustomersRow, error)

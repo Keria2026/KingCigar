@@ -175,6 +175,7 @@ func exerciseTrade(t *testing.T, buyer, admin, public session) {
 	if field(t, admin.get(t, receipts), "period_balance") != "0" {
 		t.Fatal("still outstanding")
 	}
+	t.Run("return interleavings", func(t *testing.T) { exerciseReturnFulfillment(t, buyer, admin, input) })
 	partner.get(t, "agent/settlements")
 	partner.get(t, "agent/commissions")
 	update := object{"display_name": "Sales Partner", "new_password": "", "direct_commission_bps": 600, "phone": "", "wechat_id": "", "payout_account": "wallet", "status": "suspended"}

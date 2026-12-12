@@ -241,7 +241,7 @@ SELECT
     total_minor,
     payment_provider,
     tracking_carrier,
-    tracking_number
+    tracking_number, created_at, expires_at
 FROM orders
 WHERE order_number = $1::text
 FOR UPDATE
@@ -260,6 +260,8 @@ type GetAdminOrderByNumberForUpdateRow struct {
 	PaymentProvider string
 	TrackingCarrier string
 	TrackingNumber  string
+	CreatedAt       time.Time
+	ExpiresAt       time.Time
 }
 
 func (q *Queries) GetAdminOrderByNumberForUpdate(ctx context.Context, orderNumber string) (GetAdminOrderByNumberForUpdateRow, error) {
@@ -278,6 +280,8 @@ func (q *Queries) GetAdminOrderByNumberForUpdate(ctx context.Context, orderNumbe
 		&i.PaymentProvider,
 		&i.TrackingCarrier,
 		&i.TrackingNumber,
+		&i.CreatedAt,
+		&i.ExpiresAt,
 	)
 	return i, err
 }

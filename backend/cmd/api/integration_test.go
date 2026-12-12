@@ -278,6 +278,7 @@ func TestCommerceAPI(t *testing.T) {
 			t.Fatalf("stock %d -> %d: %v", before, after, err)
 		}
 	})
+	t.Run("late receipts", func(t *testing.T) { exerciseLatePayments(t, pool, public, admin) })
 	t.Run("no configured checkout", func(t *testing.T) {
 		if _, err := pool.Exec(t.Context(), "UPDATE payment_providers SET is_active=false"); err != nil {
 			t.Fatal(err)
