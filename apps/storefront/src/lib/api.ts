@@ -36,7 +36,7 @@ export type StoreSearchResultDTO = components["schemas"]["StoreSearchResult"];
 export async function fetchStoreConfig(): Promise<StoreConfigDTO | null> {
   const client = getStoreApiClient();
   try {
-    const res = await client.GET("/v1/store/config");
+    const res = await client.GET("/v1/store/config", { signal: AbortSignal.timeout(5000) });
     return res.data ?? null;
   } catch {
     return null;
@@ -47,7 +47,10 @@ export async function fetchDirectory(
   locale: string,
 ): Promise<components["schemas"]["CatalogBrandListBody"]> {
   try {
-    const result = await getStoreApiClient().GET("/v1/brands", { params: { query: { locale } } });
+    const result = await getStoreApiClient().GET("/v1/brands", {
+      params: { query: { locale } },
+      signal: AbortSignal.timeout(5000),
+    });
     if (result.data) return result.data;
   } catch {
     // Other pages stay usable if the directory is unavailable.
@@ -66,23 +69,13 @@ export type ProductSort = NonNullable<ProductQueryParams["sort"]>;
 export async function fetchProducts(
   params: ProductQueryParams,
 ): Promise<components["schemas"]["ListProductsResponseBody"]> {
-  try {
-    const res = await getStoreApiClient().GET("/v1/products", { params: { query: params } });
-    if (res.data) return res.data;
-  } catch {
-    // Graceful empty fallback when backend is unreachable during static checks.
-  }
-  return {
-    currency: params.currency ?? "HKD",
-    products: [],
-    facets: {
-      brands: [],
-      origins: [],
-      vitolas: [],
-      min_price_minor: 0,
-      max_price_minor: 0,
-    },
-  };
+  const res = await getStoreApiClient().GET("/v1/products", {
+    params: { query: params },
+    signal: AbortSignal.timeout(5000),
+  });
+  if (!res.data || !Array.isArray(res.data.products) || !res.data.facets)
+    throw new Error("Catalog could not be loaded");
+  return res.data;
 }
 
 /** Fetches complete cigar detail, SKUs, bundle tiers, reviews, and related products. */
@@ -91,18 +84,13 @@ export async function fetchProductDetail(
   locale: string,
   currency: string,
 ): Promise<ProductDetailDTO | null> {
-  const client = getStoreApiClient();
-  try {
-    const res = await client.GET("/v1/products/{slug}", {
-      params: {
-        path: { slug },
-        query: { locale, currency },
-      },
-    });
-    return res.data ?? null;
-  } catch {
-    return null;
-  }
+  const res = await getStoreApiClient().GET("/v1/products/{slug}", {
+    params: { path: { slug }, query: { locale, currency } },
+    signal: AbortSignal.timeout(5000),
+  });
+  if (res.response.status === 404 && res.error?.status === 404) return null;
+  if (!res.data?.sku) throw new Error("Product could not be loaded");
+  return res.data;
 }
 
 /** Fetches latest verified customer reviews for social proof sections. */
@@ -111,6 +99,7 @@ export async function fetchReviews(locale: string, limit = 6): Promise<ReviewDTO
   try {
     const res = await client.GET("/v1/reviews", {
       params: { query: { locale, limit } },
+      signal: AbortSignal.timeout(5000),
     });
     return res.data?.reviews ?? [];
   } catch {

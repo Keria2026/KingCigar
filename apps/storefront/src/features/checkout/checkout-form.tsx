@@ -25,6 +25,10 @@ import { currentReceipt, finishReceipt, startReceipt } from "./receipt";
 const CHECKOUT_NOTICES = {
   zh: {
     updated: "报价已变化，请核对新的应付合计后再次提交。原报价",
+    remove: "移除优惠码",
+    before: "无券",
+    after: "用券",
+    diff: "差额",
     lower: "使用此券会增加应付金额，已保留更低的无券价格。",
     pending: "正在核对最近的订单…",
     changed: "购物袋已在其他页面更新，请核对后再提交。",
@@ -32,6 +36,10 @@ const CHECKOUT_NOTICES = {
   },
   en: {
     updated: "The quote changed. Review the new total and submit again. Previous total",
+    remove: "Remove coupon",
+    before: "Before",
+    after: "With coupon",
+    diff: "Difference",
     lower: "This coupon increases the total. The lower price without it has been kept.",
     pending: "Checking your last order…",
     changed: "Your bag changed in another tab. Review it before submitting.",
@@ -39,6 +47,10 @@ const CHECKOUT_NOTICES = {
   },
   ja: {
     updated: "金額が変更されました。新しい合計をご確認の上、再送信してください。変更前",
+    remove: "クーポンを外す",
+    before: "適用前",
+    after: "適用後",
+    diff: "差額",
     lower: "クーポンを適用すると高くなるため、安い方の金額を適用しました。",
     pending: "直近の注文を確認中…",
     changed: "別のタブでバッグが変更されました。再度ご確認ください。",
@@ -46,6 +58,10 @@ const CHECKOUT_NOTICES = {
   },
   ko: {
     updated: "금액이 변경되었습니다. 새 합계를 확인하고 다시 제출하세요. 이전 금액",
+    remove: "쿠폰 제거",
+    before: "적용 전",
+    after: "적용 후",
+    diff: "차액",
     lower: "쿠폰 적용 시 금액이 증가하여 할인 전 더 낮은 금액을 유지했습니다.",
     pending: "최근 주문 확인 중…",
     changed: "다른 탭에서 장바구니가 변경되었습니다. 다시 확인해 주세요.",
@@ -315,6 +331,10 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
   const keepLowerPrice = Boolean(
     discountResult && baseQuote && discountResult.total_minor > baseQuote.total_minor,
   );
+  const priceDifference =
+    discountResult && baseQuote && discountResult.currency === baseQuote.currency
+      ? discountResult.total_minor - baseQuote.total_minor
+      : null;
   const quote =
     changingCurrency || !baseQuote
       ? null
@@ -772,6 +792,23 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
                     </Button>
                   </div>
                 </label>
+                {appliedCode && (
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-1">
+                    <span className="break-all text-sm font-semibold">{appliedCode}</span>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      type="button"
+                      onClick={() => {
+                        setAppliedCode("");
+                        setDiscountCode("");
+                        setErrorMessage(null);
+                      }}
+                    >
+                      {notices.remove}
+                    </Button>
+                  </div>
+                )}
                 {discountCode.trim() && !appliedCode ? (
                   <p role="status" className="mt-2 text-xs text-slate-600">
                     {extra.applyCodeFirst}
@@ -787,6 +824,38 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
                     {discounted.error.message}
                   </p>
                 ) : null}
+                {discountResult?.applied_discount_code &&
+                  appliedCode &&
+                  baseQuote &&
+                  priceDifference !== null && (
+                    <dl className="mt-2 grid gap-1 rounded-lg border border-[#e5e1d8] bg-white p-3 text-sm tabular-nums">
+                      <div className="flex items-center justify-between gap-2">
+                        <dt>{notices.before}</dt>
+                        <dd>
+                          {formatMinorAmount(baseQuote.total_minor, baseQuote.currency, locale)}
+                        </dd>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <dt>{notices.after}</dt>
+                        <dd>
+                          {formatMinorAmount(
+                            discountResult.total_minor,
+                            discountResult.currency,
+                            locale,
+                          )}
+                        </dd>
+                      </div>
+                      <div
+                        className={`flex items-center justify-between gap-2 font-bold ${keepLowerPrice ? "text-amber-800" : "text-[#4e722d]"}`}
+                      >
+                        <dt>{notices.diff}</dt>
+                        <dd>
+                          {priceDifference > 0 ? "+" : ""}
+                          {formatMinorAmount(priceDifference, baseQuote.currency, locale)}
+                        </dd>
+                      </div>
+                    </dl>
+                  )}
                 {discountResult && appliedCode ? (
                   <p
                     role="status"

@@ -2,7 +2,7 @@ import { Star } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import type { ReactElement } from "react";
+import { cache, type ReactElement } from "react";
 import { getStoreCurrency } from "@/lib/currency-server";
 import { PDPAssuranceAccordion } from "../../../../features/catalog/pdp-assurance-accordion";
 import { ProductBuyBox } from "../../../../features/catalog/product-buy-box";
@@ -15,6 +15,7 @@ import { formatTenths, resolveAbsoluteMediaUrl } from "../../../../lib/media";
 import { buildProductJsonLd, buildStorefrontMetadata, serializeJsonLd } from "../../../../lib/seo";
 
 export const dynamic = "force-dynamic";
+const loadDetail = cache(fetchProductDetail);
 
 export async function generateMetadata({
   params,
@@ -25,7 +26,7 @@ export async function generateMetadata({
   if (!isSupportedLocale(locale)) {
     return {};
   }
-  const detail = await fetchProductDetail(slug, locale, await getStoreCurrency());
+  const detail = await loadDetail(slug, locale, await getStoreCurrency());
   return buildStorefrontMetadata(locale, `products/${slug}`, {
     title: detail?.title ?? slug.replaceAll("-", " "),
     description: detail?.short_description,
@@ -45,7 +46,7 @@ export default async function ProductDetailPage({
 
   const copy = getDictionary(locale);
 
-  const product = await fetchProductDetail(slug, locale, await getStoreCurrency());
+  const product = await loadDetail(slug, locale, await getStoreCurrency());
   if (!product) {
     notFound();
   }
