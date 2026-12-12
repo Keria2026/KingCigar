@@ -111,6 +111,35 @@ test("concurrent guest tabs receive the same order, reserve once, and reload ind
   expect((await sku()).available_stock).toBe(before.available_stock - 1);
 });
 
+async function operator(staff: Page) {
+  const token = await staff.evaluate(() => sessionStorage.getItem("kc.admin.session"));
+  return createApiClient(apiURL, { headers: { Authorization: `Bearer ${token}` } });
+}
+
+async function priceFixture(staff: Page) {
+  const client = await operator(staff);
+  const before = await sku();
+  const params = { path: { id: before.id } };
+  const load = async () => {
+    const res = await client.GET("/v1/admin/skus/{id}", { params });
+    if (!res.data) throw Error("SKU missing");
+    return res.data;
+  };
+  const original = await load();
+  async function reprice(amount: number) {
+    const prev = await load();
+    const res = await client.PATCH("/v1/admin/skus/{id}", {
+      params,
+      body: {
+        base_price_hkd_minor: amount,
+        expected_updated_at: prev.updated_at,
+      },
+    });
+    expect(res.data?.base_price_hkd_minor).toBe(amount);
+  }
+  return { client, before, original, reprice };
+}
+
 test("a price change requires a second explicit checkout and reaches the open orders inbox", async ({
   page,
   browser,
@@ -121,27 +150,7 @@ test("a price change requires a second explicit checkout and reaches the open or
   try {
     await login(staff, "/orders");
     await expect(staff.getByLabel("搜索订单", { exact: true })).toBeVisible();
-    const token = await staff.evaluate(() => sessionStorage.getItem("kc.admin.session"));
-    const client = createApiClient(apiURL, { headers: { Authorization: `Bearer ${token}` } });
-    const before = await sku();
-    const params = { path: { id: before.id } };
-    const load = async () => {
-      const res = await client.GET("/v1/admin/skus/{id}", { params });
-      if (!res.data) throw Error("SKU missing");
-      return res.data;
-    };
-    const original = await load();
-    async function reprice(amount: number) {
-      const prev = await load();
-      const res = await client.PATCH("/v1/admin/skus/{id}", {
-        params,
-        body: {
-          base_price_hkd_minor: amount,
-          expected_updated_at: prev.updated_at,
-        },
-      });
-      expect(res.data?.base_price_hkd_minor).toBe(amount);
-    }
+    const { before, original, reprice } = await priceFixture(staff);
     await add(page);
     await checkout(page, `guest-${randomUUID()}@example.test`);
     const old = (await total(page).textContent())?.trim() ?? "";
@@ -168,6 +177,158 @@ test("a price change requires a second explicit checkout and reaches the open or
       expect((await sku()).available_stock).toBe(before.available_stock - 1);
     } finally {
       await reprice(original.base_price_hkd_minor);
+    }
+  } finally {
+    await staff.close();
+  }
+});
+
+test("use the configured cashier from both a guest receipt and tracking without leaking a referrer", async ({
+  page,
+  browser,
+}) => {
+  test.skip(!adminPassword, "Requires an isolated administrator");
+  test.setTimeout(90000);
+  const staff = await browser.newPage();
+  try {
+    await login(staff, "/payments");
+    const client = await operator(staff);
+    const prior = (await client.GET("/v1/admin/payment-providers")).data?.channels.find(
+      (channel) => channel.is_active,
+    );
+    if (!prior) throw Error("No active checkout gateway");
+    const activate = async (code: string) => {
+      const res = await client.POST("/v1/admin/payment-providers/{code}/activate", {
+        params: { path: { code } },
+      });
+      expect(res.data?.is_active).toBe(true);
+    };
+    const code = `cashier_${randomUUID().slice(0, 8)}`;
+    const cashier = "https://checkout.example.test/pay";
+    const create = await client.POST("/v1/admin/payment-providers", {
+      body: {
+        api_base_url: "",
+        checkout_base_url: `${cashier}?store=wharf`,
+        code,
+        config: { redirect_external: "true" },
+        display_name: "模拟收银台",
+        is_enabled: true,
+        mode: "sandbox",
+        provider_type: "custom_hosted",
+        public_key: "test-merchant",
+        secret_key: randomUUID(),
+        sort_order: 40,
+        supported_currencies: ["HKD", "USD"],
+        webhook_secret: randomUUID(),
+      },
+    });
+    expect(create.data?.code).toBe(code);
+    try {
+      await activate(code);
+      await page.route("https://checkout.example.test/**", (route) =>
+        route.fulfill({ contentType: "text/html", body: "<main>Test cashier</main>" }),
+      );
+      await add(page);
+      await checkout(page, `hosted-${randomUUID()}@example.test`);
+      await submit(page).click();
+      await expect(receipt(page)).toHaveText(/^KC-/);
+      const number = (await receipt(page).textContent())?.trim() ?? "";
+      const params = { path: { order_number: number } };
+      const { data: order } = await client.GET("/v1/admin/orders/{order_number}", { params });
+      if (!order) throw Error("Missing cashier order");
+      const link = page.locator("main").getByRole("link", { name: "前往支付", exact: true });
+      const check = async () => {
+        await expect(link).toBeVisible();
+        await expect(link).toHaveAttribute("referrerpolicy", "no-referrer");
+        await expect(page.locator("main").getByRole("slider")).toHaveCount(0);
+        const url = new URL((await link.getAttribute("href")) ?? "");
+        expect(url.origin + url.pathname).toBe(cashier);
+        expect(Object.fromEntries(url.searchParams)).toEqual({
+          store: "wharf",
+          provider: code,
+          order: number,
+          amount_minor: String(order.total_minor),
+          currency: "HKD",
+          locale: "zh",
+        });
+      };
+      await check();
+      await page.getByRole("link", { name: /前往订单追踪页/ }).click();
+      await expect(page).toHaveURL((url) => url.pathname === "/zh/orders/track");
+      await check();
+      const navigation = page.waitForRequest("https://checkout.example.test/**");
+      await link.click();
+      expect((await navigation).headers().referer).toBeUndefined();
+      await expect(page.locator("main")).toHaveText("Test cashier");
+      const cancel = await client.PATCH("/v1/admin/orders/{order_number}", {
+        params,
+        body: { status: "cancelled", note: "模拟收银台验收完成" },
+      });
+      expect(cancel.response.ok).toBe(true);
+    } finally {
+      await activate(prior.code);
+      const remove = await client.DELETE("/v1/admin/payment-providers/{code}", {
+        params: { path: { code } },
+      });
+      expect(remove.response.ok).toBe(true);
+    }
+  } finally {
+    await staff.close();
+  }
+});
+
+test("keep free shipping and the unused coupon when a HK$10 reduction would raise the final total", async ({
+  page,
+  browser,
+}) => {
+  test.skip(!adminPassword, "Requires an isolated administrator");
+  test.setTimeout(90000);
+  const staff = await browser.newPage();
+  try {
+    await login(staff, "/orders");
+    const { client, original, reprice } = await priceFixture(staff);
+    const code = `NOLOSS${randomUUID().slice(0, 8).toUpperCase()}`;
+    const voucher = await client.POST("/v1/admin/discounts", {
+      body: {
+        title: "免邮临界金额",
+        code,
+        discount_type: "fixed_hkd_minor",
+        is_automatic: false,
+        min_order_hkd_minor: 0,
+        value_int: 1000,
+        max_uses: 1,
+        status: "active",
+      },
+    });
+    if (!voucher.data) throw Error("Missing test voucher");
+    const id = voucher.data.id;
+    try {
+      await reprice(161963);
+      await add(page);
+      await checkout(page, `free-${randomUUID()}@example.test`);
+      await expect(total(page)).toContainText("HK$1,619.63");
+      const quote = page.locator("main aside");
+      const apply = async () => {
+        await quote.getByPlaceholder(/优惠码/).fill(code);
+        await button(quote, "应用").click();
+        await expect(quote.getByRole("status")).toContainText("已保留更低的无券价格");
+        await expect(quote).toContainText("+HK$236.18");
+        await expect(quote).toContainText("HK$1,855.81");
+        await expect(total(page)).toContainText("HK$1,619.63");
+      };
+      await apply();
+      await button(quote, "移除优惠码").click();
+      await expect(quote).not.toContainText("+HK$236.18");
+      await apply();
+      await submit(page).click();
+      await expect(receipt(page)).toHaveText(/^KC-/);
+      await expect(page.locator("main dl")).toContainText("HK$1,619.63");
+      const saved = await client.GET("/v1/admin/discounts");
+      expect(saved.data?.discounts.find((v) => v.id === id)?.used_count).toBe(0);
+    } finally {
+      await reprice(original.base_price_hkd_minor);
+      const deleted = await client.DELETE("/v1/admin/discounts/{id}", { params: { path: { id } } });
+      expect(deleted.response.ok).toBe(true);
     }
   } finally {
     await staff.close();

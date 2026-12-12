@@ -126,7 +126,7 @@ test("inspect a payment channel, configure and remove an inactive test gateway",
   await dlg.getByRole("combobox", { name: "驱动类型" }).click();
   await page.getByRole("option", { name: "custom_hosted" }).click();
   await dlg.getByLabel("API 地址").fill("https://example.test/api");
-  await dlg.getByLabel("Hosted Checkout URL").fill("https://example.test/checkout");
+  await dlg.getByLabel("托管收银台地址（HTTPS）").fill("https://example.test/checkout");
   await dlg.getByLabel("Merchant / Public Key").fill("test-merchant");
   await dlg.getByPlaceholder("输入 Secret Key").fill(randomUUID());
   await dlg.getByPlaceholder("输入 Webhook Secret").fill(randomUUID());
