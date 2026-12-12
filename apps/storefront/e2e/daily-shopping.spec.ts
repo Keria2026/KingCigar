@@ -27,22 +27,43 @@ test.describe("catalog before hydration", () => {
   });
 });
 
-test("shared links handle duplicate query parameters and compact layouts with a mouse", async ({
-  page,
-}) => {
+test("catalog links use the first value of each repeated filter", async ({ page }) => {
   const response = await page.goto(
     "/zh/shop?origin=CU&origin=DO&brand=COHIBA&brand=Oliva&q=Siglo&q=other",
   );
   expect(response?.status()).toBe(200);
   await expect(page.getByRole("heading", { level: 1 })).toContainText(/COHIBA|高希霸/);
   await expect(page.locator("main aside input[type=search]")).toHaveValue("Siglo");
+});
+
+test("tracking links submit the first order and email and show the lookup result", async ({
+  page,
+}) => {
+  const lookup = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      new URL(response.url()).pathname === "/v1/orders/lookup",
+  );
   await page.goto(
     "/zh/orders/track?order=KC-ONE&order=KC-TWO&email=first%40example.test&email=second%40example.test",
   );
   await expect(page.locator("main input").first()).toHaveValue("KC-ONE");
   await expect(page.locator('main input[type="email"]')).toHaveValue("first@example.test");
+  const result = await lookup;
+  expect(result.request().postDataJSON()).toMatchObject({
+    order_number: "KC-ONE",
+    email: "first@example.test",
+  });
+  expect(result.status()).toBe(404);
+  await expect(page.locator("main").getByRole("alert")).toBeVisible();
+});
+
+test("account links open the first requested mode", async ({ page }) => {
   await page.goto("/zh/account?mode=register&mode=login");
   await expect(button(page, "创建账户")).toBeVisible();
+});
+
+test("compact layouts fit four products and quick preview with a mouse", async ({ page }) => {
   await page.goto("/zh/shop");
   for (const [width, height] of [
     [320, 568],
