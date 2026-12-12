@@ -62,6 +62,13 @@ test("a lost response can be recovered by refreshing the guest checkout before s
   const first = (await receipt(page).textContent())?.trim() ?? "";
   await page.reload();
   await expect(receipt(page)).toHaveText(first);
+  // A second outage must still leave the buyer a working tracking path.
+  await page.route("**/v1/orders/lookup", (route) => route.abort("failed"), { times: 1 });
+  await page.reload();
+  await page.getByRole("link", { name: /未能找回回执/ }).click();
+  await expect(page).toHaveURL((url) => url.pathname === "/zh/orders/track");
+  await page.goto("/zh/checkout");
+  await expect(receipt(page)).toHaveText(first);
   await page.getByRole("link", { name: /前往订单追踪页/ }).click();
   await expect(page).toHaveURL(
     (url) => url.pathname === "/zh/orders/track" && url.searchParams.get("order") === first,

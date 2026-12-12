@@ -124,12 +124,11 @@ function collect() {
   const files = read(manifest);
   const path = resolve(root, "browser.json");
   const sets = existsSync(path) ? read(path) : {};
+  const origins = new Set(["http://localhost:13002", "http://localhost:15175"]);
+  const outagePort = process.env.E2E_OUTAGE_PORT;
+  if (outagePort) origins.add(`http://127.0.0.1:${outagePort}`);
   createServer((req, res) => {
-    if (
-      req.method !== "POST" ||
-      !["http://localhost:13002", "http://localhost:15175"].includes(req.headers.origin)
-    )
-      return res.writeHead(403).end();
+    if (req.method !== "POST" || !origins.has(req.headers.origin)) return res.writeHead(403).end();
     let text = "";
     req.on("data", (buf) => {
       if (text.length < 65536) text += buf;

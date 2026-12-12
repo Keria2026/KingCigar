@@ -103,6 +103,11 @@ test("look up long histories across the customer, order, return and partner work
     await button(dlg, "取消").click();
     await main.getByLabel("搜索售后").fill(identity.email);
     await expect(pager("售后分页")).toContainText("/ 101");
+    const statusFilter = main.getByRole("combobox", { name: "售后筛选" });
+    await choose(page, statusFilter, /待跟进/);
+    await expect(statusFilter).toContainText("待跟进");
+    await choose(page, statusFilter, "全部售后");
+    await expect(pager("售后分页")).toContainText("/ 101");
     await jump(pager("售后分页"), 3);
     await expect(main).toContainText(`RMA-${code}-001`);
     await page.goto(`${adminOrigin}/customers`);

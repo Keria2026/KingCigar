@@ -9,8 +9,8 @@ import { expect, test } from "@playwright/test";
 import { requireLocalStack } from "./manual-gateway";
 import { apiURL } from "./order-fixture";
 
-async function listen(server: Server) {
-  server.listen(0, "127.0.0.1");
+async function listen(server: Server, port = 0) {
+  server.listen(port, "127.0.0.1");
   await once(server, "listening");
   const address = server.address();
   if (!address || typeof address === "string") throw Error("Expected a local TCP address");
@@ -57,7 +57,7 @@ test("catalog outage keeps a known-good sitemap and distinguishes 404, empty, ti
   });
   const target = await listen(fixture);
   const reserved = createServer();
-  const port = await listen(reserved);
+  const port = await listen(reserved, Number(process.env.E2E_OUTAGE_PORT ?? 0));
   await new Promise<void>((resolve) => reserved.close(() => resolve()));
   const shop = `http://127.0.0.1:${port}`;
   const child = spawn(
@@ -127,9 +127,10 @@ test("catalog outage keeps a known-good sitemap and distinguishes 404, empty, ti
     timeout = true;
     const response = await page.reload({ timeout: 17_000 });
     expect(response?.status()).toBeGreaterThanOrEqual(500);
-    await expect(page.getByText("重新加载").first()).toBeVisible();
+    const retry = page.getByRole("alert").getByRole("button", { name: "重新加载" });
+    await expect(retry).toBeVisible();
     timeout = false;
-    await page.getByText("重新加载").first().click();
+    await retry.click();
     await expect(
       page.getByRole("button", { name: "加入购物袋", exact: true }).first(),
     ).toBeVisible();
