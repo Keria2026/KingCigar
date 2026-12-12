@@ -43,6 +43,12 @@ type CreateSKUHTTPInput struct {
 	Body   CreateSKUInput
 }
 
+// ReadSKUInput identifies the latest version of an editable SKU.
+type ReadSKUInput struct {
+	ID     int64  `path:"id" minimum:"1"`
+	Locale string `query:"locale" default:"zh"`
+}
+
 // UpdateSKUHTTPInput binds SKU path ID and partial fields for PATCH /v1/admin/skus/{id}.
 type UpdateSKUHTTPInput struct {
 	ID     int64  `path:"id" minimum:"1" doc:"Target SKU ID"`
@@ -185,6 +191,14 @@ func (h *Handler) Register(api huma.API) {
 		Description:   "Creates an independent brand SKU with pricing, multilingual labels, specs, and inventory.",
 		Tags:          []string{"Admin"},
 	}, h.createSKU)
+
+	huma.Register(api, huma.Operation{OperationID: "read-admin-sku", Method: http.MethodGet, Path: "/v1/admin/skus/{id}", Summary: "Read an editable SKU snapshot", Tags: []string{"Admin"}}, func(ctx context.Context, in *ReadSKUInput) (*SKUResponse, error) {
+		row, err := h.svc.getSKU(ctx, in.ID, in.Locale)
+		if err != nil {
+			return nil, h.mapMutationError(ctx, "get sku failed", err)
+		}
+		return &SKUResponse{Body: row}, nil
+	})
 
 	huma.Register(api, huma.Operation{
 		OperationID: "update-admin-sku",

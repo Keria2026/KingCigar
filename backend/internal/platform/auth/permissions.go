@@ -72,6 +72,7 @@ var adminRoutePermissions = map[adminRouteKey][]string{
 	{http.MethodGet, "/v1/admin/skus"}:                {"skus:read"},
 	{http.MethodPost, "/v1/admin/skus/price-preview"}: {"skus:write"},
 	{http.MethodPost, "/v1/admin/skus"}:               {"skus:write"},
+	{http.MethodGet, "/v1/admin/skus/{id}"}:           {"skus:read"},
 	{http.MethodPatch, "/v1/admin/skus/{id}"}:         {"skus:write"},
 	{http.MethodPost, "/v1/admin/skus/{id}/stock"}:    {"skus:write"},
 	{http.MethodDelete, "/v1/admin/skus/{id}"}:        {"skus:write"},

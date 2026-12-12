@@ -46,6 +46,11 @@
             "format": "int32",
             "type": "integer"
           },
+          "expected_updated_at": {
+            "description": "Required for absolute inventory counts",
+            "format": "date-time",
+            "type": "string"
+          },
           "quantity": {
             "description": "Absolute stock quantity override",
             "format": "int32",
@@ -56,9 +61,15 @@
             "description": "Audit reason for adjustment",
             "maxLength": 160,
             "type": "string"
+          },
+          "request_key": {
+            "description": "Stable operation identifier, reused for all delivery retries",
+            "format": "uuid",
+            "type": "string"
           }
         },
         "required": [
+          "request_key",
           "reason"
         ],
         "type": "object"
@@ -8692,6 +8703,11 @@
             "minimum": 0,
             "type": "integer"
           },
+          "expected_updated_at": {
+            "description": "Version of the SKU fields being edited",
+            "format": "date-time",
+            "type": "string"
+          },
           "gallery_image_keys": {
             "description": "Replacement ordered SKU gallery object keys",
             "items": {
@@ -8763,6 +8779,9 @@
             "type": "string"
           }
         },
+        "required": [
+          "expected_updated_at"
+        ],
         "type": "object"
       },
       "UpdateStaffInput": {
@@ -11144,6 +11163,56 @@
           }
         },
         "summary": "Delete unreferenced SKU",
+        "tags": [
+          "Admin"
+        ]
+      },
+      "get": {
+        "operationId": "read-admin-sku",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "locale",
+            "schema": {
+              "default": "zh",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SKUItem"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Read an editable SKU snapshot",
         "tags": [
           "Admin"
         ]

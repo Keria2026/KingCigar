@@ -429,7 +429,12 @@ func (s *Service) UpdateCustomerCRM(ctx context.Context, customerID int64, in Up
 	if s.pool == nil {
 		return CustomerDetail{}, ErrNotFound
 	}
-	queries := sqlcgen.New(s.pool)
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return CustomerDetail{}, fmt.Errorf("begin customer update: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	queries := sqlcgen.New(tx)
 	tags := in.Tags
 	if tags == nil {
 		tags = make([]string, 0)
@@ -451,14 +456,16 @@ func (s *Service) UpdateCustomerCRM(ctx context.Context, customerID int64, in Up
 		}
 		return CustomerDetail{}, fmt.Errorf("update customer crm %d: %w", customerID, err)
 	}
-	_ = queries.InsertAuditLog(ctx, sqlcgen.InsertAuditLogParams{
-		Actor:      "super_admin",
-		Action:     "customer.updated",
-		EntityType: "customer",
-		EntityID:   fmt.Sprintf("%d", customerID),
-		Summary:    "Updated customer CRM notes and agent assignment",
-		Metadata:   []byte("{}"),
-	})
+	meta := map[string]string{"is_active": fmt.Sprint(in.IsActive)}
+	if agID != nil {
+		meta["assigned_agent_id"] = fmt.Sprint(*agID)
+	}
+	if err := recordAudit(ctx, queries, "customer.updated", "customer", fmt.Sprint(customerID), "Updated customer CRM notes and agent assignment", meta); err != nil {
+		return CustomerDetail{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return CustomerDetail{}, fmt.Errorf("commit customer update: %w", err)
+	}
 	return s.GetCustomerDetail(ctx, customerID)
 }
 

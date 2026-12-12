@@ -15,7 +15,7 @@ UPDATE product_skus
 SET available_stock = available_stock + $1::int,
     updated_at = NOW()
 WHERE id = $2
-  AND available_stock + $1::int >= 0
+  AND available_stock::bigint + $1::int BETWEEN 0 AND 2147483647
 RETURNING available_stock
 `
 

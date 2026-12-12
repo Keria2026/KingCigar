@@ -21,7 +21,7 @@ func exerciseBoundaries(t *testing.T, public, admin session) {
 			{"PATCH", "agents/" + absent, object{"display_name": "Test partner", "status": "active", "new_password": "", "direct_commission_bps": 100, "phone": "", "wechat_id": "", "payout_account": ""}},
 			{"DELETE", "agents/" + absent, nil},
 
-			{"PATCH", "skus/" + absent, object{"available_stock": 2}}, {"POST", "skus/" + absent + "/stock", object{"delta": 1, "reason": "missing"}},
+			{"PATCH", "skus/" + absent, object{"available_stock": 2, "expected_updated_at": "2026-01-01T00:00:00Z"}}, {"POST", "skus/" + absent + "/stock", object{"request_key": "8beda576-baa0-46a4-a6c5-2ab6629f418e", "delta": 1, "reason": "missing"}},
 			{"DELETE", "skus/" + absent, nil},
 			{"GET", "orders/KC-UNKNOWN", nil}, {"PATCH", "orders/KC-UNKNOWN", object{"note": "", "status": "paid"}}, {"DELETE", "orders/KC-UNKNOWN", nil},
 			{"PATCH", "returns/" + absent, object{"status": "approved", "admin_note": "", "restock_items": false}},

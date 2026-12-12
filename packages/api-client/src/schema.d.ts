@@ -619,7 +619,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Read an editable SKU snapshot */
+        get: operations["read-admin-sku"];
         put?: never;
         post?: never;
         /**
@@ -1317,12 +1318,22 @@ export interface components {
              */
             delta?: number;
             /**
+             * Format: date-time
+             * @description Required for absolute inventory counts
+             */
+            expected_updated_at?: string;
+            /**
              * Format: int32
              * @description Absolute stock quantity override
              */
             quantity?: number;
             /** @description Audit reason for adjustment */
             reason: string;
+            /**
+             * Format: uuid
+             * @description Stable operation identifier, reused for all delivery retries
+             */
+            request_key: string;
         };
         AgentItem: {
             /**
@@ -5340,6 +5351,11 @@ export interface components {
              * @description Updated cost in HKD cents
              */
             cost_hkd_minor?: number;
+            /**
+             * Format: date-time
+             * @description Version of the SKU fields being edited
+             */
+            expected_updated_at: string;
             /** @description Replacement ordered SKU gallery object keys */
             gallery_image_keys?: string[];
             /**
@@ -7000,6 +7016,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SKUPriceAmounts"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "read-admin-sku": {
+        parameters: {
+            query?: {
+                locale?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SKUItem"];
                 };
             };
             /** @description Error */

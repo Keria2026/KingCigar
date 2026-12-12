@@ -41,6 +41,7 @@ type Querier interface {
 	FindAccountReceipt(ctx context.Context, arg FindAccountReceiptParams) (FindAccountReceiptRow, error)
 	FindCheckoutReceipt(ctx context.Context, arg FindCheckoutReceiptParams) (FindCheckoutReceiptRow, error)
 	FindSettlementRequest(ctx context.Context, arg FindSettlementRequestParams) (FindSettlementRequestRow, error)
+	FindStockAdjustment(ctx context.Context, arg FindStockAdjustmentParams) (FindStockAdjustmentRow, error)
 	GetActiveDiscountByCode(ctx context.Context, code string) (Discount, error)
 	GetActivePaymentProvider(ctx context.Context) (PaymentProvider, error)
 	GetActivePaymentProviderSummary(ctx context.Context) (GetActivePaymentProviderSummaryRow, error)
@@ -147,6 +148,7 @@ type Querier interface {
 	RecordReservationExpiry(ctx context.Context, orderID int64) error
 	// Honor the actual transfer amount, never attach a new voucher with the same code.
 	RecountOriginalDiscount(ctx context.Context, orderID int64) error
+	RegisterStockAdjustment(ctx context.Context, arg RegisterStockAdjustmentParams) error
 	ReleasePendingOrderDiscount(ctx context.Context, orderID int64) error
 	RemoveStorefrontPageOverride(ctx context.Context, arg RemoveStorefrontPageOverrideParams) error
 	ReportDelayedPayment(ctx context.Context, orderID int64) error

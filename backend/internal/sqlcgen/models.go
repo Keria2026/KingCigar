@@ -186,6 +186,17 @@ type Discount struct {
 	UpdatedAt        time.Time
 }
 
+type InventoryAdjustmentRequest struct {
+	SkuID         int64
+	RequestKey    uuid.UUID
+	OperatorEmail string
+	Adjustment    int32
+	Relative      bool
+	Reason        string
+	StockAfter    int32
+	CreatedAt     time.Time
+}
+
 type InventoryMovement struct {
 	ID            int64
 	SkuID         int64

@@ -212,7 +212,7 @@ UPDATE product_skus
 SET available_stock = available_stock + @delta::int,
     updated_at = NOW()
 WHERE id = @id
-  AND available_stock + @delta::int >= 0
+  AND available_stock::bigint + @delta::int BETWEEN 0 AND 2147483647
 RETURNING available_stock;
 
 -- name: SetAdminSKUStock :one

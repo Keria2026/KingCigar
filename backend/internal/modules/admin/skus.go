@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
@@ -86,6 +87,7 @@ type CreateSKUInput struct {
 
 // UpdateSKUInput selectively updates pricing, labels, specs, stock, or flags on an existing SKU.
 type UpdateSKUInput struct {
+	ExpectedUpdatedAt time.Time          `json:"expected_updated_at" doc:"Version of the SKU fields being edited"`
 	Specifications    *SKUSpecifications `json:"specifications,omitempty" doc:"Replace the technical details; omitted preserves existing values"`
 	Brand             *string            `json:"brand,omitempty" minLength:"1" maxLength:"80"`
 	Title             *string            `json:"title,omitempty" minLength:"1" maxLength:"160"`
@@ -107,9 +109,11 @@ type UpdateSKUInput struct {
 
 // AdjustStockInput adjusts inventory either by signed delta or explicit absolute quantity.
 type AdjustStockInput struct {
-	Delta    *int32 `json:"delta,omitempty" doc:"Signed stock delta (e.g. +10 or -1)"`
-	Quantity *int32 `json:"quantity,omitempty" minimum:"0" doc:"Absolute stock quantity override"`
-	Reason   string `json:"reason" maxLength:"160" doc:"Audit reason for adjustment"`
+	RequestKey        uuid.UUID  `json:"request_key" format:"uuid" doc:"Stable operation identifier, reused for all delivery retries"`
+	ExpectedUpdatedAt *time.Time `json:"expected_updated_at,omitempty" doc:"Required for absolute inventory counts"`
+	Delta             *int32     `json:"delta,omitempty" doc:"Signed stock delta (e.g. +10 or -1)"`
+	Quantity          *int32     `json:"quantity,omitempty" minimum:"0" doc:"Absolute stock quantity override"`
+	Reason            string     `json:"reason" maxLength:"160" doc:"Audit reason for adjustment"`
 }
 
 // ListSKUs lists SKUs with optional text search, status filter, and stock state filter.
@@ -285,6 +289,9 @@ func (s *Service) CreateSKU(ctx context.Context, locale string, in CreateSKUInpu
 		}
 		return SKUItem{}, fmt.Errorf("insert sku: %w", err)
 	}
+	if err := recordManualStock(ctx, qtx, skuID, 0, in.AvailableStock, uuid.NewString(), "Initial stock"); err != nil {
+		return SKUItem{}, err
+	}
 
 	auditMeta := map[string]string{
 		"sku_code":             skuCode,
@@ -338,6 +345,9 @@ func (s *Service) UpdateSKU(ctx context.Context, skuID int64, locale string, in 
 		return SKUItem{}, fmt.Errorf("lock sku %d: %w", skuID, err)
 	}
 
+	if !curr.UpdatedAt.Equal(in.ExpectedUpdatedAt) {
+		return SKUItem{}, fmt.Errorf("%w: SKU 已更新，请核对最新内容后保存", ErrConflict)
+	}
 	skuCode := curr.SkuCode
 	if in.SKUCode != nil {
 		skuCode = strings.ToUpper(strings.TrimSpace(*in.SKUCode))
@@ -478,6 +488,9 @@ func (s *Service) UpdateSKU(ctx context.Context, skuID int64, locale string, in 
 		}
 		return SKUItem{}, fmt.Errorf("update sku %d: %w", skuID, err)
 	}
+	if err := recordManualStock(ctx, qtx, skuID, curr.AvailableStock, stock, uuid.NewString(), "SKU stock count edited"); err != nil {
+		return SKUItem{}, err
+	}
 
 	auditMeta := map[string]string{
 		"sku_code":             skuCode,
@@ -534,6 +547,35 @@ func (s *Service) AdjustSKUStock(ctx context.Context, skuID int64, locale string
 		return SKUItem{}, fmt.Errorf("lock sku %d: %w", skuID, err)
 	}
 
+	if in.RequestKey == uuid.Nil {
+		return SKUItem{}, fmt.Errorf("%w: missing stock operation key", ErrInvalidInput)
+	}
+	receipt := sqlcgen.RegisterStockAdjustmentParams{RequestKey: in.RequestKey, SkuID: skuID, OperatorEmail: operatorEmail(ctx), Reason: strings.TrimSpace(in.Reason), Relative: in.Delta != nil}
+	if in.Delta != nil {
+		receipt.Adjustment = *in.Delta
+	} else {
+		receipt.Adjustment = *in.Quantity
+	}
+	previous, err := qtx.FindStockAdjustment(ctx, sqlcgen.FindStockAdjustmentParams{SkuID: skuID, RequestKey: in.RequestKey})
+	if err == nil {
+		if previous.OperatorEmail != receipt.OperatorEmail || previous.Adjustment != receipt.Adjustment || previous.Relative != receipt.Relative || previous.Reason != receipt.Reason {
+			return SKUItem{}, fmt.Errorf("%w: 该库存操作单号已用于不同操作", ErrConflict)
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return SKUItem{}, fmt.Errorf("read original adjustment: %w", err)
+		}
+		return s.getSKU(ctx, skuID, locale)
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return SKUItem{}, fmt.Errorf("check existing stock adjustment: %w", err)
+	}
+	if in.Quantity != nil && (in.ExpectedUpdatedAt == nil || !curr.UpdatedAt.Equal(*in.ExpectedUpdatedAt)) {
+		return SKUItem{}, fmt.Errorf("%w: 请依据最新库存进行盘点", ErrConflict)
+	}
+	if in.Delta != nil && *in.Delta == 0 {
+		return SKUItem{}, fmt.Errorf("%w: adjustment must be nonzero", ErrInvalidInput)
+	}
+
 	var nextStock int32
 	if in.Delta != nil {
 		updated, adjErr := qtx.AdjustAdminSKUStockDelta(ctx, sqlcgen.AdjustAdminSKUStockDeltaParams{
@@ -561,10 +603,18 @@ func (s *Service) AdjustSKUStock(ctx context.Context, skuID int64, locale string
 		nextStock = updated
 	}
 
+	receipt.StockAfter = nextStock
+	if err := qtx.RegisterStockAdjustment(ctx, receipt); err != nil {
+		return SKUItem{}, fmt.Errorf("record stock adjustment: %w", err)
+	}
+	if err := recordManualStock(ctx, qtx, skuID, curr.AvailableStock, nextStock, in.RequestKey.String(), receipt.Reason); err != nil {
+		return SKUItem{}, err
+	}
 	meta := map[string]string{
-		"sku_code":   curr.SkuCode,
-		"prev_stock": strconv.FormatInt(int64(curr.AvailableStock), 10),
-		"next_stock": strconv.FormatInt(int64(nextStock), 10),
+		"request_key": in.RequestKey.String(),
+		"sku_code":    curr.SkuCode,
+		"prev_stock":  strconv.FormatInt(int64(curr.AvailableStock), 10),
+		"next_stock":  strconv.FormatInt(int64(nextStock), 10),
 	}
 	if reason := strings.TrimSpace(in.Reason); reason != "" {
 		meta["reason"] = reason
@@ -587,6 +637,18 @@ func (s *Service) AdjustSKUStock(ctx context.Context, skuID int64, locale string
 	}
 
 	return s.getSKU(ctx, skuID, locale)
+}
+
+func recordManualStock(ctx context.Context, qtx *sqlcgen.Queries, id int64, before, after int32, ref, reason string) error {
+	if before == after {
+		return nil
+	}
+	if err := qtx.InsertInventoryMovement(ctx, sqlcgen.InsertInventoryMovementParams{
+		SkuID: id, LocationCode: "GENEVA_BONDED", MovementType: "manual_adjust", DeltaQty: after - before, StockAfter: after, ReferenceCode: ref, Actor: operatorEmail(ctx), Reason: reason,
+	}); err != nil {
+		return fmt.Errorf("record manual stock movement: %w", err)
+	}
+	return nil
 }
 
 // DeleteSKU removes an independent SKU that has no historical order item references.
@@ -646,6 +708,9 @@ func (s *Service) DeleteSKU(ctx context.Context, skuID int64) error {
 }
 
 func (s *Service) getSKU(ctx context.Context, skuID int64, locale string) (SKUItem, error) {
+	if s.pool == nil {
+		return SKUItem{}, ErrNotFound
+	}
 	loc := i18n.NormalizeLocale(locale)
 	row, err := sqlcgen.New(s.pool).GetAdminSKUByID(ctx, sqlcgen.GetAdminSKUByIDParams{
 		Locale: loc,
