@@ -112,6 +112,13 @@ export function OrderDetailDialog({
         description: order.order_number,
       });
       onClose();
+    } catch {
+      setConfirmDelete(false);
+      setErrorMsg(
+        zh
+          ? "未收到删除结果，请刷新订单列表核实后再操作。"
+          : "No deletion confirmation received. Refresh the orders list before trying again.",
+      );
     } finally {
       setDeleting(false);
     }
@@ -159,6 +166,12 @@ export function OrderDetailDialog({
         description: `${order.order_number} · ${statusLabel(nextStatus, lang)}`,
       });
       onClose();
+    } catch {
+      setErrorMsg(
+        zh
+          ? "未收到保存结果，请刷新订单详情核实后再操作。"
+          : "No confirmation received. Refresh the order details before trying again.",
+      );
     } finally {
       setSaving(false);
     }
