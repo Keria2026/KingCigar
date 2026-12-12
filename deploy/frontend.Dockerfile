@@ -31,6 +31,7 @@ ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3002
 COPY --from=storefront-build /src/apps/storefront/.next/standalone/ ./
 COPY --from=storefront-build /src/apps/storefront/.next/static/ ./apps/storefront/.next/static/
 COPY --from=storefront-build /src/apps/storefront/public/ ./apps/storefront/public/
+RUN install -d -m 0750 -o node -g node /app/apps/storefront/.next/cache
 USER node
 CMD ["node", "apps/storefront/server.js"]
 

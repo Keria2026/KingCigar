@@ -108,6 +108,22 @@ services:
       ADMIN_ORIGIN: ${ADMIN_ORIGIN:?required}
       INTERNAL_API_BASE_URL: http://api:8082
     restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - /bin/bash
+        - -ec
+        - >-
+          test -w /app/apps/storefront/.next/cache;
+          exec 3<>/dev/tcp/127.0.0.1/3002;
+          printf 'GET /robots.txt HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n' >&3;
+          read -r -t 3 response <&3;
+          [[ "$$response" == "HTTP/1.1 200 "* ]]
+      start_period: 20s
+      start_interval: 1s
+      interval: 30s
+      timeout: 5s
+      retries: 3
     depends_on:
       api:
         condition: service_healthy
@@ -134,7 +150,9 @@ services:
     volumes:
       - caddy_data:/data
       - caddy_config:/config
-    depends_on: [storefront]
+    depends_on:
+      storefront:
+        condition: service_healthy
 
 volumes:
   postgres:
