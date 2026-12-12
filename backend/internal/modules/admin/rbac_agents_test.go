@@ -35,7 +35,7 @@ func TestAgentOrderProfitReportAndRolesLifecycle(t *testing.T) {
 
 	ctx := t.Context()
 	adminSvc := admin.NewService(pool, nil, "test_secret")
-	orderSvc := order.NewService(pool, payment.NewStaticResolver(payment.NewHostedDemoProvider("test")), nil, "zh", "HKD", true, nil)
+	orderSvc := order.NewService(pool, payment.NewStaticResolver(payment.NewHostedDemoProvider("test")), nil, "zh", "HKD", true)
 
 	// 1. Insert isolated Level-1 parent and Level-2 child agent plus an isolated active SKU with known cost.
 	suffix := strings.ToUpper(strings.ReplaceAll(uuid.NewString()[:6], "-", ""))

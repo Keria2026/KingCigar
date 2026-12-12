@@ -10,7 +10,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/king-cigar/backend/internal/modules/order"
-	"github.com/king-cigar/backend/internal/platform/events"
 	"github.com/king-cigar/backend/internal/sqlcgen"
 )
 
@@ -314,24 +313,6 @@ func (s *Service) UpdateOrder(ctx context.Context, orderNumber string, in Update
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return OrderDetail{}, fmt.Errorf("commit update order tx: %w", err)
-	}
-
-	if s.hub != nil {
-		eventType := "order.updated"
-		switch {
-		case nextStatus != curr.Status && nextStatus == order.StatusPaid:
-			eventType = "order.paid"
-		case nextStatus != curr.Status && nextStatus == order.StatusCancelled:
-			eventType = "order.cancelled"
-		}
-		s.hub.Publish(events.OrderEvent{
-			Type:            eventType,
-			OrderNumber:     updatedOrder.OrderNumber,
-			Status:          updatedOrder.Status,
-			TotalMinor:      updatedOrder.TotalMinor,
-			DisplayCurrency: strings.TrimSpace(updatedOrder.DisplayCurrency),
-			PaymentProvider: updatedOrder.PaymentProvider,
-		})
 	}
 
 	return detail, nil

@@ -19,15 +19,9 @@ import (
 	"github.com/king-cigar/backend/internal/modules/catalog"
 	"github.com/king-cigar/backend/internal/modules/payment"
 	"github.com/king-cigar/backend/internal/modules/pricing"
-	"github.com/king-cigar/backend/internal/platform/events"
 	"github.com/king-cigar/backend/internal/platform/i18n"
 	"github.com/king-cigar/backend/internal/sqlcgen"
 )
-
-// EventPublisher emits order lifecycle updates to live subscribers.
-type EventPublisher interface {
-	Publish(ev events.OrderEvent)
-}
 
 const orderReservationTTL = 30 * time.Minute
 
@@ -145,7 +139,6 @@ type Service struct {
 	pool             *pgxpool.Pool
 	pay              payment.Resolver
 	scheduler        TimeoutScheduler
-	events           EventPublisher
 	defaultLocale    string
 	defaultCurrency  string
 	allowDemoConfirm bool
@@ -159,13 +152,11 @@ func NewService(
 	defaultLocale string,
 	defaultCurrency string,
 	allowDemoConfirm bool,
-	pub EventPublisher,
 ) *Service {
 	return &Service{
 		pool:             pool,
 		pay:              pay,
 		scheduler:        scheduler,
-		events:           pub,
 		defaultLocale:    i18n.NormalizeLocale(defaultLocale),
 		defaultCurrency:  normalizeCurrencyCode(defaultCurrency, "HKD"),
 		allowDemoConfirm: allowDemoConfirm,
@@ -509,19 +500,7 @@ func (s *Service) CreateOrder(ctx context.Context, idempotencyKey string, in Cre
 		return Detail{}, fmt.Errorf("commit order tx: %w", err)
 	}
 
-	detail := MapOrderDetail(insertedOrder, insertedItems)
-	if s.events != nil {
-		s.events.Publish(events.OrderEvent{
-			Type:            "order.created",
-			OrderNumber:     detail.OrderNumber,
-			Status:          detail.Status,
-			TotalMinor:      detail.TotalMinor,
-			DisplayCurrency: detail.DisplayCurrency,
-			PaymentProvider: detail.PaymentProvider,
-		})
-	}
-
-	return detail, nil
+	return MapOrderDetail(insertedOrder, insertedItems), nil
 }
 
 // GetOrder retrieves an order verifying ownership via matching customer email (IDOR protection).
@@ -602,11 +581,6 @@ func (s *Service) HandlePaymentWebhook(ctx context.Context, providerName, signat
 		return false, fmt.Errorf("record webhook event: %w", err)
 	}
 
-	var (
-		markedPaid   bool
-		paidTotal    int64
-		paidCurrency string
-	)
 	if ev.Paid {
 		ord, ordErr := qtx.GetOrderByNumberForUpdate(ctx, ev.OrderNumber)
 		if ordErr != nil {
@@ -639,25 +613,11 @@ func (s *Service) HandlePaymentWebhook(ctx context.Context, providerName, signat
 			}); commErr != nil {
 				return false, fmt.Errorf("activate order %d commissions: %w", ord.ID, commErr)
 			}
-			markedPaid = true
-			paidTotal = ord.TotalMinor
-			paidCurrency = strings.TrimSpace(ord.DisplayCurrency)
 		}
 	}
 
 	if err := tx.Commit(ctx); err != nil {
 		return false, fmt.Errorf("commit webhook tx: %w", err)
-	}
-
-	if s.events != nil && markedPaid {
-		s.events.Publish(events.OrderEvent{
-			Type:            "order.paid",
-			OrderNumber:     ev.OrderNumber,
-			Status:          StatusPaid,
-			TotalMinor:      paidTotal,
-			DisplayCurrency: paidCurrency,
-			PaymentProvider: payProvider.Name(),
-		})
 	}
 
 	return false, nil
@@ -725,21 +685,7 @@ func (s *Service) ConfirmDemoPayment(ctx context.Context, orderNumber, email str
 		return Detail{}, fmt.Errorf("commit demo confirm tx: %w", err)
 	}
 
-	detail, err := s.GetOrder(ctx, cleanedNum, cleanedEmail)
-	if err != nil {
-		return Detail{}, err
-	}
-	if s.events != nil {
-		s.events.Publish(events.OrderEvent{
-			Type:            "order.paid",
-			OrderNumber:     detail.OrderNumber,
-			Status:          detail.Status,
-			TotalMinor:      detail.TotalMinor,
-			DisplayCurrency: detail.DisplayCurrency,
-			PaymentProvider: detail.PaymentProvider,
-		})
-	}
-	return detail, nil
+	return s.GetOrder(ctx, cleanedNum, cleanedEmail)
 }
 
 func (s *Service) resolveCurrency(ctx context.Context, queries *sqlcgen.Queries, raw string) (string, int64, error) {

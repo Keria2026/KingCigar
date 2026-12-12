@@ -42,6 +42,7 @@ import { ADMIN_LABELS, type AdminLang } from "../../lib/i18n";
 
 import { Login } from "../access/login";
 import { adminTokenKey } from "../access/session";
+import { useLiveOrders } from "../overview/order-stream";
 import { fetchAdminSearch } from "./admin-search-client";
 
 const AdminLangContext = createContext<{
@@ -284,6 +285,7 @@ export function AdminShell({ children }: { children: ReactNode }): ReactElement 
     : false;
 
   const canOrders = checkPermission(admin, "orders:read");
+  useLiveOrders(Boolean(token && admin), canOrders || checkPermission(admin, "overview:read"));
   const canSkus = checkAnyPermission(admin, ["skus:read"]);
   const canCustomers = checkPermission(admin, "customers:read");
   const canAgents = checkPermission(admin, "agents:read");

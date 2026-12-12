@@ -48,13 +48,13 @@ func (h *Handler) ServeOrderStream(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
 	w.Header().Set("X-Accel-Buffering", "no")
+	ctx := r.Context()
+	eventsCh := h.svc.SubscribeOrderEvents(ctx)
 	w.WriteHeader(http.StatusOK)
 
 	_, _ = fmt.Fprintf(w, "event: connected\ndata: {\"status\":\"connected\",\"timestamp\":%q}\n\n", time.Now().UTC().Format(time.RFC3339))
 	flusher.Flush()
 
-	ctx := r.Context()
-	eventsCh := h.svc.SubscribeOrderEvents(ctx)
 	ticker := time.NewTicker(15 * time.Second)
 	defer ticker.Stop()
 

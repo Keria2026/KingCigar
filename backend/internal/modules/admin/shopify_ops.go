@@ -10,7 +10,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/king-cigar/backend/internal/modules/order"
-	"github.com/king-cigar/backend/internal/platform/events"
 	"github.com/king-cigar/backend/internal/sqlcgen"
 )
 
@@ -291,13 +290,6 @@ func (s *Service) UpdateReturn(ctx context.Context, returnID int64, in UpdateRet
 		return ReturnItem{}, fmt.Errorf("commit update return: %w", err)
 	}
 
-	if s.hub != nil {
-		status := ord.Status
-		if in.Status == "completed" && curr.ReturnType == "refund" {
-			status = order.StatusRefunded
-		}
-		s.hub.Publish(events.OrderEvent{Type: "order.updated", OrderNumber: ord.OrderNumber, Status: status, TotalMinor: ord.TotalMinor, DisplayCurrency: ord.DisplayCurrency, PaymentProvider: ord.PaymentProvider})
-	}
 	return ReturnItem{
 		ID:            updated.ID,
 		ReturnNumber:  updated.ReturnNumber,

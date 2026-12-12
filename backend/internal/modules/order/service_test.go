@@ -90,7 +90,7 @@ func TestOrderPostgresConcurrencyIdempotencyAndTimeout(t *testing.T) {
 
 	payProvider := payment.NewHostedDemoProvider("test_webhook_secret")
 	scheduler := order.NewRiverTimeoutScheduler(riverClient)
-	svc := order.NewService(pool, payment.NewStaticResolver(payProvider), scheduler, "zh", "HKD", true, nil)
+	svc := order.NewService(pool, payment.NewStaticResolver(payProvider), scheduler, "zh", "HKD", true)
 	worker := order.NewCancelExpiredOrderWorker(pool, nil)
 
 	ctx := t.Context()

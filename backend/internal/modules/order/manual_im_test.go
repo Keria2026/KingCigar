@@ -41,7 +41,7 @@ func TestManualIMOrderExposesContactsAndRejectsWebhooks(t *testing.T) {
 		},
 	})
 	resolver := &swappingResolver{current: manual}
-	svc := order.NewService(pool, resolver, nil, "zh", "HKD", false, nil)
+	svc := order.NewService(pool, resolver, nil, "zh", "HKD", false)
 
 	ctx := t.Context()
 	productID := testutil.NewListing(t, pool)
@@ -147,7 +147,7 @@ func TestManualIMOrderExposesContactsAndRejectsWebhooks(t *testing.T) {
 		t.Fatalf("manual channel webhook error = %v, want ErrInvalidSignature", err)
 	}
 	demo := payment.NewHostedDemoProvider("demo-test")
-	demoService := order.NewService(pool, payment.NewStaticResolver(demo), nil, "zh", "HKD", true, nil)
+	demoService := order.NewService(pool, payment.NewStaticResolver(demo), nil, "zh", "HKD", true)
 	if _, err := demoService.HandlePaymentWebhook(ctx, demo.Name(), demo.SignPayload(body), body); !errors.Is(err, order.ErrUnsupportedProvider) {
 		t.Errorf("other channel must not settle a manual order: %v", err)
 	}

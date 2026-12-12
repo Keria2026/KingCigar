@@ -93,6 +93,12 @@ export function OrdersPage(): ReactElement {
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-bold text-[#0f2140]">{copy.title}</h1>
           <PageGuideButton page="orders" />
+          {ordersQuery.dataUpdatedAt > 0 && (
+            <span className="text-xs tabular-nums text-slate-500">
+              {zh ? "上次同步" : "Last synced"} ·{" "}
+              {new Date(ordersQuery.dataUpdatedAt).toLocaleTimeString()}
+            </span>
+          )}
         </div>
       </div>
 
