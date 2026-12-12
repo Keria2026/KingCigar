@@ -36,6 +36,8 @@ type WebhookEvent struct {
 	OrderNumber string
 	EventType   string
 	Paid        bool
+	AmountMinor *int64
+	Currency    string
 }
 
 // Provider abstracts external payment gateways so order logic remains decoupled from specific SDKs.

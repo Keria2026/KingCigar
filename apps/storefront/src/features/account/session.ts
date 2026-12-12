@@ -1,6 +1,13 @@
 export const customerTokenKey = "kc.customer.session";
 const referralKey = "kc.referral";
 
+// A delayed 401 must not sign out a newer session.
+export function clearCustomerSession(token: string | null): boolean {
+  if (!token || sessionStorage.getItem(customerTokenKey) !== token) return false;
+  sessionStorage.removeItem(customerTokenKey);
+  return true;
+}
+
 export function captureReferral(search: string) {
   const params = new URLSearchParams(search);
   const source = params.get("utm_source")?.trim();

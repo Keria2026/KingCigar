@@ -41,13 +41,13 @@ func TestAdminSearchRBACIsolation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SearchAdmin super scope error: %v", err)
 	}
-	for _, layer := range []string{"orders", "products", "skus", "customers", "agents"} {
+	for _, layer := range []string{"orders", "skus", "customers", "agents"} {
 		if !slices.Contains(fullRes.AllowedLayers, layer) {
 			t.Fatalf("expected super-admin layer %q in %v", layer, fullRes.AllowedLayers)
 		}
 	}
-	if len(fullRes.Products) == 0 || len(fullRes.SKUs) == 0 {
-		t.Fatalf("expected seeded products and skus for super-admin search, got products=%d skus=%d", len(fullRes.Products), len(fullRes.SKUs))
+	if len(fullRes.SKUs) == 0 {
+		t.Fatalf("expected seeded skus for super-admin search, got skus=%d", len(fullRes.SKUs))
 	}
 
 	orderOnlyScope := admin.SearchScopeFromClaims(auth.Claims{
@@ -61,7 +61,7 @@ func TestAdminSearchRBACIsolation(t *testing.T) {
 	if !slices.Equal(restrictedRes.AllowedLayers, []string{"orders"}) {
 		t.Fatalf("expected only orders layer, got %v", restrictedRes.AllowedLayers)
 	}
-	if len(restrictedRes.Products) != 0 || len(restrictedRes.SKUs) != 0 || len(restrictedRes.Customers) != 0 || len(restrictedRes.Agents) != 0 {
+	if len(restrictedRes.SKUs) != 0 || len(restrictedRes.Customers) != 0 || len(restrictedRes.Agents) != 0 {
 		t.Fatalf("expected zero unauthorized rows for orders:read-only operator, got %+v", restrictedRes)
 	}
 }

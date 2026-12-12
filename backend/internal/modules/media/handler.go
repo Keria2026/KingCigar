@@ -95,7 +95,7 @@ func canUploadTo(ctx context.Context, storefront bool) bool {
 	if !ok {
 		return false
 	}
-	permissions := []string{"skus:write", "products:write"}
+	permissions := []string{"skus:write"}
 	if storefront {
 		permissions = []string{"storefront:write"}
 	}

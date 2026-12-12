@@ -176,21 +176,17 @@ export function SkuEditorDialog({
             sticks_count: sticks,
             packaging_label_zh: packagingLabelZh.trim(),
             packaging_label_en: packagingLabelEn.trim(),
-            packaging_label_fr: packagingLabelEn.trim(),
-            packaging_label_de: packagingLabelEn.trim(),
             base_price_chf_cents: saleCents,
             compare_at_chf_cents: compareCents,
             cost_chf_cents: costCents,
             available_stock: stock,
             low_stock_threshold: threshold,
-            weight_grams: 680,
             image_key: imageKey.trim(),
             gallery_image_keys: buildOrderedSkuImages(imageKey, galleryKeys),
             image_width: imageWidth,
             image_height: imageHeight,
 
             is_active: isActive,
-            spec_attributes: {},
           },
         });
         if (res.error) {

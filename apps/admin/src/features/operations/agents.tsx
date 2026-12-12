@@ -390,11 +390,9 @@ export function AgentsPage() {
                         ? zh
                           ? "直推"
                           : "Direct"
-                        : r.commission_type === "tier2_override"
-                          ? (zh ? "历史二级返佣" : "Legacy override")
-                          : zh
-                            ? "级差佣金"
-                            : "Upstream share"
+                        : zh
+                          ? "级差佣金"
+                          : "Upstream share"
                     } · ${formatRateBps(r.rate_bps)}`,
                 },
                 {

@@ -17,7 +17,6 @@ type ListProductsInput struct {
 	Brand         string `query:"brand" default:"" doc:"Filter by exact cigar brand"`
 	OriginCountry string `query:"origin" default:"" doc:"Filter by brand origin key (country code or custom origin)"`
 	Vitola        string `query:"vitola" default:"" doc:"Filter by cigar vitola / format"`
-	Strength      int    `query:"strength" default:"0" minimum:"0" maximum:"5" doc:"Filter by cigar strength level (1-5; 0 = any)"`
 	MinPriceMinor int64  `query:"min_price_minor" default:"0" minimum:"0" doc:"Minimum price filter in minor units"`
 	MaxPriceMinor int64  `query:"max_price_minor" default:"0" minimum:"0" doc:"Maximum price filter in minor units"`
 	OnSale        bool   `query:"on_sale" default:"false" doc:"Filter to discounted promotional items"`
@@ -94,7 +93,7 @@ func (h *Handler) Register(api huma.API) {
 		Method:      http.MethodGet,
 		Path:        "/v1/products",
 		Summary:     "Search and filter cigars and accessories",
-		Description: "Returns active cigars filtered by query, brand, origin country, vitola, strength, price range, sale/new flags, and sidebar facets.",
+		Description: "Returns active cigars filtered by query, brand, origin country, vitola, price range, sale/new flags, and sidebar facets.",
 		Tags:        []string{"Catalog"},
 	}, h.listProducts)
 
@@ -132,7 +131,6 @@ func (h *Handler) listProducts(ctx context.Context, in *ListProductsInput) (*Lis
 		Brand:         in.Brand,
 		OriginCountry: in.OriginCountry,
 		Vitola:        in.Vitola,
-		Strength:      in.Strength,
 		MinPriceMinor: in.MinPriceMinor,
 		MaxPriceMinor: in.MaxPriceMinor,
 		OnSaleOnly:    in.OnSale,
@@ -140,6 +138,9 @@ func (h *Handler) listProducts(ctx context.Context, in *ListProductsInput) (*Lis
 		FeaturedOnly:  in.Featured,
 		Sort:          in.Sort,
 	})
+	if errors.Is(err, ErrCurrencyUnavailable) {
+		return nil, huma.Error422UnprocessableEntity(err.Error())
+	}
 	if err != nil {
 		h.logError(ctx, "list products failed", err)
 		return nil, huma.Error500InternalServerError("failed to search products")
@@ -153,6 +154,9 @@ func (h *Handler) listProducts(ctx context.Context, in *ListProductsInput) (*Lis
 
 func (h *Handler) getProduct(ctx context.Context, in *GetProductInput) (*GetProductResponse, error) {
 	detail, err := h.svc.GetProduct(ctx, in.Slug, in.Locale, in.Currency)
+	if errors.Is(err, ErrCurrencyUnavailable) {
+		return nil, huma.Error422UnprocessableEntity(err.Error())
+	}
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
 			return nil, huma.Error404NotFound("product not found")
@@ -176,6 +180,9 @@ func (h *Handler) listReviews(ctx context.Context, in *ListReviewsInput) (*ListR
 
 func (h *Handler) searchStore(ctx context.Context, in *SearchStoreInput) (*SearchStoreResponse, error) {
 	result, err := h.svc.SearchStore(ctx, in.Locale, in.Currency, in.Query, in.Limit)
+	if errors.Is(err, ErrCurrencyUnavailable) {
+		return nil, huma.Error422UnprocessableEntity(err.Error())
+	}
 	if err != nil {
 		h.logError(ctx, "search store failed", err)
 		return nil, huma.Error500InternalServerError("failed to search store catalog")

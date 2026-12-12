@@ -12,7 +12,6 @@ export const STOREFRONT_BASE_URL = (
 
 export const adminApiClient = createApiClient(API_BASE_URL);
 
-export type ProductSummary = components["schemas"]["ProductSummary"];
 export type SKUItem = components["schemas"]["SKUItem"];
 export type OrderDetail = components["schemas"]["OrderDetail"];
 export type PaymentChannel = components["schemas"]["PaymentChannel"];

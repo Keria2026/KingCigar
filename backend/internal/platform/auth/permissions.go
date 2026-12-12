@@ -23,8 +23,6 @@ var adminPermissionCatalog = []PermissionDefinition{
 	{Key: "overview:read", GroupKey: "overview", GroupLabel: "工作台总览", Label: "查看总览", Description: "查看经营仪表盘 KPI、低库存预警与实时订单流"},
 	{Key: "orders:read", GroupKey: "orders", GroupLabel: "订单与售后", Label: "查看订单与售后", Description: "查看订单明细、收件人信息及退换货售后申请"},
 	{Key: "orders:write", GroupKey: "orders", GroupLabel: "订单与售后", Label: "处理订单与退换", Description: "流转订单履约状态、录入运单号及审批/拒绝退换货"},
-	{Key: "products:read", GroupKey: "catalog", GroupLabel: "商品与分类", Label: "查看商品与系列", Description: "查看商品主档、上下架状态及商品系列"},
-	{Key: "products:write", GroupKey: "catalog", GroupLabel: "商品与分类", Label: "编辑商品与系列", Description: "新建/修改/删除商品主档、批量操作及配置商品系列"},
 	{Key: "skus:read", GroupKey: "catalog", GroupLabel: "商品与分类", Label: "查看 SKU 与库存预警", Description: "查看 SKU 规格、人民币定价、成本及库存预警"},
 	{Key: "skus:write", GroupKey: "catalog", GroupLabel: "商品与分类", Label: "管理 SKU 与调库存", Description: "新建/编辑/删除 SKU、上传与管理图片及直接增减可售库存"},
 	{Key: "customers:read", GroupKey: "customers", GroupLabel: "客户管理", Label: "查看客户档案", Description: "查看客户资料、消费记录及归属代理关系"},
@@ -67,23 +65,17 @@ var adminRoutePermissions = map[adminRouteKey][]string{
 	{http.MethodGet, "/v1/admin/returns"}:                  {"orders:read"},
 	{http.MethodPatch, "/v1/admin/returns/{id}"}:           {"orders:write"},
 
-	// Products, Collections, SKUs & Media
-	{http.MethodGet, "/v1/admin/products"}:         {"products:read", "skus:read"},
-	{http.MethodGet, "/v1/admin/products/catalog"}: {"products:read"},
-	{http.MethodPost, "/v1/admin/products"}:        {"products:write"},
-	{http.MethodPatch, "/v1/admin/products/{id}"}:  {"products:write"},
-	{http.MethodDelete, "/v1/admin/products/{id}"}: {"products:write"},
-	{http.MethodPost, "/v1/admin/products/bulk"}:   {"products:write"},
-	{http.MethodGet, "/v1/admin/brands"}:           {"skus:read", "products:read"},
+	// Brands, SKUs & Media
+	{http.MethodGet, "/v1/admin/brands"}:           {"skus:read"},
 	{http.MethodPatch, "/v1/admin/brands"}:         {"skus:write"},
 	{http.MethodPost, "/v1/admin/brands"}:          {"skus:write"},
-	{http.MethodGet, "/v1/admin/skus"}:             {"skus:read", "products:read"},
+	{http.MethodGet, "/v1/admin/skus"}:             {"skus:read"},
 	{http.MethodPost, "/v1/admin/skus"}:            {"skus:write"},
 	{http.MethodPatch, "/v1/admin/skus/{id}"}:      {"skus:write"},
 	{http.MethodPost, "/v1/admin/skus/{id}/stock"}: {"skus:write"},
 	{http.MethodDelete, "/v1/admin/skus/{id}"}:     {"skus:write"},
-	{http.MethodPost, "/v1/admin/media/presign"}:   {"skus:write", "products:write", "storefront:write"},
-	{http.MethodPost, "/v1/admin/media/complete"}:  {"skus:write", "products:write", "storefront:write"},
+	{http.MethodPost, "/v1/admin/media/presign"}:   {"skus:write", "storefront:write"},
+	{http.MethodPost, "/v1/admin/media/complete"}:  {"skus:write", "storefront:write"},
 
 	// Customers CRM
 	{http.MethodGet, "/v1/admin/customers"}:         {"customers:read"},
@@ -98,8 +90,6 @@ var adminRoutePermissions = map[adminRouteKey][]string{
 	{http.MethodDelete, "/v1/admin/discounts/{id}"}: {"marketing:write"},
 
 	// Storefront & Sales Channels
-	{http.MethodGet, "/v1/admin/storefront/settings"}:                 {"storefront:read"},
-	{http.MethodPut, "/v1/admin/storefront/settings"}:                 {"storefront:write"},
 	{http.MethodGet, "/v1/admin/storefront/homepage"}:                 {"storefront:read"},
 	{http.MethodPut, "/v1/admin/storefront/homepage"}:                 {"storefront:write"},
 	{http.MethodPost, "/v1/admin/storefront/homepage/publish"}:        {"storefront:write"},
@@ -155,12 +145,6 @@ func IsAssignablePermission(code string) bool {
 		}
 	}
 	return false
-}
-
-// IsValidPermission reports whether code is a recognized permission key or wildcard.
-func IsValidPermission(code string) bool {
-	cleaned := strings.TrimSpace(code)
-	return cleaned == PermissionWildcard || IsAssignablePermission(cleaned)
 }
 
 // HasAnyPermission reports whether a caller with isSuperAdmin and granted permissions satisfies required (empty required means any active admin).

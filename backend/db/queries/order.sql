@@ -1,3 +1,7 @@
+-- name: LockCheckoutKey :exec
+-- Serialize retries, including the window before the order row exists.
+SELECT pg_advisory_xact_lock(hashtextextended(@idempotency_key::text, 1));
+
 -- name: GetOrderByIdempotencyKey :one
 SELECT
     id,
@@ -39,7 +43,8 @@ SELECT
     channel_code,
     cny_exchange_rate_ppm,
     settlement_cny_minor,
-    payment_contacts
+    payment_contacts,
+    discount_id
 FROM orders
 WHERE idempotency_key = @idempotency_key::text;
 
@@ -84,7 +89,8 @@ SELECT
     channel_code,
     cny_exchange_rate_ppm,
     settlement_cny_minor,
-    payment_contacts
+    payment_contacts,
+    discount_id
 FROM orders
 WHERE order_number = @order_number::text
   AND LOWER(customer_email) = LOWER(@customer_email::text);
@@ -97,6 +103,8 @@ SELECT
     customer_email,
     total_minor,
     display_currency,
+    payment_provider,
+    expires_at,
     customer_id
 FROM orders
 WHERE order_number = @order_number::text
@@ -132,12 +140,6 @@ WHERE id = @sku_id
   AND available_stock >= @qty::int
 RETURNING available_stock;
 
--- name: RestoreSKUStock :exec
-UPDATE product_skus
-SET available_stock = available_stock + @qty::int,
-    updated_at = NOW()
-WHERE id = @sku_id;
-
 -- name: RestoreSKUStockReturning :one
 UPDATE product_skus
 SET available_stock = available_stock + @qty::int,
@@ -167,19 +169,7 @@ INSERT INTO inventory_movements (
 );
 
 -- name: GetActiveDiscountByCode :one
-SELECT
-    id,
-    code,
-    title,
-    discount_type,
-    value_int,
-    min_order_chf_cents,
-    max_uses,
-    used_count,
-    is_automatic,
-    status,
-    starts_at,
-    ends_at
+SELECT *
 FROM discounts
 WHERE code = UPPER(@code::text)
   AND status = 'active'
@@ -187,15 +177,22 @@ WHERE code = UPPER(@code::text)
   AND (ends_at IS NULL OR ends_at >= NOW())
   AND (max_uses = 0 OR used_count < max_uses);
 
--- name: IncrementDiscountUsedCount :execrows
+-- name: ReserveCheckoutDiscount :one
 UPDATE discounts
-SET used_count = used_count + 1,
-    updated_at = NOW()
-WHERE id = @id
+SET used_count = used_count + 1, updated_at = NOW()
+WHERE code = UPPER(@code::text)
   AND status = 'active'
   AND starts_at <= NOW()
   AND (ends_at IS NULL OR ends_at >= NOW())
-  AND (max_uses = 0 OR used_count < max_uses);
+  AND (max_uses = 0 OR used_count < max_uses)
+RETURNING *;
+
+-- name: ReleasePendingOrderDiscount :exec
+UPDATE discounts
+SET used_count = used_count - 1, updated_at = NOW()
+WHERE used_count > 0 AND id = (
+    SELECT o.discount_id FROM orders AS o WHERE o.id = @order_id AND o.status = 'pending_payment'
+);
 
 -- name: UpdateCommissionsStatusByOrder :exec
 UPDATE agent_commissions
@@ -232,6 +229,7 @@ INSERT INTO orders (
     payment_provider,
     payment_session_url,
     payment_contacts,
+    discount_id,
     tracking_carrier,
     tracking_number,
     customer_id,
@@ -269,6 +267,7 @@ INSERT INTO orders (
     @payment_provider,
     @payment_session_url,
     @payment_contacts,
+    sqlc.narg(discount_id)::bigint,
     @tracking_carrier,
     @tracking_number,
     @customer_id,
@@ -322,7 +321,8 @@ RETURNING
     channel_code,
     cny_exchange_rate_ppm,
     settlement_cny_minor,
-    payment_contacts;
+    payment_contacts,
+    discount_id;
 
 -- name: InsertOrderItem :one
 INSERT INTO order_items (
@@ -392,14 +392,6 @@ INSERT INTO payment_webhook_events (
 ON CONFLICT (provider, event_id) DO NOTHING
 RETURNING id;
 
--- name: GetCheckoutCampaign :one
-SELECT c.id, c.channel_code
-FROM marketing_campaigns c
-JOIN sales_channels sc ON sc.code = c.channel_code AND sc.is_enabled
-WHERE c.utm_campaign = @utm_campaign::text AND c.status = 'active'
-ORDER BY c.id DESC
-LIMIT 1;
-
 -- name: GetCheckoutSalesChannel :one
 SELECT code
 FROM sales_channels
@@ -409,6 +401,3 @@ WHERE is_enabled AND (
 )
 ORDER BY (custom_utm_param = @attribution::text AND @attribution::text <> '') DESC, id
 LIMIT 1;
-
--- name: RecordOrderCampaign :exec
-INSERT INTO order_campaigns (order_id, campaign_id) VALUES (@order_id, @campaign_id);

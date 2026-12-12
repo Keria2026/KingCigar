@@ -464,79 +464,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/admin/products": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List parent products
-         * @description Returns storefront products with SKU counts for admin filtering and SKU creation.
-         */
-        get: operations["list-admin-products"];
-        put?: never;
-        /** Create cigar product with default SKU */
-        post: operations["create-admin-product"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/admin/products/bulk": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Batch publish, draft, archive, or tag products */
-        post: operations["bulk-admin-products"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/admin/products/catalog": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List products with Shopify lifecycle status, tags, and stock */
-        get: operations["list-admin-products-catalog"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/admin/products/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Delete unreferenced cigar product and its SKUs */
-        delete: operations["delete-admin-product"];
-        options?: never;
-        head?: never;
-        /** Update cigar product status, tags, and metadata */
-        patch: operations["update-admin-product"];
-        trace?: never;
-    };
     "/v1/admin/reports/operations": {
         parameters: {
             query?: never;
@@ -633,7 +560,7 @@ export interface paths {
         };
         /**
          * RBAC-scoped admin command search
-         * @description Searches orders, products, SKUs, customers, and partner agents strictly filtered by the operator's live permissions.
+         * @description Searches orders, SKUs, customers, and partner agents strictly filtered by the operator's live permissions.
          */
         get: operations["search-admin"];
         put?: never;
@@ -653,13 +580,13 @@ export interface paths {
         };
         /**
          * List editable SKUs
-         * @description Returns SKUs with pricing, cost, custom specs, packaging labels, and stock alert filters.
+         * @description Returns SKUs with pricing, cost, technical details, packaging labels, and stock alert filters.
          */
         get: operations["list-admin-skus"];
         put?: never;
         /**
          * Create product SKU
-         * @description Creates a new product SKU variant with pricing, multilingual labels, specs, and inventory.
+         * @description Creates an independent brand SKU with pricing, multilingual labels, specs, and inventory.
          */
         post: operations["create-admin-sku"];
         delete?: never;
@@ -679,8 +606,8 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Delete unused non-default SKU
-         * @description Deletes a non-default SKU that has no historical order items.
+         * Delete unreferenced SKU
+         * @description Deletes an SKU that has no historical order items.
          */
         delete: operations["delete-admin-sku"];
         options?: never;
@@ -814,24 +741,6 @@ export interface paths {
         post?: never;
         /** Restore the original storefront information page */
         delete: operations["reset-storefront-page"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/admin/storefront/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get online storefront theme customization settings */
-        get: operations["get-admin-storefront-settings"];
-        /** Update online storefront theme and homepage blocks */
-        put: operations["update-admin-storefront-settings"];
-        post?: never;
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1239,7 +1148,7 @@ export interface paths {
         };
         /**
          * Search and filter cigars and accessories
-         * @description Returns active cigars filtered by query, brand, origin country, vitola, strength, price range, sale/new flags, and sidebar facets.
+         * @description Returns active cigars filtered by query, brand, origin country, vitola, price range, sale/new flags, and sidebar facets.
          */
         get: operations["list-products"];
         put?: never;
@@ -1625,7 +1534,7 @@ export interface components {
         AttributedOrder: {
             /** @description pending, available, settled, or cancelled */
             commission_status: string;
-            /** @description direct, upstream_difference or legacy tier2_override */
+            /** @description direct or upstream_difference */
             commission_type: string;
             /**
              * Format: date-time
@@ -1767,21 +1676,6 @@ export interface components {
             name_zh: string;
             origin?: string;
             tags?: string[] | null;
-        };
-        BulkProductActionInput: {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/BulkProductActionInput.json
-             */
-            readonly $schema?: string;
-            /** @enum {string} */
-            action: "publish" | "draft" | "archive" | "add_tag" | "remove_tag" | "edit_metadata";
-            brand?: string;
-            manufacturer?: string;
-            product_ids: number[] | null;
-            tag: string;
-            vitola?: string;
         };
         BundleTier: {
             /**
@@ -2034,7 +1928,7 @@ export interface components {
              * @description Amount in CNY fen
              */
             commission_cny_minor: number;
-            /** @description direct, upstream_difference or legacy tier2_override */
+            /** @description direct or upstream_difference */
             commission_type: string;
             /**
              * Format: date-time
@@ -2238,11 +2132,6 @@ export interface components {
             shipping_preference: "standard_sealed" | "split_parcel" | "gift_humidified";
             /** @description Province or state */
             shipping_state: string;
-            /**
-             * @deprecated
-             * @description Legacy campaign parameter accepted for checkout compatibility and ignored
-             */
-            utm_campaign?: string;
             /** @description Sales channel URL source */
             utm_source?: string;
         };
@@ -2296,93 +2185,6 @@ export interface components {
             /** @description Webhook signing secret */
             webhook_secret: string;
         };
-        CreateProductInput: {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/CreateProductInput.json
-             */
-            readonly $schema?: string;
-            /**
-             * Format: int64
-             * @default 0
-             */
-            aficionado_score: number;
-            /**
-             * @description Binder origin
-             * @default Dominican Republic
-             */
-            binder_origin: string;
-            /** @description Brand */
-            brand: string;
-            /**
-             * Format: int64
-             * @default 35000
-             */
-            default_price_chf_cents: number;
-            /** @default KC-NEW-BOX-20 */
-            default_sku_code: string;
-            /**
-             * Format: int32
-             * @default 10
-             */
-            default_stock: number;
-            description_zh: string;
-            /**
-             * @description Filler origin
-             * @default Dominican Republic
-             */
-            filler_origin: string;
-            is_featured: boolean;
-            is_new_arrival: boolean;
-            /**
-             * Format: int64
-             * @default 0
-             */
-            journal_score: number;
-            /** @description Factory/manufacturer */
-            manufacturer: string;
-            /** @description Legacy input; origin follows the brand */
-            origin_country?: string;
-            /** @description Legacy input; origin follows the brand */
-            origin_label_zh?: string;
-            /** @default products/fuente-sangre-de-toro-robusto.svg */
-            primary_image_key: string;
-            /**
-             * Format: int64
-             * @default 50
-             */
-            ring_gauge: number;
-            short_description_zh: string;
-            /** @description Unique URL slug */
-            slug: string;
-            /** @default 45 - 60 分钟 */
-            smoking_duration: string;
-            /**
-             * @default active
-             * @enum {string}
-             */
-            status: "active" | "draft" | "archived";
-            /**
-             * Format: int64
-             * @default 3
-             */
-            strength_level: number;
-            tags: string[];
-            /** @default 多米尼加 */
-            terroir_label_zh: string;
-            /** @description English title */
-            title_en: string;
-            /** @description Simplified Chinese title */
-            title_zh: string;
-            /** @description Format */
-            vitola: string;
-            /**
-             * @description Wrapper origin
-             * @default Ecuador
-             */
-            wrapper_origin: string;
-        };
         CreateReturnInput: {
             /**
              * Format: uri
@@ -2427,15 +2229,13 @@ export interface components {
              * @description Initial available stock count
              */
             available_stock: number;
-            /** @description Optional barcode/EAN */
-            barcode?: string;
             /**
              * Format: int64
              * @description Sale price in CHF cents
              */
             base_price_chf_cents: number;
             /** @description Brand for the new SKU */
-            brand?: string;
+            brand: string;
             /**
              * Format: int64
              * @description Compare-at retail price in CHF cents
@@ -2465,35 +2265,18 @@ export interface components {
              * @default true
              */
             is_active: boolean;
-            /** @description Legacy compatibility flag; every SKU has its own listing */
-            is_default?: boolean;
             /**
              * Format: int32
              * @description Low stock alert threshold
              * @default 5
              */
             low_stock_threshold: number;
-            /** @description Optional packaging code; defaults to standard */
-            packaging_code?: string;
-            /** @description German packaging label */
-            packaging_label_de: string;
             /** @description English packaging label (defaults to Chinese) */
             packaging_label_en: string;
-            /** @description French packaging label */
-            packaging_label_fr: string;
             /** @description Simplified Chinese packaging label */
             packaging_label_zh: string;
-            /**
-             * Format: int64
-             * @description Optional legacy listing used as a metadata template
-             */
-            product_id?: number;
             /** @description Unique uppercase SKU code */
             sku_code: string;
-            /** @description Custom key-value specifications */
-            spec_attributes: {
-                [key: string]: string;
-            };
             /** @description Replace the technical details; omitted preserves existing values */
             specifications?: components["schemas"]["SKUSpecifications"];
             /**
@@ -2503,13 +2286,7 @@ export interface components {
              */
             sticks_count: number;
             /** @description Localized SKU listing title */
-            title?: string;
-            /**
-             * Format: int32
-             * @description Shipping weight in grams
-             * @default 320
-             */
-            weight_grams: number;
+            title: string;
         };
         CreateStaffInput: {
             /**
@@ -2910,80 +2687,6 @@ export interface components {
             used_count: number;
             /** Format: int64 */
             value_int: number;
-        };
-        EnhancedProductItem: {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/EnhancedProductItem.json
-             */
-            readonly $schema?: string;
-            /**
-             * Format: int64
-             * @description Cigar Aficionado rating
-             */
-            aficionado_score: number;
-            /** @description Brand name */
-            brand: string;
-            /**
-             * Format: int64
-             * @description Product ID
-             */
-            id: number;
-            /** @description Derived active flag */
-            is_active: boolean;
-            /** @description Featured highlight flag */
-            is_featured: boolean;
-            /** @description New arrival highlight flag */
-            is_new_arrival: boolean;
-            /**
-             * Format: int64
-             * @description Cigar Journal rating
-             */
-            journal_score: number;
-            /** @description Manufacturer */
-            manufacturer: string;
-            /** @description Brand origin filter key */
-            origin_country: string;
-            /** @description Primary image object key */
-            primary_image_key: string;
-            /**
-             * Format: int64
-             * @description Ring gauge
-             */
-            ring_gauge: number;
-            /** @description Short summary */
-            short_description: string;
-            /**
-             * Format: int64
-             * @description SKU variant count
-             */
-            sku_count: number;
-            /** @description URL slug */
-            slug: string;
-            /** @description active, draft, or archived */
-            status: string;
-            /**
-             * Format: int64
-             * @description Strength level 0-5
-             */
-            strength_level: number;
-            /** @description Product labels/tags */
-            tags: string[];
-            /** @description Localized title */
-            title: string;
-            /**
-             * Format: int64
-             * @description Aggregate available units
-             */
-            total_stock: number;
-            /**
-             * Format: date-time
-             * @description Last update UTC timestamp
-             */
-            updated_at: string;
-            /** @description Cigar vitola */
-            vitola: string;
         };
         ErrorDetail: {
             /** @description Where the error occurred, e.g. 'body.items[3].tags' or 'path.thing-id' */
@@ -3441,15 +3144,6 @@ export interface components {
             readonly $schema?: string;
             discounts: components["schemas"]["DiscountItem"][];
         };
-        ListEnhancedProductsResponseBody: {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/ListEnhancedProductsResponseBody.json
-             */
-            readonly $schema?: string;
-            products: components["schemas"]["EnhancedProductItem"][];
-        };
         ListPaymentChannelsResponseBody: {
             /**
              * Format: uri
@@ -3473,16 +3167,6 @@ export interface components {
             facets: components["schemas"]["FilterFacets"];
             /** @description Matching products */
             products: components["schemas"]["ProductCard"][];
-        };
-        ListProductsResponseBody1: {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/ListProductsResponseBody1.json
-             */
-            readonly $schema?: string;
-            /** @description Storefront parent products */
-            products: components["schemas"]["ProductSummary"][];
         };
         ListReturnsResponseBody: {
             /**
@@ -3510,11 +3194,11 @@ export interface components {
              * @example https://example.com/schemas/ListSKUsResponseBody.json
              */
             readonly $schema?: string;
-            /** @description Matching SKU variants */
+            /** @description Matching SKUs */
             skus: components["schemas"]["SKUItem"][];
         };
         Locale: {
-            /** @description BCP-47 locale code (zh, en, fr, de) */
+            /** @description BCP-47 locale code (zh, en, ja, ko) */
             code: string;
             /** @description Whether this locale is the store default */
             is_default: boolean;
@@ -4244,11 +3928,6 @@ export interface components {
             currency: string;
             /**
              * Format: int64
-             * @description Default selectable SKU ID
-             */
-            default_sku_id: number;
-            /**
-             * Format: int64
              * @description Diameter in tenths of a millimeter (e.g. 198 = 19.8mm)
              */
             diameter_tenths_mm: number;
@@ -4294,7 +3973,7 @@ export interface components {
             origin_country: string;
             /** @description Localized category / origin label */
             origin_label: string;
-            packaging_label?: string;
+            packaging_label: string;
             /** @description Relative media object key */
             primary_image_key: string;
             /**
@@ -4324,26 +4003,26 @@ export interface components {
             save_amount_minor: number;
             /** @description Localized short summary / packaging hint */
             short_description: string;
-            sku_code?: string;
+            sku_code: string;
+            /**
+             * Format: int64
+             * @description Listing SKU ID
+             */
+            sku_id: number;
             /** @description URL slug */
             slug: string;
             /** @description Recommended smoking duration */
             smoking_duration: string;
             /**
              * Format: int64
-             * @description Sticks count of default SKU
+             * @description Sticks count per SKU
              */
             sticks_count: number;
-            /**
-             * Format: int64
-             * @description Strength level 1-5 (0 for accessories)
-             */
-            strength_level: number;
             /** @description Localized product title */
             title: string;
             /**
              * Format: int32
-             * @description Aggregate available units across active SKUs
+             * @description Available units of this SKU
              */
             total_available_stock: number;
             /** @description Cigar format / vitola */
@@ -4434,17 +4113,12 @@ export interface components {
             ring_gauge: number;
             /** @description Localized short summary */
             short_description: string;
-            /** @description Selectable packaging SKUs */
-            skus: components["schemas"]["ProductSKU"][];
+            /** @description Purchasable SKU */
+            sku: components["schemas"]["ProductSKU"];
             /** @description URL slug */
             slug: string;
             /** @description Estimated smoking duration */
             smoking_duration: string;
-            /**
-             * Format: int64
-             * @description Strength level 0-5
-             */
-            strength_level: number;
             /** @description Localized terroir / country label */
             terroir_label: string;
             /** @description Localized product title */
@@ -4493,10 +4167,6 @@ export interface components {
              * @description SKU image width in pixels
              */
             image_width: number;
-            /** @description Whether this SKU is selected by default */
-            is_default: boolean;
-            /** @description Packaging variant key (box_25, box_20, tin_3, single, accessory) */
-            packaging_code: string;
             /** @description Localized packaging label */
             packaging_label: string;
             /**
@@ -4511,42 +4181,6 @@ export interface components {
              * @description Cigars included per unit
              */
             sticks_count: number;
-        };
-        ProductSummary: {
-            /** @description Brand name */
-            brand: string;
-            /**
-             * Format: int64
-             * @description Product ID
-             */
-            id: number;
-            /** @description Whether product is active */
-            is_active: boolean;
-            /** @description Brand origin filter key */
-            origin_country: string;
-            /** @description Primary image object key */
-            primary_image_key: string;
-            /**
-             * Format: int64
-             * @description Ring gauge
-             */
-            ring_gauge: number;
-            /**
-             * Format: int64
-             * @description Count of SKUs attached to this product
-             */
-            sku_count: number;
-            /** @description URL slug */
-            slug: string;
-            /**
-             * Format: int64
-             * @description Strength level 0-5
-             */
-            strength_level: number;
-            /** @description Localized product title */
-            title: string;
-            /** @description Cigar vitola */
-            vitola: string;
         };
         Profile: {
             /**
@@ -4949,8 +4583,6 @@ export interface components {
              * @description Current sellable units in stock
              */
             available_stock: number;
-            /** @description EAN/UPC barcode or warehouse label */
-            barcode: string;
             /**
              * Format: int64
              * @description Sale price in CHF cents
@@ -4997,8 +4629,6 @@ export interface components {
             image_width: number;
             /** @description Whether SKU is sellable */
             is_active: boolean;
-            /** @description Whether this SKU is the product default */
-            is_default: boolean;
             /** @description True when active and available stock <= threshold */
             is_low_stock: boolean;
             /**
@@ -5006,37 +4636,22 @@ export interface components {
              * @description Alert threshold for low stock
              */
             low_stock_threshold: number;
-            /** @description Packaging variant key */
-            packaging_code: string;
             /** @description Localized active packaging label */
             packaging_label: string;
-            /** @description German packaging label */
-            packaging_label_de: string;
             /** @description English packaging label */
             packaging_label_en: string;
-            /** @description French packaging label */
-            packaging_label_fr: string;
             /** @description Simplified Chinese packaging label */
             packaging_label_zh: string;
-            /** @description Parent product brand */
+            /** @description Listing brand */
             product_brand: string;
-            /**
-             * Format: int64
-             * @description Parent product ID
-             */
-            product_id: number;
-            /** @description Parent product image object key */
+            /** @description Listing image object key */
             product_image_key: string;
-            /** @description Parent product slug */
+            /** @description Listing slug */
             product_slug: string;
-            /** @description Localized parent product title */
+            /** @description Localized listing title */
             product_title: string;
             /** @description Unique internal SKU code */
             sku_code: string;
-            /** @description Custom specification key-value attributes */
-            spec_attributes: {
-                [key: string]: string;
-            };
             specifications: components["schemas"]["SKUSpecifications"];
             /**
              * Format: int64
@@ -5048,11 +4663,6 @@ export interface components {
              * @description Last update UTC timestamp
              */
             updated_at: string;
-            /**
-             * Format: int32
-             * @description Parcel shipping weight per unit in grams
-             */
-            weight_grams: number;
         };
         SKUSpecifications: {
             binder_origin: string;
@@ -5172,27 +4782,6 @@ export interface components {
              */
             total_minor: number;
         };
-        SearchProductItem: {
-            /** @description Brand name */
-            brand: string;
-            /**
-             * Format: int64
-             * @description Product ID
-             */
-            id: number;
-            /** @description Whether product is active */
-            is_active: boolean;
-            /** @description Brand origin filter key */
-            origin_country: string;
-            /** @description URL slug */
-            slug: string;
-            /** @description Product editorial status */
-            status: string;
-            /** @description Localized product title */
-            title: string;
-            /** @description Cigar vitola / format */
-            vitola: string;
-        };
         SearchResult: {
             /**
              * Format: uri
@@ -5208,8 +4797,6 @@ export interface components {
             customers: components["schemas"]["SearchCustomerItem"][];
             /** @description Matching orders (requires orders:read) */
             orders: components["schemas"]["SearchOrderItem"][];
-            /** @description Matching products (requires products:read) */
-            products: components["schemas"]["SearchProductItem"][];
             /** @description Trimmed search query */
             query: string;
             /** @description Matching SKUs (requires skus:read or inventory:read) */
@@ -5235,12 +4822,7 @@ export interface components {
             is_active: boolean;
             /** @description Localized packaging label */
             packaging_label: string;
-            /**
-             * Format: int64
-             * @description Parent product ID
-             */
-            product_id: number;
-            /** @description Localized parent product title */
+            /** @description Localized listing title */
             product_title: string;
             /** @description Internal SKU code */
             sku_code: string;
@@ -5372,11 +4954,6 @@ export interface components {
             sku_code: string;
             /** @description URL slug */
             slug: string;
-            /**
-             * Format: int64
-             * @description Cigar strength level (0-5)
-             */
-            strength_level: number;
             /** @description Localized product title */
             title: string;
             /** @description Cigar vitola / format */
@@ -5458,24 +5035,10 @@ export interface components {
             sub_agents: components["schemas"]["SubAgentSummary"][];
         };
         ThemeSettings: {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/ThemeSettings.json
-             */
-            readonly $schema?: string;
             /** @description Accent gold hex color */
             accent_gold_hex: string;
             /** @description Optional global hero headline override */
             hero_headline_override: string;
-            /** @description Whether to render the Geneva authenticity editorial section */
-            show_editorial: boolean;
-            /** @description Whether to render Cigar Journal articles */
-            show_journal: boolean;
-            /** @description Whether to render the 3-card Swiss bonded strip */
-            show_quick_strip: boolean;
-            /** @description Whether to render verified customer reviews */
-            show_reviews: boolean;
             /** @description Active storefront visual preset */
             theme_preset: string;
             /** @description English top heritage bar message */
@@ -5604,36 +5167,6 @@ export interface components {
             /** @description New webhook secret (omit or blank to keep existing) */
             webhook_secret?: string;
         };
-        UpdateProductInput: {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/UpdateProductInput.json
-             */
-            readonly $schema?: string;
-            /** Format: int64 */
-            aficionado_score: number;
-            binder_origin: string;
-            brand: string;
-            filler_origin: string;
-            is_featured: boolean;
-            is_new_arrival: boolean;
-            /** Format: int64 */
-            journal_score: number;
-            manufacturer: string;
-            origin_country?: string;
-            /** Format: int64 */
-            ring_gauge: number;
-            short_description_zh: string;
-            /** @enum {string} */
-            status: "active" | "draft" | "archived";
-            /** Format: int64 */
-            strength_level: number;
-            tags: string[];
-            title_zh: string;
-            vitola: string;
-            wrapper_origin: string;
-        };
         UpdateProfileInput: {
             /**
              * Format: uri
@@ -5699,8 +5232,6 @@ export interface components {
              * @description Updated available stock
              */
             available_stock?: number;
-            /** @description Updated barcode */
-            barcode?: string;
             /**
              * Format: int64
              * @description Updated sale price in CHF cents
@@ -5733,29 +5264,17 @@ export interface components {
             image_width?: number;
             /** @description Toggle SKU availability */
             is_active?: boolean;
-            /** @description Promote SKU to default */
-            is_default?: boolean;
             /**
              * Format: int32
              * @description Updated low stock alert threshold
              */
             low_stock_threshold?: number;
-            /** @description Updated packaging code */
-            packaging_code?: string;
-            /** @description Updated German packaging label */
-            packaging_label_de?: string;
             /** @description Updated English packaging label */
             packaging_label_en?: string;
-            /** @description Updated French packaging label */
-            packaging_label_fr?: string;
             /** @description Updated Chinese packaging label */
             packaging_label_zh?: string;
             /** @description Updated SKU code */
             sku_code?: string;
-            /** @description Replacement custom specification map */
-            spec_attributes?: {
-                [key: string]: string;
-            };
             /** @description Replace the technical details; omitted preserves existing values */
             specifications?: components["schemas"]["SKUSpecifications"];
             /**
@@ -5764,11 +5283,6 @@ export interface components {
              */
             sticks_count?: number;
             title?: string;
-            /**
-             * Format: int32
-             * @description Updated shipping weight in grams
-             */
-            weight_grams?: number;
         };
         UpdateStaffInput: {
             /**
@@ -7031,199 +6545,6 @@ export interface operations {
             };
         };
     };
-    "list-admin-products": {
-        parameters: {
-            query?: {
-                /** @description Requested BCP-47 locale code */
-                locale?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ListProductsResponseBody1"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-        };
-    };
-    "create-admin-product": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateProductInput"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EnhancedProductItem"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-        };
-    };
-    "bulk-admin-products": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BulkProductActionInput"];
-            };
-        };
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-        };
-    };
-    "list-admin-products-catalog": {
-        parameters: {
-            query?: {
-                locale?: string;
-                status?: string;
-                q?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ListEnhancedProductsResponseBody"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-        };
-    };
-    "delete-admin-product": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-        };
-    };
-    "update-admin-product": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateProductInput"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EnhancedProductItem"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-        };
-    };
     "get-operating-report": {
         parameters: {
             query?: {
@@ -7489,10 +6810,8 @@ export interface operations {
             query?: {
                 /** @description Requested BCP-47 locale code */
                 locale?: string;
-                /** @description Search by SKU code, barcode, title, packaging, or spec */
+                /** @description Search by SKU code, brand, title or packaging */
                 q?: string;
-                /** @description Optional parent product filter */
-                product_id?: number;
                 /** @description Filter by SKU activation status */
                 status?: "all" | "active" | "inactive";
                 /** @description Filter by inventory alert threshold */
@@ -8007,68 +7326,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-        };
-    };
-    "get-admin-storefront-settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ThemeSettings"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-        };
-    };
-    "update-admin-storefront-settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ThemeSettings"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ThemeSettings"];
-                };
             };
             /** @description Error */
             default: {
@@ -8852,9 +8109,11 @@ export interface operations {
     "handle-payment-webhook": {
         parameters: {
             query?: never;
-            header: {
+            header?: {
                 /** @description HMAC-SHA256 webhook signature */
-                "X-Webhook-Signature": string;
+                "X-Webhook-Signature"?: string;
+                /** @description Stripe timestamp and v1 signatures */
+                "Stripe-Signature"?: string;
             };
             path: {
                 /** @description Payment provider identifier */
@@ -8864,7 +8123,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": string;
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {
@@ -8903,8 +8164,6 @@ export interface operations {
                 origin?: string;
                 /** @description Filter by cigar vitola / format */
                 vitola?: string;
-                /** @description Filter by cigar strength level (1-5; 0 = any) */
-                strength?: number;
                 /** @description Minimum price filter in minor units */
                 min_price_minor?: number;
                 /** @description Maximum price filter in minor units */

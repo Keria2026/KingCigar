@@ -629,7 +629,7 @@
             "type": "string"
           },
           "commission_type": {
-            "description": "direct, upstream_difference or legacy tier2_override",
+            "description": "direct or upstream_difference",
             "type": "string"
           },
           "created_at": {
@@ -922,65 +922,6 @@
         "required": [
           "name_zh",
           "name_en"
-        ],
-        "type": "object"
-      },
-      "BulkProductActionInput": {
-        "additionalProperties": false,
-        "properties": {
-          "$schema": {
-            "description": "A URL to the JSON Schema for this object.",
-            "examples": [
-              "https://example.com/schemas/BulkProductActionInput.json"
-            ],
-            "format": "uri",
-            "readOnly": true,
-            "type": "string"
-          },
-          "action": {
-            "enum": [
-              "publish",
-              "draft",
-              "archive",
-              "add_tag",
-              "remove_tag",
-              "edit_metadata"
-            ],
-            "type": "string"
-          },
-          "brand": {
-            "maxLength": 80,
-            "type": "string"
-          },
-          "manufacturer": {
-            "maxLength": 100,
-            "type": "string"
-          },
-          "product_ids": {
-            "items": {
-              "format": "int64",
-              "type": "integer"
-            },
-            "maxItems": 100,
-            "minItems": 1,
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "tag": {
-            "maxLength": 40,
-            "type": "string"
-          },
-          "vitola": {
-            "maxLength": 60,
-            "type": "string"
-          }
-        },
-        "required": [
-          "product_ids",
-          "action",
-          "tag"
         ],
         "type": "object"
       },
@@ -1451,7 +1392,7 @@
             "type": "integer"
           },
           "commission_type": {
-            "description": "direct, upstream_difference or legacy tier2_override",
+            "description": "direct or upstream_difference",
             "type": "string"
           },
           "created_at": {
@@ -1901,12 +1842,6 @@
             "minLength": 1,
             "type": "string"
           },
-          "utm_campaign": {
-            "deprecated": true,
-            "description": "Legacy campaign parameter accepted for checkout compatibility and ignored",
-            "maxLength": 80,
-            "type": "string"
-          },
           "utm_source": {
             "description": "Sales channel URL source",
             "maxLength": 100,
@@ -2050,193 +1985,6 @@
         ],
         "type": "object"
       },
-      "CreateProductInput": {
-        "additionalProperties": false,
-        "properties": {
-          "$schema": {
-            "description": "A URL to the JSON Schema for this object.",
-            "examples": [
-              "https://example.com/schemas/CreateProductInput.json"
-            ],
-            "format": "uri",
-            "readOnly": true,
-            "type": "string"
-          },
-          "aficionado_score": {
-            "default": 0,
-            "format": "int64",
-            "maximum": 100,
-            "minimum": 0,
-            "type": "integer"
-          },
-          "binder_origin": {
-            "default": "Dominican Republic",
-            "description": "Binder origin",
-            "type": "string"
-          },
-          "brand": {
-            "description": "Brand",
-            "maxLength": 80,
-            "minLength": 1,
-            "type": "string"
-          },
-          "default_price_chf_cents": {
-            "default": 35000,
-            "format": "int64",
-            "minimum": 100,
-            "type": "integer"
-          },
-          "default_sku_code": {
-            "default": "KC-NEW-BOX-20",
-            "maxLength": 64,
-            "minLength": 2,
-            "type": "string"
-          },
-          "default_stock": {
-            "default": 10,
-            "format": "int32",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "description_zh": {
-            "maxLength": 2000,
-            "type": "string"
-          },
-          "filler_origin": {
-            "default": "Dominican Republic",
-            "description": "Filler origin",
-            "type": "string"
-          },
-          "is_featured": {
-            "type": "boolean"
-          },
-          "is_new_arrival": {
-            "type": "boolean"
-          },
-          "journal_score": {
-            "default": 0,
-            "format": "int64",
-            "maximum": 100,
-            "minimum": 0,
-            "type": "integer"
-          },
-          "manufacturer": {
-            "description": "Factory/manufacturer",
-            "maxLength": 100,
-            "minLength": 1,
-            "type": "string"
-          },
-          "origin_country": {
-            "description": "Legacy input; origin follows the brand",
-            "type": "string"
-          },
-          "origin_label_zh": {
-            "description": "Legacy input; origin follows the brand",
-            "type": "string"
-          },
-          "primary_image_key": {
-            "default": "products/fuente-sangre-de-toro-robusto.svg",
-            "type": "string"
-          },
-          "ring_gauge": {
-            "default": 50,
-            "format": "int64",
-            "maximum": 90,
-            "minimum": 0,
-            "type": "integer"
-          },
-          "short_description_zh": {
-            "maxLength": 300,
-            "type": "string"
-          },
-          "slug": {
-            "description": "Unique URL slug",
-            "maxLength": 120,
-            "minLength": 3,
-            "type": "string"
-          },
-          "smoking_duration": {
-            "default": "45 - 60 分钟",
-            "type": "string"
-          },
-          "status": {
-            "default": "active",
-            "enum": [
-              "active",
-              "draft",
-              "archived"
-            ],
-            "type": "string"
-          },
-          "strength_level": {
-            "default": 3,
-            "format": "int64",
-            "maximum": 5,
-            "minimum": 0,
-            "type": "integer"
-          },
-          "tags": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "terroir_label_zh": {
-            "default": "多米尼加",
-            "type": "string"
-          },
-          "title_en": {
-            "description": "English title",
-            "maxLength": 160,
-            "type": "string"
-          },
-          "title_zh": {
-            "description": "Simplified Chinese title",
-            "maxLength": 160,
-            "minLength": 2,
-            "type": "string"
-          },
-          "vitola": {
-            "description": "Format",
-            "maxLength": 60,
-            "minLength": 1,
-            "type": "string"
-          },
-          "wrapper_origin": {
-            "default": "Ecuador",
-            "description": "Wrapper origin",
-            "type": "string"
-          }
-        },
-        "required": [
-          "slug",
-          "brand",
-          "manufacturer",
-          "vitola",
-          "ring_gauge",
-          "strength_level",
-          "wrapper_origin",
-          "binder_origin",
-          "filler_origin",
-          "smoking_duration",
-          "aficionado_score",
-          "journal_score",
-          "title_zh",
-          "title_en",
-          "short_description_zh",
-          "description_zh",
-          "terroir_label_zh",
-          "primary_image_key",
-          "status",
-          "tags",
-          "is_featured",
-          "is_new_arrival",
-          "default_sku_code",
-          "default_price_chf_cents",
-          "default_stock"
-        ],
-        "type": "object"
-      },
       "CreateReturnInput": {
         "additionalProperties": false,
         "properties": {
@@ -2335,11 +2083,6 @@
             "minimum": 0,
             "type": "integer"
           },
-          "barcode": {
-            "description": "Optional barcode/EAN",
-            "maxLength": 64,
-            "type": "string"
-          },
           "base_price_chf_cents": {
             "description": "Sale price in CHF cents",
             "format": "int64",
@@ -2349,6 +2092,7 @@
           "brand": {
             "description": "Brand for the new SKU",
             "maxLength": 80,
+            "minLength": 1,
             "type": "string"
           },
           "compare_at_chf_cents": {
@@ -2398,10 +2142,6 @@
             "description": "Enable SKU for storefront purchase",
             "type": "boolean"
           },
-          "is_default": {
-            "description": "Legacy compatibility flag; every SKU has its own listing",
-            "type": "boolean"
-          },
           "low_stock_threshold": {
             "default": 5,
             "description": "Low stock alert threshold",
@@ -2409,23 +2149,8 @@
             "minimum": 0,
             "type": "integer"
           },
-          "packaging_code": {
-            "description": "Optional packaging code; defaults to standard",
-            "maxLength": 40,
-            "type": "string"
-          },
-          "packaging_label_de": {
-            "description": "German packaging label",
-            "maxLength": 120,
-            "type": "string"
-          },
           "packaging_label_en": {
             "description": "English packaging label (defaults to Chinese)",
-            "maxLength": 120,
-            "type": "string"
-          },
-          "packaging_label_fr": {
-            "description": "French packaging label",
             "maxLength": 120,
             "type": "string"
           },
@@ -2435,24 +2160,11 @@
             "minLength": 1,
             "type": "string"
           },
-          "product_id": {
-            "description": "Optional legacy listing used as a metadata template",
-            "format": "int64",
-            "minimum": 1,
-            "type": "integer"
-          },
           "sku_code": {
             "description": "Unique uppercase SKU code",
             "maxLength": 64,
             "minLength": 2,
             "type": "string"
-          },
-          "spec_attributes": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "description": "Custom key-value specifications",
-            "type": "object"
           },
           "specifications": {
             "$ref": "#/components/schemas/SKUSpecifications",
@@ -2469,29 +2181,21 @@
           "title": {
             "description": "Localized SKU listing title",
             "maxLength": 160,
+            "minLength": 1,
             "type": "string"
-          },
-          "weight_grams": {
-            "default": 320,
-            "description": "Shipping weight in grams",
-            "format": "int32",
-            "minimum": 0,
-            "type": "integer"
           }
         },
         "required": [
+          "brand",
+          "title",
           "sku_code",
           "sticks_count",
           "packaging_label_zh",
           "packaging_label_en",
-          "packaging_label_fr",
-          "packaging_label_de",
           "base_price_chf_cents",
           "compare_at_chf_cents",
           "cost_chf_cents",
           "available_stock",
-          "weight_grams",
-          "spec_attributes",
           "image_key",
           "gallery_image_keys",
           "image_width",
@@ -3374,139 +3078,6 @@
           "is_automatic",
           "status",
           "created_at"
-        ],
-        "type": "object"
-      },
-      "EnhancedProductItem": {
-        "additionalProperties": false,
-        "properties": {
-          "$schema": {
-            "description": "A URL to the JSON Schema for this object.",
-            "examples": [
-              "https://example.com/schemas/EnhancedProductItem.json"
-            ],
-            "format": "uri",
-            "readOnly": true,
-            "type": "string"
-          },
-          "aficionado_score": {
-            "description": "Cigar Aficionado rating",
-            "format": "int64",
-            "type": "integer"
-          },
-          "brand": {
-            "description": "Brand name",
-            "type": "string"
-          },
-          "id": {
-            "description": "Product ID",
-            "format": "int64",
-            "type": "integer"
-          },
-          "is_active": {
-            "description": "Derived active flag",
-            "type": "boolean"
-          },
-          "is_featured": {
-            "description": "Featured highlight flag",
-            "type": "boolean"
-          },
-          "is_new_arrival": {
-            "description": "New arrival highlight flag",
-            "type": "boolean"
-          },
-          "journal_score": {
-            "description": "Cigar Journal rating",
-            "format": "int64",
-            "type": "integer"
-          },
-          "manufacturer": {
-            "description": "Manufacturer",
-            "type": "string"
-          },
-          "origin_country": {
-            "description": "Brand origin filter key",
-            "type": "string"
-          },
-          "primary_image_key": {
-            "description": "Primary image object key",
-            "type": "string"
-          },
-          "ring_gauge": {
-            "description": "Ring gauge",
-            "format": "int64",
-            "type": "integer"
-          },
-          "short_description": {
-            "description": "Short summary",
-            "type": "string"
-          },
-          "sku_count": {
-            "description": "SKU variant count",
-            "format": "int64",
-            "type": "integer"
-          },
-          "slug": {
-            "description": "URL slug",
-            "type": "string"
-          },
-          "status": {
-            "description": "active, draft, or archived",
-            "type": "string"
-          },
-          "strength_level": {
-            "description": "Strength level 0-5",
-            "format": "int64",
-            "type": "integer"
-          },
-          "tags": {
-            "description": "Product labels/tags",
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "title": {
-            "description": "Localized title",
-            "type": "string"
-          },
-          "total_stock": {
-            "description": "Aggregate available units",
-            "format": "int64",
-            "type": "integer"
-          },
-          "updated_at": {
-            "description": "Last update UTC timestamp",
-            "format": "date-time",
-            "type": "string"
-          },
-          "vitola": {
-            "description": "Cigar vitola",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "slug",
-          "brand",
-          "manufacturer",
-          "origin_country",
-          "vitola",
-          "ring_gauge",
-          "strength_level",
-          "aficionado_score",
-          "journal_score",
-          "title",
-          "short_description",
-          "primary_image_key",
-          "is_active",
-          "status",
-          "tags",
-          "is_featured",
-          "is_new_arrival",
-          "sku_count",
-          "total_stock",
-          "updated_at"
         ],
         "type": "object"
       },
@@ -4568,30 +4139,6 @@
         ],
         "type": "object"
       },
-      "ListEnhancedProductsResponseBody": {
-        "additionalProperties": false,
-        "properties": {
-          "$schema": {
-            "description": "A URL to the JSON Schema for this object.",
-            "examples": [
-              "https://example.com/schemas/ListEnhancedProductsResponseBody.json"
-            ],
-            "format": "uri",
-            "readOnly": true,
-            "type": "string"
-          },
-          "products": {
-            "items": {
-              "$ref": "#/components/schemas/EnhancedProductItem"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "products"
-        ],
-        "type": "object"
-      },
       "ListPaymentChannelsResponseBody": {
         "additionalProperties": false,
         "properties": {
@@ -4651,31 +4198,6 @@
           "currency",
           "products",
           "facets"
-        ],
-        "type": "object"
-      },
-      "ListProductsResponseBody1": {
-        "additionalProperties": false,
-        "properties": {
-          "$schema": {
-            "description": "A URL to the JSON Schema for this object.",
-            "examples": [
-              "https://example.com/schemas/ListProductsResponseBody1.json"
-            ],
-            "format": "uri",
-            "readOnly": true,
-            "type": "string"
-          },
-          "products": {
-            "description": "Storefront parent products",
-            "items": {
-              "$ref": "#/components/schemas/ProductSummary"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "products"
         ],
         "type": "object"
       },
@@ -4741,7 +4263,7 @@
             "type": "string"
           },
           "skus": {
-            "description": "Matching SKU variants",
+            "description": "Matching SKUs",
             "items": {
               "$ref": "#/components/schemas/SKUItem"
             },
@@ -4757,7 +4279,7 @@
         "additionalProperties": false,
         "properties": {
           "code": {
-            "description": "BCP-47 locale code (zh, en, fr, de)",
+            "description": "BCP-47 locale code (zh, en, ja, ko)",
             "type": "string"
           },
           "is_default": {
@@ -6256,11 +5778,6 @@
             "minLength": 3,
             "type": "string"
           },
-          "default_sku_id": {
-            "description": "Default selectable SKU ID",
-            "format": "int64",
-            "type": "integer"
-          },
           "diameter_tenths_mm": {
             "description": "Diameter in tenths of a millimeter (e.g. 198 = 19.8mm)",
             "format": "int64",
@@ -6359,6 +5876,11 @@
           "sku_code": {
             "type": "string"
           },
+          "sku_id": {
+            "description": "Listing SKU ID",
+            "format": "int64",
+            "type": "integer"
+          },
           "slug": {
             "description": "URL slug",
             "type": "string"
@@ -6368,12 +5890,7 @@
             "type": "string"
           },
           "sticks_count": {
-            "description": "Sticks count of default SKU",
-            "format": "int64",
-            "type": "integer"
-          },
-          "strength_level": {
-            "description": "Strength level 1-5 (0 for accessories)",
+            "description": "Sticks count per SKU",
             "format": "int64",
             "type": "integer"
           },
@@ -6382,7 +5899,7 @@
             "type": "string"
           },
           "total_available_stock": {
-            "description": "Aggregate available units across active SKUs",
+            "description": "Available units of this SKU",
             "format": "int32",
             "type": "integer"
           },
@@ -6392,6 +5909,8 @@
           }
         },
         "required": [
+          "sku_code",
+          "packaging_label",
           "id",
           "slug",
           "brand",
@@ -6401,7 +5920,6 @@
           "length_mm",
           "diameter_tenths_mm",
           "ring_gauge",
-          "strength_level",
           "smoking_duration",
           "aficionado_score",
           "journal_score",
@@ -6413,7 +5931,7 @@
           "image_height",
           "rating_tenths",
           "review_count",
-          "default_sku_id",
+          "sku_id",
           "sticks_count",
           "sale_price_minor",
           "compare_at_price_minor",
@@ -6556,12 +6074,9 @@
             "description": "Localized short summary",
             "type": "string"
           },
-          "skus": {
-            "description": "Selectable packaging SKUs",
-            "items": {
-              "$ref": "#/components/schemas/ProductSKU"
-            },
-            "type": "array"
+          "sku": {
+            "$ref": "#/components/schemas/ProductSKU",
+            "description": "Purchasable SKU"
           },
           "slug": {
             "description": "URL slug",
@@ -6570,11 +6085,6 @@
           "smoking_duration": {
             "description": "Estimated smoking duration",
             "type": "string"
-          },
-          "strength_level": {
-            "description": "Strength level 0-5",
-            "format": "int64",
-            "type": "integer"
           },
           "terroir_label": {
             "description": "Localized terroir / country label",
@@ -6603,7 +6113,6 @@
           "length_mm",
           "diameter_tenths_mm",
           "ring_gauge",
-          "strength_level",
           "smoking_duration",
           "wrapper_origin",
           "binder_origin",
@@ -6623,7 +6132,7 @@
           "review_count",
           "locale",
           "currency",
-          "skus",
+          "sku",
           "reviews",
           "related_products"
         ],
@@ -6686,14 +6195,6 @@
             "format": "int32",
             "type": "integer"
           },
-          "is_default": {
-            "description": "Whether this SKU is selected by default",
-            "type": "boolean"
-          },
-          "packaging_code": {
-            "description": "Packaging variant key (box_25, box_20, tin_3, single, accessory)",
-            "type": "string"
-          },
           "packaging_label": {
             "description": "Localized packaging label",
             "type": "string"
@@ -6716,7 +6217,6 @@
         "required": [
           "id",
           "sku_code",
-          "packaging_code",
           "sticks_count",
           "packaging_label",
           "sale_price_minor",
@@ -6728,75 +6228,7 @@
           "gallery_image_keys",
           "image_width",
           "image_height",
-          "is_default",
           "bundle_tiers"
-        ],
-        "type": "object"
-      },
-      "ProductSummary": {
-        "additionalProperties": false,
-        "properties": {
-          "brand": {
-            "description": "Brand name",
-            "type": "string"
-          },
-          "id": {
-            "description": "Product ID",
-            "format": "int64",
-            "type": "integer"
-          },
-          "is_active": {
-            "description": "Whether product is active",
-            "type": "boolean"
-          },
-          "origin_country": {
-            "description": "Brand origin filter key",
-            "type": "string"
-          },
-          "primary_image_key": {
-            "description": "Primary image object key",
-            "type": "string"
-          },
-          "ring_gauge": {
-            "description": "Ring gauge",
-            "format": "int64",
-            "type": "integer"
-          },
-          "sku_count": {
-            "description": "Count of SKUs attached to this product",
-            "format": "int64",
-            "type": "integer"
-          },
-          "slug": {
-            "description": "URL slug",
-            "type": "string"
-          },
-          "strength_level": {
-            "description": "Strength level 0-5",
-            "format": "int64",
-            "type": "integer"
-          },
-          "title": {
-            "description": "Localized product title",
-            "type": "string"
-          },
-          "vitola": {
-            "description": "Cigar vitola",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "slug",
-          "brand",
-          "origin_country",
-          "vitola",
-          "ring_gauge",
-          "strength_level",
-          "title",
-          "primary_image_key",
-          "is_active",
-          "sku_count"
         ],
         "type": "object"
       },
@@ -7578,10 +7010,6 @@
             "format": "int32",
             "type": "integer"
           },
-          "barcode": {
-            "description": "EAN/UPC barcode or warehouse label",
-            "type": "string"
-          },
           "base_price_chf_cents": {
             "description": "Sale price in CHF cents",
             "format": "int64",
@@ -7637,10 +7065,6 @@
             "description": "Whether SKU is sellable",
             "type": "boolean"
           },
-          "is_default": {
-            "description": "Whether this SKU is the product default",
-            "type": "boolean"
-          },
           "is_low_stock": {
             "description": "True when active and available stock \u003c= threshold",
             "type": "boolean"
@@ -7650,24 +7074,12 @@
             "format": "int32",
             "type": "integer"
           },
-          "packaging_code": {
-            "description": "Packaging variant key",
-            "type": "string"
-          },
           "packaging_label": {
             "description": "Localized active packaging label",
             "type": "string"
           },
-          "packaging_label_de": {
-            "description": "German packaging label",
-            "type": "string"
-          },
           "packaging_label_en": {
             "description": "English packaging label",
-            "type": "string"
-          },
-          "packaging_label_fr": {
-            "description": "French packaging label",
             "type": "string"
           },
           "packaging_label_zh": {
@@ -7675,36 +7087,24 @@
             "type": "string"
           },
           "product_brand": {
-            "description": "Parent product brand",
+            "description": "Listing brand",
             "type": "string"
           },
-          "product_id": {
-            "description": "Parent product ID",
-            "format": "int64",
-            "type": "integer"
-          },
           "product_image_key": {
-            "description": "Parent product image object key",
+            "description": "Listing image object key",
             "type": "string"
           },
           "product_slug": {
-            "description": "Parent product slug",
+            "description": "Listing slug",
             "type": "string"
           },
           "product_title": {
-            "description": "Localized parent product title",
+            "description": "Localized listing title",
             "type": "string"
           },
           "sku_code": {
             "description": "Unique internal SKU code",
             "type": "string"
-          },
-          "spec_attributes": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "description": "Custom specification key-value attributes",
-            "type": "object"
           },
           "specifications": {
             "$ref": "#/components/schemas/SKUSpecifications"
@@ -7718,17 +7118,11 @@
             "description": "Last update UTC timestamp",
             "format": "date-time",
             "type": "string"
-          },
-          "weight_grams": {
-            "description": "Parcel shipping weight per unit in grams",
-            "format": "int32",
-            "type": "integer"
           }
         },
         "required": [
           "specifications",
           "id",
-          "product_id",
           "product_slug",
           "product_title",
           "product_brand",
@@ -7738,14 +7132,10 @@
           "image_width",
           "image_height",
           "sku_code",
-          "barcode",
-          "packaging_code",
           "sticks_count",
           "packaging_label",
           "packaging_label_zh",
           "packaging_label_en",
-          "packaging_label_fr",
-          "packaging_label_de",
           "base_price_chf_cents",
           "compare_at_chf_cents",
           "cost_chf_cents",
@@ -7753,9 +7143,6 @@
           "available_stock",
           "low_stock_threshold",
           "is_low_stock",
-          "weight_grams",
-          "spec_attributes",
-          "is_default",
           "is_active",
           "created_at",
           "updated_at"
@@ -8051,55 +7438,6 @@
         ],
         "type": "object"
       },
-      "SearchProductItem": {
-        "additionalProperties": false,
-        "properties": {
-          "brand": {
-            "description": "Brand name",
-            "type": "string"
-          },
-          "id": {
-            "description": "Product ID",
-            "format": "int64",
-            "type": "integer"
-          },
-          "is_active": {
-            "description": "Whether product is active",
-            "type": "boolean"
-          },
-          "origin_country": {
-            "description": "Brand origin filter key",
-            "type": "string"
-          },
-          "slug": {
-            "description": "URL slug",
-            "type": "string"
-          },
-          "status": {
-            "description": "Product editorial status",
-            "type": "string"
-          },
-          "title": {
-            "description": "Localized product title",
-            "type": "string"
-          },
-          "vitola": {
-            "description": "Cigar vitola / format",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "slug",
-          "title",
-          "brand",
-          "vitola",
-          "origin_country",
-          "status",
-          "is_active"
-        ],
-        "type": "object"
-      },
       "SearchResult": {
         "additionalProperties": false,
         "properties": {
@@ -8140,13 +7478,6 @@
             },
             "type": "array"
           },
-          "products": {
-            "description": "Matching products (requires products:read)",
-            "items": {
-              "$ref": "#/components/schemas/SearchProductItem"
-            },
-            "type": "array"
-          },
           "query": {
             "description": "Trimmed search query",
             "type": "string"
@@ -8163,7 +7494,6 @@
           "query",
           "allowed_layers",
           "orders",
-          "products",
           "skus",
           "customers",
           "agents"
@@ -8196,13 +7526,8 @@
             "description": "Localized packaging label",
             "type": "string"
           },
-          "product_id": {
-            "description": "Parent product ID",
-            "format": "int64",
-            "type": "integer"
-          },
           "product_title": {
-            "description": "Localized parent product title",
+            "description": "Localized listing title",
             "type": "string"
           },
           "sku_code": {
@@ -8213,7 +7538,6 @@
         "required": [
           "id",
           "sku_code",
-          "product_id",
           "product_title",
           "packaging_label",
           "available_stock",
@@ -8491,11 +7815,6 @@
             "description": "URL slug",
             "type": "string"
           },
-          "strength_level": {
-            "description": "Cigar strength level (0-5)",
-            "format": "int64",
-            "type": "integer"
-          },
           "title": {
             "description": "Localized product title",
             "type": "string"
@@ -8516,7 +7835,6 @@
           "origin_country",
           "origin_label",
           "ring_gauge",
-          "strength_level",
           "sale_price_minor",
           "currency",
           "primary_image_key",
@@ -8677,15 +7995,6 @@
       "ThemeSettings": {
         "additionalProperties": false,
         "properties": {
-          "$schema": {
-            "description": "A URL to the JSON Schema for this object.",
-            "examples": [
-              "https://example.com/schemas/ThemeSettings.json"
-            ],
-            "format": "uri",
-            "readOnly": true,
-            "type": "string"
-          },
           "accent_gold_hex": {
             "description": "Accent gold hex color",
             "type": "string"
@@ -8693,22 +8002,6 @@
           "hero_headline_override": {
             "description": "Optional global hero headline override",
             "type": "string"
-          },
-          "show_editorial": {
-            "description": "Whether to render the Geneva authenticity editorial section",
-            "type": "boolean"
-          },
-          "show_journal": {
-            "description": "Whether to render Cigar Journal articles",
-            "type": "boolean"
-          },
-          "show_quick_strip": {
-            "description": "Whether to render the 3-card Swiss bonded strip",
-            "type": "boolean"
-          },
-          "show_reviews": {
-            "description": "Whether to render verified customer reviews",
-            "type": "boolean"
           },
           "theme_preset": {
             "description": "Active storefront visual preset",
@@ -8728,11 +8021,7 @@
           "topbar_zh",
           "topbar_en",
           "hero_headline_override",
-          "accent_gold_hex",
-          "show_quick_strip",
-          "show_editorial",
-          "show_reviews",
-          "show_journal"
+          "accent_gold_hex"
         ],
         "type": "object"
       },
@@ -9055,118 +8344,6 @@
         },
         "type": "object"
       },
-      "UpdateProductInput": {
-        "additionalProperties": false,
-        "properties": {
-          "$schema": {
-            "description": "A URL to the JSON Schema for this object.",
-            "examples": [
-              "https://example.com/schemas/UpdateProductInput.json"
-            ],
-            "format": "uri",
-            "readOnly": true,
-            "type": "string"
-          },
-          "aficionado_score": {
-            "format": "int64",
-            "maximum": 100,
-            "minimum": 0,
-            "type": "integer"
-          },
-          "binder_origin": {
-            "type": "string"
-          },
-          "brand": {
-            "maxLength": 80,
-            "minLength": 1,
-            "type": "string"
-          },
-          "filler_origin": {
-            "type": "string"
-          },
-          "is_featured": {
-            "type": "boolean"
-          },
-          "is_new_arrival": {
-            "type": "boolean"
-          },
-          "journal_score": {
-            "format": "int64",
-            "maximum": 100,
-            "minimum": 0,
-            "type": "integer"
-          },
-          "manufacturer": {
-            "maxLength": 100,
-            "minLength": 1,
-            "type": "string"
-          },
-          "origin_country": {
-            "type": "string"
-          },
-          "ring_gauge": {
-            "format": "int64",
-            "maximum": 90,
-            "minimum": 0,
-            "type": "integer"
-          },
-          "short_description_zh": {
-            "type": "string"
-          },
-          "status": {
-            "enum": [
-              "active",
-              "draft",
-              "archived"
-            ],
-            "type": "string"
-          },
-          "strength_level": {
-            "format": "int64",
-            "maximum": 5,
-            "minimum": 0,
-            "type": "integer"
-          },
-          "tags": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "title_zh": {
-            "maxLength": 160,
-            "minLength": 1,
-            "type": "string"
-          },
-          "vitola": {
-            "maxLength": 60,
-            "minLength": 1,
-            "type": "string"
-          },
-          "wrapper_origin": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "brand",
-          "manufacturer",
-          "vitola",
-          "ring_gauge",
-          "strength_level",
-          "wrapper_origin",
-          "binder_origin",
-          "filler_origin",
-          "aficionado_score",
-          "journal_score",
-          "status",
-          "tags",
-          "is_featured",
-          "is_new_arrival",
-          "title_zh",
-          "short_description_zh"
-        ],
-        "type": "object"
-      },
       "UpdateProfileInput": {
         "additionalProperties": false,
         "properties": {
@@ -9327,11 +8504,6 @@
             "minimum": 0,
             "type": "integer"
           },
-          "barcode": {
-            "description": "Updated barcode",
-            "maxLength": 64,
-            "type": "string"
-          },
           "base_price_chf_cents": {
             "description": "Updated sale price in CHF cents",
             "format": "int64",
@@ -9386,34 +8558,14 @@
             "description": "Toggle SKU availability",
             "type": "boolean"
           },
-          "is_default": {
-            "description": "Promote SKU to default",
-            "type": "boolean"
-          },
           "low_stock_threshold": {
             "description": "Updated low stock alert threshold",
             "format": "int32",
             "minimum": 0,
             "type": "integer"
           },
-          "packaging_code": {
-            "description": "Updated packaging code",
-            "maxLength": 40,
-            "minLength": 1,
-            "type": "string"
-          },
-          "packaging_label_de": {
-            "description": "Updated German packaging label",
-            "maxLength": 120,
-            "type": "string"
-          },
           "packaging_label_en": {
             "description": "Updated English packaging label",
-            "maxLength": 120,
-            "type": "string"
-          },
-          "packaging_label_fr": {
-            "description": "Updated French packaging label",
             "maxLength": 120,
             "type": "string"
           },
@@ -9428,13 +8580,6 @@
             "maxLength": 64,
             "minLength": 2,
             "type": "string"
-          },
-          "spec_attributes": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "description": "Replacement custom specification map",
-            "type": "object"
           },
           "specifications": {
             "$ref": "#/components/schemas/SKUSpecifications",
@@ -9451,12 +8596,6 @@
             "maxLength": 160,
             "minLength": 1,
             "type": "string"
-          },
-          "weight_grams": {
-            "description": "Updated shipping weight in grams",
-            "format": "int32",
-            "minimum": 0,
-            "type": "integer"
           }
         },
         "type": "object"
@@ -11227,269 +10366,6 @@
         ]
       }
     },
-    "/v1/admin/products": {
-      "get": {
-        "description": "Returns storefront products with SKU counts for admin filtering and SKU creation.",
-        "operationId": "list-admin-products",
-        "parameters": [
-          {
-            "description": "Requested BCP-47 locale code",
-            "explode": false,
-            "in": "query",
-            "name": "locale",
-            "schema": {
-              "default": "zh",
-              "description": "Requested BCP-47 locale code",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ListProductsResponseBody1"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorModel"
-                }
-              }
-            },
-            "description": "Error"
-          }
-        },
-        "summary": "List parent products",
-        "tags": [
-          "Admin"
-        ]
-      },
-      "post": {
-        "operationId": "create-admin-product",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateProductInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EnhancedProductItem"
-                }
-              }
-            },
-            "description": "Created"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorModel"
-                }
-              }
-            },
-            "description": "Error"
-          }
-        },
-        "summary": "Create cigar product with default SKU",
-        "tags": [
-          "Admin Catalog"
-        ]
-      }
-    },
-    "/v1/admin/products/bulk": {
-      "post": {
-        "operationId": "bulk-admin-products",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BulkProductActionInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorModel"
-                }
-              }
-            },
-            "description": "Error"
-          }
-        },
-        "summary": "Batch publish, draft, archive, or tag products",
-        "tags": [
-          "Admin Catalog"
-        ]
-      }
-    },
-    "/v1/admin/products/catalog": {
-      "get": {
-        "operationId": "list-admin-products-catalog",
-        "parameters": [
-          {
-            "explode": false,
-            "in": "query",
-            "name": "locale",
-            "schema": {
-              "default": "zh",
-              "type": "string"
-            }
-          },
-          {
-            "explode": false,
-            "in": "query",
-            "name": "status",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "explode": false,
-            "in": "query",
-            "name": "q",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ListEnhancedProductsResponseBody"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorModel"
-                }
-              }
-            },
-            "description": "Error"
-          }
-        },
-        "summary": "List products with Shopify lifecycle status, tags, and stock",
-        "tags": [
-          "Admin Catalog"
-        ]
-      }
-    },
-    "/v1/admin/products/{id}": {
-      "delete": {
-        "operationId": "delete-admin-product",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "minimum": 1,
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorModel"
-                }
-              }
-            },
-            "description": "Error"
-          }
-        },
-        "summary": "Delete unreferenced cigar product and its SKUs",
-        "tags": [
-          "Admin Catalog"
-        ]
-      },
-      "patch": {
-        "operationId": "update-admin-product",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "minimum": 1,
-              "type": "integer"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateProductInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EnhancedProductItem"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorModel"
-                }
-              }
-            },
-            "description": "Error"
-          }
-        },
-        "summary": "Update cigar product status, tags, and metadata",
-        "tags": [
-          "Admin Catalog"
-        ]
-      }
-    },
     "/v1/admin/reports/operations": {
       "get": {
         "operationId": "get-operating-report",
@@ -11804,7 +10680,7 @@
     },
     "/v1/admin/search": {
       "get": {
-        "description": "Searches orders, products, SKUs, customers, and partner agents strictly filtered by the operator's live permissions.",
+        "description": "Searches orders, SKUs, customers, and partner agents strictly filtered by the operator's live permissions.",
         "operationId": "search-admin",
         "parameters": [
           {
@@ -11874,7 +10750,7 @@
     },
     "/v1/admin/skus": {
       "get": {
-        "description": "Returns SKUs with pricing, cost, custom specs, packaging labels, and stock alert filters.",
+        "description": "Returns SKUs with pricing, cost, technical details, packaging labels, and stock alert filters.",
         "operationId": "list-admin-skus",
         "parameters": [
           {
@@ -11889,26 +10765,13 @@
             }
           },
           {
-            "description": "Search by SKU code, barcode, title, packaging, or spec",
+            "description": "Search by SKU code, brand, title or packaging",
             "explode": false,
             "in": "query",
             "name": "q",
             "schema": {
-              "description": "Search by SKU code, barcode, title, packaging, or spec",
+              "description": "Search by SKU code, brand, title or packaging",
               "type": "string"
-            }
-          },
-          {
-            "description": "Optional parent product filter",
-            "explode": false,
-            "in": "query",
-            "name": "product_id",
-            "schema": {
-              "default": 0,
-              "description": "Optional parent product filter",
-              "format": "int64",
-              "minimum": 0,
-              "type": "integer"
             }
           },
           {
@@ -11972,7 +10835,7 @@
         ]
       },
       "post": {
-        "description": "Creates a new product SKU variant with pricing, multilingual labels, specs, and inventory.",
+        "description": "Creates an independent brand SKU with pricing, multilingual labels, specs, and inventory.",
         "operationId": "create-admin-sku",
         "parameters": [
           {
@@ -12027,7 +10890,7 @@
     },
     "/v1/admin/skus/{id}": {
       "delete": {
-        "description": "Deletes a non-default SKU that has no historical order items.",
+        "description": "Deletes an SKU that has no historical order items.",
         "operationId": "delete-admin-sku",
         "parameters": [
           {
@@ -12058,7 +10921,7 @@
             "description": "Error"
           }
         },
-        "summary": "Delete unused non-default SKU",
+        "summary": "Delete unreferenced SKU",
         "tags": [
           "Admin"
         ]
@@ -12668,76 +11531,6 @@
           }
         },
         "summary": "Publish a storefront information page",
-        "tags": [
-          "Admin Storefront"
-        ]
-      }
-    },
-    "/v1/admin/storefront/settings": {
-      "get": {
-        "operationId": "get-admin-storefront-settings",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ThemeSettings"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorModel"
-                }
-              }
-            },
-            "description": "Error"
-          }
-        },
-        "summary": "Get online storefront theme customization settings",
-        "tags": [
-          "Admin Storefront"
-        ]
-      },
-      "put": {
-        "operationId": "update-admin-storefront-settings",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ThemeSettings"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ThemeSettings"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorModel"
-                }
-              }
-            },
-            "description": "Error"
-          }
-        },
-        "summary": "Update online storefront theme and homepage blocks",
         "tags": [
           "Admin Storefront"
         ]
@@ -13815,9 +12608,17 @@
             "description": "HMAC-SHA256 webhook signature",
             "in": "header",
             "name": "X-Webhook-Signature",
-            "required": true,
             "schema": {
               "description": "HMAC-SHA256 webhook signature",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Stripe timestamp and v1 signatures",
+            "in": "header",
+            "name": "Stripe-Signature",
+            "schema": {
+              "description": "Stripe timestamp and v1 signatures",
               "type": "string"
             }
           }
@@ -13826,9 +12627,8 @@
           "content": {
             "application/json": {
               "schema": {
-                "contentMediaType": "application/octet-stream",
-                "format": "binary",
-                "type": "string"
+                "additionalProperties": {},
+                "type": "object"
               }
             }
           },
@@ -13864,7 +12664,7 @@
     },
     "/v1/products": {
       "get": {
-        "description": "Returns active cigars filtered by query, brand, origin country, vitola, strength, price range, sale/new flags, and sidebar facets.",
+        "description": "Returns active cigars filtered by query, brand, origin country, vitola, price range, sale/new flags, and sidebar facets.",
         "operationId": "list-products",
         "parameters": [
           {
@@ -13927,20 +12727,6 @@
             "schema": {
               "description": "Filter by cigar vitola / format",
               "type": "string"
-            }
-          },
-          {
-            "description": "Filter by cigar strength level (1-5; 0 = any)",
-            "explode": false,
-            "in": "query",
-            "name": "strength",
-            "schema": {
-              "default": 0,
-              "description": "Filter by cigar strength level (1-5; 0 = any)",
-              "format": "int64",
-              "maximum": 5,
-              "minimum": 0,
-              "type": "integer"
             }
           },
           {

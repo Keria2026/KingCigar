@@ -46,10 +46,15 @@ func TestCatalogQueriesAndFilters(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetProduct error: %v", err)
 	}
-	if pdp.RingGauge != 50 || pdp.LengthMM != 127 || len(pdp.SKUs) != 1 || len(pdp.RelatedProducts) == 0 {
+	if pdp.RingGauge != 50 || pdp.LengthMM != 127 || pdp.SKU.ID == 0 || len(pdp.RelatedProducts) == 0 {
 		t.Fatalf("incomplete PDP data: %+v", pdp)
 	}
 
+	for _, card := range pdp.RelatedProducts {
+		if card.SKUID == 0 || card.SKUCode == "" || card.PackagingLabel == "" {
+			t.Fatalf("missing related SKU identity or packaging: %+v", card)
+		}
+	}
 	enPDP, err := svc.GetProduct(t.Context(), "arturo-fuente-don-carlos-sangre-de-toro-robusto", "en", "CNY")
 	if err != nil {
 		t.Fatalf("GetProduct(en) error: %v", err)
@@ -67,11 +72,11 @@ func TestCatalogQueriesAndFilters(t *testing.T) {
 
 func TestLocalizePackagingUsesEnglishForNonChineseLocales(t *testing.T) {
 	for _, locale := range []string{"en", "ja", "ko", "fr", "de"} {
-		if got := catalog.LocalizePackaging(locale, "中文包装", "English packaging", "Emballage", "Verpackung"); got != "English packaging" {
+		if got := catalog.LocalizePackaging(locale, "中文包装", "English packaging"); got != "English packaging" {
 			t.Fatalf("LocalizePackaging(%q) = %q, want English fallback", locale, got)
 		}
 	}
-	if got := catalog.LocalizePackaging("zh", "中文包装", "English packaging", "Emballage", "Verpackung"); got != "中文包装" {
+	if got := catalog.LocalizePackaging("zh", "中文包装", "English packaging"); got != "中文包装" {
 		t.Fatalf("LocalizePackaging(zh) = %q", got)
 	}
 }

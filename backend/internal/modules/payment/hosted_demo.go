@@ -5,10 +5,8 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"net/url"
-	"strings"
 
 	"github.com/king-cigar/backend/internal/platform/i18n"
 )
@@ -19,6 +17,8 @@ type hostedDemoWebhookPayload struct {
 	EventID     string `json:"event_id"`
 	OrderNumber string `json:"order_number"`
 	EventType   string `json:"event_type"`
+	AmountMinor *int64 `json:"amount_minor"`
+	Currency    string `json:"currency"`
 }
 
 // HostedDemoProvider implements Provider using HMAC-SHA256 signed webhooks and a local hosted checkout flow.
@@ -64,37 +64,10 @@ func (p *HostedDemoProvider) SignPayload(payload []byte) string {
 
 // VerifyWebhook checks the HMAC-SHA256 signature before parsing the webhook JSON payload.
 func (p *HostedDemoProvider) VerifyWebhook(signature string, payload []byte) (WebhookEvent, error) {
-	cleaned := strings.TrimSpace(signature)
-	cleaned = strings.TrimPrefix(cleaned, "sha256=")
-	if cleaned == "" {
+	if len(p.secret) == 0 || !verifyHexHMACSignature(signature, string(p.secret), payload) {
 		return WebhookEvent{}, ErrInvalidSignature
 	}
-
-	gotMAC, err := hex.DecodeString(cleaned)
-	if err != nil {
-		return WebhookEvent{}, fmt.Errorf("%w: %w", ErrInvalidSignature, err)
-	}
-
-	mac := hmac.New(sha256.New, p.secret)
-	_, _ = mac.Write(payload)
-	expectedMAC := mac.Sum(nil)
-
-	if !hmac.Equal(gotMAC, expectedMAC) {
-		return WebhookEvent{}, ErrInvalidSignature
-	}
-
-	var parsed hostedDemoWebhookPayload
-	if err := json.Unmarshal(payload, &parsed); err != nil {
-		return WebhookEvent{}, fmt.Errorf("%w: %w", ErrInvalidPayload, err)
-	}
-	if strings.TrimSpace(parsed.EventID) == "" || strings.TrimSpace(parsed.OrderNumber) == "" {
-		return WebhookEvent{}, fmt.Errorf("%w: missing event_id or order_number", ErrInvalidPayload)
-	}
-
-	return WebhookEvent{
-		EventID:     parsed.EventID,
-		OrderNumber: parsed.OrderNumber,
-		EventType:   parsed.EventType,
-		Paid:        parsed.EventType == "payment.succeeded",
-	}, nil
+	event, err := parseGenericWebhookPayload(payload)
+	event.Paid = event.EventType == "payment.succeeded"
+	return event, err
 }

@@ -5,44 +5,7 @@ import (
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
-
-	"github.com/king-cigar/backend/internal/modules/store"
 )
-
-// ListEnhancedProductsInput binds filter query args for GET /v1/admin/products/catalog.
-type ListEnhancedProductsInput struct {
-	Locale string `query:"locale" default:"zh"`
-	Status string `query:"status" default:""`
-	Query  string `query:"q" default:""`
-}
-
-// ListEnhancedProductsResponse wraps EnhancedProductItem rows.
-type ListEnhancedProductsResponse struct {
-	Body struct {
-		Products []EnhancedProductItem `json:"products" nullable:"false"`
-	}
-}
-
-// CreateProductHTTPInput binds CreateProductInput.
-type CreateProductHTTPInput struct {
-	Body CreateProductInput
-}
-
-// UpdateProductHTTPInput binds product ID path param and UpdateProductInput.
-type UpdateProductHTTPInput struct {
-	ID   int64 `path:"id" minimum:"1"`
-	Body UpdateProductInput
-}
-
-// EnhancedProductResponse wraps single EnhancedProductItem.
-type EnhancedProductResponse struct {
-	Body EnhancedProductItem
-}
-
-// BulkProductHTTPInput binds BulkProductActionInput.
-type BulkProductHTTPInput struct {
-	Body BulkProductActionInput
-}
 
 // IDPathInput selects an entity by numeric path ID.
 type IDPathInput struct {
@@ -113,16 +76,6 @@ type DiscountResponse struct {
 	Body DiscountItem
 }
 
-// ThemeSettingsHTTPInput binds store.ThemeSettings.
-type ThemeSettingsHTTPInput struct {
-	Body store.ThemeSettings
-}
-
-// ThemeSettingsResponse wraps store.ThemeSettings.
-type ThemeSettingsResponse struct {
-	Body store.ThemeSettings
-}
-
 // ListChannelsResponse wraps SalesChannelItem slice.
 type ListChannelsResponse struct {
 	Body struct {
@@ -191,12 +144,6 @@ type AgentReportResponse struct {
 func (h *Handler) RegisterShopifyOps(api huma.API) {
 	h.registerPages(api)
 	h.registerHomepageLayout(api)
-	// Products & Bulk Actions
-	huma.Register(api, huma.Operation{OperationID: "list-admin-products-catalog", Method: http.MethodGet, Path: "/v1/admin/products/catalog", Summary: "List products with Shopify lifecycle status, tags, and stock", Tags: []string{"Admin Catalog"}}, h.listProductsEnhanced)
-	huma.Register(api, huma.Operation{OperationID: "create-admin-product", Method: http.MethodPost, Path: "/v1/admin/products", DefaultStatus: http.StatusCreated, Summary: "Create cigar product with default SKU", Tags: []string{"Admin Catalog"}}, h.createProduct)
-	huma.Register(api, huma.Operation{OperationID: "update-admin-product", Method: http.MethodPatch, Path: "/v1/admin/products/{id}", Summary: "Update cigar product status, tags, and metadata", Tags: []string{"Admin Catalog"}}, h.updateProduct)
-	huma.Register(api, huma.Operation{OperationID: "delete-admin-product", Method: http.MethodDelete, Path: "/v1/admin/products/{id}", DefaultStatus: http.StatusNoContent, Summary: "Delete unreferenced cigar product and its SKUs", Tags: []string{"Admin Catalog"}}, h.deleteProduct)
-	huma.Register(api, huma.Operation{OperationID: "bulk-admin-products", Method: http.MethodPost, Path: "/v1/admin/products/bulk", DefaultStatus: http.StatusNoContent, Summary: "Batch publish, draft, archive, or tag products", Tags: []string{"Admin Catalog"}}, h.bulkUpdateProducts)
 
 	// Returns & RMA
 	huma.Register(api, huma.Operation{OperationID: "list-admin-returns", Method: http.MethodGet, Path: "/v1/admin/returns", Summary: "List customer refund and exchange tickets", Tags: []string{"Admin Orders"}}, h.listReturns)
@@ -214,9 +161,7 @@ func (h *Handler) RegisterShopifyOps(api huma.API) {
 	huma.Register(api, huma.Operation{OperationID: "update-admin-discount", Method: http.MethodPatch, Path: "/v1/admin/discounts/{id}", Summary: "Update promotional discount", Tags: []string{"Admin Marketing"}}, h.updateDiscount)
 	huma.Register(api, huma.Operation{OperationID: "delete-admin-discount", Method: http.MethodDelete, Path: "/v1/admin/discounts/{id}", DefaultStatus: http.StatusNoContent, Summary: "Delete promotional discount", Tags: []string{"Admin Marketing"}}, h.deleteDiscount)
 
-	// Storefront Theme & Sales Channels
-	huma.Register(api, huma.Operation{OperationID: "get-admin-storefront-settings", Method: http.MethodGet, Path: "/v1/admin/storefront/settings", Summary: "Get online storefront theme customization settings", Tags: []string{"Admin Storefront"}}, h.getStorefrontSettings)
-	huma.Register(api, huma.Operation{OperationID: "update-admin-storefront-settings", Method: http.MethodPut, Path: "/v1/admin/storefront/settings", Summary: "Update online storefront theme and homepage blocks", Tags: []string{"Admin Storefront"}}, h.updateStorefrontSettings)
+	// Sales Channels
 	huma.Register(api, huma.Operation{OperationID: "list-admin-channels", Method: http.MethodGet, Path: "/v1/admin/channels", Summary: "List sales channels and inventory sync rules", Tags: []string{"Admin Channels"}}, h.listChannels)
 	huma.Register(api, huma.Operation{OperationID: "update-admin-channel", Method: http.MethodPatch, Path: "/v1/admin/channels/{code}", Summary: "Configure sales channel status and stock sync", Tags: []string{"Admin Channels"}}, h.updateChannel)
 
@@ -228,39 +173,6 @@ func (h *Handler) RegisterShopifyOps(api huma.API) {
 	huma.Register(api, huma.Operation{OperationID: "delete-admin-agent", Method: http.MethodDelete, Path: "/v1/admin/agents/{id}", DefaultStatus: http.StatusNoContent, Summary: "Delete affiliate agent with no sub-agents, orders, or commissions", Tags: []string{"Admin Agents"}}, h.deleteAgent)
 	huma.Register(api, huma.Operation{OperationID: "list-admin-commissions", Method: http.MethodGet, Path: "/v1/admin/commissions", Summary: "List all affiliate commissions across hierarchy", Tags: []string{"Admin Agents"}}, h.listCommissions)
 	huma.Register(api, huma.Operation{OperationID: "settle-admin-commission", Method: http.MethodPost, Path: "/v1/admin/commissions/{id}/settle", Summary: "Mark available commission as settled", Tags: []string{"Admin Agents"}}, h.settleCommission)
-}
-
-func (h *Handler) listProductsEnhanced(ctx context.Context, in *ListEnhancedProductsInput) (*ListEnhancedProductsResponse, error) {
-	items, err := h.svc.ListProductsEnhanced(ctx, in.Locale, in.Status, in.Query)
-	if err != nil {
-		return nil, h.mapMutationError(ctx, "list enhanced products failed", err)
-	}
-	resp := &ListEnhancedProductsResponse{}
-	resp.Body.Products = items
-	return resp, nil
-}
-
-func (h *Handler) createProduct(ctx context.Context, in *CreateProductHTTPInput) (*EnhancedProductResponse, error) {
-	item, err := h.svc.CreateProduct(ctx, in.Body)
-	if err != nil {
-		return nil, h.mapMutationError(ctx, "create product failed", err)
-	}
-	return &EnhancedProductResponse{Body: item}, nil
-}
-
-func (h *Handler) updateProduct(ctx context.Context, in *UpdateProductHTTPInput) (*EnhancedProductResponse, error) {
-	item, err := h.svc.UpdateProduct(ctx, in.ID, in.Body)
-	if err != nil {
-		return nil, h.mapMutationError(ctx, "update product failed", err)
-	}
-	return &EnhancedProductResponse{Body: item}, nil
-}
-
-func (h *Handler) bulkUpdateProducts(ctx context.Context, in *BulkProductHTTPInput) (*struct{}, error) {
-	if err := h.svc.BulkUpdateProducts(ctx, in.Body); err != nil {
-		return nil, h.mapMutationError(ctx, "bulk update products failed", err)
-	}
-	return nil, nil
 }
 
 func (h *Handler) listReturns(ctx context.Context, _ *struct{}) (*ListReturnsResponse, error) {
@@ -340,22 +252,6 @@ func (h *Handler) deleteDiscount(ctx context.Context, in *IDPathInput) (*struct{
 	return nil, nil
 }
 
-func (h *Handler) getStorefrontSettings(ctx context.Context, _ *struct{}) (*ThemeSettingsResponse, error) {
-	settings, err := h.svc.GetStorefrontSettings(ctx)
-	if err != nil {
-		return nil, h.mapMutationError(ctx, "get storefront settings failed", err)
-	}
-	return &ThemeSettingsResponse{Body: settings}, nil
-}
-
-func (h *Handler) updateStorefrontSettings(ctx context.Context, in *ThemeSettingsHTTPInput) (*ThemeSettingsResponse, error) {
-	settings, err := h.svc.UpdateStorefrontSettings(ctx, in.Body)
-	if err != nil {
-		return nil, h.mapMutationError(ctx, "update storefront settings failed", err)
-	}
-	return &ThemeSettingsResponse{Body: settings}, nil
-}
-
 func (h *Handler) listChannels(ctx context.Context, _ *struct{}) (*ListChannelsResponse, error) {
 	items, err := h.svc.ListChannels(ctx)
 	if err != nil {
@@ -424,13 +320,6 @@ func (h *Handler) settleCommission(ctx context.Context, in *IDPathInput) (*Commi
 		return nil, h.mapMutationError(ctx, "settle commission failed", err)
 	}
 	return &CommissionResponse{Body: item}, nil
-}
-
-func (h *Handler) deleteProduct(ctx context.Context, in *IDPathInput) (*struct{}, error) {
-	if err := h.svc.DeleteProduct(ctx, in.ID); err != nil {
-		return nil, h.mapMutationError(ctx, "delete product failed", err)
-	}
-	return nil, nil
 }
 
 func (h *Handler) deleteCustomer(ctx context.Context, in *IDPathInput) (*struct{}, error) {

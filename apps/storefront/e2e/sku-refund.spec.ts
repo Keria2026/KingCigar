@@ -197,19 +197,16 @@ test("publish a SKU, buy two units, approve the full refund and restock exactly 
       await expect(ticket).toContainText("已完成");
       await expect(orderRow).toContainText("已退款");
       await ticket.screenshot({ path: testInfo.outputPath("04-refund.png") });
-      // Some admin versions keep the process action available after finalization.
-      if ((await processReturn.isVisible()) && (await processReturn.isEnabled())) {
-        await processReturn.click();
-        const [response] = await Promise.all([
-          admin.waitForResponse(
-            (res) => res.url().includes("/v1/admin/returns/") && res.request().method() === "PATCH",
-          ),
-          editor.getByRole("button", { name: "保存售后状态" }).click(),
-        ]);
-        duplicateStatus = response.status();
-        expect(duplicateStatus).toBe(409);
-        await editor.getByRole("button", { name: "取消", exact: true }).click();
-      }
+      await processReturn.click();
+      const [response] = await Promise.all([
+        admin.waitForResponse(
+          (res) => res.url().includes("/v1/admin/returns/") && res.request().method() === "PATCH",
+        ),
+        editor.getByRole("button", { name: "保存售后状态" }).click(),
+      ]);
+      duplicateStatus = response.status();
+      expect(duplicateStatus).toBe(409);
+      await editor.getByRole("button", { name: "取消", exact: true }).click();
       await buyer.reload();
       const order = buyer.locator("article", { hasText: orderNumber });
       await expect(order).toContainText("已退款");

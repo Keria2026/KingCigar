@@ -180,7 +180,7 @@ func (s *Service) GetOverview(ctx context.Context, locale string) (OverviewRespo
 			SKUCode:           r.SkuCode,
 			ProductSlug:       r.ProductSlug,
 			ProductTitle:      r.ProductTitle,
-			PackagingLabel:    catalog.LocalizePackaging(loc, r.PackagingLabelZh, r.PackagingLabelEn, r.PackagingLabelFr, r.PackagingLabelDe),
+			PackagingLabel:    catalog.LocalizePackaging(loc, r.PackagingLabelZh, r.PackagingLabelEn),
 			SticksCount:       int(r.SticksCount),
 			BasePriceCHFCents: r.BasePriceChfCents,
 			AvailableStock:    r.AvailableStock,

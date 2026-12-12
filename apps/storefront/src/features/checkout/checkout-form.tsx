@@ -8,8 +8,15 @@ import Link from "next/link";
 import { type FormEvent, type ReactElement, useEffect, useState } from "react";
 import { getDictionary, type StoreLocale } from "../../i18n/config";
 import { getStoreApiClient, type OrderDetailDTO } from "../../lib/api";
-import { customerTokenKey, readChannelSource, readReferral } from "../account/session";
+import {
+  clearCustomerSession,
+  customerTokenKey,
+  readChannelSource,
+  readReferral,
+} from "../account/session";
 import { useCart } from "../cart/cart-context";
+import { MAX_CART_LINES, orderLines } from "../cart/cart-stock";
+import { QuoteAdjustments } from "../cart/quote-adjustments";
 import { ImPaymentPanel } from "../orders/im-payment-panel";
 
 const SHIPPING_COUNTRIES = [
@@ -29,6 +36,7 @@ const CHECKOUT_EXTRA: Record<
   {
     discountCalcFailed: string;
     applyCodeFirst: string;
+    sessionExpired: string;
     orderCreateFailed: string;
     paymentConfirmFailed: string;
     orderStatus: string;
@@ -50,6 +58,7 @@ const CHECKOUT_EXTRA: Record<
   zh: {
     discountCalcFailed: "无法核算优惠。",
     applyCodeFirst: "请先点击「应用」核算优惠码，或清空后继续。",
+    sessionExpired: "登录已过期。请重新登录，或确认邮箱后再次提交游客订单。",
     orderCreateFailed: "下单失败，请重试",
     paymentConfirmFailed: "支付确认失败",
     orderStatus: "订单状态",
@@ -70,6 +79,8 @@ const CHECKOUT_EXTRA: Record<
   en: {
     discountCalcFailed: "Unable to calculate the discount.",
     applyCodeFirst: "Apply the discount code or clear it before continuing.",
+    sessionExpired:
+      "Your session expired. Sign in again or check your email address and resubmit as a guest.",
     orderCreateFailed: "Order creation failed",
     paymentConfirmFailed: "Payment confirmation failed",
     orderStatus: "Order status",
@@ -90,6 +101,8 @@ const CHECKOUT_EXTRA: Record<
   ja: {
     discountCalcFailed: "割引を計算できませんでした。",
     applyCodeFirst: "続行する前にクーポンコードを適用するか、空欄にしてください。",
+    sessionExpired:
+      "ログインの有効期限が切れました。再ログインするか、メールアドレスを確認してゲストとして再送信してください。",
     orderCreateFailed: "注文の作成に失敗しました",
     paymentConfirmFailed: "お支払いの確認に失敗しました",
     orderStatus: "注文ステータス",
@@ -110,6 +123,8 @@ const CHECKOUT_EXTRA: Record<
   ko: {
     discountCalcFailed: "할인을 계산할 수 없습니다.",
     applyCodeFirst: "계속하기 전에 할인 코드를 적용하거나 입력란을 비워 주세요.",
+    sessionExpired:
+      "로그인이 만료되었습니다. 다시 로그인하거나 이메일 주소를 확인한 후 비회원으로 주문을 다시 제출해 주세요.",
     orderCreateFailed: "주문 생성에 실패했습니다",
     paymentConfirmFailed: "결제 확인에 실패했습니다",
     orderStatus: "주문 상태",
@@ -134,7 +149,7 @@ const CHECKOUT_EXTRA: Record<
  * inline promo code inside the order summary card, idempotent ordering, and GlassSlideToConfirm payment.
  */
 export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement {
-  const { currency, items, quote: baseQuote, clearCart } = useCart();
+  const { currency, items, quote: baseQuote, quoteFailed, clearCart } = useCart();
   const copy = getDictionary(locale);
   const extra = CHECKOUT_EXTRA[locale];
 
@@ -173,12 +188,13 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
         signal: controller.signal,
       })
       .then(({ data, response }) => {
+        if (controller.signal.aborted || sessionStorage.getItem(customerTokenKey) !== token) return;
         if (data) {
           setAccountEmail(data.email);
           setCustomerEmail(data.email);
           setCustomerName((name) => name || data.full_name);
         } else if (response.status === 401) {
-          sessionStorage.removeItem(customerTokenKey);
+          clearCustomerSession(token);
         }
       })
       .catch(() => undefined);
@@ -187,25 +203,27 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
 
   const discounted = useQuery({
     queryKey: ["checkout-quote", locale, currency, items, appliedCode],
-    enabled: Boolean(appliedCode) && items.length > 0,
+    retry: false,
+    enabled: Boolean(appliedCode) && items.length > 0 && items.length <= MAX_CART_LINES,
     queryFn: async () => {
       const result = await getStoreApiClient().POST("/v1/cart/quote", {
         body: {
           locale,
           currency,
           discount_code: appliedCode,
-          items: items.map((item) => ({
-            sku_id: item.skuId,
-            bundle_qty: item.bundleQty,
-            quantity: item.quantity,
-          })),
+          items: orderLines(items),
         },
       });
       if (!result.data) throw new Error(result.error?.detail ?? extra.discountCalcFailed);
       return result.data;
     },
   });
-  const quote = discounted.data ?? baseQuote;
+  // A failed background refetch can retain the previous total in the query cache.
+  const discountResult = discounted.isSuccess && !discounted.isFetching ? discounted.data : null;
+  const quote = appliedCode ? discountResult : baseQuote;
+  const needsCode =
+    discountCode.trim() !== appliedCode ||
+    Boolean(appliedCode && !discountResult?.applied_discount_code);
 
   const resolvePackingLabel = (code: string): string =>
     copy.checkout.packingOptions.find((option) => option.code === code)?.title ?? code;
@@ -216,13 +234,11 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
       setErrorMessage(copy.checkout.emptyCartNotice);
       return;
     }
-    if (
-      discountCode.trim() !== appliedCode ||
-      (appliedCode && !discounted.data?.applied_discount_code)
-    ) {
+    if (needsCode) {
       setErrorMessage(extra.applyCodeFirst);
       return;
     }
+    if (!quote || submitting) return;
     setSubmitting(true);
     setErrorMessage(null);
     try {
@@ -252,13 +268,14 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
           discount_code: appliedCode,
           channel_code: "online_store",
           utm_source: readChannelSource(),
-          items: items.map((item) => ({
-            sku_id: item.skuId,
-            bundle_qty: item.bundleQty,
-            quantity: item.quantity,
-          })),
+          items: orderLines(items),
         },
       });
+      if (res.response.status === 401 && clearCustomerSession(token)) {
+        setAccountEmail("");
+        setErrorMessage(extra.sessionExpired);
+        return;
+      }
       if (res.error || !res.data) {
         setErrorMessage(res.error?.detail ?? extra.orderCreateFailed);
         return;
@@ -589,7 +606,7 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
                       value={discountCode}
                       onChange={(event) => {
                         setDiscountCode(event.target.value);
-                        if (!event.target.value.trim()) setAppliedCode("");
+                        if (event.target.value.trim() !== appliedCode) setAppliedCode("");
                       }}
                     />
                     <Button
@@ -604,6 +621,11 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
                     </Button>
                   </div>
                 </label>
+                {discountCode.trim() && !appliedCode ? (
+                  <p role="status" className="mt-2 text-xs text-slate-600">
+                    {extra.applyCodeFirst}
+                  </p>
+                ) : null}
                 {discounted.isFetching ? (
                   <p role="status" className="mt-2 text-xs text-slate-600">
                     {extra.calculatingDiscount}
@@ -614,15 +636,15 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
                     {discounted.error.message}
                   </p>
                 ) : null}
-                {discounted.data && appliedCode ? (
+                {discountResult && appliedCode ? (
                   <p
                     role="status"
                     className={`mt-2 text-xs font-medium ${
-                      discounted.data.applied_discount_code ? "text-[#4e722d]" : "text-amber-800"
+                      discountResult.applied_discount_code ? "text-[#4e722d]" : "text-amber-800"
                     }`}
                   >
-                    {discounted.data.applied_discount_code
-                      ? extra.codeApplied(discounted.data.applied_discount_code)
+                    {discountResult.applied_discount_code
+                      ? extra.codeApplied(discountResult.applied_discount_code)
                       : extra.codeInvalid}
                   </p>
                 ) : null}
@@ -642,30 +664,7 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
                       </dd>
                     </div>
                   ) : null}
-                  {quote.bundle_discount_minor > 0 ? (
-                    <div className="flex justify-between font-medium text-[#4e722d]">
-                      <dt>{copy.cart.bundleSavings}</dt>
-                      <dd>
-                        -{formatMinorAmount(quote.bundle_discount_minor, quote.currency, locale)}
-                      </dd>
-                    </div>
-                  ) : null}
-                  {quote.tier_discount_minor > 0 ? (
-                    <div className="flex justify-between font-medium text-[#4e722d]">
-                      <dt>{copy.cart.tierDiscount}</dt>
-                      <dd>
-                        -{formatMinorAmount(quote.tier_discount_minor, quote.currency, locale)}
-                      </dd>
-                    </div>
-                  ) : null}
-                  <div className="flex justify-between text-slate-600">
-                    <dt>{copy.cart.shipping}</dt>
-                    <dd className="font-semibold text-[#0f2140]">
-                      {quote.shipping_minor === 0
-                        ? copy.cart.freeShippingLabel
-                        : formatMinorAmount(quote.shipping_minor, quote.currency, locale)}
-                    </dd>
-                  </div>
+                  <QuoteAdjustments quote={quote} locale={locale} />
                   <div className="flex justify-between text-slate-600">
                     <dt>{copy.cart.taxLabel}</dt>
                     <dd>{formatMinorAmount(quote.tax_minor, quote.currency, locale)}</dd>
@@ -679,6 +678,11 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
                 </dl>
               ) : null}
 
+              {!quote && (quoteFailed || items.length > MAX_CART_LINES) && (
+                <p role="alert" className="mt-4 text-sm text-[#ab0000]">
+                  {items.length > MAX_CART_LINES ? copy.cart.lineLimit : copy.cart.quoteFailed}
+                </p>
+              )}
               {errorMessage ? (
                 <p
                   role="alert"
@@ -688,7 +692,12 @@ export function CheckoutForm({ locale }: { locale: StoreLocale }): ReactElement 
                 </p>
               ) : null}
 
-              <Button type="submit" size="lg" disabled={submitting} className="mt-5 w-full">
+              <Button
+                type="submit"
+                size="lg"
+                disabled={submitting || !quote || needsCode}
+                className="mt-5 w-full"
+              >
                 <Lock className="h-4 w-4" aria-hidden="true" />
                 <span>
                   {submitting ? copy.checkout.submittingOrder : copy.checkout.submitOrder}

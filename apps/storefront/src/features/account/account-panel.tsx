@@ -9,7 +9,7 @@ import { type FormEvent, type ReactElement, useEffect, useState } from "react";
 import { getDictionary, type StoreLocale } from "../../i18n/config";
 import { getStoreApiClient } from "../../lib/api";
 import { AccountAuthForm } from "./account-auth-form";
-import { customerTokenKey } from "./session";
+import { clearCustomerSession, customerTokenKey } from "./session";
 
 const STATUS_PILL_TONES: Record<string, string> = {
   pending_payment: "border-amber-200 bg-amber-50 text-amber-900",
@@ -194,13 +194,26 @@ export function AccountPanel({
   useEffect(() => setToken(sessionStorage.getItem(customerTokenKey) ?? ""), []);
   const client = getStoreApiClient();
 
+  const signOut = () => {
+    if (!clearCustomerSession(token)) return;
+    setToken("");
+    setActiveReturnOrder(null);
+    setReturnReason("");
+  };
+
   const orders = useQuery({
     queryKey: ["customer-orders", token],
     enabled: Boolean(token),
-    queryFn: async () => {
+    gcTime: 0,
+    queryFn: async ({ signal }) => {
       const result = await client.GET("/v1/customer/orders", {
+        signal,
         params: { header: { Authorization: `Bearer ${token}` } },
       });
+      if (result.response.status === 401) {
+        signOut();
+        return null;
+      }
       if (!result.data) {
         throw new Error(t.loadFailed);
       }
@@ -225,6 +238,7 @@ export function AccountPanel({
           reason: reason.trim(),
         },
       });
+      if (result.response.status === 401) signOut();
       if (!result.data) {
         throw new Error(result.error?.detail ?? t.requestFailed);
       }
@@ -241,6 +255,7 @@ export function AccountPanel({
     },
   });
 
+  const history = orders.data;
   if (token === "") {
     return (
       <AccountAuthForm
@@ -278,8 +293,7 @@ export function AccountPanel({
             variant="secondary"
             size="sm"
             onClick={() => {
-              sessionStorage.removeItem(customerTokenKey);
-              setToken("");
+              signOut();
               toast.success(t.signedOut);
             }}
           >
@@ -303,7 +317,7 @@ export function AccountPanel({
             {t.retry}
           </Button>
         </div>
-      ) : orders.data.orders.length === 0 ? (
+      ) : !history || history.orders.length === 0 ? (
         <EmptyState
           icon={<ShoppingBag className="h-5 w-5" aria-hidden="true" />}
           title={t.noOrdersTitle}
@@ -322,12 +336,12 @@ export function AccountPanel({
               <span>{t.orderHistory}</span>
             </h2>
             <span className="text-xs font-medium text-slate-600 tabular-nums">
-              {t.orderCount(orders.data.orders.length)}
+              {t.orderCount(history.orders.length)}
             </span>
           </div>
 
-          {orders.data.orders.map((order) => {
-            const orderReturns = orders.data.returns.filter(
+          {history.orders.map((order) => {
+            const orderReturns = history.returns.filter(
               (ticket) => ticket.order_number === order.order_number,
             );
             const canReturn = ["paid", "processing", "shipped", "delivered"].includes(order.status);

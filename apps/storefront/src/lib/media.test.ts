@@ -6,7 +6,15 @@ describe("media helpers", () => {
     expect(resolveMediaUrl("products/cohiba-siglo-vi.svg")).toBe(
       "/media/products/cohiba-siglo-vi.svg",
     );
-    expect(resolveMediaUrl("/products/partagas-d4.svg")).toBe("/media/products/partagas-d4.svg");
+    for (const invalid of [
+      "/products/partagas-d4.svg",
+      "https://example.test/pic.jpg",
+      "uploads/../test.png",
+      "//other.example/a",
+      "uploads/%2E%2E/x",
+    ]) {
+      expect(resolveMediaUrl(invalid)).toBe("/media/brand/cigar-wharf-logo.png");
+    }
     expect(resolveMediaUrl("")).toBe("/media/brand/cigar-wharf-logo.png");
   });
 

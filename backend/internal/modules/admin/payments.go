@@ -261,12 +261,15 @@ func (s *Service) UpdatePaymentChannel(ctx context.Context, code string, in Upda
 		cfgBytes = encoded
 	}
 
-	if providerType == payment.TypeManualIM && curr.IsActive {
-		cfg := payment.ConfigFromRow(curr)
-		cfg.ProviderType = providerType
-		cfg.Config = payment.ParseStringMapJSON(cfgBytes)
-		if issue := payment.ManualIMConfigIssue(cfg); issue != "" {
-			return PaymentChannel{}, fmt.Errorf("%w: %s", ErrInvalidInput, issue)
+	if curr.IsActive {
+		candidate := payment.ConfigFromRow(curr)
+		candidate.ProviderType, candidate.Mode = providerType, mode
+		candidate.CheckoutBaseURL, candidate.APIBaseURL = checkoutURL, apiURL
+		candidate.SecretKey, candidate.WebhookSecret = secretKey, webhookSecret
+		candidate.SupportedCurrencies = currencies
+		candidate.Config = payment.ParseStringMapJSON(cfgBytes)
+		if err := s.validateActiveChannel(ctx, candidate); err != nil {
+			return PaymentChannel{}, err
 		}
 	}
 
@@ -346,15 +349,8 @@ func (s *Service) ActivatePaymentChannel(ctx context.Context, code string) (Paym
 	if !target.IsEnabled {
 		return PaymentChannel{}, fmt.Errorf("%w: enable channel %q before activating it", ErrConflict, cleanedCode)
 	}
-	if target.ProviderType == payment.TypeManualIM {
-		if issue := payment.ManualIMConfigIssue(payment.ConfigFromRow(target)); issue != "" {
-			return PaymentChannel{}, fmt.Errorf("%w: %s", ErrInvalidInput, issue)
-		}
-	}
-	if target.Mode == payment.ModeLive && target.ProviderType != payment.TypeHostedDemo && target.ProviderType != payment.TypeManualIM {
-		if strings.TrimSpace(target.SecretKey) == "" || strings.TrimSpace(target.WebhookSecret) == "" {
-			return PaymentChannel{}, fmt.Errorf("%w: live mode requires secret_key and webhook_secret before activation", ErrInvalidInput)
-		}
+	if err := s.validateActiveChannel(ctx, payment.ConfigFromRow(target)); err != nil {
+		return PaymentChannel{}, err
 	}
 
 	if err := qtx.DeactivateAllPaymentProviders(ctx); err != nil {
@@ -501,4 +497,16 @@ func normalizeCurrencies(in []string) []string {
 		return []string{"CNY"}
 	}
 	return out
+}
+
+// Run the same local diagnostics when activating and when editing the active channel.
+// An incomplete draft can still be saved on an inactive channel.
+func (s *Service) validateActiveChannel(ctx context.Context, cfg payment.GatewayConfig) error {
+	result := payment.TestProviderConfig(ctx, cfg, s.fallbackWebhookSecret)
+	for _, check := range result.Checks {
+		if check.Status == "fail" {
+			return fmt.Errorf("%w: %s", ErrInvalidInput, check.Message)
+		}
+	}
+	return nil
 }

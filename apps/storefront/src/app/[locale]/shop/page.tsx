@@ -50,7 +50,9 @@ export default async function ShopPage({
 
   const onSale = query.on_sale === "1" || query.on_sale === "true";
   const newOnly = query.new === "1" || query.new === "true";
-  const sort = query.sort || defaultCatalogSort(onSale, newOnly);
+  const sort =
+    copy.shop.sortOptions.find((option) => option.value === query.sort)?.value ??
+    defaultCatalogSort(onSale, newOnly);
 
   const [catalog, brands] = await Promise.all([
     fetchProducts({
@@ -60,8 +62,8 @@ export default async function ShopPage({
       brand: query.brand,
       origin: query.origin,
       vitola: query.vitola,
-      onSale,
-      newOnly,
+      on_sale: onSale,
+      new_only: newOnly,
       sort,
     }),
     fetchBrands(),

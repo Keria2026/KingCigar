@@ -8,6 +8,7 @@
     "./storefront-fields": "./src/storefront-fields.ts",
     "./footer": "./src/footer.ts",
     "./storefront-canvas": "./src/storefront-canvas.ts",
+    "./media": "./src/media.ts",
     "./navigation": "./src/navigation.ts"
   },
   "scripts": {

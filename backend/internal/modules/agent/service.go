@@ -5,8 +5,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -113,7 +115,7 @@ type AttributedOrder struct {
 	MyCommissionCents    int64     `json:"my_commission_chf_cents" doc:"This agent's earned commission in CHF cents"`
 	MyCommissionCNYMinor int64     `json:"my_commission_cny_minor" doc:"Amount in CNY fen"`
 	CommissionStatus     string    `json:"commission_status" doc:"pending, available, settled, or cancelled"`
-	CommissionType       string    `json:"commission_type" doc:"direct, upstream_difference or legacy tier2_override"`
+	CommissionType       string    `json:"commission_type" doc:"direct or upstream_difference"`
 	CreatedAt            time.Time `json:"created_at" doc:"Order UTC timestamp"`
 }
 
@@ -123,7 +125,7 @@ type CommissionRow struct {
 	OrderID            int64      `json:"order_id" doc:"Order ID"`
 	OrderNumber        string     `json:"order_number" doc:"Order number"`
 	SourceAgentCode    string     `json:"source_agent_code" doc:"Selling agent code"`
-	CommissionType     string     `json:"commission_type" doc:"direct, upstream_difference or legacy tier2_override"`
+	CommissionType     string     `json:"commission_type" doc:"direct or upstream_difference"`
 	RateBPS            int        `json:"rate_bps" doc:"Commission rate in basis points"`
 	BaseAmountCHFCents int64      `json:"base_amount_chf_cents" doc:"Commissionable net merchandise in CHF cents"`
 	CommissionCHFCents int64      `json:"commission_chf_cents" doc:"Earned commission in CHF cents"`
@@ -422,6 +424,20 @@ func (s *Service) ListSubAgents(ctx context.Context, agentID int64) ([]SubAgentS
 	return out, nil
 }
 
+var referralCode = regexp.MustCompile(`^[A-Z0-9_-]{3,24}$`)
+
+// NormalizeCode accepts only codes that the storefront can capture from referral URLs.
+func NormalizeCode(raw string) (string, bool) {
+	code := strings.ToUpper(strings.TrimSpace(raw))
+	return code, referralCode.MatchString(code)
+}
+
+// ValidDisplayName checks the public partner name after removing surrounding whitespace.
+func ValidDisplayName(raw string) bool {
+	size := utf8.RuneCountInString(strings.TrimSpace(raw))
+	return size >= 2 && size <= 100
+}
+
 // CreateSubAgent allows an active agent to create a direct child.
 func (s *Service) CreateSubAgent(ctx context.Context, parentAgentID int64, in CreateSubAgentInput) (Profile, error) {
 	if s.pool == nil {
@@ -439,29 +455,28 @@ func (s *Service) CreateSubAgent(ctx context.Context, parentAgentID int64, in Cr
 	if in.DirectCommissionBPS < 0 || in.DirectCommissionBPS > int(parent.DirectCommissionBps) {
 		return Profile{}, fmt.Errorf("%w: 超过可分配比例", ErrInvalidInput)
 	}
+	code, valid := NormalizeCode(in.AgentCode)
+	if !valid || !ValidDisplayName(in.DisplayName) {
+		return Profile{}, ErrInvalidInput
+	}
 	hash, err := auth.HashPassword(in.Password)
 	if err != nil {
 		return Profile{}, fmt.Errorf("%w: %w", ErrInvalidInput, err)
 	}
-	code := strings.ToUpper(strings.TrimSpace(in.AgentCode))
-	if code == "" {
-		return Profile{}, ErrInvalidInput
-	}
 
 	// #nosec G115 -- DirectCommissionBPS is bounded 0..10000 by input validation.
 	inserted, err := queries.InsertAgent(ctx, sqlcgen.InsertAgentParams{
-		AgentCode:             code,
-		Email:                 strings.ToLower(strings.TrimSpace(in.Email)),
-		PasswordHash:          hash,
-		DisplayName:           strings.TrimSpace(in.DisplayName),
-		Phone:                 strings.TrimSpace(in.Phone),
-		WechatID:              strings.TrimSpace(in.WechatID),
-		Level:                 parent.Level + 1,
-		ParentAgentID:         &parent.ID,
-		DirectCommissionBps:   int32(in.DirectCommissionBPS),
-		OverrideCommissionBps: 0,
-		Status:                "active",
-		PayoutAccount:         strings.TrimSpace(in.PayoutAccount),
+		AgentCode:           code,
+		Email:               strings.ToLower(strings.TrimSpace(in.Email)),
+		PasswordHash:        hash,
+		DisplayName:         strings.TrimSpace(in.DisplayName),
+		Phone:               strings.TrimSpace(in.Phone),
+		WechatID:            strings.TrimSpace(in.WechatID),
+		Level:               parent.Level + 1,
+		ParentAgentID:       &parent.ID,
+		DirectCommissionBps: int32(in.DirectCommissionBPS),
+		Status:              "active",
+		PayoutAccount:       strings.TrimSpace(in.PayoutAccount),
 	})
 	if err != nil {
 		var pgErr *pgconn.PgError
@@ -474,31 +489,10 @@ func (s *Service) CreateSubAgent(ctx context.Context, parentAgentID int64, in Cr
 		return Profile{}, fmt.Errorf("insert sub-agent: %w", err)
 	}
 
-	return mapInsertAgentRowToProfile(inserted), nil
+	return mapAgentRowToProfile(sqlcgen.GetAgentByIDRow(inserted)), nil
 }
 
 func mapAgentRowToProfile(r sqlcgen.GetAgentByIDRow) Profile {
-	var parentID int64
-	if r.ParentAgentID != nil {
-		parentID = *r.ParentAgentID
-	}
-	return Profile{
-		ID:                  r.ID,
-		AgentCode:           r.AgentCode,
-		Email:               r.Email,
-		DisplayName:         r.DisplayName,
-		Phone:               r.Phone,
-		WechatID:            r.WechatID,
-		Level:               int(r.Level),
-		ParentAgentID:       parentID,
-		DirectCommissionBPS: int(r.DirectCommissionBps),
-		Status:              r.Status,
-		PayoutAccount:       r.PayoutAccount,
-		CreatedAt:           r.CreatedAt.UTC(),
-	}
-}
-
-func mapInsertAgentRowToProfile(r sqlcgen.InsertAgentRow) Profile {
 	var parentID int64
 	if r.ParentAgentID != nil {
 		parentID = *r.ParentAgentID

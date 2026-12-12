@@ -154,7 +154,7 @@ func (s *Service) Register(ctx context.Context, in RegisterInput) (AuthResult, e
 		return AuthResult{}, fmt.Errorf("lock customer registration: %w", err)
 	}
 	existing, err := qtx.GetCustomerByEmail(ctx, email)
-	if err == nil && existing.PasswordHash != "" {
+	if err == nil && (!existing.IsActive || existing.PasswordHash != "") {
 		return AuthResult{}, ErrEmailTaken
 	}
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
@@ -179,6 +179,9 @@ func (s *Service) Register(ctx context.Context, in RegisterInput) (AuthResult, e
 		AssignedAgentID: agentID,
 		ReferredByCode:  refCode,
 	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return AuthResult{}, ErrEmailTaken
+	}
 	if err != nil {
 		return AuthResult{}, fmt.Errorf("upsert registered customer: %w", err)
 	}
@@ -258,6 +261,9 @@ func (s *Service) GetProfile(ctx context.Context, customerID int64) (CustomerPro
 		}
 		return CustomerProfile{}, fmt.Errorf("load customer %d: %w", customerID, err)
 	}
+	if !cust.IsActive {
+		return CustomerProfile{}, ErrInvalidCredentials
+	}
 	return mapCustomerProfile(cust), nil
 }
 
@@ -280,7 +286,7 @@ func (s *Service) UpdateProfile(ctx context.Context, customerID int64, in Update
 	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return CustomerProfile{}, ErrNotFound
+			return CustomerProfile{}, ErrInvalidCredentials
 		}
 		return CustomerProfile{}, fmt.Errorf("update customer %d: %w", customerID, err)
 	}
@@ -305,6 +311,9 @@ func (s *Service) ListOrders(ctx context.Context, customerID int64) (CustomerOrd
 		return CustomerOrdersResult{}, fmt.Errorf("load customer %d: %w", customerID, err)
 	}
 
+	if !cust.IsActive {
+		return CustomerOrdersResult{}, ErrInvalidCredentials
+	}
 	rows, err := queries.ListCustomerOrders(ctx, sqlcgen.ListCustomerOrdersParams{
 		CustomerID: &cust.ID,
 		Email:      cust.Email,
@@ -353,8 +362,11 @@ func (s *Service) RequestReturn(ctx context.Context, customerID int64, orderNumb
 	defer func() { _ = tx.Rollback(ctx) }()
 	queries := sqlcgen.New(tx)
 	cust, err := queries.GetCustomerByID(ctx, customerID)
-	if err != nil || !cust.IsActive {
-		return ReturnRequestSummary{}, ErrNotFound
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && !cust.IsActive) {
+		return ReturnRequestSummary{}, ErrInvalidCredentials
+	}
+	if err != nil {
+		return ReturnRequestSummary{}, fmt.Errorf("find customer for return: %w", err)
 	}
 
 	ord, err := queries.GetOrderByNumberForUpdate(ctx, strings.TrimSpace(orderNumber))

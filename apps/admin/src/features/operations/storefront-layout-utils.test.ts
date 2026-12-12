@@ -22,6 +22,7 @@ describe("storefront layout ordering", () => {
   });
 
   test("provides keyboard-safe up and down ordering", () => {
+    expect(moveByOffset([1, 0, 2], 1, -1)).toEqual([0, 1, 2]);
     expect(moveByOffset(sections, 1, -1).map((item) => item.id)).toEqual([
       "banner",
       "header",

@@ -48,7 +48,7 @@ func NewRouter(deps Dependencies) (chi.Router, huma.API) {
 
 	var adminHandler *admin.Handler
 	if deps.AdminService != nil {
-		adminHandler = admin.NewHandlerWithAuth(deps.AdminService, deps.AuthManager, deps.Logger)
+		adminHandler = admin.NewHandler(deps.AdminService, deps.AuthManager, deps.Logger)
 		// Mount SSE stream outside Request Timeout middleware so real-time connections persist.
 		r.Get("/v1/admin/orders/stream", adminHandler.ServeOrderStream)
 	}
@@ -110,7 +110,7 @@ func NewRouter(deps Dependencies) (chi.Router, huma.API) {
 			catalog.NewHandler(deps.CatalogService, deps.Logger).Register(api)
 		}
 		if deps.OrderService != nil {
-			order.NewHandlerWithAuth(deps.OrderService, deps.AuthManager, deps.Logger).Register(api)
+			order.NewHandler(deps.OrderService, deps.AuthManager, deps.Logger).Register(api)
 		}
 		if adminHandler != nil {
 			adminHandler.Register(api)

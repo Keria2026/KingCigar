@@ -95,3 +95,44 @@ func TestCalculateQuoteHaitaoRules(t *testing.T) {
 		}
 	})
 }
+
+func TestLargeIntegerQuotesAndPromotions(t *testing.T) {
+	const large int64 = 100_000_000_000_000
+	if got := pricing.ConvertFromCHFCents(large, 8_150_000); got != 815_000_000_000_000 {
+		t.Errorf("integer conversion overflow: %d", got)
+	}
+	if got := pricing.ConvertToCHFCents(815_000_000_000_000, 8_150_000); got != large {
+		t.Errorf("reverse conversion overflow: %d", got)
+	}
+	if got := pricing.ConvertToCHFCents(1, 2_000_000); got != 1 {
+		t.Errorf("half up: %d", got)
+	}
+	if got := pricing.ConvertToCHFCents(1, 0); got != 0 {
+		t.Errorf("invalid rate: %d", got)
+	}
+	if pricing.DiscountPercent(-5, 1) != 0 || pricing.DiscountPercent(1, 0) != 0 {
+		t.Error("invalid promotion displayed")
+	}
+	line := pricing.QuoteLineInput{SKUID: 1, BasePriceCHFCents: large, BundleQty: 1, Quantity: 15}
+	promo := pricing.PromoDiscount{Code: "BIG", Type: "percentage_bps", ValueInt: 9000}
+	q, err := pricing.CalculateQuoteWithPromo([]pricing.QuoteLineInput{line}, pricing.PPMScale, "CNY", &promo, promo.Code)
+	if err != nil || q.TotalMinor != 135_000_000_000_000 || q.PromoDiscountMinor != 1_215_000_000_000_000 {
+		t.Errorf("rounded percentage: %d / %d %v", q.TotalMinor, q.PromoDiscountMinor, err)
+	}
+	for _, bad := range []pricing.QuoteLineInput{
+		{BundleQty: 1, Quantity: 0}, {BundleQty: 1, Quantity: 51, BasePriceCHFCents: 1}, {BundleQty: 6, Quantity: 1}, {BundleQty: 1, Quantity: 1, BasePriceCHFCents: -1}, {BundleQty: 5, Quantity: 50, BasePriceCHFCents: large},
+	} {
+		if _, err := pricing.CalculateQuote([]pricing.QuoteLineInput{bad}, pricing.PPMScale, "CNY"); err == nil {
+			t.Errorf("accepted invalid line %+v", bad)
+		}
+	}
+	if _, err := pricing.CalculateQuote(nil, 0, "CNY"); err == nil {
+		t.Error("accepted zero rate")
+	}
+	line.BasePriceCHFCents = 100
+	for _, rule := range []pricing.PromoDiscount{{Code: "invalid", Type: "unknown"}, {Code: "invalid", Type: "percentage_bps", ValueInt: 10001}, {Code: "invalid", Type: "fixed_chf_cents", ValueInt: -1}} {
+		if _, err := pricing.CalculateQuoteWithPromo([]pricing.QuoteLineInput{line}, pricing.PPMScale, "CNY", &rule, rule.Code); err == nil {
+			t.Errorf("invalid discount %+v", rule)
+		}
+	}
+}

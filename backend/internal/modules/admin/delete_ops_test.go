@@ -34,10 +34,10 @@ func TestOperationalDeletesAndSafetyGuards(t *testing.T) {
 	svc := admin.NewService(pool, nil, "test_secret")
 	suffix := strings.ToLower(strings.ReplaceAll(uuid.NewString()[:8], "-", ""))
 
-	// 0. Verify all new DELETE routes are registered in RBAC permission table (never failing closed unexpectedly).
+	// Verify all new DELETE routes are registered in RBAC permission table (never failing closed unexpectedly).
 	newDeleteRoutes := []string{
 		"/v1/admin/orders/{order_number}",
-		"/v1/admin/products/{id}",
+		"/v1/admin/skus/{id}",
 		"/v1/admin/customers/{id}",
 		"/v1/admin/agents/{id}",
 		"/v1/admin/staff/{id}",
@@ -49,46 +49,20 @@ func TestOperationalDeletesAndSafetyGuards(t *testing.T) {
 		}
 	}
 
-	// 1. Product delete happy path + repeat ErrNotFound.
-	skuCode := "DEL-SKU-" + strings.ToUpper(suffix)
-	prod, err := svc.CreateProduct(ctx, admin.CreateProductInput{
-		Slug:                "del-test-" + suffix,
-		Brand:               "TestBrand",
-		Manufacturer:        "TestFactory",
-		OriginCountry:       "CU",
-		Vitola:              "Robusto",
-		RingGauge:           50,
-		StrengthLevel:       3,
-		WrapperOrigin:       "Cuba",
-		BinderOrigin:        "Cuba",
-		FillerOrigin:        "Cuba",
-		SmokingDuration:     "45 - 60 分钟",
-		TitleZh:             "删除测试雪茄 " + suffix,
-		TitleEn:             "Delete Test Cigar " + suffix,
-		OriginLabelZh:       "古巴",
-		TerroirLabelZh:      "布埃尔塔阿瓦霍",
-		PrimaryImageKey:     "products/fuente-sangre-de-toro-robusto.svg",
-		Status:              "draft",
-		Tags:                []string{"test"},
-		DefaultSKUCode:      skuCode,
-		DefaultPriceCHFCent: 25000,
-		DefaultStock:        10,
+	sku, err := svc.CreateSKU(ctx, "zh", admin.CreateSKUInput{
+		Brand: "COHIBA", Title: "Delete test " + suffix, SKUCode: "DEL-SKU-" + suffix,
+		PackagingLabelZh: "单支", BasePriceCHFCents: 25000, CompareAtCHFCents: 25000,
 	})
 	if err != nil {
-		t.Fatalf("CreateProduct error: %v", err)
+		t.Fatal(err)
 	}
-	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), "DELETE FROM products WHERE id = $1", prod.ID)
-	})
-
-	if err := svc.DeleteProduct(ctx, prod.ID); err != nil {
-		t.Fatalf("DeleteProduct error: %v", err)
+	if err := svc.DeleteSKU(ctx, sku.ID); err != nil {
+		t.Fatal(err)
 	}
-	if err := svc.DeleteProduct(ctx, prod.ID); !errors.Is(err, admin.ErrNotFound) {
-		t.Fatalf("second DeleteProduct err = %v, want ErrNotFound", err)
+	if err := svc.DeleteSKU(ctx, sku.ID); !errors.Is(err, admin.ErrNotFound) {
+		t.Fatalf("second DeleteSKU err = %v, want ErrNotFound", err)
 	}
 
-	// 3. Discount & Campaign delete.
 	disc, err := svc.UpsertDiscount(ctx, 0, admin.UpsertDiscountInput{
 		Code:             "DEL" + strings.ToUpper(suffix[:5]),
 		Title:            "测试优惠码",
@@ -108,25 +82,7 @@ func TestOperationalDeletesAndSafetyGuards(t *testing.T) {
 		t.Fatalf("second DeleteDiscount err = %v, want ErrNotFound", err)
 	}
 
-	camp, err := svc.UpsertCampaign(ctx, 0, admin.UpsertCampaignInput{
-		Name:           "测试活动 " + suffix,
-		ChannelCode:    "online_store",
-		UTMCampaign:    "utm_" + suffix,
-		Status:         "paused",
-		BudgetCHFCents: 10000,
-		BannerTitle:    "Test",
-	})
-	if err != nil {
-		t.Fatalf("UpsertCampaign error: %v", err)
-	}
-	if err := svc.DeleteCampaign(ctx, camp.ID); err != nil {
-		t.Fatalf("DeleteCampaign error: %v", err)
-	}
-	if err := svc.DeleteCampaign(ctx, camp.ID); !errors.Is(err, admin.ErrNotFound) {
-		t.Fatalf("second DeleteCampaign err = %v, want ErrNotFound", err)
-	}
-
-	// 4. Customer delete (zero-order customer allowed).
+	// Customer delete (zero-order customer allowed).
 	custEmail := "del-cust-" + suffix + "@cigarharbor.example"
 	var custID int64
 	if err := pool.QueryRow(ctx, `
@@ -143,7 +99,7 @@ func TestOperationalDeletesAndSafetyGuards(t *testing.T) {
 		t.Fatalf("DeleteCustomer(zero-order) error: %v", err)
 	}
 
-	// 5. Agent delete with sub-agent guard.
+	// Agent delete with sub-agent guard.
 	l1, err := svc.CreateAgent(ctx, admin.CreateAdminAgentInput{
 		AgentCode:           "DL1" + strings.ToUpper(suffix[:5]),
 		Email:               "del-l1-" + suffix + "@cigarharbor.example",
@@ -187,7 +143,7 @@ func TestOperationalDeletesAndSafetyGuards(t *testing.T) {
 		t.Fatalf("DeleteAgent(L1 after removing L2) error: %v", err)
 	}
 
-	// 6. Staff delete with self-delete guard.
+	// Staff delete with self-delete guard.
 	roles, err := svc.ListRoles(ctx)
 	if err != nil || len(roles) == 0 {
 		t.Fatalf("ListRoles error=%v len=%d", err, len(roles))
@@ -228,7 +184,7 @@ func TestOperationalDeletesAndSafetyGuards(t *testing.T) {
 		t.Fatalf("DeleteStaff(other) error: %v", err)
 	}
 
-	// 7. Order delete: pending_payment blocked, cancelled allowed.
+	// Order delete: pending_payment blocked, cancelled allowed.
 	orderNum := "KC-DELTEST-" + strings.ToUpper(suffix)
 	var ordID int64
 	if err := pool.QueryRow(ctx, `

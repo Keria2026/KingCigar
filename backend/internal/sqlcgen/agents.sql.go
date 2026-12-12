@@ -92,7 +92,6 @@ SELECT
     level,
     parent_agent_id,
     direct_commission_bps,
-    override_commission_bps,
     status,
     payout_account,
     created_at,
@@ -102,20 +101,19 @@ WHERE agent_code = UPPER(TRIM($1::text))
 `
 
 type GetAgentByCodeRow struct {
-	ID                    int64
-	AgentCode             string
-	Email                 string
-	DisplayName           string
-	Phone                 string
-	WechatID              string
-	Level                 int32
-	ParentAgentID         *int64
-	DirectCommissionBps   int32
-	OverrideCommissionBps int32
-	Status                string
-	PayoutAccount         string
-	CreatedAt             time.Time
-	UpdatedAt             time.Time
+	ID                  int64
+	AgentCode           string
+	Email               string
+	DisplayName         string
+	Phone               string
+	WechatID            string
+	Level               int32
+	ParentAgentID       *int64
+	DirectCommissionBps int32
+	Status              string
+	PayoutAccount       string
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
 }
 
 func (q *Queries) GetAgentByCode(ctx context.Context, agentCode string) (GetAgentByCodeRow, error) {
@@ -131,7 +129,6 @@ func (q *Queries) GetAgentByCode(ctx context.Context, agentCode string) (GetAgen
 		&i.Level,
 		&i.ParentAgentID,
 		&i.DirectCommissionBps,
-		&i.OverrideCommissionBps,
 		&i.Status,
 		&i.PayoutAccount,
 		&i.CreatedAt,
@@ -152,7 +149,6 @@ SELECT
     level,
     parent_agent_id,
     direct_commission_bps,
-    override_commission_bps,
     status,
     payout_account,
     created_at,
@@ -175,7 +171,6 @@ func (q *Queries) GetAgentByEmail(ctx context.Context, email string) (Agent, err
 		&i.Level,
 		&i.ParentAgentID,
 		&i.DirectCommissionBps,
-		&i.OverrideCommissionBps,
 		&i.Status,
 		&i.PayoutAccount,
 		&i.CreatedAt,
@@ -195,7 +190,6 @@ SELECT
     level,
     parent_agent_id,
     direct_commission_bps,
-    override_commission_bps,
     status,
     payout_account,
     created_at,
@@ -205,20 +199,19 @@ WHERE id = $1
 `
 
 type GetAgentByIDRow struct {
-	ID                    int64
-	AgentCode             string
-	Email                 string
-	DisplayName           string
-	Phone                 string
-	WechatID              string
-	Level                 int32
-	ParentAgentID         *int64
-	DirectCommissionBps   int32
-	OverrideCommissionBps int32
-	Status                string
-	PayoutAccount         string
-	CreatedAt             time.Time
-	UpdatedAt             time.Time
+	ID                  int64
+	AgentCode           string
+	Email               string
+	DisplayName         string
+	Phone               string
+	WechatID            string
+	Level               int32
+	ParentAgentID       *int64
+	DirectCommissionBps int32
+	Status              string
+	PayoutAccount       string
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
 }
 
 func (q *Queries) GetAgentByID(ctx context.Context, id int64) (GetAgentByIDRow, error) {
@@ -234,7 +227,6 @@ func (q *Queries) GetAgentByID(ctx context.Context, id int64) (GetAgentByIDRow, 
 		&i.Level,
 		&i.ParentAgentID,
 		&i.DirectCommissionBps,
-		&i.OverrideCommissionBps,
 		&i.Status,
 		&i.PayoutAccount,
 		&i.CreatedAt,
@@ -299,7 +291,6 @@ INSERT INTO agents (
     level,
     parent_agent_id,
     direct_commission_bps,
-    override_commission_bps,
     status,
     payout_account
 ) VALUES (
@@ -313,8 +304,7 @@ INSERT INTO agents (
     $8,
     $9,
     $10,
-    $11,
-    $12
+    $11
 )
 RETURNING
     id,
@@ -326,7 +316,6 @@ RETURNING
     level,
     parent_agent_id,
     direct_commission_bps,
-    override_commission_bps,
     status,
     payout_account,
     created_at,
@@ -334,35 +323,33 @@ RETURNING
 `
 
 type InsertAgentParams struct {
-	AgentCode             string
-	Email                 string
-	PasswordHash          string
-	DisplayName           string
-	Phone                 string
-	WechatID              string
-	Level                 int32
-	ParentAgentID         *int64
-	DirectCommissionBps   int32
-	OverrideCommissionBps int32
-	Status                string
-	PayoutAccount         string
+	AgentCode           string
+	Email               string
+	PasswordHash        string
+	DisplayName         string
+	Phone               string
+	WechatID            string
+	Level               int32
+	ParentAgentID       *int64
+	DirectCommissionBps int32
+	Status              string
+	PayoutAccount       string
 }
 
 type InsertAgentRow struct {
-	ID                    int64
-	AgentCode             string
-	Email                 string
-	DisplayName           string
-	Phone                 string
-	WechatID              string
-	Level                 int32
-	ParentAgentID         *int64
-	DirectCommissionBps   int32
-	OverrideCommissionBps int32
-	Status                string
-	PayoutAccount         string
-	CreatedAt             time.Time
-	UpdatedAt             time.Time
+	ID                  int64
+	AgentCode           string
+	Email               string
+	DisplayName         string
+	Phone               string
+	WechatID            string
+	Level               int32
+	ParentAgentID       *int64
+	DirectCommissionBps int32
+	Status              string
+	PayoutAccount       string
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
 }
 
 func (q *Queries) InsertAgent(ctx context.Context, arg InsertAgentParams) (InsertAgentRow, error) {
@@ -376,7 +363,6 @@ func (q *Queries) InsertAgent(ctx context.Context, arg InsertAgentParams) (Inser
 		arg.Level,
 		arg.ParentAgentID,
 		arg.DirectCommissionBps,
-		arg.OverrideCommissionBps,
 		arg.Status,
 		arg.PayoutAccount,
 	)
@@ -391,7 +377,6 @@ func (q *Queries) InsertAgent(ctx context.Context, arg InsertAgentParams) (Inser
 		&i.Level,
 		&i.ParentAgentID,
 		&i.DirectCommissionBps,
-		&i.OverrideCommissionBps,
 		&i.Status,
 		&i.PayoutAccount,
 		&i.CreatedAt,
@@ -476,8 +461,8 @@ SELECT
     COALESCE((SELECT SUM(oi.line_cost_cny_minor)::bigint FROM order_items oi WHERE oi.order_id = o.id), 0)::bigint AS cost_cny_minor,
     COALESCE((SELECT SUM(ac.commission_cny_minor)::bigint FROM agent_commissions ac WHERE ac.order_id = o.id AND ac.commission_type = 'direct' AND ac.status <> 'cancelled'), 0)::bigint AS direct_commission_cny_minor,
     COALESCE((SELECT MAX(ac.rate_bps)::int FROM agent_commissions ac WHERE ac.order_id = o.id AND ac.commission_type = 'direct' AND ac.status <> 'cancelled'), 0)::int AS direct_commission_rate_bps,
-    COALESCE((SELECT SUM(ac.commission_cny_minor)::bigint FROM agent_commissions ac WHERE ac.order_id = o.id AND ac.commission_type IN ('tier2_override','upstream_difference') AND ac.status <> 'cancelled'), 0)::bigint AS override_commission_cny_minor,
-    COALESCE((SELECT SUM(ac.rate_bps)::int FROM agent_commissions ac WHERE ac.order_id = o.id AND ac.commission_type IN ('tier2_override','upstream_difference') AND ac.status <> 'cancelled'), 0)::int AS override_commission_rate_bps,
+    COALESCE((SELECT SUM(ac.commission_cny_minor)::bigint FROM agent_commissions ac WHERE ac.order_id = o.id AND ac.commission_type = 'upstream_difference' AND ac.status <> 'cancelled'), 0)::bigint AS override_commission_cny_minor,
+    COALESCE((SELECT SUM(ac.rate_bps)::int FROM agent_commissions ac WHERE ac.order_id = o.id AND ac.commission_type = 'upstream_difference' AND ac.status <> 'cancelled'), 0)::int AS override_commission_rate_bps,
     COALESCE((SELECT SUM(ac.commission_cny_minor)::bigint FROM agent_commissions ac WHERE ac.order_id = o.id AND ac.status <> 'cancelled'), 0)::bigint AS total_commission_cny_minor,
     COALESCE(my_ac.id, 0)::bigint AS agent_commission_id,
     COALESCE(my_ac.paid_cny_minor,0)::bigint AS agent_paid_minor,
@@ -597,7 +582,7 @@ SELECT
     COALESCE((SELECT SUM(ROUND(o.shipping_minor::numeric * o.cny_exchange_rate_ppm / o.exchange_rate_ppm)::bigint)::bigint FROM orders o WHERE o.agent_id IN (SELECT descendant_id FROM agent_tree WHERE ancestor_id=a.id) AND o.status IN ('paid', 'processing', 'shipped', 'delivered')), 0)::bigint AS paid_shipping_cny_minor,
     COALESCE((SELECT SUM(oi.line_cost_cny_minor)::bigint FROM order_items oi INNER JOIN orders o ON o.id = oi.order_id WHERE o.agent_id IN (SELECT descendant_id FROM agent_tree WHERE ancestor_id=a.id) AND o.status IN ('paid', 'processing', 'shipped', 'delivered')), 0)::bigint AS paid_cost_cny_minor,
     COALESCE((SELECT SUM(ac.commission_cny_minor)::bigint FROM agent_commissions ac INNER JOIN orders o ON o.id = ac.order_id WHERE o.agent_id IN (SELECT descendant_id FROM agent_tree WHERE ancestor_id=a.id) AND o.status IN ('paid', 'processing', 'shipped', 'delivered') AND ac.commission_type = 'direct' AND ac.status <> 'cancelled'), 0)::bigint AS direct_commission_cny_minor,
-    COALESCE((SELECT SUM(ac.commission_cny_minor)::bigint FROM agent_commissions ac INNER JOIN orders o ON o.id = ac.order_id WHERE o.agent_id IN (SELECT descendant_id FROM agent_tree WHERE ancestor_id=a.id) AND o.status IN ('paid', 'processing', 'shipped', 'delivered') AND ac.commission_type IN ('tier2_override','upstream_difference') AND ac.beneficiary_agent_id = $1::bigint AND ac.status <> 'cancelled'), 0)::bigint AS override_commission_cny_minor,
+    COALESCE((SELECT SUM(ac.commission_cny_minor)::bigint FROM agent_commissions ac INNER JOIN orders o ON o.id = ac.order_id WHERE o.agent_id IN (SELECT descendant_id FROM agent_tree WHERE ancestor_id=a.id) AND o.status IN ('paid', 'processing', 'shipped', 'delivered') AND ac.commission_type = 'upstream_difference' AND ac.beneficiary_agent_id = $1::bigint AND ac.status <> 'cancelled'), 0)::bigint AS override_commission_cny_minor,
     COALESCE((SELECT SUM(ac.commission_cny_minor) FROM agent_commissions ac JOIN orders o ON o.id=ac.order_id
         JOIN agent_tree t ON t.descendant_id=o.agent_id WHERE t.ancestor_id=a.id AND o.status IN ('paid','processing','shipped','delivered')
         AND ac.status<>'cancelled'),0)::bigint AS total_commission_cny_minor
@@ -760,7 +745,6 @@ SELECT
     COALESCE(p.agent_code, '')::text AS parent_agent_code,
     COALESCE(p.display_name, '')::text AS parent_agent_name,
     a.direct_commission_bps,
-    a.override_commission_bps,
     a.status,
     a.payout_account,
     a.created_at,
@@ -795,7 +779,6 @@ type ListAllAgentsRow struct {
 	ParentAgentCode             string
 	ParentAgentName             string
 	DirectCommissionBps         int32
-	OverrideCommissionBps       int32
 	Status                      string
 	PayoutAccount               string
 	CreatedAt                   time.Time
@@ -836,7 +819,6 @@ func (q *Queries) ListAllAgents(ctx context.Context) ([]ListAllAgentsRow, error)
 			&i.ParentAgentCode,
 			&i.ParentAgentName,
 			&i.DirectCommissionBps,
-			&i.OverrideCommissionBps,
 			&i.Status,
 			&i.PayoutAccount,
 			&i.CreatedAt,
@@ -876,14 +858,13 @@ SELECT
     a.level,
     a.parent_agent_id,
     a.direct_commission_bps,
-    a.override_commission_bps,
     a.status,
     a.payout_account,
     a.created_at,
     (SELECT COUNT(*)::bigint FROM customers c WHERE c.assigned_agent_id = a.id) AS customer_count,
     (SELECT COUNT(*)::bigint FROM orders o WHERE o.agent_id = a.id) AS orders_count,
-    COALESCE((SELECT SUM(ac.commission_chf_cents)::bigint FROM agent_commissions ac WHERE ac.source_agent_id IN (SELECT descendant_id FROM agent_tree WHERE ancestor_id=a.id) AND ac.beneficiary_agent_id = $1 AND ac.commission_type IN ('tier2_override','upstream_difference') AND ac.status <> 'cancelled'), 0)::bigint AS override_earned_chf_cents,
-    COALESCE((SELECT SUM(ac.commission_cny_minor)::bigint FROM agent_commissions ac WHERE ac.source_agent_id IN (SELECT descendant_id FROM agent_tree WHERE ancestor_id=a.id) AND ac.beneficiary_agent_id = $1 AND ac.commission_type IN ('tier2_override','upstream_difference') AND ac.status <> 'cancelled'), 0)::bigint AS override_earned_cny_minor
+    COALESCE((SELECT SUM(ac.commission_chf_cents)::bigint FROM agent_commissions ac WHERE ac.source_agent_id IN (SELECT descendant_id FROM agent_tree WHERE ancestor_id=a.id) AND ac.beneficiary_agent_id = $1 AND ac.commission_type = 'upstream_difference' AND ac.status <> 'cancelled'), 0)::bigint AS override_earned_chf_cents,
+    COALESCE((SELECT SUM(ac.commission_cny_minor)::bigint FROM agent_commissions ac WHERE ac.source_agent_id IN (SELECT descendant_id FROM agent_tree WHERE ancestor_id=a.id) AND ac.beneficiary_agent_id = $1 AND ac.commission_type = 'upstream_difference' AND ac.status <> 'cancelled'), 0)::bigint AS override_earned_cny_minor
 FROM agents a
 WHERE a.parent_agent_id = $1
 ORDER BY a.id ASC
@@ -899,7 +880,6 @@ type ListChildAgentsByParentRow struct {
 	Level                  int32
 	ParentAgentID          *int64
 	DirectCommissionBps    int32
-	OverrideCommissionBps  int32
 	Status                 string
 	PayoutAccount          string
 	CreatedAt              time.Time
@@ -928,7 +908,6 @@ func (q *Queries) ListChildAgentsByParent(ctx context.Context, parentAgentID int
 			&i.Level,
 			&i.ParentAgentID,
 			&i.DirectCommissionBps,
-			&i.OverrideCommissionBps,
 			&i.Status,
 			&i.PayoutAccount,
 			&i.CreatedAt,
@@ -1202,12 +1181,11 @@ SET display_name = $1::text,
     phone = $2::text,
     wechat_id = $3::text,
     direct_commission_bps = $4::int,
-    override_commission_bps = $5::int,
-    status = $6::text,
-    payout_account = $7::text,
-    password_hash = CASE WHEN $8::text <> '' THEN $8::text ELSE password_hash END,
+    status = $5::text,
+    payout_account = $6::text,
+    password_hash = CASE WHEN $7::text <> '' THEN $7::text ELSE password_hash END,
     updated_at = NOW()
-WHERE id = $9
+WHERE id = $8
 RETURNING
     id,
     agent_code,
@@ -1218,7 +1196,6 @@ RETURNING
     level,
     parent_agent_id,
     direct_commission_bps,
-    override_commission_bps,
     status,
     payout_account,
     created_at,
@@ -1226,32 +1203,30 @@ RETURNING
 `
 
 type UpdateAgentParams struct {
-	DisplayName           string
-	Phone                 string
-	WechatID              string
-	DirectCommissionBps   int32
-	OverrideCommissionBps int32
-	Status                string
-	PayoutAccount         string
-	PasswordHash          string
-	ID                    int64
+	DisplayName         string
+	Phone               string
+	WechatID            string
+	DirectCommissionBps int32
+	Status              string
+	PayoutAccount       string
+	PasswordHash        string
+	ID                  int64
 }
 
 type UpdateAgentRow struct {
-	ID                    int64
-	AgentCode             string
-	Email                 string
-	DisplayName           string
-	Phone                 string
-	WechatID              string
-	Level                 int32
-	ParentAgentID         *int64
-	DirectCommissionBps   int32
-	OverrideCommissionBps int32
-	Status                string
-	PayoutAccount         string
-	CreatedAt             time.Time
-	UpdatedAt             time.Time
+	ID                  int64
+	AgentCode           string
+	Email               string
+	DisplayName         string
+	Phone               string
+	WechatID            string
+	Level               int32
+	ParentAgentID       *int64
+	DirectCommissionBps int32
+	Status              string
+	PayoutAccount       string
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
 }
 
 func (q *Queries) UpdateAgent(ctx context.Context, arg UpdateAgentParams) (UpdateAgentRow, error) {
@@ -1260,7 +1235,6 @@ func (q *Queries) UpdateAgent(ctx context.Context, arg UpdateAgentParams) (Updat
 		arg.Phone,
 		arg.WechatID,
 		arg.DirectCommissionBps,
-		arg.OverrideCommissionBps,
 		arg.Status,
 		arg.PayoutAccount,
 		arg.PasswordHash,
@@ -1277,7 +1251,6 @@ func (q *Queries) UpdateAgent(ctx context.Context, arg UpdateAgentParams) (Updat
 		&i.Level,
 		&i.ParentAgentID,
 		&i.DirectCommissionBps,
-		&i.OverrideCommissionBps,
 		&i.Status,
 		&i.PayoutAccount,
 		&i.CreatedAt,

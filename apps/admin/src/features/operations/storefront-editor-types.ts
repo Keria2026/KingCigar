@@ -20,7 +20,6 @@ export type HomepageRevision = components["schemas"]["HomepageRevision"];
 export type HomeLayout = components["schemas"]["HomeLayout"];
 export type HomeSection = components["schemas"]["HomeSection"];
 export type HomeBannerSlide = components["schemas"]["HomeBannerSlide"];
-export type ThemeSettings = components["schemas"]["ThemeSettings"];
 export type PreviewLocale = "zh" | "en" | "ja" | "ko";
 
 export interface SectionDefinition {

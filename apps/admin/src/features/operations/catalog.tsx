@@ -32,9 +32,9 @@ export function CatalogPage() {
   const brand = search.brand ?? "";
   const brands = useCatalogBrands();
   useEffect(() => {
-    if (target?.layer === "products" || target?.layer === "skus") {
+    if (target?.layer === "skus") {
       void navigate({ search: (prev) => ({ ...prev, brand: undefined }) });
-      setQuery(target.layer === "products" ? target.label : target.value);
+      setQuery(target.value);
       clearTarget();
     }
   }, [target, clearTarget, navigate]);

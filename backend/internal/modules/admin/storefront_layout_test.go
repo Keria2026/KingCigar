@@ -38,8 +38,6 @@ func TestHomepageDraftPublishConflictAndReset(t *testing.T) {
 	ctx := t.Context()
 	_, err = pool.Exec(ctx, `
 		CREATE TEMP TABLE storefront_layout_documents (LIKE public.storefront_layout_documents INCLUDING ALL);
-		CREATE TEMP TABLE store_theme_settings (LIKE public.store_theme_settings INCLUDING ALL);
-		INSERT INTO store_theme_settings (id) VALUES (1);
 		CREATE TEMP TABLE audit_logs (LIKE public.audit_logs INCLUDING ALL);`)
 	if err != nil {
 		t.Fatalf("prepare isolated homepage tables: %v", err)
@@ -111,23 +109,17 @@ func TestHomepageDraftPublishConflictAndReset(t *testing.T) {
 		t.Fatal("reset did not restore the published footer settings")
 	}
 
-	legacy := reset.Published.Theme
-	legacy.ShowJournal = false
-	legacy.TopbarZh = "更新公告"
 	draftWithFooter := reset.Draft
 	draftWithFooter.Layout.Footer.ShowContact = false
 	if _, err := svc.SaveHomepageDraft(ctx, admin.SaveHomepageLayoutInput{ExpectedRevision: reset.Revision, Revision: draftWithFooter}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := svc.UpdateStorefrontSettings(ctx, legacy); err != nil {
 		t.Fatal(err)
 	}
 	updated, err := svc.GetHomepageWorkspace(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if updated.Published.Theme != legacy || !updated.Published.Layout.Footer.ShowContact || updated.Draft.Layout.Footer.ShowContact || !updated.Dirty {
-		t.Fatal("legacy theme update lost the unpublished footer or failed to update the published theme")
+	if updated.Published.Theme != reset.Published.Theme || !updated.Published.Layout.Footer.ShowContact || updated.Draft.Layout.Footer.ShowContact || !updated.Dirty {
+		t.Fatal("saving a draft changed the published theme or lost the draft footer")
 	}
 
 	for _, route := range []struct {

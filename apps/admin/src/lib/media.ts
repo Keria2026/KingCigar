@@ -1,28 +1,12 @@
 import type { components } from "@repo/api-client";
+import { mediaObjectUrl } from "@repo/api-client/media";
 import { adminApiClient, STOREFRONT_BASE_URL } from "./api";
 
 const MAX_MEDIA_UPLOAD_BYTES = 5 * 1024 * 1024;
 const ALLOWED_MEDIA_MIME_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif"] as const;
 
-const RAW_CDN_BASE =
-  import.meta.env.VITE_MEDIA_CDN_BASE_URL ?? "http://localhost:19000/king-cigar-media";
-
-/** Base CDN/MinIO URL used to preview uploaded catalog object keys. */
-const ADMIN_MEDIA_CDN_BASE_URL = RAW_CDN_BASE.replace(/\/+$/, "");
-
-/** Resolves either an uploaded R2/MinIO object_key or a static storefront /media SVG asset. */
 export function resolveAdminMediaUrl(objectKey: string): string {
-  const cleaned = objectKey.trim().replace(/^\/+/, "");
-  if (cleaned === "") {
-    return "";
-  }
-  if (cleaned.startsWith("http://") || cleaned.startsWith("https://")) {
-    return cleaned;
-  }
-  if (cleaned.startsWith("uploads/")) {
-    return `${ADMIN_MEDIA_CDN_BASE_URL}/${cleaned}`;
-  }
-  return `${STOREFRONT_BASE_URL}/media/${cleaned}`;
+  return mediaObjectUrl(objectKey, import.meta.env.VITE_MEDIA_CDN_BASE_URL, STOREFRONT_BASE_URL);
 }
 
 /** Validates MIME whitelist and size limit before requesting a presigned PUT URL. */

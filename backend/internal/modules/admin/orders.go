@@ -212,30 +212,8 @@ func (s *Service) UpdateOrder(ctx context.Context, orderNumber string, in Update
 	}
 
 	if curr.Status == order.StatusPendingPayment && nextStatus == order.StatusCancelled {
-		items, itemsErr := qtx.ListOrderItemsByOrderID(ctx, curr.ID)
-		if itemsErr != nil {
-			return OrderDetail{}, fmt.Errorf("list items for cancellation %d: %w", curr.ID, itemsErr)
-		}
-		for _, item := range items {
-			afterStock, restErr := qtx.RestoreSKUStockReturning(ctx, sqlcgen.RestoreSKUStockReturningParams{
-				Qty:   item.TotalUnits,
-				SkuID: item.SkuID,
-			})
-			if restErr != nil {
-				return OrderDetail{}, fmt.Errorf("restore stock sku %d: %w", item.SkuID, restErr)
-			}
-			if mvErr := qtx.InsertInventoryMovement(ctx, sqlcgen.InsertInventoryMovementParams{
-				SkuID:         item.SkuID,
-				LocationCode:  "GENEVA_BONDED",
-				MovementType:  "order_released",
-				DeltaQty:      item.TotalUnits,
-				StockAfter:    afterStock,
-				ReferenceCode: curr.OrderNumber,
-				Actor:         "super_admin",
-				Reason:        "Order cancelled in admin console",
-			}); mvErr != nil {
-				return OrderDetail{}, fmt.Errorf("record inventory movement sku %d: %w", item.SkuID, mvErr)
-			}
+		if err := order.ReleaseReservation(ctx, qtx, curr.ID, curr.OrderNumber, "super_admin", "Order cancelled in admin console"); err != nil {
+			return OrderDetail{}, err
 		}
 	}
 
@@ -250,17 +228,20 @@ func (s *Service) UpdateOrder(ctx context.Context, orderNumber string, in Update
 	}
 
 	if nextStatus != curr.Status {
+		var commissionStatus string
 		switch nextStatus {
 		case order.StatusPaid:
-			_ = qtx.UpdateCommissionsStatusByOrder(ctx, sqlcgen.UpdateCommissionsStatusByOrderParams{
-				OrderID: curr.ID,
-				Status:  "available",
-			})
+			commissionStatus = "available"
 		case order.StatusCancelled, order.StatusRefunded:
-			_ = qtx.UpdateCommissionsStatusByOrder(ctx, sqlcgen.UpdateCommissionsStatusByOrderParams{
+			commissionStatus = "cancelled"
+		}
+		if commissionStatus != "" {
+			if err := qtx.UpdateCommissionsStatusByOrder(ctx, sqlcgen.UpdateCommissionsStatusByOrderParams{
 				OrderID: curr.ID,
-				Status:  "cancelled",
-			})
+				Status:  commissionStatus,
+			}); err != nil {
+				return OrderDetail{}, fmt.Errorf("update commissions for order %d: %w", curr.ID, err)
+			}
 		}
 	}
 

@@ -1,4 +1,6 @@
-export interface HeroSlideCopy {
+import type { ProductSort } from "../lib/api";
+
+interface HeroSlideCopy {
   id: string;
   badge: string;
   headline: string;
@@ -90,7 +92,7 @@ export interface StorefrontCopy {
     resultsCount: string;
     emptyTitle: string;
     emptyBody: string;
-    sortOptions: { value: string; label: string }[];
+    sortOptions: { value: ProductSort; label: string }[];
   };
   pdp: {
     inStock: string;
@@ -146,6 +148,8 @@ export interface StorefrontCopy {
     taxLabel: string;
     total: string;
     totalSticksLabel: string;
+    lineLimit: string;
+    quoteFailed: string;
     checkoutButton: string;
     removeItem: string;
   };

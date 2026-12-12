@@ -28,7 +28,7 @@ export async function generateMetadata({
   return buildStorefrontMetadata(locale, `products/${slug}`, {
     title: detail?.title ?? slug.replaceAll("-", " "),
     description: detail?.short_description,
-    imageKey: detail?.skus[0]?.image_key || detail?.primary_image_key,
+    imageKey: detail?.sku.image_key || detail?.primary_image_key,
   });
 }
 
@@ -49,12 +49,10 @@ export default async function ProductDetailPage({
     notFound();
   }
 
-  const defaultSku = product.skus[0];
+  const sku = product.sku;
   const allImageKeys = [
-    defaultSku?.image_key || product.primary_image_key,
-    ...(defaultSku?.gallery_image_keys.length
-      ? defaultSku.gallery_image_keys
-      : product.gallery_image_keys),
+    sku.image_key || product.primary_image_key,
+    ...(sku.gallery_image_keys.length ? sku.gallery_image_keys : product.gallery_image_keys),
   ];
 
   const jsonLd = serializeJsonLd(
@@ -64,21 +62,21 @@ export default async function ProductDetailPage({
       title: product.title,
       description: product.short_description,
       brand: product.brand,
-      skuCode: defaultSku?.sku_code ?? product.slug,
+      skuCode: sku.sku_code,
       imageUrl: resolveAbsoluteMediaUrl(
-        defaultSku?.image_key || product.primary_image_key,
+        sku.image_key || product.primary_image_key,
         BRAND_CONFIG.siteUrl,
       ),
-      priceMinor: defaultSku?.sale_price_minor ?? 0,
+      priceMinor: sku.sale_price_minor,
       currency: product.currency,
-      inStock: (defaultSku?.available_stock ?? 0) > 0,
+      inStock: sku.available_stock > 0,
       ratingTenths: product.rating_tenths,
       reviewCount: product.review_count,
     }),
   );
 
   // Exact Mister Cigar PDP technical specifications table
-  const packagingSummary = defaultSku?.packaging_label ?? "";
+  const packagingSummary = sku.packaging_label;
   const specRows: Array<{ label: string; value: string }> = [
     {
       label: copy.pdp.specRows.originCountry,

@@ -376,12 +376,7 @@ function PartnerWorkspace({ token, signOut }: { token: string; signOut: () => vo
                     },
                     {
                       label: "类型",
-                      cell: (r) =>
-                        r.commission_type === "direct"
-                          ? "直属佣金"
-                          : r.commission_type === "tier2_override"
-                            ? "历史二级返佣"
-                            : "级差佣金",
+                      cell: (r) => (r.commission_type === "direct" ? "直属佣金" : "级差佣金"),
                     },
                     {
                       label: "金额 (CNY)",

@@ -22,31 +22,18 @@ type OverviewResponse struct {
 	Body OverviewResponseBody
 }
 
-// ListProductsInput binds query options for GET /v1/admin/products.
-type ListProductsInput struct {
-	Locale string `query:"locale" default:"zh" doc:"Requested BCP-47 locale code"`
-}
-
-// ListProductsResponse wraps parent product summaries.
-type ListProductsResponse struct {
-	Body struct {
-		Products []ProductSummary `json:"products" nullable:"false" doc:"Storefront parent products"`
-	}
-}
-
 // ListSKUsInput binds filter parameters for GET /v1/admin/skus.
 type ListSKUsInput struct {
-	Locale    string `query:"locale" default:"zh" doc:"Requested BCP-47 locale code"`
-	Query     string `query:"q" default:"" doc:"Search by SKU code, barcode, title, packaging, or spec"`
-	ProductID int64  `query:"product_id" default:"0" minimum:"0" doc:"Optional parent product filter"`
-	Status    string `query:"status" default:"all" enum:"all,active,inactive" doc:"Filter by SKU activation status"`
-	Stock     string `query:"stock" default:"all" enum:"all,low,out" doc:"Filter by inventory alert threshold"`
+	Locale string `query:"locale" default:"zh" doc:"Requested BCP-47 locale code"`
+	Query  string `query:"q" default:"" doc:"Search by SKU code, brand, title or packaging"`
+	Status string `query:"status" default:"all" enum:"all,active,inactive" doc:"Filter by SKU activation status"`
+	Stock  string `query:"stock" default:"all" enum:"all,low,out" doc:"Filter by inventory alert threshold"`
 }
 
 // ListSKUsResponse wraps editable SKU rows.
 type ListSKUsResponse struct {
 	Body struct {
-		SKUs []SKUItem `json:"skus" nullable:"false" doc:"Matching SKU variants"`
+		SKUs []SKUItem `json:"skus" nullable:"false" doc:"Matching SKUs"`
 	}
 }
 
@@ -161,14 +148,6 @@ type Handler struct {
 	log     *slog.Logger
 }
 
-// NewHandler constructs an admin Handler.
-func NewHandler(svc *Service, log *slog.Logger) *Handler {
-	return &Handler{
-		svc: svc,
-		log: log,
-	}
-}
-
 // Register mounts all admin endpoints onto the provided Huma API instance.
 func (h *Handler) Register(api huma.API) {
 	huma.Register(api, huma.Operation{
@@ -181,20 +160,11 @@ func (h *Handler) Register(api huma.API) {
 	}, h.getOverview)
 
 	huma.Register(api, huma.Operation{
-		OperationID: "list-admin-products",
-		Method:      http.MethodGet,
-		Path:        "/v1/admin/products",
-		Summary:     "List parent products",
-		Description: "Returns storefront products with SKU counts for admin filtering and SKU creation.",
-		Tags:        []string{"Admin"},
-	}, h.listProducts)
-
-	huma.Register(api, huma.Operation{
 		OperationID: "list-admin-skus",
 		Method:      http.MethodGet,
 		Path:        "/v1/admin/skus",
 		Summary:     "List editable SKUs",
-		Description: "Returns SKUs with pricing, cost, custom specs, packaging labels, and stock alert filters.",
+		Description: "Returns SKUs with pricing, cost, technical details, packaging labels, and stock alert filters.",
 		Tags:        []string{"Admin"},
 	}, h.listSKUs)
 
@@ -204,7 +174,7 @@ func (h *Handler) Register(api huma.API) {
 		Path:          "/v1/admin/skus",
 		DefaultStatus: http.StatusCreated,
 		Summary:       "Create product SKU",
-		Description:   "Creates a new product SKU variant with pricing, multilingual labels, specs, and inventory.",
+		Description:   "Creates an independent brand SKU with pricing, multilingual labels, specs, and inventory.",
 		Tags:          []string{"Admin"},
 	}, h.createSKU)
 
@@ -231,8 +201,8 @@ func (h *Handler) Register(api huma.API) {
 		Method:        http.MethodDelete,
 		Path:          "/v1/admin/skus/{id}",
 		DefaultStatus: http.StatusNoContent,
-		Summary:       "Delete unused non-default SKU",
-		Description:   "Deletes a non-default SKU that has no historical order items.",
+		Summary:       "Delete unreferenced SKU",
+		Description:   "Deletes an SKU that has no historical order items.",
 		Tags:          []string{"Admin"},
 	}, h.deleteSKU)
 
@@ -356,19 +326,8 @@ func (h *Handler) getOverview(ctx context.Context, in *OverviewInput) (*Overview
 	return &OverviewResponse{Body: body}, nil
 }
 
-func (h *Handler) listProducts(ctx context.Context, in *ListProductsInput) (*ListProductsResponse, error) {
-	items, err := h.svc.ListProducts(ctx, in.Locale)
-	if err != nil {
-		h.logError(ctx, "failed to list admin products", err)
-		return nil, huma.Error500InternalServerError("failed to list products")
-	}
-	resp := &ListProductsResponse{}
-	resp.Body.Products = items
-	return resp, nil
-}
-
 func (h *Handler) listSKUs(ctx context.Context, in *ListSKUsInput) (*ListSKUsResponse, error) {
-	items, err := h.svc.ListSKUs(ctx, in.Locale, in.Query, in.ProductID, in.Status, in.Stock)
+	items, err := h.svc.ListSKUs(ctx, in.Locale, in.Query, in.Status, in.Stock)
 	if err != nil {
 		h.logError(ctx, "failed to list admin skus", err)
 		return nil, huma.Error500InternalServerError("failed to list skus")

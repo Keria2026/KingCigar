@@ -1,31 +1,17 @@
-const DEFAULT_MEDIA_CDN_BASE = "http://localhost:19000/king-cigar-media";
+import { mediaObjectUrl } from "@repo/api-client/media";
+
 const FALLBACK_MEDIA_PATH = "/media/brand/cigar-wharf-logo.png";
 
-function getMediaCdnBaseUrl(): string {
-  const raw = process.env.NEXT_PUBLIC_MEDIA_CDN_BASE_URL ?? DEFAULT_MEDIA_CDN_BASE;
-  return raw.replace(/\/+$/, "");
-}
-
-/** Resolves a database object_key onto uploaded MinIO/R2 CDN storage or static /media SVGs. */
 export function resolveMediaUrl(objectKey: string): string {
-  const cleaned = objectKey.trim().replace(/^\/+/, "");
-  if (cleaned === "") {
-    return FALLBACK_MEDIA_PATH;
-  }
-  if (cleaned.startsWith("http://") || cleaned.startsWith("https://")) {
-    return cleaned;
-  }
-  if (cleaned.startsWith("uploads/")) {
-    return `${getMediaCdnBaseUrl()}/${cleaned}`;
-  }
-  return `/media/${cleaned}`;
+  return (
+    mediaObjectUrl(objectKey, process.env.NEXT_PUBLIC_MEDIA_CDN_BASE_URL) || FALLBACK_MEDIA_PATH
+  );
 }
 
-/** Vectors and external legacy media keep their original URLs. Local MinIO serves originals in all modes. */
+/** Serve vectors and local MinIO assets directly. */
 export function servesOriginalMedia(src: string): boolean {
   if (/\.svg(?:[?#]|$)/i.test(src)) return true;
   if (!/^https?:\/\//i.test(src)) return false;
-  if (!src.startsWith(`${getMediaCdnBaseUrl()}/`)) return true;
   return ["localhost", "127.0.0.1", "[::1]"].includes(new URL(src).hostname);
 }
 

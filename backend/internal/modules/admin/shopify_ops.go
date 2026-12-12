@@ -8,99 +8,10 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/king-cigar/backend/internal/modules/order"
-	"github.com/king-cigar/backend/internal/modules/store"
 	"github.com/king-cigar/backend/internal/sqlcgen"
 )
-
-// EnhancedProductItem exposes Shopify-style product status, tags, scores, and stock rollups.
-type EnhancedProductItem struct {
-	ID              int64     `json:"id" doc:"Product ID"`
-	Slug            string    `json:"slug" doc:"URL slug"`
-	Brand           string    `json:"brand" doc:"Brand name"`
-	Manufacturer    string    `json:"manufacturer" doc:"Manufacturer"`
-	OriginCountry   string    `json:"origin_country" doc:"Brand origin filter key"`
-	Vitola          string    `json:"vitola" doc:"Cigar vitola"`
-	RingGauge       int       `json:"ring_gauge" doc:"Ring gauge"`
-	StrengthLevel   int       `json:"strength_level" doc:"Strength level 0-5"`
-	AficionadoScore int       `json:"aficionado_score" doc:"Cigar Aficionado rating"`
-	JournalScore    int       `json:"journal_score" doc:"Cigar Journal rating"`
-	Title           string    `json:"title" doc:"Localized title"`
-	ShortDesc       string    `json:"short_description" doc:"Short summary"`
-	PrimaryImageKey string    `json:"primary_image_key" doc:"Primary image object key"`
-	IsActive        bool      `json:"is_active" doc:"Derived active flag"`
-	Status          string    `json:"status" doc:"active, draft, or archived"`
-	Tags            []string  `json:"tags" nullable:"false" doc:"Product labels/tags"`
-	IsFeatured      bool      `json:"is_featured" doc:"Featured highlight flag"`
-	IsNewArrival    bool      `json:"is_new_arrival" doc:"New arrival highlight flag"`
-	SKUCount        int64     `json:"sku_count" doc:"SKU variant count"`
-	TotalStock      int64     `json:"total_stock" doc:"Aggregate available units"`
-	UpdatedAt       time.Time `json:"updated_at" doc:"Last update UTC timestamp"`
-}
-
-// CreateProductInput creates a new parent cigar product plus default initial SKU.
-type CreateProductInput struct {
-	Slug                string   `json:"slug" minLength:"3" maxLength:"120" doc:"Unique URL slug"`
-	Brand               string   `json:"brand" minLength:"1" maxLength:"80" doc:"Brand"`
-	Manufacturer        string   `json:"manufacturer" minLength:"1" maxLength:"100" doc:"Factory/manufacturer"`
-	OriginCountry       string   `json:"origin_country,omitempty" doc:"Legacy input; origin follows the brand"`
-	Vitola              string   `json:"vitola" minLength:"1" maxLength:"60" doc:"Format"`
-	RingGauge           int      `json:"ring_gauge" minimum:"0" maximum:"90" default:"50"`
-	StrengthLevel       int      `json:"strength_level" minimum:"0" maximum:"5" default:"3"`
-	WrapperOrigin       string   `json:"wrapper_origin" default:"Ecuador" doc:"Wrapper origin"`
-	BinderOrigin        string   `json:"binder_origin" default:"Dominican Republic" doc:"Binder origin"`
-	FillerOrigin        string   `json:"filler_origin" default:"Dominican Republic" doc:"Filler origin"`
-	SmokingDuration     string   `json:"smoking_duration" default:"45 - 60 分钟"`
-	AficionadoScore     int      `json:"aficionado_score" minimum:"0" maximum:"100" default:"0"`
-	JournalScore        int      `json:"journal_score" minimum:"0" maximum:"100" default:"0"`
-	TitleZh             string   `json:"title_zh" minLength:"2" maxLength:"160" doc:"Simplified Chinese title"`
-	TitleEn             string   `json:"title_en" maxLength:"160" doc:"English title"`
-	ShortDescZh         string   `json:"short_description_zh" maxLength:"300"`
-	DescriptionZh       string   `json:"description_zh" maxLength:"2000"`
-	OriginLabelZh       string   `json:"origin_label_zh,omitempty" doc:"Legacy input; origin follows the brand"`
-	TerroirLabelZh      string   `json:"terroir_label_zh" default:"多米尼加"`
-	PrimaryImageKey     string   `json:"primary_image_key" default:"products/fuente-sangre-de-toro-robusto.svg"`
-	Status              string   `json:"status" enum:"active,draft,archived" default:"active"`
-	Tags                []string `json:"tags" nullable:"false"`
-	IsFeatured          bool     `json:"is_featured"`
-	IsNewArrival        bool     `json:"is_new_arrival"`
-	DefaultSKUCode      string   `json:"default_sku_code" minLength:"2" maxLength:"64" default:"KC-NEW-BOX-20"`
-	DefaultPriceCHFCent int64    `json:"default_price_chf_cents" minimum:"100" default:"35000"`
-	DefaultStock        int32    `json:"default_stock" minimum:"0" default:"10"`
-}
-
-// UpdateProductInput updates product metadata, status, and labels.
-type UpdateProductInput struct {
-	Brand           string   `json:"brand" minLength:"1" maxLength:"80"`
-	Manufacturer    string   `json:"manufacturer" minLength:"1" maxLength:"100"`
-	OriginCountry   string   `json:"origin_country,omitempty"`
-	Vitola          string   `json:"vitola" minLength:"1" maxLength:"60"`
-	RingGauge       int      `json:"ring_gauge" minimum:"0" maximum:"90"`
-	StrengthLevel   int      `json:"strength_level" minimum:"0" maximum:"5"`
-	WrapperOrigin   string   `json:"wrapper_origin"`
-	BinderOrigin    string   `json:"binder_origin"`
-	FillerOrigin    string   `json:"filler_origin"`
-	AficionadoScore int      `json:"aficionado_score" minimum:"0" maximum:"100"`
-	JournalScore    int      `json:"journal_score" minimum:"0" maximum:"100"`
-	Status          string   `json:"status" enum:"active,draft,archived"`
-	Tags            []string `json:"tags" nullable:"false"`
-	IsFeatured      bool     `json:"is_featured"`
-	IsNewArrival    bool     `json:"is_new_arrival"`
-	TitleZh         string   `json:"title_zh" minLength:"1" maxLength:"160"`
-	ShortDescZh     string   `json:"short_description_zh"`
-}
-
-// BulkProductActionInput applies batch Shopify catalog edits across multiple product IDs.
-type BulkProductActionInput struct {
-	ProductIDs   []int64 `json:"product_ids" minItems:"1" maxItems:"100"`
-	Action       string  `json:"action" enum:"publish,draft,archive,add_tag,remove_tag,edit_metadata"`
-	Tag          string  `json:"tag" maxLength:"40"`
-	Brand        string  `json:"brand,omitempty" maxLength:"80"`
-	Manufacturer string  `json:"manufacturer,omitempty" maxLength:"100"`
-	Vitola       string  `json:"vitola,omitempty" maxLength:"60"`
-}
 
 // ReturnItem represents an order RMA refund or exchange ticket.
 type ReturnItem struct {
@@ -206,33 +117,6 @@ type UpsertDiscountInput struct {
 	Status           string `json:"status" enum:"active,disabled" default:"active"`
 }
 
-// CampaignItem represents a marketing campaign tracked via UTM & sales channel.
-type CampaignItem struct {
-	ID                        int64     `json:"id"`
-	Name                      string    `json:"name"`
-	ChannelCode               string    `json:"channel_code"`
-	DiscountCode              string    `json:"discount_code"`
-	UTMCampaign               string    `json:"utm_campaign"`
-	Status                    string    `json:"status"`
-	BudgetCHFCents            int64     `json:"budget_chf_cents"`
-	AttributedOrders          int32     `json:"attributed_orders"`
-	AttributedRevenueCHFCents int64     `json:"attributed_revenue_chf_cents"`
-	AttributedRevenueCNYMinor int64     `json:"attributed_revenue_cny_minor" doc:"Amount in CNY fen"`
-	BannerTitle               string    `json:"banner_title"`
-	CreatedAt                 time.Time `json:"created_at"`
-}
-
-// UpsertCampaignInput creates or updates a marketing campaign.
-type UpsertCampaignInput struct {
-	Name           string `json:"name" minLength:"2" maxLength:"120"`
-	ChannelCode    string `json:"channel_code" default:"online_store"`
-	DiscountCode   string `json:"discount_code" maxLength:"40"`
-	UTMCampaign    string `json:"utm_campaign" maxLength:"80"`
-	Status         string `json:"status" enum:"active,paused,completed" default:"active"`
-	BudgetCHFCents int64  `json:"budget_chf_cents" minimum:"0"`
-	BannerTitle    string `json:"banner_title" maxLength:"200"`
-}
-
 // SalesChannelItem represents a connected online, social, POS, or affiliate channel.
 type SalesChannelItem struct {
 	ID             int64     `json:"id"`
@@ -251,265 +135,6 @@ type UpdateChannelInput struct {
 	IsEnabled      bool   `json:"is_enabled"`
 	AutoSyncStock  bool   `json:"auto_sync_stock"`
 	CustomUTMParam string `json:"custom_utm_param" maxLength:"120"`
-}
-
-// ListProductsEnhanced returns products filtered by Shopify status & search query.
-func (s *Service) ListProductsEnhanced(ctx context.Context, locale, status, query string) ([]EnhancedProductItem, error) {
-	if s.pool == nil {
-		return make([]EnhancedProductItem, 0), nil
-	}
-	queries := sqlcgen.New(s.pool)
-	rows, err := queries.ListAdminProductsEnhanced(ctx, sqlcgen.ListAdminProductsEnhancedParams{
-		Locale: locale,
-		Status: strings.TrimSpace(status),
-		Query:  strings.TrimSpace(query),
-	})
-	if err != nil {
-		return nil, fmt.Errorf("list enhanced admin products: %w", err)
-	}
-	out := make([]EnhancedProductItem, 0, len(rows))
-	for _, r := range rows {
-		tags := r.Tags
-		if tags == nil {
-			tags = make([]string, 0)
-		}
-		out = append(out, EnhancedProductItem{
-			ID:              r.ID,
-			Slug:            r.Slug,
-			Brand:           r.Brand,
-			Manufacturer:    r.Manufacturer,
-			OriginCountry:   strings.TrimSpace(r.OriginCountry),
-			Vitola:          r.Vitola,
-			RingGauge:       int(r.RingGauge),
-			StrengthLevel:   int(r.StrengthLevel),
-			AficionadoScore: int(r.AficionadoScore),
-			JournalScore:    int(r.JournalScore),
-			Title:           r.Title,
-			ShortDesc:       r.ShortDescription,
-			PrimaryImageKey: r.PrimaryImageKey,
-			IsActive:        r.IsActive,
-			Status:          r.Status,
-			Tags:            tags,
-			IsFeatured:      r.IsFeatured,
-			IsNewArrival:    r.IsNewArrival,
-			SKUCount:        r.SkuCount,
-			TotalStock:      r.TotalStock,
-			UpdatedAt:       r.UpdatedAt.UTC(),
-		})
-	}
-	return out, nil
-}
-
-// CreateProduct creates a parent cigar product, translations, and an initial default SKU atomically.
-func (s *Service) CreateProduct(ctx context.Context, in CreateProductInput) (EnhancedProductItem, error) {
-	if s.pool == nil {
-		return EnhancedProductItem{}, ErrNotFound
-	}
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return EnhancedProductItem{}, fmt.Errorf("begin create product tx: %w", err)
-	}
-	defer func() {
-		_ = tx.Rollback(ctx)
-	}()
-
-	qtx := sqlcgen.New(tx)
-	tags := in.Tags
-	if tags == nil {
-		tags = make([]string, 0)
-	}
-	// #nosec G115 -- Bounded by Huma validation rules (0..100 / 0..5).
-	prodID, err := qtx.InsertAdminProduct(ctx, sqlcgen.InsertAdminProductParams{
-		Slug:             strings.ToLower(strings.TrimSpace(in.Slug)),
-		Brand:            strings.TrimSpace(in.Brand),
-		Manufacturer:     strings.TrimSpace(in.Manufacturer),
-		Vitola:           strings.TrimSpace(in.Vitola),
-		LengthMm:         127,
-		DiameterTenthsMm: 198,
-		RingGauge:        int16(in.RingGauge),
-		StrengthLevel:    int16(in.StrengthLevel),
-		SmokingDuration:  strings.TrimSpace(in.SmokingDuration),
-		WrapperOrigin:    strings.TrimSpace(in.WrapperOrigin),
-		BinderOrigin:     strings.TrimSpace(in.BinderOrigin),
-		FillerOrigin:     strings.TrimSpace(in.FillerOrigin),
-		AficionadoScore:  int16(in.AficionadoScore),
-		JournalScore:     int16(in.JournalScore),
-		PrimaryImageKey:  strings.TrimSpace(in.PrimaryImageKey),
-		GalleryImageKeys: []string{strings.TrimSpace(in.PrimaryImageKey)},
-		IsFeatured:       in.IsFeatured,
-		IsNewArrival:     in.IsNewArrival,
-		Status:           in.Status,
-		Tags:             tags,
-	})
-	if err != nil {
-		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-			return EnhancedProductItem{}, ErrConflict
-		}
-		return EnhancedProductItem{}, fmt.Errorf("insert admin product: %w", err)
-	}
-
-	titleEn := strings.TrimSpace(in.TitleEn)
-	if titleEn == "" {
-		titleEn = strings.TrimSpace(in.TitleZh)
-	}
-	for _, tr := range []struct{ locale, title string }{
-		{"zh", strings.TrimSpace(in.TitleZh)},
-		{"en", titleEn},
-	} {
-		if trErr := qtx.UpsertProductTranslation(ctx, sqlcgen.UpsertProductTranslationParams{
-			ProductID:        prodID,
-			Locale:           tr.locale,
-			Title:            tr.title,
-			ShortDescription: strings.TrimSpace(in.ShortDescZh),
-			Description:      strings.TrimSpace(in.DescriptionZh),
-			TerroirLabel:     strings.TrimSpace(in.TerroirLabelZh),
-		}); trErr != nil {
-			return EnhancedProductItem{}, fmt.Errorf("upsert translation %s: %w", tr.locale, trErr)
-		}
-	}
-
-	if _, skuErr := qtx.InsertAdminSKU(ctx, sqlcgen.InsertAdminSKUParams{
-		ProductID:         prodID,
-		SkuCode:           strings.ToUpper(strings.TrimSpace(in.DefaultSKUCode)),
-		Barcode:           "",
-		PackagingCode:     "box_20",
-		SticksCount:       20,
-		PackagingLabelZh:  "原装 20 支木盒",
-		PackagingLabelEn:  "Box of 20",
-		PackagingLabelFr:  "Coffret 20",
-		PackagingLabelDe:  "20er Kiste",
-		BasePriceChfCents: in.DefaultPriceCHFCent,
-		CompareAtChfCents: in.DefaultPriceCHFCent,
-		CostChfCents:      (in.DefaultPriceCHFCent * 6) / 10,
-		AvailableStock:    in.DefaultStock,
-		LowStockThreshold: 5,
-		WeightGrams:       620,
-		SpecAttributes:    []byte("{}"),
-		ImageKey:          strings.TrimSpace(in.PrimaryImageKey),
-		GalleryImageKeys:  []string{strings.TrimSpace(in.PrimaryImageKey)},
-		ImageWidth:        800,
-		ImageHeight:       800,
-		IsDefault:         true,
-		IsActive:          true,
-	}); skuErr != nil {
-		return EnhancedProductItem{}, fmt.Errorf("insert initial product sku: %w", skuErr)
-	}
-
-	_ = recordAudit(ctx, qtx, "product.created", "product", fmt.Sprintf("%d", prodID), "Created product "+in.Slug, map[string]string{"slug": in.Slug})
-
-	if err := tx.Commit(ctx); err != nil {
-		return EnhancedProductItem{}, fmt.Errorf("commit create product: %w", err)
-	}
-
-	list, _ := s.ListProductsEnhanced(ctx, "zh", "", in.Slug)
-	for _, item := range list {
-		if item.ID == prodID {
-			return item, nil
-		}
-	}
-	return EnhancedProductItem{ID: prodID, Slug: in.Slug, Title: in.TitleZh, Tags: tags, Status: in.Status}, nil
-}
-
-// UpdateProduct updates product attributes, Shopify lifecycle status, and Chinese metadata.
-func (s *Service) UpdateProduct(ctx context.Context, productID int64, in UpdateProductInput) (EnhancedProductItem, error) {
-	if s.pool == nil {
-		return EnhancedProductItem{}, ErrNotFound
-	}
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return EnhancedProductItem{}, fmt.Errorf("begin update product: %w", err)
-	}
-	defer func() {
-		_ = tx.Rollback(ctx)
-	}()
-
-	qtx := sqlcgen.New(tx)
-	tags := in.Tags
-	if tags == nil {
-		tags = make([]string, 0)
-	}
-	// #nosec G115 -- Validated ring_gauge, strength, and scores.
-	if err := qtx.UpdateAdminProduct(ctx, sqlcgen.UpdateAdminProductParams{
-		Brand:           strings.TrimSpace(in.Brand),
-		Manufacturer:    strings.TrimSpace(in.Manufacturer),
-		Vitola:          strings.TrimSpace(in.Vitola),
-		RingGauge:       int16(in.RingGauge),
-		StrengthLevel:   int16(in.StrengthLevel),
-		WrapperOrigin:   strings.TrimSpace(in.WrapperOrigin),
-		BinderOrigin:    strings.TrimSpace(in.BinderOrigin),
-		FillerOrigin:    strings.TrimSpace(in.FillerOrigin),
-		AficionadoScore: int16(in.AficionadoScore),
-		JournalScore:    int16(in.JournalScore),
-		Status:          in.Status,
-		Tags:            tags,
-		IsFeatured:      in.IsFeatured,
-		IsNewArrival:    in.IsNewArrival,
-		ID:              productID,
-	}); err != nil {
-		return EnhancedProductItem{}, fmt.Errorf("update product %d: %w", productID, err)
-	}
-
-	if err := qtx.UpdateProductTranslationSummary(ctx, sqlcgen.UpdateProductTranslationSummaryParams{
-		ProductID: productID, Title: strings.TrimSpace(in.TitleZh), ShortDescription: strings.TrimSpace(in.ShortDescZh),
-	}); err != nil {
-		return EnhancedProductItem{}, fmt.Errorf("update product translation %d: %w", productID, err)
-	}
-
-	_ = recordAudit(ctx, qtx, "product.updated", "product", fmt.Sprintf("%d", productID), "Updated product status/tags", map[string]string{"status": in.Status})
-
-	if err := tx.Commit(ctx); err != nil {
-		return EnhancedProductItem{}, fmt.Errorf("commit update product: %w", err)
-	}
-
-	list, _ := s.ListProductsEnhanced(ctx, "zh", "", "")
-	for _, item := range list {
-		if item.ID == productID {
-			return item, nil
-		}
-	}
-	return EnhancedProductItem{}, ErrNotFound
-}
-
-// BulkUpdateProducts executes batch Shopify publish/draft/archive or tag updates.
-func (s *Service) BulkUpdateProducts(ctx context.Context, in BulkProductActionInput) error {
-	if s.pool == nil {
-		return ErrNotFound
-	}
-	if len(in.ProductIDs) == 0 {
-		return ErrInvalidInput
-	}
-	queries := sqlcgen.New(s.pool)
-	switch in.Action {
-	case "edit_metadata":
-		brand, manufacturer, vitola := strings.TrimSpace(in.Brand), strings.TrimSpace(in.Manufacturer), strings.TrimSpace(in.Vitola)
-		if brand == "" && manufacturer == "" && vitola == "" {
-			return ErrInvalidInput
-		}
-		return queries.BulkUpdateProductMetadata(ctx, sqlcgen.BulkUpdateProductMetadataParams{
-			Brand: brand, Manufacturer: manufacturer, Vitola: vitola, ProductIds: in.ProductIDs,
-		})
-	case "publish":
-		return queries.BulkUpdateProductStatus(ctx, sqlcgen.BulkUpdateProductStatusParams{Status: "active", ProductIds: in.ProductIDs})
-	case "draft":
-		return queries.BulkUpdateProductStatus(ctx, sqlcgen.BulkUpdateProductStatusParams{Status: "draft", ProductIds: in.ProductIDs})
-	case "archive":
-		return queries.BulkUpdateProductStatus(ctx, sqlcgen.BulkUpdateProductStatusParams{Status: "archived", ProductIds: in.ProductIDs})
-	case "add_tag":
-		tag := strings.TrimSpace(in.Tag)
-		if tag == "" {
-			return ErrInvalidInput
-		}
-		return queries.BulkAddProductTag(ctx, sqlcgen.BulkAddProductTagParams{Tag: tag, ProductIds: in.ProductIDs})
-	case "remove_tag":
-		tag := strings.TrimSpace(in.Tag)
-		if tag == "" {
-			return ErrInvalidInput
-		}
-		return queries.BulkRemoveProductTag(ctx, sqlcgen.BulkRemoveProductTagParams{Tag: tag, ProductIds: in.ProductIDs})
-	default:
-		return ErrInvalidInput
-	}
 }
 
 // ListReturns lists all customer and operator RMA return tickets.
@@ -594,30 +219,8 @@ func (s *Service) UpdateReturn(ctx context.Context, returnID int64, in UpdateRet
 
 	if in.Status == "completed" {
 		if in.RestockItems {
-			items, iErr := qtx.ListOrderItemsByOrderID(ctx, curr.OrderID)
-			if iErr != nil {
-				return ReturnItem{}, fmt.Errorf("list items for restock: %w", iErr)
-			}
-			for _, it := range items {
-				afterStock, rErr := qtx.RestoreSKUStockReturning(ctx, sqlcgen.RestoreSKUStockReturningParams{
-					Qty:   it.TotalUnits,
-					SkuID: it.SkuID,
-				})
-				if rErr != nil {
-					return ReturnItem{}, fmt.Errorf("restock sku %d: %w", it.SkuID, rErr)
-				}
-				if err := qtx.InsertInventoryMovement(ctx, sqlcgen.InsertInventoryMovementParams{
-					SkuID:         it.SkuID,
-					LocationCode:  "GENEVA_BONDED",
-					MovementType:  "return_restock",
-					DeltaQty:      it.TotalUnits,
-					StockAfter:    afterStock,
-					ReferenceCode: curr.ReturnNumber,
-					Actor:         "super_admin",
-					Reason:        "Restocked from completed RMA " + curr.ReturnNumber,
-				}); err != nil {
-					return ReturnItem{}, fmt.Errorf("record return restock: %w", err)
-				}
+			if err := order.RestockReturn(ctx, qtx, curr.OrderID, curr.ReturnNumber); err != nil {
+				return ReturnItem{}, err
 			}
 		}
 
@@ -637,7 +240,9 @@ func (s *Service) UpdateReturn(ctx context.Context, returnID int64, in UpdateRet
 		}
 	}
 
-	_ = recordAudit(ctx, qtx, "return.updated", "order_return", curr.ReturnNumber, fmt.Sprintf("RMA %s -> %s", curr.ReturnNumber, in.Status), map[string]string{"order_number": curr.OrderNumber})
+	if err := recordAudit(ctx, qtx, "return.updated", "order_return", curr.ReturnNumber, fmt.Sprintf("RMA %s -> %s", curr.ReturnNumber, in.Status), map[string]string{"order_number": curr.OrderNumber}); err != nil {
+		return ReturnItem{}, fmt.Errorf("record return audit: %w", err)
+	}
 
 	if err := tx.Commit(ctx); err != nil {
 		return ReturnItem{}, fmt.Errorf("commit update return: %w", err)
@@ -846,7 +451,9 @@ func (s *Service) ListDiscounts(ctx context.Context) ([]DiscountItem, error) {
 
 // UpsertDiscount creates or updates a discount code.
 func (s *Service) UpsertDiscount(ctx context.Context, id int64, in UpsertDiscountInput) (DiscountItem, error) {
-	if in.DiscountType == "percentage_bps" && in.ValueInt > 10000 {
+	in.Code = strings.ToUpper(strings.TrimSpace(in.Code))
+	in.Title = strings.TrimSpace(in.Title)
+	if in.Code == "" || in.Title == "" || (in.DiscountType == "percentage_bps" && in.ValueInt > 10000) {
 		return DiscountItem{}, ErrInvalidInput
 	}
 	if s.pool == nil {
@@ -855,8 +462,8 @@ func (s *Service) UpsertDiscount(ctx context.Context, id int64, in UpsertDiscoun
 	queries := sqlcgen.New(s.pool)
 	if id == 0 {
 		r, err := queries.InsertAdminDiscount(ctx, sqlcgen.InsertAdminDiscountParams{
-			Code:             strings.ToUpper(strings.TrimSpace(in.Code)),
-			Title:            strings.TrimSpace(in.Title),
+			Code:             in.Code,
+			Title:            in.Title,
 			DiscountType:     in.DiscountType,
 			ValueInt:         in.ValueInt,
 			MinOrderChfCents: in.MinOrderCHFCents,
@@ -865,8 +472,7 @@ func (s *Service) UpsertDiscount(ctx context.Context, id int64, in UpsertDiscoun
 			Status:           in.Status,
 		})
 		if err != nil {
-			var pgErr *pgconn.PgError
-			if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			if isUniqueViolation(err) {
 				return DiscountItem{}, ErrConflict
 			}
 			return DiscountItem{}, fmt.Errorf("insert discount: %w", err)
@@ -888,7 +494,7 @@ func (s *Service) UpsertDiscount(ctx context.Context, id int64, in UpsertDiscoun
 
 	r, err := queries.UpdateAdminDiscount(ctx, sqlcgen.UpdateAdminDiscountParams{
 		Code:             in.Code,
-		Title:            strings.TrimSpace(in.Title),
+		Title:            in.Title,
 		DiscountType:     in.DiscountType,
 		ValueInt:         in.ValueInt,
 		MinOrderChfCents: in.MinOrderCHFCents,
@@ -900,6 +506,9 @@ func (s *Service) UpsertDiscount(ctx context.Context, id int64, in UpsertDiscoun
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return DiscountItem{}, ErrNotFound
+		}
+		if isUniqueViolation(err) {
+			return DiscountItem{}, ErrConflict
 		}
 		return DiscountItem{}, fmt.Errorf("update discount %d: %w", id, err)
 	}
@@ -962,178 +571,6 @@ func (s *Service) DeleteDiscount(ctx context.Context, id int64) error {
 		return fmt.Errorf("commit delete discount tx: %w", err)
 	}
 	return nil
-}
-
-// ListCampaigns lists marketing campaigns.
-func (s *Service) ListCampaigns(ctx context.Context) ([]CampaignItem, error) {
-	if s.pool == nil {
-		return make([]CampaignItem, 0), nil
-	}
-	rows, err := sqlcgen.New(s.pool).ListMarketingCampaigns(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("list campaigns: %w", err)
-	}
-	out := make([]CampaignItem, 0, len(rows))
-	for _, r := range rows {
-		out = append(out, CampaignItem{
-			ID:                        r.ID,
-			Name:                      r.Name,
-			ChannelCode:               r.ChannelCode,
-			DiscountCode:              r.DiscountCode,
-			UTMCampaign:               r.UtmCampaign,
-			Status:                    r.Status,
-			BudgetCHFCents:            r.BudgetChfCents,
-			AttributedOrders:          r.AttributedOrders,
-			AttributedRevenueCHFCents: r.AttributedRevenueChfCents,
-			AttributedRevenueCNYMinor: r.AttributedRevenueCnyMinor,
-			BannerTitle:               r.BannerTitle,
-			CreatedAt:                 r.CreatedAt.UTC(),
-		})
-	}
-	return out, nil
-}
-
-// UpsertCampaign creates or updates a marketing campaign.
-func (s *Service) UpsertCampaign(ctx context.Context, id int64, in UpsertCampaignInput) (CampaignItem, error) {
-	if s.pool == nil {
-		return CampaignItem{}, ErrNotFound
-	}
-	queries := sqlcgen.New(s.pool)
-	if id == 0 {
-		r, err := queries.InsertMarketingCampaign(ctx, sqlcgen.InsertMarketingCampaignParams{
-			Name:           strings.TrimSpace(in.Name),
-			ChannelCode:    strings.TrimSpace(in.ChannelCode),
-			DiscountCode:   strings.ToUpper(strings.TrimSpace(in.DiscountCode)),
-			UtmCampaign:    strings.TrimSpace(in.UTMCampaign),
-			Status:         in.Status,
-			BudgetChfCents: in.BudgetCHFCents,
-			BannerTitle:    strings.TrimSpace(in.BannerTitle),
-		})
-		if err != nil {
-			return CampaignItem{}, fmt.Errorf("insert campaign: %w", err)
-		}
-		return CampaignItem{
-			ID:                        r.ID,
-			Name:                      r.Name,
-			ChannelCode:               r.ChannelCode,
-			DiscountCode:              r.DiscountCode,
-			UTMCampaign:               r.UtmCampaign,
-			Status:                    r.Status,
-			BudgetCHFCents:            r.BudgetChfCents,
-			AttributedOrders:          r.AttributedOrders,
-			AttributedRevenueCHFCents: r.AttributedRevenueChfCents,
-			AttributedRevenueCNYMinor: r.AttributedRevenueCnyMinor,
-			BannerTitle:               r.BannerTitle,
-			CreatedAt:                 r.CreatedAt.UTC(),
-		}, nil
-	}
-
-	r, err := queries.UpdateMarketingCampaign(ctx, sqlcgen.UpdateMarketingCampaignParams{
-		Name:           strings.TrimSpace(in.Name),
-		ChannelCode:    strings.TrimSpace(in.ChannelCode),
-		DiscountCode:   strings.TrimSpace(in.DiscountCode),
-		UtmCampaign:    strings.TrimSpace(in.UTMCampaign),
-		Status:         in.Status,
-		BudgetChfCents: in.BudgetCHFCents,
-		BannerTitle:    strings.TrimSpace(in.BannerTitle),
-		ID:             id,
-	})
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return CampaignItem{}, ErrNotFound
-		}
-		return CampaignItem{}, fmt.Errorf("update campaign %d: %w", id, err)
-	}
-	return CampaignItem{
-		ID:                        r.ID,
-		Name:                      r.Name,
-		ChannelCode:               r.ChannelCode,
-		DiscountCode:              r.DiscountCode,
-		UTMCampaign:               r.UtmCampaign,
-		Status:                    r.Status,
-		BudgetCHFCents:            r.BudgetChfCents,
-		AttributedOrders:          r.AttributedOrders,
-		AttributedRevenueCHFCents: r.AttributedRevenueChfCents,
-		AttributedRevenueCNYMinor: r.AttributedRevenueCnyMinor,
-		BannerTitle:               r.BannerTitle,
-		CreatedAt:                 r.CreatedAt.UTC(),
-	}, nil
-}
-
-// GetStorefrontSettings retrieves theme appearance and section toggle configuration.
-func (s *Service) GetStorefrontSettings(ctx context.Context) (store.ThemeSettings, error) {
-	if s.pool == nil {
-		return store.DefaultThemeSettings(), nil
-	}
-	row, err := sqlcgen.New(s.pool).GetStoreThemeSettings(ctx)
-	if err != nil {
-		return store.ThemeSettings{}, fmt.Errorf("get store theme settings: %w", err)
-	}
-	return store.ThemeSettings{
-		ThemePreset:          row.ThemePreset,
-		TopbarZh:             row.TopbarZh,
-		TopbarEn:             row.TopbarEn,
-		HeroHeadlineOverride: row.HeroHeadlineOverride,
-		AccentGoldHex:        row.AccentGoldHex,
-		ShowQuickStrip:       row.ShowQuickStrip,
-		ShowEditorial:        row.ShowEditorial,
-		ShowReviews:          row.ShowReviews,
-		ShowJournal:          row.ShowJournal,
-	}, nil
-}
-
-// UpdateStorefrontSettings updates storefront appearance preset, announcements, and section visibility.
-func (s *Service) UpdateStorefrontSettings(ctx context.Context, in store.ThemeSettings) (store.ThemeSettings, error) {
-	if s.pool == nil {
-		return in, nil
-	}
-	workspace, err := s.GetHomepageWorkspace(ctx)
-	if err != nil {
-		return store.ThemeSettings{}, err
-	}
-	old := workspace.Published.Theme
-	in.ThemePreset = strings.TrimSpace(in.ThemePreset)
-	in.TopbarZh = strings.TrimSpace(in.TopbarZh)
-	in.TopbarEn = strings.TrimSpace(in.TopbarEn)
-	in.HeroHeadlineOverride = strings.TrimSpace(in.HeroHeadlineOverride)
-	in.AccentGoldHex = strings.TrimSpace(in.AccentGoldHex)
-	applyLegacyTheme(&workspace.Draft, old, in)
-	applyLegacyTheme(&workspace.Published, old, in)
-	saved, err := s.publishHomepageRevisions(ctx, workspace.Revision, workspace.Draft, workspace.Published)
-	return saved.Published.Theme, err
-}
-
-// applyLegacyTheme updates changed settings without publishing unrelated layout edits.
-func applyLegacyTheme(revision *store.HomepageRevision, old, next store.ThemeSettings) {
-	if old.ThemePreset != next.ThemePreset {
-		revision.Theme.ThemePreset = next.ThemePreset
-	}
-	if old.TopbarZh != next.TopbarZh {
-		revision.Theme.TopbarZh = next.TopbarZh
-	}
-	if old.TopbarEn != next.TopbarEn {
-		revision.Theme.TopbarEn = next.TopbarEn
-	}
-	if old.AccentGoldHex != next.AccentGoldHex {
-		revision.Theme.AccentGoldHex = next.AccentGoldHex
-	}
-	if old.HeroHeadlineOverride != next.HeroHeadlineOverride {
-		revision.Theme.HeroHeadlineOverride = next.HeroHeadlineOverride
-	}
-	for i := range revision.Layout.Sections {
-		section := &revision.Layout.Sections[i]
-		switch {
-		case section.Kind == "quick_strip" && old.ShowQuickStrip != next.ShowQuickStrip:
-			section.Enabled = next.ShowQuickStrip
-		case section.Kind == "editorial" && old.ShowEditorial != next.ShowEditorial:
-			section.Enabled = next.ShowEditorial
-		case section.Kind == "reviews" && old.ShowReviews != next.ShowReviews:
-			section.Enabled = next.ShowReviews
-		case section.Kind == "journal" && old.ShowJournal != next.ShowJournal:
-			section.Enabled = next.ShowJournal
-		}
-	}
-	syncLegacyThemeFlags(revision)
 }
 
 // ListChannels lists enabled and paused sales channels.

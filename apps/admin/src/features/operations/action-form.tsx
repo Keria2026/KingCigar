@@ -190,9 +190,8 @@ export function SelectField<const T extends string>({
   );
 }
 
-export function actionLabel(value: string, lang: "zh" | "en" = "zh"): string {
-  const entry = selectLabels[value];
-  return entry ? entry[lang] : value;
+function actionLabel(value: string, lang: "zh" | "en"): string {
+  return selectLabels[value]?.[lang] ?? value;
 }
 
 export function formText(form: FormData, key: string) {
