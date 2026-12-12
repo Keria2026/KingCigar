@@ -98,7 +98,7 @@ function prepare() {
     const code = compiler
       .instrumentSync(readFileSync(name, "utf8"), name)
       .replace(
-        /^((?:export )?const \w+ = )\((cov_\w+\(\).s\[\d+\]\+\+), ("force-dynamic"|(?:EB_Garamond|Lato|Noto_Serif_SC|Noto_Sans_SC)\(\{[^}]*\}\))\);/gm,
+        /^((?:export )?const \w+ = )\((cov_\w+\(\).s\[\d+\]\+\+), ("force-dynamic"|\{\s*matcher:\s*\[[^\]]*\]\s*\}|(?:EB_Garamond|Lato|Noto_Serif_SC|Noto_Sans_SC)\(\{[^}]*\}\))\);/gm,
         "$2;\n$1$3;",
       );
     map[name] = compiler.lastFileCoverage();

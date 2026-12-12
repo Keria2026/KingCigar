@@ -136,7 +136,7 @@ test("an expired customer session returns to login and does not loop on retries"
   await page.goto(`${shop}/zh/shop`);
   await page.evaluate(() => sessionStorage.setItem("kc.customer.session", "expired"));
   const response = page.waitForResponse(
-    (r) => r.url().endsWith("/v1/customer/orders") && r.request().method() === "GET",
+    (r) => new URL(r.url()).pathname === "/v1/customer/orders" && r.request().method() === "GET",
   );
   await page.goto(`${shop}/zh/account`);
   expect((await response).status()).toBe(401);

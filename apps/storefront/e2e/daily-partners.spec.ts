@@ -196,3 +196,132 @@ test("profit report, individual and partial payments, double submission and shar
     await partner.close();
   }
 });
+
+test("a paid refund needs explicit partial offset or expense and preserves its original payment", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(120000);
+  requireLocalStack();
+  await login(page, "/agents");
+  const account = await addPartner(page);
+  const token = await page.evaluate(() => sessionStorage.getItem("kc.admin.session"));
+  const client = createApiClient(apiURL, { headers: { Authorization: `Bearer ${token}` } });
+  const result = await client.GET("/v1/admin/agents");
+  const agent = result.data?.agents.find((r) => r.agent_code === account.code);
+  if (!agent) throw Error("Missing local partner");
+  const order = () =>
+    checkoutFixture({
+      paid: true,
+      referralCode: account.code,
+      slug: "romeo-y-julieta-mille-fleurs",
+    });
+  const first = await order();
+  const path = { id: agent.id };
+  const statement = async () => {
+    const res = await client.GET("/v1/admin/agents/{id}/settlements", { params: { path } });
+    if (!res.data) throw Error("Could not load statement");
+    return res.data;
+  };
+  const initial = await statement();
+  const total = initial.outstanding;
+  expect(total).toBeGreaterThan(123);
+  const paid = await client.POST("/v1/admin/agents/{id}/settlements", {
+    params: { path },
+    body: {
+      request_key: randomUUID(),
+      start_day: initial.start_day,
+      end_day: initial.end_day,
+      paid_day: initial.end_day,
+      expected_balance: initial.period_balance,
+      amount_minor: total,
+    },
+  });
+  expect(paid.response.ok).toBe(true);
+  const receipt = (await statement()).history[0];
+  await order();
+  expect((await statement()).outstanding).toBe(total);
+  const refund = await client.PATCH("/v1/admin/orders/{order_number}", {
+    params: { path: { order_number: first.number } },
+    body: {
+      status: "refunded",
+      note: "隔离环境全额退款核对",
+      tracking_number: "",
+      tracking_carrier: "",
+    },
+  });
+  expect(refund.response.ok).toBe(true);
+  const reviews = async () => {
+    const res = await client.GET("/v1/admin/commission-reviews", {
+      params: { query: { agent_id: agent.id, include_closed: true } },
+    });
+    if (!res.data) throw Error("Missing refund review");
+    return res.data;
+  };
+  expect((await reviews()).summary).toMatchObject({
+    open_count: 1,
+    pending: total,
+    absorbed: 0,
+    offset_amount: 0,
+  });
+  expect((await statement()).outstanding).toBe(total);
+  await page.reload();
+  const section = page
+    .locator("section")
+    .filter({ has: page.getByRole("heading", { name: "退单佣金核对" }) })
+    .last();
+  const row = section.getByText(first.number, { exact: true }).locator("../..");
+  const dlg = dialog(page);
+  await button(row, "核对处理").click();
+  await button(dlg, "抵扣可结佣金").click();
+  await dlg.getByLabel("核对依据").fill("核对原凭证后抵扣");
+  const input = dlg.getByLabel("处理金额（港币）");
+  for (const invalid of ["0", "-1", "1.234", "99999999"]) {
+    await input.fill(invalid);
+    await expect(button(dlg, "核对金额")).toBeDisabled();
+  }
+  await input.fill("1.23");
+  await button(dlg, "核对金额").click();
+  await expect(dlg).toContainText("处理后可结");
+  await expect(dlg).toContainText("处理后待核对");
+  await button(dlg, "确认抵扣可结佣金").click();
+  await expect(dlg).toBeHidden();
+  expect((await statement()).outstanding).toBe(total - 123);
+  expect((await reviews()).summary).toMatchObject({
+    open_count: 1,
+    pending: total - 123,
+    absorbed: 0,
+    offset_amount: 123,
+  });
+  await button(row, "核对处理").click();
+  await button(dlg, "平台承担").click();
+  await expect(button(dlg, "核对金额")).toBeDisabled();
+  await dlg.getByLabel("核对依据").fill("平台承担余款");
+  await button(dlg, "核对金额").click();
+  await button(dlg, "确认平台承担").click();
+  await expect(dlg).toBeHidden();
+  await expect(row).toHaveCount(0);
+  await button(section, "含已处理记录").click();
+  await button(row, "查看记录").click();
+  await expect(dlg).toContainText("核对原凭证后抵扣");
+  await expect(dlg).toContainText("平台承担余款");
+  const final = await statement();
+  expect(final.outstanding).toBe(total - 123);
+  expect(final.history).toHaveLength(2);
+  expect(final.history[1]).toEqual(receipt);
+  expect(final.history[0]).toMatchObject({ offset_order: first.number, amount_minor: 123 });
+  expect((await reviews()).summary).toMatchObject({
+    open_count: 0,
+    pending: 0,
+    absorbed: total - 123,
+    offset_amount: 123,
+  });
+  const partner = await browser.newPage();
+  try {
+    await login(partner, "/partner", account.email, account.password);
+    await partner.getByText("佣金明细", { exact: true }).first().click();
+    await expect(partner.locator("main")).toContainText(`非现金抵扣 · ${first.number}`);
+  } finally {
+    await partner.close();
+  }
+});
