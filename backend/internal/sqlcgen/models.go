@@ -170,6 +170,14 @@ type CurrencyArchive30 struct {
 	Amounts  []byte
 }
 
+type CurrentReportCatalog struct {
+	SkuID     int64
+	ProductID int64
+	Brand     string
+	SkuCode   string
+	Titles    interface{}
+}
+
 type Customer struct {
 	ID                  int64
 	Email               string
@@ -448,6 +456,21 @@ type ProductTranslation struct {
 	ShortDescription string
 	Description      string
 	TerroirLabel     string
+}
+
+type ReportCatalogVersion struct {
+	ID          int64
+	SkuID       int64
+	EffectiveAt time.Time
+	Brand       string
+	SkuCode     string
+	Titles      []byte
+	Estimated   bool
+}
+
+type ReportItemCatalog struct {
+	ItemID    int64
+	VersionID int64
 }
 
 type ReportPaidOrder struct {

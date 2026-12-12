@@ -113,8 +113,8 @@ function Turnover({ data, zh }: { data: Report["turnover"]; zh: boolean }) {
           : "Top 5 by units sold ÷ mean available inventory."}{" "}
         {rows.some((r) => r.estimated) &&
           (zh
-            ? "* 历史库存按已有流水估算。"
-            : "* Historical stock estimated from available records.")}
+            ? "* 早期库存或目录归属按现有记录估算。"
+            : "* Earlier inventory or classifications are estimated from available records.")}
       </p>
     </section>
   );
@@ -290,8 +290,8 @@ function ReportBody({ r, period, zh }: { r: Report; period: Period; zh: boolean 
         </p>
         <p>
           {zh
-            ? "周转按 SKU 销售单位统计，平均库存取期初、期末可售库存的均值。品牌先合计销量与库存再计算。平均库存为零时不参与排名；有库存且零销量计入低周转。"
-            : "Turnover uses SKU selling units and mean opening and closing available stock. Brand totals are aggregated before division. Zero average stock is excluded; unsold stocked items qualify for slow moving."}
+            ? "周转按 SKU 销售单位统计，平均库存取期初、期末可售库存的均值。销量按下单时品牌和 SKU 编码归类，库存按期初、期末各自的目录归属汇总。平均库存为零时不参与排名；有库存且零销量计入低周转。"
+            : "Turnover uses SKU sales and mean available stock. Sales use the brand and code at checkout. Inventory uses the catalog at each boundary. Brand totals are aggregated before division. Zero average stock is excluded; unsold stocked items qualify for slow moving."}
         </p>
       </details>
     </>
